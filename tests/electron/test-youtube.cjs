@@ -56,7 +56,11 @@ const server = http.createServer(async (req, res) => {
     const one = url.searchParams.get('id')
     return send({ items: broadcasts.filter(b => (one ? b.id === one : !of || of.includes(b.status.lifeCycleStatus))).slice(0, max) })
   }
-  if (p === '/liveBroadcasts' && req.method === 'PUT') { const b = JSON.parse(body); const x = broadcasts.find(y => y.id === b.id); Object.assign(x.snippet, b.snippet); if (b.contentDetails) x.contentDetails = b.contentDetails; return send(x) }
+  if (p === '/liveBroadcasts' && req.method === 'PUT') { const b = JSON.parse(body);
+    // jak prawdziwy YouTube: stare enableLowLatency razem z latencyPreference albo „ultraLow” z napisami → 400
+    const cd = b.contentDetails || {}
+    if (('enableLowLatency' in cd && cd.latencyPreference) || (cd.latencyPreference === 'ultraLow' && cd.closedCaptionsType && cd.closedCaptionsType !== 'closedCaptionsDisabled')) return send({ error: { message: 'Latency preference not supported with other options selected', errors: [{ reason: 'invalidLatencyPreferenceOptions' }] } }, 400)
+    const x = broadcasts.find(y => y.id === b.id); Object.assign(x.snippet, b.snippet); if (b.contentDetails) x.contentDetails = b.contentDetails; return send(x) }
   if (p === '/liveBroadcasts/transition') { const x = broadcasts.find(b => b.id === url.searchParams.get('id')); x.status.lifeCycleStatus = 'complete'; return send(x) }
   send({ error: { message: 'nie ma ' + p } }, 404)
 })
@@ -112,6 +116,14 @@ server.listen(0, '127.0.0.1', async () => {
     await yt2.keepAfterOutage('P3')
     assert.deepEqual(broadcasts.at(-1).contentDetails, { enableAutoStop: false, enableDvr: false, monitorStream: { enableMonitorStream: true, broadcastStreamDelayMs: 5000 } })
     assert.equal(broadcasts.at(-1).snippet.description, 'Opis')
+    // z YouTube Studio: stare enableLowLatency obok latencyPreference (błąd 400 z 26 i 28.11) — wysyłamy bez niego
+    broadcasts.push({ id: 'P4', snippet: { title: 'Studio', scheduledStartTime: '2026-11-29T09:00:00Z' }, status: { lifeCycleStatus: 'ready', privacyStatus: 'public' }, contentDetails: { boundStreamId: 'S1', enableAutoStop: true, enableLowLatency: false, latencyPreference: 'normal', closedCaptionsType: 'closedCaptionsDisabled' } })
+    await yt2.keepAfterOutage('P4')
+    assert.deepEqual(broadcasts.at(-1).contentDetails, { enableAutoStop: false, latencyPreference: 'normal', closedCaptionsType: 'closedCaptionsDisabled' })
+    // „ultraLow” z napisami: drugi raz z niskim opóźnieniem i bez napisów
+    broadcasts.push({ id: 'P5', snippet: { title: 'Studio 2', scheduledStartTime: '2026-11-29T09:00:00Z' }, status: { lifeCycleStatus: 'ready', privacyStatus: 'public' }, contentDetails: { enableAutoStop: true, latencyPreference: 'ultraLow', closedCaptionsType: 'closedCaptionsHttpPost' } })
+    await yt2.keepAfterOutage('P5')
+    assert.deepEqual(broadcasts.at(-1).contentDetails, { enableAutoStop: false, latencyPreference: 'low', closedCaptionsType: 'closedCaptionsDisabled' })
     await assert.rejects(yt2.createBroadcast({ title: 'x', start: '2026-10-25T10:00:00Z', privacy: 'zly' }), /nie są włączone transmisje na żywo/)
     yt2.logout()
     assert.equal(yt2.status().loggedIn, false)

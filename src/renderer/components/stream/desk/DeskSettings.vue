@@ -23,12 +23,13 @@ const tab = computed({ get: () => settings.cfgTab || 'src', set: v => { settings
 
 // Test karty graficznej: koduje prawdziwy obraz studia przez 4 s (bez wysyłania) — czy nadąży z tą jakością.
 // Raz na uruchomienie sam (przed transmisją), potem przyciskiem. Gdy 1080p nie daje rady — od razu sprawdza 720p.
-const gpu = ref<{ q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string } | null>(settings.gpuBench || null)
+// v: 2 — test liczony jak transmisja (stałe terminy klatek); starsze wyniki (z zawyżonym liczeniem) pomijamy
+const gpu = ref<{ q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string, v?: number } | null>(settings.gpuBench?.v === 2 ? settings.gpuBench : null)
 async function testGpu() {
   if (bench.running || liveOn.value || engine.value !== 'studio') return
   const q = settings.streamQuality, fps = +settings.streamFps || 30, enc = settings.streamEncoder || 'gpu'
   const r = await benchEncoder(studioCanvas(), q, fps, 8000, enc)
-  const out = { q, fps, enc, lost: r.lost, error: r.error, lost720: undefined as number | undefined, name: gpuName() }
+  const out = { v: 2, q, fps, enc, lost: r.lost, error: r.error, lost720: undefined as number | undefined, name: gpuName() }
   if (q !== '720' && r.lost > 1 && !r.error) out.lost720 = (await benchEncoder(studioCanvas(), '720', fps, 8000, enc)).lost
   gpu.value = out; settings.gpuBench = out
 }

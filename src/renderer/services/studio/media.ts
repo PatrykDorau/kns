@@ -4,7 +4,7 @@ import { itemById } from '@/stores'
 import type { MediaSlide } from '@/types'
 import { ANN_MEDIA, H, PROJ_MEDIA, W, studio } from './state'
 import { projectorFrame } from './projector'
-import { carousel, drawCarousel, paper } from './cards'
+import { annSource, carousel, drawCarousel, paper } from './cards'
 import { S, fit, fullImage, g, img, rounded, text, shadowBox } from './paint'
 import { connectMedia } from './audio'
 
@@ -92,6 +92,9 @@ export function airMedia(L = studio.program) {
   const ids = []
   if (L.scene === 'media' && L.media) ids.push(L.media)
   if (L.ovl !== 'off' && L.omedia && L.scene !== 'media' && !ids.includes(L.omedia)) ids.push(L.omedia)
+  // materiał z Biblioteki zamiast ogłoszeń: gra (film, prezentacja sama zmienia slajdy) tam, gdzie scena pokazuje ogłoszenia
+  const src = annSource()
+  if (src && !ids.includes(src) && (['countdown', 'life'].includes(L.scene) || (L.scene === 'media' && L.media === ANN_MEDIA) || (L.ovl !== 'off' && L.omedia === ANN_MEDIA && L.scene !== 'media'))) ids.push(src)
   return ids
 }
 // Filmy: grają tylko te na wizji (dźwięk w transmisji); film, który właśnie wszedł na wizję — od początku.

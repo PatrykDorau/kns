@@ -131,6 +131,10 @@ contextBridge.exposeInMainWorld('api', {
   studioVideoPort: () => { const { port1, port2 } = new MessageChannel(); ipcRenderer.postMessage('studio:videoPort', null, [port1]); window.postMessage('kns-video-port', '*', [port2]) },
   studioAudio: buf => ipcRenderer.send('studio:audio', buf),
   onStudioNeedKey: on('studio:needKey'),
+  onStudioOwe: on('studio:owe'),
+  telemetry: line => ipcRenderer.send('studio:telemetry', line),
+  onBattery: on('power:battery'),
+  battery: () => ipcRenderer.invoke('power:battery'),
   remoteState: state => ipcRenderer.send('remote:state', state),
   onRemoteCmd: on('remote:cmd'),
 

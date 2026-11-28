@@ -4,6 +4,10 @@
 import { api } from '@/stores'
 
 let worker: Worker | null = null, ready: Promise<boolean> | null = null
+// wiadomości z Workera inne niż zwrot bufora: { chunk }, { owe }, { stats }, { error } — obsługuje koder
+let handler: ((d: any) => void) | null = null
+export function onWorker(h: (d: any) => void) { handler = h }
+export function toWorker(m: any, transfer: Transferable[] = []) { if (!worker) return false; worker.postMessage(m, transfer); return true }
 const pool: Uint8Array[] = []
 export function videoPipe(): Promise<boolean> {
   if (ready) return ready
@@ -14,7 +18,11 @@ export function videoPipe(): Promise<boolean> {
       removeEventListener('message', on)
       try {
         worker = new Worker(new URL('./videoSender.worker.ts', import.meta.url), { type: 'module' })
-        worker.onmessage = ev => { if (pool.length < 4) pool.push(ev.data) }
+        worker.onmessage = ev => {
+          const d = ev.data
+          if (d instanceof Uint8Array) { if (pool.length < 4) pool.push(d); return }
+          handler?.(d)
+        }
         worker.postMessage({ port: e.ports[0] }, [e.ports[0]])
         res(true)
       } catch { worker = null; res(false) }

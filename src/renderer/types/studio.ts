@@ -96,6 +96,7 @@ export interface StudioState {
   slideId: string
   skipped: number
   paintMs: number
+  outFps?: number // klatki na sekundę, które naprawdę wyszły z kodera (telemetria)
   late: number
   audioDb: number
   audioPeak: number

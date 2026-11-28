@@ -2,7 +2,7 @@
 // co drugą — podgląd w połowie rozdzielczości (słabszy komputer); klatka wizji idzie do kodera.
 // Działa niezależnie od otwartego widoku (moduł), żeby wyjście z ekranu Stream nie przerwało transmisji.
 import type { Look } from '@/types'
-import { H, W, studio } from './state'
+import { H, W, frames, studio } from './state'
 import { paintOn } from './paint'
 import { countdownLeft } from './cards'
 import { syncVideos } from './media'
@@ -10,7 +10,7 @@ import { differs, fade } from './look'
 import { SCENE_DRAW, musicTag } from './scenes'
 import { encodeFrame } from './encoder'
 
-let canvas: HTMLCanvasElement = null, main: CanvasRenderingContext2D = null, timer = 0
+let canvas: HTMLCanvasElement = null, main: CanvasRenderingContext2D = null, timer = 0, running = false
 let pvCanvas: HTMLCanvasElement = null, pv: CanvasRenderingContext2D = null, frameNo2 = 0
 const PV = 0.5
 // Okno „Na wizji” na pulpicie: mała kopia wizji, 15 razy na sekundę. Płótno 1080p (to idzie na YouTube) nie jest na stronie —
@@ -26,12 +26,37 @@ function draw(ctx: CanvasRenderingContext2D, L: Look, t: number) {
   try { (SCENE_DRAW[L.scene] || SCENE_DRAW.camera)(t); musicTag(t) } finally { paintOn(main, studio.program) }
 }
 
-let paintAvg = 0, lastAt = 0
-function frame() {
-  const t = performance.now()
-  // w trakcie transmisji: przerwa dłuższa niż półtorej klatki = klatki, które w ogóle nie powstały
-  if (studio.live && lastAt) { const per = 1000 / studio.fps, gap = t - lastAt; if (gap > per * 1.5) studio.late += Math.round(gap / per) - 1 }
-  lastAt = t
+// Takt według stałych terminów (nie setInterval): klatka nr i ma termin t0 + i/kl./s. Zegar Windows bywa zgrubny
+// (~15,6 ms na baterii, przy zminimalizowanym oknie, przy usypianiu karty), więc setInterval(33 ms) strzelał co 31/47/62 ms
+// i klatek było mniej niż 30 na sekundę — przy prawie bezczynnej karcie. Teraz: każdy takt rysuje raz, a do kodera idzie
+// tyle klatek, ile terminów minęło (spóźniony takt → klatka powtórzona, nie zgubiona; do 3 naraz, potem nadrabia).
+// Liczba klatek zawsze odpowiada upływowi czasu — FFmpeg liczy czas klatki z jej numeru (bez drgań zegara).
+// n — terminy obsłużone; lastDue — terminy minione przy ostatnim takcie (następny takt dopiero przy nowym terminie,
+// także gdy koder zatkany — bez kręcenia się w miejscu); carry — zaległość z poprzedniego taktu (pominięte przez koder)
+let t0 = 0, n = 0, clockOf = -1, lastDue = 0, carry = 0
+const CATCH = 3
+function tick() {
+  timer = 0
+  if (!running) return
+  const per = 1000 / studio.fps, now = performance.now()
+  if (studio.live && frames.liveAt !== clockOf) { clockOf = frames.liveAt; t0 = frames.liveAt; n = 0; lastDue = 0; carry = 0 } // start kodowania — nowy zegar klatek
+  else if (!studio.live && clockOf !== -1) { clockOf = -1; t0 = now; n = 0; lastDue = 0; carry = 0 }
+  if (!t0) t0 = now
+  let due = Math.floor((now - t0) / per) + 1 // ile terminów już minęło
+  if (due <= lastDue) { schedule(); return } // za wcześnie (zaokrąglenie zegara) — czekamy na nowy termin
+  // bardzo długa przerwa (uśpienie, zawieszenie > 10 s): nie nadrabiamy, liczymy jako zgubione
+  if (due - n > studio.fps * 10) { if (studio.live) frames.gap += due - n - 1; n = due - 1; carry = 0 }
+  lastDue = due
+  frame(now, due)
+  schedule()
+}
+function schedule() {
+  if (!running || timer) return
+  const per = 1000 / studio.fps
+  timer = window.setTimeout(tick, Math.max(0, t0 + lastDue * per - performance.now()))
+}
+let paintAvg = 0
+function frame(t: number, due: number) {
   if (studio.program.scene === 'countdown' || studio.preview.scene === 'countdown') { const l = countdownLeft(); if (l !== studio.left) studio.left = l }
   syncVideos()
   draw(main, studio.program, t)
@@ -50,7 +75,19 @@ function frame() {
       try { draw(pv, studio.preview, t) } finally { pv.setTransform(1, 0, 0, 1, 0, 0) }
     }
   }
-  encodeFrame(canvas, t)
+  if (studio.live) {
+    // jedna klatka na każdy minięty termin (numer klatki = jej czas w strumieniu). Każda dodatkowa klatka w takcie to
+    // powtórzony obraz; przyczyna: zaległość z poprzedniego taktu (koder/FFmpeg pominął) albo spóźniony takt (zegar, zacięcie)
+    const back = Math.min(carry, due - n)
+    let e = 0
+    while (e < CATCH && n < due) {
+      if (!encodeFrame(canvas, n)) break // koder zajęty — ten termin nadrobimy w następnym takcie
+      n++; e++
+    }
+    const extra = Math.max(0, e - 1), bySkip = Math.min(extra, back)
+    studio.skipped += bySkip; frames.dup += extra - bySkip
+    carry = due - n; frames.owed = carry
+  } else n = due
   if (monCanvas?.isConnected && monNo++ % Math.max(1, Math.round(studio.fps / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
   // ile trwa jedna klatka (rysowanie + oddanie do kodera), średnio — widać w stanie transmisji
   paintAvg = paintAvg ? paintAvg * 0.95 + (performance.now() - t) * 0.05 : performance.now() - t
@@ -86,11 +123,16 @@ export function studioCanvas() {
     canvas.className = 'studio-canvas'
     main = canvas.getContext('2d', { alpha: false })
   }
-  if (!timer) timer = window.setInterval(frame, 1000 / studio.fps)
+  if (!running) { running = true; t0 = 0; n = 0; clockOf = -1; tick() }
   return canvas
 }
-export function pauseIdle() { if (!studio.live && timer) { clearInterval(timer); timer = 0 } }
+export function pauseIdle() { if (!studio.live && running) { running = false; clearTimeout(timer); timer = 0 } }
 export function setFps(fps) {
-  studio.fps = [25, 30, 50, 60].includes(+fps) ? +fps : 30
-  if (timer) { clearInterval(timer); timer = window.setInterval(frame, 1000 / studio.fps) }
+  const f = [25, 30, 50, 60].includes(+fps) ? +fps : 30
+  if (f === studio.fps) return
+  studio.fps = f
+  if (running && !studio.live) { clearTimeout(timer); timer = 0; t0 = 0; n = 0; tick() }
 }
+// FFmpeg pominął klatki (zatkane wysyłanie) — tyle terminów oddajemy do nadrobienia powtórzeniami, żeby czas obrazu
+// nie rozjechał się z dźwiękiem
+export function oweFrames(k: number) { if (studio.live && k > 0) { const d = Math.min(k, n); n -= d; carry += d; frames.owed = carry } }

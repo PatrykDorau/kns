@@ -30,15 +30,19 @@ const camTip = computed(() => studio.cameraLabel ? 'Obraz z: ' + studio.cameraLa
 
 // Rozmiar podglądu i wizji: L — cała szerokość kolumny (kolumna się przewija), M — wszystko (z dźwiękiem) bez przewijania, S — mniejsze.
 const col = ref<HTMLElement | null>(null), fitW = ref(0)
-const SIZES = [['s', 'S', 0.75], ['m', 'M', 1], ['l', 'L', 0]] as const // L (0) — cała szerokość kolumny
+const SIZES = [['s', 'S', 0.6], ['m', 'M', 1], ['l', 'L', 0]] as const // L (0) — cała szerokość kolumny
 function fit() {
   const c = col.value
   if (!c || !c.clientHeight) return
   const scrs = [...c.querySelectorAll<HTMLElement>('.mons-slot .mon-scr')]
   if (!scrs.length) return
-  const used = scrs.reduce((a, e) => a + e.offsetHeight, 0), rest = c.scrollHeight - used
-  const per = Math.max(90, (c.clientHeight - rest - 4) / scrs.length)
-  const w = Math.floor(per * 16 / 9)
+  // wysokość treści kolumny bez obu ekranów — z dolnej krawędzi ostatniego elementu, nie ze scrollHeight
+  // (gdy treść jest niższa niż kolumna, scrollHeight = wysokość kolumny i M nigdy nie rosło ponad obecny rozmiar)
+  const used = scrs.reduce((a, e) => a + e.offsetHeight, 0)
+  const last = c.lastElementChild as HTMLElement | null
+  const content = last ? last.getBoundingClientRect().bottom - c.getBoundingClientRect().top + c.scrollTop : c.scrollHeight
+  const per = Math.max(90, (c.clientHeight - (content - used) - 8) / scrs.length)
+  const w = Math.min(Math.floor(per * 16 / 9), c.clientWidth) // M: tyle, ile się zmieści bez przewijania (i nie szerzej niż kolumna)
   if (Math.abs(w - fitW.value) > 2) fitW.value = w
 }
 let ro: ResizeObserver | null = null

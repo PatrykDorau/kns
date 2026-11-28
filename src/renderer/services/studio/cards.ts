@@ -5,7 +5,7 @@ import { currentAnnouncements, nearestService, projectorGraphics, servicePlace, 
 import type { StudioSlide } from '@/types'
 import { H, W, studio } from './state'
 import { S, background, fit, fitLine, g, img, paintOn, rounded, text, trimmed, withOutline, wrap } from './paint'
-import { mediaSlide, mediaUrl } from './media'
+import { drawMedia, drawSlideOf, mediaSlide, mediaUrl } from './media'
 import { BACKGROUNDS, BG_IDS } from './backgrounds'
 import { drawCamera } from './camera'
 import { MOODS, drawPeak, isMood } from './peak'
@@ -48,7 +48,12 @@ export function carouselStack(t, count) {
 }
 // karta kazania: gdy w planie jest co pokazać; nie w Życiu kościoła — to czas po nabożeństwie
 export const hasSermon = () => { const n = nearestService.value; return !!(n?.sermonTitle || n?.passage || n?.speaker) }
+// Zamiast ogłoszeń z aplikacji — materiał z Biblioteki Streamu (prezentacja, film, zdjęcie, napis), wybrany w Bibliotece.
+// Wszystkie sceny, które pokazują ogłoszenia (Odliczanie, Życie kościoła, „Ogłoszenia w pętli”), biorą wtedy jego.
+export const annSource = () => { const id = settings.annSource; return id && mediaSlide(id) ? id : '' }
 export function slides(life = S?.scene === 'life') {
+  const src = annSource()
+  if (src) return [{ id: '@src:' + src, title: '', media: src }]
   return slideCandidates().filter(c => !studio.hidden.includes(c.id) && (!c.sermon || (!life && hasSermon())))
     .map(c => (c.image ? (img(c.image) ? { ...c, im: img(c.image) } : null) : c)).filter(Boolean)
 }
@@ -83,6 +88,7 @@ export function textSlide(sl, x, y, w, h) {
 // ogłoszenia mają swoje grafiki — obwódka napisów planszy ich nie dotyczy
 export const drawSlide = (sl, x, y, w, h) => withOutline('', () => slideOn(sl, x, y, w, h))
 function slideOn(sl, x, y, w, h) {
+  if (sl.media) { g.save(); g.fillStyle = '#000'; g.fillRect(x, y, w, h); g.translate(x, y); g.scale(w / W, h / H); drawSlideOf(sl.media, it => drawMedia(it, true)); g.restore(); return }
   if (sl.im) fit(sl.im, sl.im.naturalWidth, sl.im.naturalHeight, x, y, w, h, 'cover')
   else if (sl.sermon) sermonCard(x, y, w, h)
   else if (sl.service) serviceCard(x, y, w, h)
@@ -180,6 +186,7 @@ function sermonCard(x, y, w, h) {
 }
 export const drawCarousel = (c, x, y, w, h) => withOutline('', () => carouselOn(c, x, y, w, h))
 function carouselOn(c, x, y, w, h) {
+  if (c.cur === c.prev) { drawSlide(c.cur, x, y, w, h); return } // jedno (np. materiał z Biblioteki) — raz, nie dwa razy
   drawSlide(c.prev, x, y, w, h)
   if (c.mix < 1) { g.save(); g.globalAlpha = c.mix; drawSlide(c.cur, x, y, w, h); g.restore() } else drawSlide(c.cur, x, y, w, h)
 }

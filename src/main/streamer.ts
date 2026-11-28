@@ -79,7 +79,7 @@ const STALL_MS = 12000, START_MS = 25000
 class Streamer extends EventEmitter {
   // proces FFmpeg, podgląd, napisy i stan nadawania
   dir: () => string; proc: any; want: any; state: any; preview: any; audio: any
-  lastText: string; lastStats: number; lastTime: string; statsTimer: any; skipped: number; choked: boolean; switching: any; frameBytes = 0
+  lastText: string; lastStats: number; lastTime: string; statsTimer: any; skipped: number; choked: boolean; owe = 0; switching: any; frameBytes = 0
   constructor({ dir }) {
     super()
     this.dir = dir
@@ -257,7 +257,7 @@ class Streamer extends EventEmitter {
     if (!o?.dry && (!o?.url || !o?.key)) throw new Error('Brak adresu albo klucza transmisji YouTube.')
     if (o.raw && !RAW_FMT[o.raw.format]) throw new Error('Nieznany format klatek: ' + o.raw.format)
     this.want = { ...o, studio: true }
-    this.skipped = 0; this.choked = false
+    this.skipped = 0; this.choked = false; this.owe = 0
     this.emitState({ dry: !!o.dry, starting: true, running: false, error: '', restarts: 0, drop: 0, previewUrl: '', fps: 0, speed: '', time: '', encoder: o.raw ? studioEncoder(o.encoder, 0, 30).name : 'karta graficzna (studio)', backlog: 0, stalled: false, skipped: 0, target: +o.kbps || 0 })
     await this.launchStudio()
     return this.state
@@ -269,9 +269,12 @@ class Streamer extends EventEmitter {
     let log = ''
     const fps = [25, 30, 50, 60].includes(+o.fps) ? +o.fps : 30
     const kbps = +o.kbps || 6800
+    // czas klatki obrazu = jej numer / kl./s (nie chwila przyjścia przez rurę — ta drga razem z IPC i zegarem Windows).
+    // Aplikacja pilnuje, żeby klatek było dokładnie tyle, ile upłynęło czasu (spóźnienie → powtórzona klatka,
+    // pominięcie tutaj → oddane do nadrobienia, „owe”), więc obraz nie rozjeżdża się z dźwiękiem (ten z zegara ściennego).
     const video = o.raw
-      ? ['-thread_queue_size', '64', '-use_wallclock_as_timestamps', '1', '-f', 'rawvideo', '-pix_fmt', RAW_FMT[o.raw.format], '-s', o.raw.w + 'x' + o.raw.h, '-framerate', String(fps), '-i', 'pipe:0']
-      : ['-thread_queue_size', '512', '-use_wallclock_as_timestamps', '1', '-probesize', '500000', '-analyzeduration', '0', '-framerate', String(fps), '-f', 'h264', '-i', 'pipe:0']
+      ? ['-thread_queue_size', '64', '-f', 'rawvideo', '-pix_fmt', RAW_FMT[o.raw.format], '-s', o.raw.w + 'x' + o.raw.h, '-framerate', String(fps), '-i', 'pipe:0']
+      : ['-thread_queue_size', '512', '-fflags', '+genpts', '-probesize', '500000', '-analyzeduration', '0', '-framerate', String(fps), '-f', 'h264', '-i', 'pipe:0']
     const venc = o.raw ? [...studioEncoder(o.encoder, kbps, fps).args, ...(o.raw.format === 'I420' ? BT709 : [])] : ['-c:v', 'copy']
     const audio = o.dry ? [] : ['-thread_queue_size', '512', '-use_wallclock_as_timestamps', '1', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${port}?listen=1`]
     // dźwięk: znaczniki z zegara ściennego drgają (paczki PCM przychodzą nierówno) — bez rozciągania próbek (to dawało
@@ -279,6 +282,7 @@ class Streamer extends EventEmitter {
     const aenc = o.dry ? ['-an'] : ['-map', '1:a', '-af', 'aresample=async=1:min_hard_comp=0.100000', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2']
     const out = o.dry ? ['-f', 'null', '-'] : ['-f', 'flv', o.url.replace(/\/$/, '') + '/' + o.key]
     const proc = spawn(ffmpegPath(), ['-hide_banner', '-loglevel', 'info', '-stats', '-stats_period', '1', ...video, ...audio, '-map', '0:v', ...venc, ...aenc, ...out], { windowsHide: true })
+    this.owe = 0 // nowy FFmpeg — nowa oś czasu, nic do nadrabiania
     if (o.raw) this.frameBytes = o.raw.format === 'I420' ? o.raw.w * o.raw.h * 3 / 2 : o.raw.w * o.raw.h * 4
     this.proc = proc
     this.audio = { socket: null, queue: [] }
@@ -330,18 +334,21 @@ class Streamer extends EventEmitter {
     if (!this.want?.studio || !stdin?.writable) return
     const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength) // bez kopiowania (klatka 1080p to kilka MB)
     // surowe klatki (koder FFmpeg): każda jest pełnym obrazem — przy zatkaniu (ponad pół sekundy w kolejce) pomijamy pojedyncze
+    // pominięte klatki oddajemy aplikacji do nadrobienia (powtórzeniami) dopiero, gdy rura znów przyjmuje — inaczej
+    // nadrabianie dokładałoby klatki do zatkanej rury
     if (this.want.raw) {
       if (b.length !== this.frameBytes) return
-      if (stdin.writableLength > this.frameBytes * Math.max(4, (+this.want.fps || 30) / 2)) { this.skipped = (this.skipped || 0) + 1; return }
-      stdin.write(b); return
+      if (stdin.writableLength > this.frameBytes * Math.max(4, (+this.want.fps || 30) / 2)) { this.skipped = (this.skipped || 0) + 1; this.owe++; return }
+      stdin.write(b); this.payBack(); return
     }
     if (stdin.writableLength > 48e6) { if (!this.choked) { this.choked = true; this.emit('needKey') } }
     if (this.choked) {
-      if (stdin.writableLength > 4e6 || !isKeyFrame(b)) { this.skipped = (this.skipped || 0) + 1; if (this.skipped % 30 === 1) this.emit('needKey'); return }
+      if (stdin.writableLength > 4e6 || !isKeyFrame(b)) { this.skipped = (this.skipped || 0) + 1; this.owe++; if (this.skipped % 30 === 1) this.emit('needKey'); return }
       this.choked = false
     }
-    stdin.write(b)
+    stdin.write(b); this.payBack()
   }
+  payBack() { if (this.owe) { this.emit('owe', this.owe); this.owe = 0 } }
   writeAudio(buf) {
     if (!this.want?.studio || !this.audio) return
     const b = Buffer.from(buf)

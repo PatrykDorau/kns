@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
-import { settings, uid } from '@/stores'
+import { itemById, label, settings, uid } from '@/stores'
 import { showSlide, studio, upcomingService } from '@/services/studio'
 import { cardPic, currentSpeaker, hasSermon, moveSlide, setCardPic } from '@/services/studio/cards'
 import PhotoPicker from './PhotoPicker.vue'
@@ -21,6 +21,7 @@ function step(id: string, by: number) { const i = props.slides.findIndex(x => x.
 </script>
 
 <template>
+  <p v-if="settings.annSource && itemById(settings.annSource)" class="desk-help" role="status">Sceny pokazują teraz z Biblioteki: <b>{{ label(itemById(settings.annSource)) }}</b> — te ogłoszenia czekają. <button class="small" @click="settings.annSource = ''">Wróć do ogłoszeń</button></p>
   <div class="desk-slide-bar">
     <label>Zmiana co <select v-model.number="settings.studioSlideSec"><option v-for="v in [5, 8, 10, 15, 20]" :key="v" :value="v">{{ v }} s</option></select></label>
     <small class="muted">Kliknij grafikę — pokaże się teraz. Oko — w pętli albo pominięte. Tylko „dla wszystkich” z „Pokaż na nabożeństwie”.</small>

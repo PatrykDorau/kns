@@ -142,6 +142,10 @@ export interface KnsApi {
   studioVideoPort?: () => void
   studioAudio: (buf: ArrayBuffer | Uint8Array) => void
   onStudioNeedKey: Listen
+  onStudioOwe?: Listen<number>
+  telemetry?: (line: string) => void
+  onBattery?: Listen<boolean>
+  battery?: () => Promise<boolean>
   remoteState: (state: unknown) => void
   onRemoteCmd: Listen
   // okno rzutnika

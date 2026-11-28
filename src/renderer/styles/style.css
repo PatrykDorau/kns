@@ -1448,6 +1448,8 @@ select { padding-right: 36px !important; }
 .desk-media-del:hover { background: #c8352d; }
 @media (pointer: coarse) { .desk-media-del { opacity: 1; } }
 .desk-media-ann .desk-media-pic { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.desk-ann-src { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); min-width: 0; }
+.desk-ann-src select { flex: 1; min-width: 0; font-size: 12px; padding: 2px 4px; }
 .desk-media-confirm { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border-radius: 8px; background: rgba(15, 16, 19, .92); box-shadow: 0 0 0 1px #c8352d; }
 .desk-media-confirm b { flex-basis: 100%; text-align: center; font-size: 13px; }
 .desk-media-confirm button { min-height: 0; padding: 5px 10px; font-size: 12px; }

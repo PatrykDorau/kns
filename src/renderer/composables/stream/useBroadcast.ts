@@ -4,7 +4,7 @@ import { ask } from '@/utils/ask'
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { api, cameraLock, settings } from '@/stores'
 import { refeedLyrics } from '@/services/lyricsFeed'
-import { rawInfo, requestKeyFrame, setFps, startEncoding, stopEncoding, studio, studioCanvas } from '@/services/studio'
+import { oweFrames, rawInfo, requestKeyFrame, setFps, startEncoding, stopEncoding, studio, studioCanvas } from '@/services/studio'
 import type { StreamState, YtBroadcast, Service } from '@/types'
 import { ytDescription, type YouTube } from './useYouTube'
 import type { StreamDevices } from './useStreamDevices'
@@ -15,6 +15,7 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
   const liveOn = computed(() => live.value.running || live.value.starting)
   const liveError = ref('')
   const liveBroadcast = ref<YtBroadcast | null>(null) // transmisja, którą nadajemy (do ręcznego „na żywo” i tytułu w trakcie)
+  const battery = ref(false) // laptop na baterii — zegar i karta zwalniają, klatki się gubią
 
   // przepływność: wybrana albo automatyczna według jakości i klatek
   const hiFps = computed(() => +settings.streamFps > 30)
@@ -23,6 +24,8 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
 
   async function goLive() {
     liveError.value = ''
+    battery.value = !!(await api.battery?.().catch(() => false))
+    if (battery.value && !(await ask('Laptop działa na baterii. Windows zwalnia wtedy zegar i kartę graficzną — obraz będzie gubił klatki (na próbach nawet połowę). Podłącz zasilacz przed transmisją.', { title: 'Brak zasilacza', ok: 'Nadawaj mimo to', cancel: 'Wróć' }))) return
     if (!yt.value.stream) await loadYt()
     if (!yt.value.stream) { liveError.value = 'Nie mam klucza transmisji z YouTube — kliknij odśwież albo połącz kanał ponownie.'; return }
     let b = chosen.value
@@ -99,7 +102,7 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
     if (liveOn.value) await api.streamAudio?.(v)
   }
 
-  let offLive: (() => void) | null = null, offKey: (() => void) | null = null
+  let offLive: (() => void) | null = null, offKey: (() => void) | null = null, offOwe: (() => void) | null = null, offBat: (() => void) | null = null
   onMounted(async () => {
     // próba kodera (test w „Jakości”) to nie transmisja — jej stan nie trafia na pulpit
     offLive = api.onStreamState?.(x => {
@@ -111,10 +114,13 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
     const ls = await api.streamState?.()
     if (ls && !ls.dry) { live.value = ls; if (ls.running || ls.starting) cameraLock.value = true }
     offKey = api.onStudioNeedKey?.(() => requestKeyFrame())
+    offOwe = api.onStudioOwe?.(k => oweFrames(+k || 0))
+    offBat = api.onBattery?.(b => { battery.value = !!b })
+    battery.value = !!(await api.battery?.().catch(() => false))
   })
   // goLiveTimer zostaje: transmisja trwa także po wyjściu z ekranu Stream
-  onBeforeUnmount(() => { offLive?.(); offKey?.() })
+  onBeforeUnmount(() => { offLive?.(); offKey?.(); offOwe?.(); offBat?.() })
 
-  return { live, liveOn, liveError, liveBroadcast, autoKbps, kbps, goLive, stopLive, switchSimpleAudio }
+  return { live, liveOn, liveError, liveBroadcast, battery, autoKbps, kbps, goLive, stopLive, switchSimpleAudio }
 }
 export type Broadcast = ReturnType<typeof useBroadcast>

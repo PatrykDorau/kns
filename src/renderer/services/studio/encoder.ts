@@ -6,19 +6,27 @@ import { api, settings } from '@/stores'
 import { H, W, frames, studio } from './state'
 import { resumeAudio } from './audio'
 import { YuvReader } from './yuv'
-import { frameBuffer, sendVideo, videoPipe } from './videoPipe'
+import { frameBuffer, onWorker, sendVideo, toWorker, videoPipe } from './videoPipe'
+import { oweFrames } from './loop'
+import { startTelemetry, stopTelemetry } from './telemetry'
 
-let encoder: VideoEncoder = null, frameNo = 0, needKey = true
+let encoder: VideoEncoder = null, needKey = true
 // Koder do wyboru w „Jakości”: „gpu” — przeglądarka (WebCodecs) na karcie graficznej; pozostałe — FFmpeg (jak w OBS):
 // aplikacja oddaje gotowe klatki, FFmpeg koduje NVENC / QuickSync / AMF albo procesorem (x264).
 export const ENCODERS = [
-  ['gpu', 'Karta graficzna — przez przeglądarkę', 'Najlżejsze dla komputera: obraz nie opuszcza karty graficznej.'],
-  ['nvenc', 'FFmpeg — NVIDIA NVENC', 'Jak w OBS: lepsza jakość przy tej samej przepływności. Klatki są kopiowane do FFmpeg (więcej pracy procesora).'],
+  ['gpu', 'Karta graficzna (zalecane)', 'Najkrótsza droga: obraz nie opuszcza karty, koduje jej koder sprzętowy (na NVIDIA to też NVENC, przez Windows).'],
+  ['nvenc', 'FFmpeg — NVIDIA NVENC', 'Trochę lepsza jakość przy tej samej przepływności, ale każda klatka jest kopiowana z karty do FFmpeg i z powrotem — więcej okazji do zgubienia klatki.'],
   ['qsv', 'FFmpeg — Intel QuickSync', 'Karta zintegrowana Intel przez FFmpeg.'],
   ['amf', 'FFmpeg — AMD AMF', 'Karta AMD przez FFmpeg.'],
   ['x264', 'FFmpeg — procesor (x264)', 'Bez karty graficznej: najwięcej pracy procesora — na starszym komputerze raczej 720p.'],
 ] as const
 let raw = false, rawBusy = 0
+// koder w Workerze (tryb „Karta graficzna”): klatki oddane do Workera, zwrócone jako „do nadrobienia”, ostatni raport
+let viaWorker = false, posted = 0, wOwed = 0
+let statsWait: ((s: any) => void) | null = null
+// Ile klatek może czekać w koderze w Workerze: więcej nie pomaga (transmisja na żywo), a długa kolejka to opóźnienie
+// i pomijanie seriami. Nad progiem czeka tylko najnowsza.
+const WORKER_MAXQ = 3
 let outW = W, outH = H, small: HTMLCanvasElement = null, sctx: CanvasRenderingContext2D = null
 
 export const outSize = (q = settings.streamQuality) => (q === '720' ? [1280, 720] : [W, H])
@@ -59,14 +67,14 @@ export function rawInfo(canvas: HTMLCanvasElement, quality = settings.streamQual
 }
 // Klatka do FFmpeg: kopia z karty w tle (bez czekania pętli rysowania); gdy poprzednie jeszcze się kopiują — pominięta.
 // `send` dostaje bufor na własność (z puli videoPipe) — oddaje go dalej bez kopii
-function sendRaw(canvas: HTMLCanvasElement, t: number, busy: { n: number }, onLost: () => void, send: (b: Uint8Array) => void) {
+function sendRaw(canvas: HTMLCanvasElement, t: number, busy: { n: number }, onLost: () => void, send: (b: Uint8Array) => void): boolean {
   const y = yuv && yuv.w === outW && yuv.h === outH ? yuv : null
   if (y) {
     y.drain(send, () => frameBuffer(y.bytes)) // gotowe klatki z poprzednich wywołań
-    if (!y.push(source(canvas))) onLost()
-    return
+    if (!y.push(source(canvas))) { onLost(); return false }
+    return true
   }
-  if (busy.n >= 2) { onLost(); return }
+  if (busy.n >= 2) { onLost(); return false }
   const vf = new VideoFrame(source(canvas), { timestamp: Math.round(t * 1000) })
   const opt = { rect: { x: 0, y: 0, width: outW, height: outH }, layout: [{ offset: 0, stride: outW * 4 }] }
   // bufor z puli (bez nowej tablicy 8 MB co klatkę — to dławiło odśmiecanie pamięci i pętlę rysowania)
@@ -74,7 +82,15 @@ function sendRaw(canvas: HTMLCanvasElement, t: number, busy: { n: number }, onLo
   const buf = frameBuffer(size)
   busy.n++
   vf.copyTo(buf, opt).then(() => send(buf), () => onLost()).finally(() => { vf.close(); busy.n-- })
+  return true
 }
+// Gotowe klatki z karty (I420) do FFmpeg także między taktami — nie czekają do następnej klatki.
+function drainSoon(send: (b: Uint8Array) => void) {
+  const y = yuv
+  if (!y || !y.pending()) return
+  setTimeout(() => { if (y === yuv) y.drain(send, () => frameBuffer(y.bytes)) }, 8)
+}
+const resetCounters = () => { startTelemetry(); needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.dup = 0; frames.owed = 0; frames.gap = 0; frames.liveAt = performance.now() }
 const rawBusyBox = { n: 0 }
 export async function startEncoding(mode = 'gpu') {
   await resumeAudio()
@@ -84,7 +100,21 @@ export async function startEncoding(mode = 'gpu') {
   if (raw) {
     await videoPipe()
     studio.encoder = (ENCODERS.find(e => e[0] === mode)?.[1] || 'FFmpeg') + ' · ' + outH + 'p'
-    frameNo = 0; needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.liveAt = performance.now()
+    resetCounters()
+    studio.live = true
+    return
+  }
+  if (await videoPipe()) {
+    viaWorker = true; posted = 0; wOwed = 0
+    onWorker(d => {
+      if (d.chunk) frames.sent++
+      else if (d.owe) { wOwed += d.owe; oweFrames(d.owe) }
+      else if (d.stats) { statsWait?.(d.stats); statsWait = null }
+      else if (d.error) studio.error = 'Kodowanie obrazu: ' + d.error
+    })
+    toWorker({ cmd: 'start', config: config('prefer-hardware', outW, outH), fps: studio.fps, maxQ: WORKER_MAXQ })
+    studio.encoder = 'karta graficzna · ' + outH + 'p'
+    resetCounters()
     studio.live = true
     return
   }
@@ -94,28 +124,52 @@ export async function startEncoding(mode = 'gpu') {
   })
   encoder.configure(config('prefer-hardware', outW, outH))
   studio.encoder = 'karta graficzna · ' + outH + 'p'
-  frameNo = 0; needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.liveAt = performance.now()
+  resetCounters()
   studio.live = true
 }
 export function stopEncoding() {
   studio.live = false; raw = false
+  stopTelemetry()
+  if (viaWorker) { toWorker({ cmd: 'stop' }); viaWorker = false }
   try { encoder?.close() } catch { /* już zamknięty */ }
   encoder = null
 }
 // FFmpeg wystartował od nowa (np. po zerwaniu łącza) — następna klatka kluczowa, żeby YouTube od razu miał obraz.
-export function requestKeyFrame() { needKey = true }
-// Klatka płótna do kodera (pominięta, gdy karta nie nadąża).
-export function encodeFrame(canvas: HTMLCanvasElement, t: number) {
-  if (raw) { if (studio.live) sendRaw(canvas, t, rawBusyBox, () => { studio.skipped++ }, b => { sendVideo(b, true); frames.sent++ }); return }
-  if (!encoder || encoder.state !== 'configured') return
-  if (encoder.encodeQueueSize > maxQueue(studio.fps)) { studio.skipped++; return } // karta nie nadąża — klatka pominięta zamiast opóźnienia
-  const vf = new VideoFrame(source(canvas), { timestamp: Math.round(t * 1000) })
-  const key = needKey || frameNo % (studio.fps * 2) === 0
+export function requestKeyFrame() { needKey = true; if (viaWorker) toWorker({ cmd: 'key' }) }
+// Raport Workera z ostatniej sekundy (telemetria): kawałki, najdłuższa kolejka, czas kodowania, podmienione klatki.
+export function workerStats(): Promise<any> {
+  if (!viaWorker) return Promise.resolve(null)
+  return new Promise(r => { statsWait = r; toWorker({ cmd: 'stats' }); setTimeout(() => { if (statsWait === r) { statsWait = null; r(null) } }, 500) })
+}
+// Klatka nr idx płótna do kodera; false — koder zajęty (termin do nadrobienia, klatka pójdzie w następnym takcie).
+// Znacznik czasu z numeru klatki (nie z zegara) — równe odstępy w strumieniu.
+const rawSend = (b: Uint8Array) => { sendVideo(b, true); frames.sent++ }
+// pominięcie liczy pętla (powtórzenie przy nadrabianiu), tu nic — ta sama zaległa klatka bywa pomijana kilka razy
+const onSkip = () => {}
+export function encodeFrame(canvas: HTMLCanvasElement, idx: number): boolean {
+  const ts = Math.round(idx * 1e6 / studio.fps)
+  if (raw) { if (!studio.live) return false; const ok = sendRaw(canvas, ts / 1000, rawBusyBox, onSkip, rawSend); drainSoon(rawSend); return ok }
+  if (viaWorker) {
+    if (!studio.live) return false
+    // koder zatkany (w kolejce + czekająca + w drodze): nie dokładamy klatek, termin nadrobimy później
+    // (na starcie koder się rozgrzewa — pierwsza klatka bywa po ~0,3 s — wtedy zapas jak dawniej)
+    if (posted - frames.sent - wOwed >= (frames.sent ? WORKER_MAXQ + 2 : maxQueue(studio.fps))) return false
+    const vf = new VideoFrame(source(canvas), { timestamp: ts })
+    toWorker({ cmd: 'frame', frame: vf }, [vf as any])
+    posted++
+    return true
+  }
+  if (!encoder || encoder.state !== 'configured') return false
+  if (encoder.encodeQueueSize > maxQueue(studio.fps)) { onSkip(); return false } // karta nie nadąża — nadrobimy powtórzeniem
+  const vf = new VideoFrame(source(canvas), { timestamp: ts })
+  const key = needKey || idx % (studio.fps * 2) === 0
   needKey = false
   encoder.encode(vf, { keyFrame: key })
   vf.close()
-  frameNo++
+  return true
 }
+// Ile klatek jest jeszcze „w drodze” (w koderze albo w kopiowaniu z karty) — do liczenia strat.
+export function inFlight() { return raw ? (yuv?.pending() || 0) + rawBusyBox.n : viaWorker ? Math.max(0, posted - frames.sent - wOwed) : (encoder?.encodeQueueSize || 0) }
 
 // Test karty graficznej przed transmisją: przez kilka sekund koduje prawdziwy obraz studia (bez wysyłania)
 // w danej rozdzielczości i tempie, tak samo jak w trakcie transmisji. Wynik: procent klatek, które trzeba by pominąć.
@@ -129,6 +183,25 @@ export function gpuName() {
     return n.replace(/^ANGLE \((.*)\)$/, '$1').replace(/,? ?Direct3D.*$/i, '').replace(/^(NVIDIA|AMD|Intel(?:\(R\))?|Google)[^,]*, /, '').replace(/ \(0x[0-9A-F]+\)/gi, '').trim()
   } catch { return '' }
 }
+// Takt testu taki sam jak w transmisji (stałe terminy, do 3 klatek naraz po spóźnieniu). Wynik: terminy, klatki oddane
+// do kodera, w tym powtórzone (spóźniony takt) — strata = terminy bez własnej klatki.
+function paced(fps: number, ms: number, step: (idx: number) => boolean, stop: () => boolean = () => false) {
+  return new Promise<{ due: number, made: number, dup: number, owed: number }>(done => {
+    const per = 1000 / fps, t0 = performance.now()
+    let n = 0, made = 0, dup = 0, skip = 0, carry = 0
+    const tick = () => {
+      const now = performance.now()
+      if (now - t0 > ms || stop()) { done({ due: Math.floor(Math.min(now - t0, ms) / per), made, dup, owed: skip }); return }
+      const due = Math.floor((now - t0) / per) + 1, back = Math.min(carry, due - n)
+      let e = 0
+      while (e < 3 && n < due) { if (!step(n)) break; n++; made++; e++ }
+      const extra = Math.max(0, e - 1), bs = Math.min(extra, back)
+      skip += bs; dup += extra - bs; carry = due - n
+      setTimeout(tick, Math.max(0, t0 + due * per - performance.now()))
+    }
+    tick()
+  })
+}
 export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, fps: number, ms = 4000, mode = 'gpu'): Promise<{ lost: number, error?: string }> {
   if (mode !== 'gpu') return benchFfmpeg(canvas, quality, fps, ms + 1000, mode)
   if (typeof VideoEncoder === 'undefined') return { lost: 100, error: 'Brak kodowania na karcie graficznej.' }
@@ -140,23 +213,17 @@ export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, f
     enc.configure(config('prefer-hardware', w, h, fps, quality === '720' ? 3500000 : 6800000))
     let c = null, cx = null
     if (w !== W) { c = document.createElement('canvas'); c.width = w; c.height = h; cx = c.getContext('2d', { alpha: false }) }
-    let sent = 0, lost = 0, n = 0
-    const t0 = performance.now()
-    await new Promise<void>(done => {
-      let last = 0
-      const id = setInterval(() => {
-        const now = performance.now()
-        if (last && now - last > 1500 / fps) lost += Math.round((now - last) * fps / 1000) - 1 // komputer nie zdążył (jak „late” w transmisji)
-        last = now
-        if (now - t0 > ms || err) { clearInterval(id); done(); return }
-        if (enc.encodeQueueSize > maxQueue(fps)) { lost++; return }
-        if (cx) cx.drawImage(canvas, 0, 0, w, h)
-        const vf = new VideoFrame(c || canvas, { timestamp: Math.round((performance.now() - t0) * 1000) })
-        enc.encode(vf, { keyFrame: n++ % (fps * 2) === 0 }); vf.close(); sent++
-      }, 1000 / fps)
-    })
+    let skipped = 0
+    const r = await paced(fps, ms, idx => {
+      if (enc.encodeQueueSize > maxQueue(fps)) { skipped++; return false }
+      if (cx) cx.drawImage(canvas, 0, 0, w, h)
+      const vf = new VideoFrame(c || canvas, { timestamp: Math.round(idx * 1e6 / fps) })
+      enc.encode(vf, { keyFrame: idx % (fps * 2) === 0 }); vf.close()
+      return true
+    }, () => !!err)
     await enc.flush().catch(() => {})
-    return { lost: err ? 100 : Math.round((lost / Math.max(1, sent + lost)) * 1000) / 10, error: err || undefined }
+    const lost = r.dup + r.owed + Math.max(0, r.due - r.made) // powtórzone (takt / koder) + terminy bez klatki
+    return { lost: err ? 100 : Math.round((Math.min(lost, r.due) / Math.max(1, r.due)) * 1000) / 10, error: err || undefined }
   } catch (e) { return { lost: 100, error: String(e?.message || e) } }
   finally { bench.running = false; try { enc.close() } catch { /* zamknięty */ } }
 }
@@ -175,25 +242,17 @@ async function benchFfmpeg(canvas: HTMLCanvasElement, quality: string, fps: numb
     const r = await api.streamBenchStudio?.({ fps, kbps: quality === '720' ? 3500 : 6800, encoder: mode, raw: info })
     if (!r || r.error) return { lost: 100, error: r?.error || 'Brak FFmpeg.' }
     const busy = { n: 0 }
-    let sent = 0, lost = 0
+    let skipped = 0
     await new Promise(r => setTimeout(r, 600)) // FFmpeg startuje
-    const t0 = performance.now()
-    await new Promise<void>(done => {
-      let last = 0
-      const id = setInterval(() => {
-        const now = performance.now()
-        if (last && now - last > 1500 / fps) lost += Math.round((now - last) * fps / 1000) - 1
-        last = now
-        if (now - t0 > ms) { clearInterval(id); done(); return }
-        sendRaw(canvas, performance.now(), busy, () => { lost++ }, b => { sent++; sendVideo(b, true) })
-      }, 1000 / fps)
-    })
+    const send = (b: Uint8Array) => sendVideo(b, true)
+    const p = await paced(fps, ms, idx => { const ok = sendRaw(canvas, idx * 1000 / fps, busy, () => { skipped++ }, send); drainSoon(send); return ok })
+    const lost = p.dup + p.owed + Math.max(0, p.due - p.made) // powtórzone (takt / kopiowanie) + terminy bez klatki
     await new Promise(r => setTimeout(r, 500))
     const st: any = (await api.streamState?.()) || {}
     await api.streamStop?.()
     if (st.error) return { lost: 100, error: st.error }
     if (!st.running && !st.time) return { lost: 100, error: 'FFmpeg nie zakodował ani jednej klatki.' }
-    const pct = ((lost + (st.skipped || 0)) / Math.max(1, sent + lost)) * 100
+    const pct = Math.min(100, ((lost + (st.skipped || 0)) / Math.max(1, p.due)) * 100)
     return { lost: Math.round(pct * 10) / 10 }
   } catch (e) { await api.streamStop?.().catch(() => {}); return { lost: 100, error: String(e?.message || e) } }
   finally { bench.running = false; [outW, outH] = keep }

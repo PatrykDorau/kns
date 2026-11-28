@@ -61,7 +61,7 @@ export interface Settings {
   projectorIp?: string // adres IP rzutnika Epson (połączenie ręczne w iProjection)
   cfgTab?: string // otwarta zakładka Ustawień nadawania
   streamEncoder?: string // koder studia: 'gpu' (przeglądarka) | 'nvenc' | 'qsv' | 'amf' | 'x264' (FFmpeg)
-  gpuBench?: { q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string } // ostatni test karty graficznej
+  gpuBench?: { q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string, v?: number } // ostatni test karty graficznej
   mediaOpen: boolean
   screenShare: boolean // ten komputer wysyła obraz rzutnika przez sieć
   screenRemote: boolean // stream odbiera obraz rzutnika przez sieć
@@ -75,6 +75,7 @@ export interface Settings {
   donateInit: boolean
   studioHidden: string[]
   studioOrder?: string[] // kolejność ogłoszeń w pętli (id); nowe dochodzą na koniec
+  annSource?: string // materiał z Biblioteki Streamu zamiast ogłoszeń na scenach ('' — ogłoszenia z aplikacji)
   studioExtra?: { id: string; title: string; pic?: string; text?: string }[] // własne ogłoszenia tylko na transmisję, na tym komputerze
   studioSlideSec: number
   // wygląd sceny „Odliczanie”: tło, napis nad zegarem, podpis (tylko przy zegarze na środku), układ, przyciemnienie grafiki (0–80)

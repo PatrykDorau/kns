@@ -32,7 +32,9 @@ export const OVERLAYS = { verse: ['camera', 'projector', 'media'], musicTag: ['c
 const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, verse: null, lowerThird: false, pip: { corner: 'br', size: 'small', on: false }, lowerAt: 0, lowerOff: 0, media: '', omedia: '', ovl: 'off', endOvl: false, prayer: false, mpos: { corner: 'tr', size: 'small' } })
 // Klatki, które naprawdę wyszły z kodera (WebCodecs) albo poszły do FFmpeg, i chwila startu kodowania —
 // niezależna miara strat (oczekiwane = czas × kl./s). Zwykły obiekt: zmienia się co klatkę, nie ma budzić widoku.
-export const frames = { sent: 0, liveAt: 0 }
+// dup — powtórzone, bo takt rysowania się spóźnił; owed — do nadrobienia po pominięciu (koder/FFmpeg zajęty);
+// gap — terminy porzucone po bardzo długiej przerwie (> 10 s).
+export const frames = { sent: 0, liveAt: 0, dup: 0, owed: 0, gap: 0 }
 export const studio = reactive<StudioState>({
   program: look(), // to, co idzie na YouTube
   preview: look(), // to, co przygotowujemy
@@ -43,6 +45,7 @@ export const studio = reactive<StudioState>({
   slideId: '', // slajd na wizji teraz
   skipped: 0, // klatki pominięte, bo karta graficzna nie nadążała
   paintMs: 0, // średni czas rysowania jednej klatki (ms)
+  outFps: 0, // klatki/s, które naprawdę wyszły z kodera (z telemetrii, co sekundę)
   late: 0, // klatki, które nie powstały — pętla rysowania spóźniona (komputer zajęty)
   audioDb: -100, // szczyt dźwięku w ostatniej chwili (dBFS)
   audioPeak: -100, // najwyższy szczyt z ostatnich 1,5 s (kreska na mierniku)

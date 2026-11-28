@@ -83,8 +83,10 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     }
     if (!res.ok) {
       const reason = data?.error?.errors?.[0]?.reason || data?.error?.status || ''
+      // przejście ponowione po 503 — pierwsze się udało; to nie błąd
+      if (reason === 'redundantTransition' && attempt > 0) { const e: any = new Error('redundantTransition'); e.reason = reason; throw e }
       logError(`${method} ${pathAndQuery.split('?')[0]} ${res.status} ${reason} ${data?.error?.message || ''}`)
-      throw new Error(stepOf(pathAndQuery) + ': ' + explain(res.status, data))
+      const err: any = new Error(stepOf(pathAndQuery) + ': ' + explain(res.status, data)); err.reason = reason; throw err
     }
     return data
   }
@@ -213,18 +215,25 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
       await call('POST', `/liveBroadcasts/transition?part=status&broadcastStatus=testing&id=${id}`)
       for (let i = 0; i < 20 && (b = await get()).status !== 'testing'; i++) await new Promise(r => setTimeout(r, TEST_BASE ? 10 : 2000))
     }
-    return mapBroadcast(await call('POST', `/liveBroadcasts/transition?part=id,snippet,status,contentDetails&broadcastStatus=live&id=${id}`))
+    try { return mapBroadcast(await call('POST', `/liveBroadcasts/transition?part=id,snippet,status,contentDetails&broadcastStatus=live&id=${id}`)) }
+    catch (e) { if (e?.reason === 'redundantTransition') return get(); throw e }
   }
   // Transmisja zaplanowana w YouTube Studio bywa z automatycznym końcem — wyłączamy go przed nadawaniem. YouTube kasuje
   // pola pominięte w aktualizacji, więc wysyłamy obecne ustawienia (bez tylko-do-odczytu) z tą jedną zmianą.
   async function keepAfterOutage(id) {
     const b = (await call('GET', '/liveBroadcasts?part=id,snippet,contentDetails&id=' + id)).items?.[0]
     if (!b?.contentDetails?.enableAutoStop) return { ok: true }
-    const { boundStreamId, boundStreamLastUpdateTimeMs, ...details } = b.contentDetails
-    await call('PUT', '/liveBroadcasts?part=id,snippet,contentDetails', {
+    // enableLowLatency — stare pole, które YouTube wciąż zwraca, ale razem z latencyPreference odrzuca
+    // („invalidLatencyPreferenceOptions”); przy „ultraLow” nie wolno też napisów — wtedy je wyłączamy w wysyłanych polach
+    const { boundStreamId, boundStreamLastUpdateTimeMs, enableLowLatency, ...details } = b.contentDetails
+    const put = cd => call('PUT', '/liveBroadcasts?part=id,snippet,contentDetails', {
       id, snippet: { title: b.snippet.title, description: b.snippet.description, scheduledStartTime: b.snippet.scheduledStartTime },
-      contentDetails: { ...details, enableAutoStop: false },
+      contentDetails: { ...cd, enableAutoStop: false },
     })
+    try { await put(details) } catch (e) {
+      if (e?.reason !== 'invalidLatencyPreferenceOptions') throw e
+      await put({ ...details, latencyPreference: details.latencyPreference === 'ultraLow' ? 'low' : details.latencyPreference, closedCaptionsType: 'closedCaptionsDisabled' })
+    }
     return { ok: true }
   }
   async function endBroadcast(id) { return mapBroadcast(await call('POST', `/liveBroadcasts/transition?part=id,snippet,status,contentDetails&broadcastStatus=complete&id=${id}`)) }

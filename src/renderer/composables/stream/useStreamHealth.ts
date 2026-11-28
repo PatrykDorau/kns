@@ -2,7 +2,7 @@
 // ocena YouTube, dźwięk, wznowienia — i jedna podpowiedź przy najważniejszym problemie.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { settings } from '@/stores'
-import { frames, gpuName, studio } from '@/services/studio'
+import { frames, gpuName, inFlight, studio } from '@/services/studio'
 
 // karta, na której naprawdę działa aplikacja (raz — WebGL) — w podpowiedziach przy zgubionych klatkach
 let gpuCache: string | null = null
@@ -27,7 +27,7 @@ export const DH_ICON = {
 
 export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevices) {
   const { yt } = youtube
-  const { live, liveOn, liveBroadcast, kbps } = bc
+  const { live, liveOn, liveBroadcast, kbps, battery } = bc
   const { engine } = dev
 
   const online = ref(navigator.onLine)
@@ -64,18 +64,17 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     // klatki
     const ff = engine.value === 'studio' && (settings.streamEncoder || 'gpu') !== 'gpu'
     const fpsSet = +settings.streamFps || 30
-    // Studio: straty liczone z tego, co naprawdę wyszło — oczekiwane klatki (czas od startu kodowania × kl./s) minus klatki
-    // oddane przez koder (albo do FFmpeg). Dawniej sumowaliśmy przerwy w pętli rysowania, zaokrąglane w górę — licznik
-    // pokazywał ok. 1,5× więcej, niż naprawdę brakowało. „Pominięte przez kartę” są dokładne; reszta braków = „nie zdążył narysować”.
+    // Studio: pętla oddaje klatkę na każdy termin (czas od startu × kl./s); spóźniony takt → klatka powtórzona.
+    // Strata dla widza = powtórzone (spóźnienie rysowania) + pominięte przez koder/kopiowanie + terminy bez żadnej klatki.
     let lost = 0, expected = 0, secs = 0, reasons: { label: string, n: number, hint: string }[]
     if (engine.value === 'studio') {
       secs = frames.liveAt && studio.live ? (performance.now() - frames.liveAt) / 1000 : 0
       expected = Math.floor(secs * fpsSet)
-      const missing = Math.max(0, expected - frames.sent - 2) // 2 klatki „w drodze” w koderze
-      const skipped = Math.min(studio.skipped, missing)
+      const missing = Math.max(0, expected - frames.sent - inFlight() - 2 - frames.owed) // w drodze i do nadrobienia — to nie straty
       reasons = [
-        { label: 'Komputer nie zdążył narysować klatki', n: missing - skipped, hint: 'Procesor albo karta zajęte czymś innym (inne programy, przeglądarka). Zamknij zbędne programy; laptop podłącz do zasilania (na baterii zwalnia).' + onGpu() },
-        { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — spróbuj kodera „Karta graficzna — przez przeglądarkę”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę — pomaga 30 kl./s albo 720p.') + onGpu() },
+        { label: 'Komputer spóźnił się z klatką (powtórzona)', n: frames.dup, hint: (battery.value ? 'Laptop na baterii — podłącz zasilacz (Windows zwalnia wtedy zegar). ' : '') + 'Procesor zajęty czymś innym albo okno zminimalizowane — zamknij zbędne programy, ustaw plan zasilania „Najwyższa wydajność”.' + onGpu() },
+        { label: 'Klatki, które nie powstały', n: missing + frames.gap, hint: 'Aplikacja stała dłużej (np. zawieszenie komputera).' },
+        { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: studio.skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — wybierz koder „Karta graficzna (zalecane)”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę — pomaga 30 kl./s albo 720p.') + onGpu() },
         { label: ff ? 'FFmpeg (koder albo internet) nie nadąża' : 'Internet nie nadąża — pominięte przed wysłaniem', n: L.skipped || 0, hint: ff ? 'Koder nie wyrabia albo wysyłanie stoi — sprawdź „Opóźnienie wysyłania”.' : 'Zmniejsz przepływność w „Jakości”.' },
       ]
     } else {
@@ -91,7 +90,9 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     const first = lostLog[0], span = expected - first.e
     const minutePct = sec - first.s >= 5 && span > 0 ? Math.max(0, Math.min(100, ((lost - first.n) / span) * 100)) : lostPct
     const pct = (x: number) => x.toLocaleString('pl', { maximumFractionDigits: x < 1 ? 2 : 1 })
-    chips.push({ id: 'fps', label: 'Klatki', value: (L.fps || 0) + '/s · ' + pct(minutePct) + '% zgub.', cls: minutePct > 5 ? 'bad' : minutePct > 1 ? 'warn' : 'ok',
+    // tempo: w studiu z kodera (FFmpeg przy kopiowaniu gotowego obrazu pokazuje stałe 30)
+    const fpsNow = engine.value === 'studio' ? (studio.outFps || 0) : (L.fps || 0)
+    chips.push({ id: 'fps', label: 'Klatki', value: fpsNow.toLocaleString('pl', { maximumFractionDigits: 1 }) + '/s · ' + pct(minutePct) + '% zgub.', cls: minutePct > 5 ? 'bad' : minutePct > 1 ? 'warn' : 'ok',
       tip: 'Zgubione w ostatniej minucie: ' + pct(minutePct) + '%; od startu: ' + pct(lostPct) + '% (' + lost + ' klatek). Do 1% niezauważalne.', reasons: reasons.filter(r => r.n > 0) })
     // internet
     chips.push({ id: 'net', label: 'Internet', value: !online.value ? 'brak' : L.stalled ? 'stoi' : slow ? 'wolny' : 'OK', cls: !online.value || L.stalled ? 'bad' : slow ? 'warn' : 'ok' })
@@ -107,6 +108,7 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     let alert: { cls: string; text: string } | null = null
     // trwająca transmisja zniknęła z listy YouTube — wysyłamy obraz w próżnię
     if (liveOn.value && seenId.value && seenId.value === liveBroadcast.value?.id && !(yt.value.broadcasts || []).some(b => b.id === seenId.value)) alert = { cls: 'bad', text: 'YouTube zakończył tę transmisję — widzowie nie dostają już obrazu. Zakończ i uruchom nową.' }
+    else if (liveOn.value && battery.value) alert = { cls: 'bad', text: 'Laptop działa na baterii — podłącz zasilacz. Na baterii Windows zwalnia zegar i kartę, obraz gubi klatki.' }
     else if (!online.value) alert = { cls: 'bad', text: 'Brak internetu w komputerze. Transmisja wznowi się sama, gdy wróci połączenie — nawet po dłuższej przerwie (obraz z tego czasu przepadnie).' }
     else if (L.error) alert = { cls: 'bad', text: L.error }
     else if (L.stalled) alert = { cls: 'bad', text: 'Od kilku sekund nic nie wychodzi do YouTube — sprawdź internet. Aplikacja próbuje dalej.' }

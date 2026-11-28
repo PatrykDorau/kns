@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, screen, dialog, protocol, powerSaveBlocker, shell, safeStorage, session, desktopCapturer } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, dialog, protocol, powerMonitor, powerSaveBlocker, shell, safeStorage, session, desktopCapturer } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -1241,6 +1241,18 @@ app.whenReady().then(() => {
   ipcMain.on('studio:videoPort', e => { const port = e.ports[0]; if (!port) return; port.on('message', m => streamer.writeVideo(m.data)); port.start() })
   ipcMain.on('studio:audio', (e, buf) => streamer.writeAudio(buf))
   streamer.on('needKey', () => toControl('studio:needKey'))
+  streamer.on('owe', n => toControl('studio:owe', n))
+  // telemetria transmisji (wiersz JSON na sekundę) — do szukania przyczyn zgubionych klatek; plik do ~20 MB, potem jeden zapasowy
+  ipcMain.on('studio:telemetry', (e, line) => {
+    if (typeof line !== 'string' || line.length > 4000) return
+    const f = userFile('stream-telemetria.txt')
+    try { if (line.includes('"start"') && fs.existsSync(f) && fs.statSync(f).size > 20e6) fs.renameSync(f, f + '.1') } catch { /* zostaje */ }
+    fs.appendFile(f, line + '\n', () => {})
+  })
+  // Zasilanie: na baterii Windows i Chromium zwalniają zegar (takt klatek zgrubny, karta usypia) — ostrzegamy w Streamie
+  ipcMain.handle('power:battery', () => powerMonitor.isOnBatteryPower())
+  powerMonitor.on('on-battery', () => toControl('power:battery', true))
+  powerMonitor.on('on-ac', () => toControl('power:battery', false))
   // Zamknięcie w trakcie nadawania: transmisja nie ma automatycznego końca, więc kończymy ją na YouTube (najwyżej 3 s czekania).
   app.on('before-quit', e => {
     const id = streamer.want?.broadcast
