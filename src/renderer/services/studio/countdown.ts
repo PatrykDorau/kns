@@ -1,7 +1,7 @@
 // Odliczanie: układy planszy i style zegara (wybierane w Studio → Odliczanie). Każdy układ rysuje tło,
 // treść (ogłoszenia w pętli albo własny napis) i zegar w wybranym stylu; zwraca, ile sekund zostało.
 import { H, W, studio } from './state'
-import { fit, fitLine, fontStr, g, img, luminance, paintOn, rounded, setHalo, setOutline, text, withOutline, wrap } from './paint'
+import { fit, fitLine, fontStr, g, img, luminance, paintOn, rounded, setHalo, setOutline, text, withOutline, wrap, shadowBox } from './paint'
 import { carousel, cdBackground, countdownLeft, drawCarousel, fill, paper, setDemo, topWave } from './cards'
 import { clockFor, clockWidth, glassPanel, hairline, roughClock, roughFit, roughText, shade, steady, textWidth, titleFit } from './rough'
 import { cleanInk, pill } from './clean'
@@ -58,7 +58,7 @@ function timer(style: string, o: TimerOpt) {
     const cw = clockWidth(clock, 120 * s, 'cond', 700)
     g.save(); g.font = fontStr(700, 34 * s, 'cond'); const tw = title ? Math.min(260 * s, g.measureText(title).width) : 0; g.restore()
     const h = 170 * s, w = cw + tw + (title ? 150 : 100) * s, x = o.cx - w / 2, y = o.cy - h / 2
-    g.save(); shadow(30, 10); rounded(x, y, w, h, h / 2); g.fillStyle = 'rgba(17,17,20,0.9)'; g.fill(); g.restore()
+    shadowBox(x, y, w, h, h / 2, 'rgba(17,17,20,0.9)', 30, 10, 'rgba(0,0,0,0.35)')
     g.save(); g.lineWidth = 5 * s; g.strokeStyle = onPlate; rounded(x + 8 * s, y + 8 * s, w - 16 * s, h - 16 * s, h / 2 - 8 * s); g.stroke(); g.restore()
     if (title) wrap(title, 260 * s, 34 * s, 700, 2, 'cond').forEach((l, i, a) => text(l, x + 60 * s, o.cy + (i - (a.length - 1) / 2) * 38 * s + 12 * s, { size: 34 * s, weight: 700, font: 'cond', color: '#f3e3c8', spacing: 2 * s }))
     steady((c, x2) => text(c, x2, o.cy + 42 * s, { size: 120 * s, weight: 700, font: 'cond', color: onPlate, align: 'center' }), clock, x + w - 50 * s, 120 * s, 'cond', 700, 'right')
@@ -110,7 +110,7 @@ function annBox(t, x, y, w, h, r = 18) {
   const c = carousel(t)
   if (!c) return // bez ogłoszeń ramki nie ma
   const prevHalo = setHalo('')
-  g.save(); shadow(50, 18, 'rgba(40,30,20,0.35)'); rounded(x, y, w, h, r); g.fillStyle = '#fff'; g.fill(); g.restore()
+  shadowBox(x, y, w, h, r, '#fff', 50, 18, 'rgba(40,30,20,0.35)')
   g.save(); rounded(x, y, w, h, r); g.clip()
   drawCarousel(c, x, y, w, h)
   g.restore(); setHalo(prevHalo)
@@ -136,7 +136,7 @@ function photo(L, x, y, w, h) {
   g.restore()
 }
 function logoAt(x, y, size, ring = true) {
-  if (ring) { g.save(); shadow(20, 6, 'rgba(0,0,0,0.3)'); g.beginPath(); g.arc(x + size / 2, y + size / 2, size / 2 + size * 0.09, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.restore() }
+  if (ring) { const rr = size / 2 + size * 0.09; shadowBox(x + size / 2 - rr, y + size / 2 - rr, rr * 2, rr * 2, rr, '#fff', 20, 6, 'rgba(0,0,0,0.3)') }
   const lg = img('./znak-obrys.png'); if (lg) g.drawImage(lg, x, y, size, size)
 }
 

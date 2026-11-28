@@ -2,7 +2,7 @@
 // ocena YouTube, dźwięk, wznowienia — i jedna podpowiedź przy najważniejszym problemie.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { settings } from '@/stores'
-import { gpuName, studio } from '@/services/studio'
+import { frames, gpuName, studio } from '@/services/studio'
 
 // karta, na której naprawdę działa aplikacja (raz — WebGL) — w podpowiedziach przy zgubionych klatkach
 let gpuCache: string | null = null
@@ -31,7 +31,7 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
   const { engine } = dev
 
   const online = ref(navigator.onLine)
-  let lostLog: { s: number, n: number }[] = [] // zgubione klatki co sekundę transmisji (do „ostatniej minuty”); bez reaktywności — tylko pamięć licznika
+  let lostLog: { s: number, n: number, e: number }[] = [] // zgubione klatki co sekundę transmisji (do „ostatniej minuty”); bez reaktywności — tylko pamięć licznika
   const onNet = () => { online.value = navigator.onLine }
   window.addEventListener('online', onNet); window.addEventListener('offline', onNet)
   onBeforeUnmount(() => { window.removeEventListener('online', onNet); window.removeEventListener('offline', onNet) })
@@ -63,20 +63,33 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     else chips.push({ id: 'lag', label: 'Tempo', value: L.speed || '—', cls: slow ? 'warn' : 'ok', tip: 'Poniżej 1x — komputer albo internet nie nadąża.' })
     // klatki
     const ff = engine.value === 'studio' && (settings.streamEncoder || 'gpu') !== 'gpu'
-    const reasons = engine.value === 'studio' ? [
-      { label: 'Komputer nie zdążył narysować klatki', n: studio.late, hint: 'Procesor albo karta zajęte czymś innym (inne programy, przeglądarka). Zamknij zbędne programy; laptop podłącz do zasilania (na baterii zwalnia).' + onGpu() },
-      { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: studio.skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — spróbuj kodera „Karta graficzna — przez przeglądarkę”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę — pomaga 30 kl./s albo 720p.') + onGpu() },
-      { label: ff ? 'FFmpeg (koder albo internet) nie nadąża' : 'Internet nie nadąża — pominięte przed wysłaniem', n: L.skipped || 0, hint: ff ? 'Koder nie wyrabia albo wysyłanie stoi — sprawdź „Opóźnienie wysyłania”.' : 'Zmniejsz przepływność w „Jakości”.' },
-      { label: 'Pominięte przez FFmpeg', n: L.drop || 0, hint: '' },
-    ] : [{ label: 'Pominięte przez FFmpeg (komputer albo internet)', n: L.drop || 0, hint: '' }]
-    const lost = reasons.reduce((a, r) => a + r.n, 0)
-    // procent: wobec klatek, które powinny wyjść (czas × klatki na sekundę) — z ostatniej minuty i od startu
     const fpsSet = +settings.streamFps || 30
-    const secs = String(L.time || '').split(':').reduce((t, x) => t * 60 + (+x || 0), 0), expected = secs * fpsSet
+    // Studio: straty liczone z tego, co naprawdę wyszło — oczekiwane klatki (czas od startu kodowania × kl./s) minus klatki
+    // oddane przez koder (albo do FFmpeg). Dawniej sumowaliśmy przerwy w pętli rysowania, zaokrąglane w górę — licznik
+    // pokazywał ok. 1,5× więcej, niż naprawdę brakowało. „Pominięte przez kartę” są dokładne; reszta braków = „nie zdążył narysować”.
+    let lost = 0, expected = 0, secs = 0, reasons: { label: string, n: number, hint: string }[]
+    if (engine.value === 'studio') {
+      secs = frames.liveAt && studio.live ? (performance.now() - frames.liveAt) / 1000 : 0
+      expected = Math.floor(secs * fpsSet)
+      const missing = Math.max(0, expected - frames.sent - 2) // 2 klatki „w drodze” w koderze
+      const skipped = Math.min(studio.skipped, missing)
+      reasons = [
+        { label: 'Komputer nie zdążył narysować klatki', n: missing - skipped, hint: 'Procesor albo karta zajęte czymś innym (inne programy, przeglądarka). Zamknij zbędne programy; laptop podłącz do zasilania (na baterii zwalnia).' + onGpu() },
+        { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — spróbuj kodera „Karta graficzna — przez przeglądarkę”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę — pomaga 30 kl./s albo 720p.') + onGpu() },
+        { label: ff ? 'FFmpeg (koder albo internet) nie nadąża' : 'Internet nie nadąża — pominięte przed wysłaniem', n: L.skipped || 0, hint: ff ? 'Koder nie wyrabia albo wysyłanie stoi — sprawdź „Opóźnienie wysyłania”.' : 'Zmniejsz przepływność w „Jakości”.' },
+      ]
+    } else {
+      secs = String(L.time || '').split(':').reduce((t, x) => t * 60 + (+x || 0), 0)
+      expected = secs * fpsSet
+      reasons = [{ label: 'Pominięte przez FFmpeg (komputer albo internet)', n: L.drop || 0, hint: '' }]
+    }
+    lost = reasons.reduce((a, r) => a + r.n, 0)
     const lostPct = expected ? Math.min(100, (lost / expected) * 100) : 0
-    lostLog = [...lostLog.filter(p => p.s > secs - 61 && p.s <= secs), { s: secs, n: lost }].slice(-70)
-    const first = lostLog[0], span = secs - first.s
-    const minutePct = span >= 5 ? Math.min(100, ((lost - first.n) / (span * fpsSet)) * 100) : lostPct
+    // ostatnia minuta: jeden wpis na sekundę (przeliczeń bywa kilkadziesiąt na sekundę)
+    const sec = Math.floor(secs)
+    lostLog = [...lostLog.filter(p => p.s > sec - 61 && p.s < sec), { s: sec, n: lost, e: expected }]
+    const first = lostLog[0], span = expected - first.e
+    const minutePct = sec - first.s >= 5 && span > 0 ? Math.max(0, Math.min(100, ((lost - first.n) / span) * 100)) : lostPct
     const pct = (x: number) => x.toLocaleString('pl', { maximumFractionDigits: x < 1 ? 2 : 1 })
     chips.push({ id: 'fps', label: 'Klatki', value: (L.fps || 0) + '/s · ' + pct(minutePct) + '% zgub.', cls: minutePct > 5 ? 'bad' : minutePct > 1 ? 'warn' : 'ok',
       tip: 'Zgubione w ostatniej minucie: ' + pct(minutePct) + '%; od startu: ' + pct(lostPct) + '% (' + lost + ' klatek). Do 1% niezauważalne.', reasons: reasons.filter(r => r.n > 0) })

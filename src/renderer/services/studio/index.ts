@@ -1,6 +1,6 @@
 // Studio streamu: cały obraz transmisji składa aplikacja (płótno 1920×1080). Moduły według tematu:
 // state (stan), look (podgląd → wizja), scenes / cards / media / projector / camera (rysowanie), audio, encoder, loop.
-export { ANN_MEDIA, PROJ_MEDIA, SCENES, OVERLAYS, studio } from './state'
+export { ANN_MEDIA, PROJ_MEDIA, SCENES, OVERLAYS, frames, studio } from './state'
 export { setVerse, toggleMusicTag, verseOff, verseToProgram } from './look'
 export { bannerPending, bannerToProgram, differs, lowerPending, prayerPending, initLook, clearPreviewMedia, mediaPipToProgram, pipToProgram, previewOverlay, setDirect, setEndOverlay, setLowerThird, setMediaPos, setOverlayMode, setPip, setPrayer, setScene, showMediaFull, showMediaOverlay, take, toggleLyrics } from './look'
 export { startCameraHold } from './camera'
@@ -11,4 +11,4 @@ export { listCameras, reconnectCamera, setCamera } from './camera'
 export { audioInfo, setAudio, setGain } from './audio'
 export { addMusic, addPlaylist, clearMusic, findMusicLinks, startDuck, music, nextMusic, playAllMusic, playMusic, removeMusic, setMusicVolume, stopMusic, toggleMusic, trackInfo, ytLink } from './music'
 export { ENCODERS, bench, benchEncoder, checkHardware, gpuName, rawInfo, outSize, requestKeyFrame, startEncoding, stopEncoding } from './encoder'
-export { pauseIdle, previewCanvas, setFps, studioCanvas } from './loop'
+export { pauseIdle, previewCanvas, setFps, studioCanvas, programMonitor } from './loop'

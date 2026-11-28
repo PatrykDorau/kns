@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { settings } from '@/stores'
-import { differs, music, previewCanvas, reconnectCamera, setFps, stopMusic, studio, studioCanvas, take } from '@/services/studio'
+import { differs, music, previewCanvas, programMonitor, reconnectCamera, setFps, stopMusic, studio, take } from '@/services/studio'
 import { api } from '@/stores'
 import Icon from '@/components/common/Icon.vue'
 import MusicEq from './MusicEq.vue'
@@ -11,7 +11,7 @@ import { SCENE_NAME } from '@/composables/stream/useStreamDesk'
 // Studio: podgląd i wizja (płótna rysowane przez moduł studio) i „Na wizję”; „Od razu na wizję” — w Ustawieniach nadawania.
 const stageEl = ref<HTMLElement | null>(null)
 const pvEl = ref<HTMLElement | null>(null)
-watch(stageEl, el => { if (el) { setFps(settings.streamFps); el.appendChild(studioCanvas()) } }, { flush: 'post' })
+watch(stageEl, el => { if (el) { setFps(settings.streamFps); el.appendChild(programMonitor()) } }, { flush: 'post' })
 watch(pvEl, el => { if (el) el.appendChild(previewCanvas()) }, { flush: 'post' })
 
 const pending = computed(() => !studio.direct && differs())

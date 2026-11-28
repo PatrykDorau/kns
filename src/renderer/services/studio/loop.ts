@@ -13,6 +13,10 @@ import { encodeFrame } from './encoder'
 let canvas: HTMLCanvasElement = null, main: CanvasRenderingContext2D = null, timer = 0
 let pvCanvas: HTMLCanvasElement = null, pv: CanvasRenderingContext2D = null, frameNo2 = 0
 const PV = 0.5
+// Okno „Na wizji” na pulpicie: mała kopia wizji, 15 razy na sekundę. Płótno 1080p (to idzie na YouTube) nie jest na stronie —
+// przeglądarka nie musi co klatkę skalować i przerysowywać go w oknie aplikacji.
+let monCanvas: HTMLCanvasElement = null, mon: CanvasRenderingContext2D = null, monNo = 0
+const MON = 0.4
 let scratch: HTMLCanvasElement = null
 function getScratch() { if (!scratch) { scratch = document.createElement('canvas'); scratch.width = W; scratch.height = H } return scratch }
 
@@ -47,6 +51,7 @@ function frame() {
     }
   }
   encodeFrame(canvas, t)
+  if (monCanvas?.isConnected && monNo++ % Math.max(1, Math.round(studio.fps / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
   // ile trwa jedna klatka (rysowanie + oddanie do kodera), średnio — widać w stanie transmisji
   paintAvg = paintAvg ? paintAvg * 0.95 + (performance.now() - t) * 0.05 : performance.now() - t
   if (frameNo2 % 15 === 0) studio.paintMs = Math.round(paintAvg * 10) / 10
@@ -62,7 +67,18 @@ export function previewCanvas() {
   return pvCanvas
 }
 
-// Płótno studia (podgląd w oknie — ten sam obraz, który idzie na YouTube).
+export function programMonitor() {
+  if (!monCanvas) {
+    monCanvas = document.createElement('canvas')
+    monCanvas.width = W * MON; monCanvas.height = H * MON
+    monCanvas.className = 'studio-canvas'
+    mon = monCanvas.getContext('2d', { alpha: false })
+  }
+  studioCanvas()
+  return monCanvas
+}
+
+// Płótno studia (ten sam obraz, który idzie na YouTube).
 export function studioCanvas() {
   if (!canvas) {
     canvas = document.createElement('canvas')

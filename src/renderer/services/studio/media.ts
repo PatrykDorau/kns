@@ -5,7 +5,7 @@ import type { MediaSlide } from '@/types'
 import { ANN_MEDIA, H, PROJ_MEDIA, W, studio } from './state'
 import { projectorFrame } from './projector'
 import { carousel, drawCarousel, paper } from './cards'
-import { S, fit, fullImage, g, img, rounded, text } from './paint'
+import { S, fit, fullImage, g, img, rounded, text, shadowBox } from './paint'
 import { connectMedia } from './audio'
 
 export const mediaUrl = p => (/^https?:\/\//.test(p) ? p : 'media://local/' + encodeURIComponent(p))
@@ -70,7 +70,7 @@ export function drawSlideOf(id: string, draw: (it) => void) {
 export function mediaBox(id, pos) {
   const w = pos.size === 'large' ? 800 : 512, h = w * 9 / 16, m = 48
   const x = pos.corner.includes('l') ? m : W - w - m, y = pos.corner.includes('t') ? m : H - h - m
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 40; rounded(x, y, w, h, 22); g.fillStyle = '#000'; g.fill(); g.restore()
+  shadowBox(x, y, w, h, 22, '#000', 40, 0, 'rgba(0,0,0,0.7)')
   g.save(); rounded(x, y, w, h, 22); g.clip(); g.translate(x, y); g.scale(w / W, h / H)
   if (id === PROJ_MEDIA) projectorFrame(performance.now())
   else if (id === ANN_MEDIA) { const c = carousel(performance.now()); if (c) drawCarousel(c, 0, 0, W, H); else paper() }

@@ -3,7 +3,7 @@
 // Rozdzielczość wysyłki z „Jakości” (1080p albo 720p): płótno studia zawsze 1920×1080, przy 720p klatka jest
 // najpierw zmniejszana (na karcie graficznej) — słabsza karta koduje ponad 2× mniej pikseli.
 import { api, settings } from '@/stores'
-import { H, W, studio } from './state'
+import { H, W, frames, studio } from './state'
 import { resumeAudio } from './audio'
 import { YuvReader } from './yuv'
 import { frameBuffer, sendVideo, videoPipe } from './videoPipe'
@@ -84,17 +84,17 @@ export async function startEncoding(mode = 'gpu') {
   if (raw) {
     await videoPipe()
     studio.encoder = (ENCODERS.find(e => e[0] === mode)?.[1] || 'FFmpeg') + ' · ' + outH + 'p'
-    frameNo = 0; needKey = true; studio.skipped = 0; studio.late = 0
+    frameNo = 0; needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.liveAt = performance.now()
     studio.live = true
     return
   }
   encoder = new VideoEncoder({
-    output: chunk => { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); api.studioVideo(b) },
+    output: chunk => { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); api.studioVideo(b); frames.sent++ },
     error: e => { studio.error = 'Kodowanie obrazu: ' + (e?.message || e) },
   })
   encoder.configure(config('prefer-hardware', outW, outH))
   studio.encoder = 'karta graficzna · ' + outH + 'p'
-  frameNo = 0; needKey = true; studio.skipped = 0; studio.late = 0
+  frameNo = 0; needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.liveAt = performance.now()
   studio.live = true
 }
 export function stopEncoding() {
@@ -106,7 +106,7 @@ export function stopEncoding() {
 export function requestKeyFrame() { needKey = true }
 // Klatka płótna do kodera (pominięta, gdy karta nie nadąża).
 export function encodeFrame(canvas: HTMLCanvasElement, t: number) {
-  if (raw) { if (studio.live) sendRaw(canvas, t, rawBusyBox, () => { studio.skipped++ }, b => sendVideo(b, true)); return }
+  if (raw) { if (studio.live) sendRaw(canvas, t, rawBusyBox, () => { studio.skipped++ }, b => { sendVideo(b, true); frames.sent++ }); return }
   if (!encoder || encoder.state !== 'configured') return
   if (encoder.encodeQueueSize > maxQueue(studio.fps)) { studio.skipped++; return } // karta nie nadąża — klatka pominięta zamiast opóźnienia
   const vf = new VideoFrame(source(canvas), { timestamp: Math.round(t * 1000) })

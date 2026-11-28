@@ -30,6 +30,9 @@ export const OVERLAYS = { verse: ['camera', 'projector', 'media'], musicTag: ['c
 // media — materiał na cały ekran (scena „Media”); omedia — materiał jako nakładka na kamerze/rzutniku,
 // ovl: 'off', 'full' (cały kadr — PNG z przezroczystym tłem, napis bez tła), 'corner' (okienko w rogu, mpos)
 const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, verse: null, lowerThird: false, pip: { corner: 'br', size: 'small', on: false }, lowerAt: 0, lowerOff: 0, media: '', omedia: '', ovl: 'off', endOvl: false, prayer: false, mpos: { corner: 'tr', size: 'small' } })
+// Klatki, które naprawdę wyszły z kodera (WebCodecs) albo poszły do FFmpeg, i chwila startu kodowania —
+// niezależna miara strat (oczekiwane = czas × kl./s). Zwykły obiekt: zmienia się co klatkę, nie ma budzić widoku.
+export const frames = { sent: 0, liveAt: 0 }
 export const studio = reactive<StudioState>({
   program: look(), // to, co idzie na YouTube
   preview: look(), // to, co przygotowujemy

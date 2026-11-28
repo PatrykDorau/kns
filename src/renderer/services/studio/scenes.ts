@@ -1,6 +1,6 @@
 // Sceny: co rysujemy na płótnie dla każdej sceny, napisy pieśni i pasek z mówcą.
 import { ANN_MEDIA, H, W, studio } from './state'
-import { S, background, fitLine, fontStr, fullImage, g, img, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap } from './paint'
+import { S, background, fitLine, fontStr, fullImage, g, img, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
 import { CARD, armed, bankQr, bannerNow, fill, lowerLookOf, lowerPic, prayerLook, presetBanners, setDemo, carousel, cdBackground, cdLook, drawCarousel, endLook, paper, qr, setArmed, zeroAt } from './cards'
 import { bottomBand, glassPanel, hairline, roughFit, roughText, shade } from './rough'
 import { cleanInk, pill } from './clean'
@@ -73,7 +73,7 @@ function cameraPip() {
   if (!S.pip.on || S.scene === 'camera') return
   const w = S.pip.size === 'large' ? 800 : 512, h = w * 9 / 16, m = 48
   const x = S.pip.corner.includes('l') ? m : W - w - m, y = S.pip.corner.includes('t') ? m : H - h - m
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 40; rounded(x, y, w, h, 22); g.fillStyle = '#000'; g.fill(); g.restore()
+  shadowBox(x, y, w, h, 22, '#000', 40, 0, 'rgba(0,0,0,0.7)')
   g.save(); rounded(x, y, w, h, 22); g.clip(); drawCamera(x, y, w, h); g.restore()
   g.save(); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; rounded(x, y, w, h, 22); g.stroke(); g.restore()
 }
@@ -160,18 +160,17 @@ function endRock(L) {
   setOutline(prevOutline)
 }
 function logo(x, y, size, ring = false) {
-  if (ring) { g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 30; g.beginPath(); g.arc(x + size / 2, y + size / 2, size / 2 + 14, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.restore() }
+  if (ring) { const rr = size / 2 + 14; shadowBox(x + size / 2 - rr, y + size / 2 - rr, rr * 2, rr * 2, rr, '#fff', 30, 0, 'rgba(0,0,0,0.35)') }
   const lg = img('./znak-obrys.png'); if (lg) g.drawImage(lg, x, y, size, size)
 }
 function tileCard(x, y, tw, th) {
-  g.save(); g.shadowColor = 'rgba(20,15,10,0.25)'; g.shadowBlur = 30; g.shadowOffsetY = 8; rounded(x, y, tw, th, 22); g.fillStyle = '#f3eee6'; g.fill(); g.restore()
+  shadowBox(x, y, tw, th, 22, '#f3eee6', 30, 8, 'rgba(20,15,10,0.25)')
   g.fillStyle = '#f6a836'; rounded(x, y, tw, 8, 4); g.fill()
 }
 // karta na środku (jak grafiki ogłoszeń), kafelki obok siebie
 function endCards(L) {
   g.fillStyle = L.bg === 'paper' ? 'rgba(38, 30, 22, 0.55)' : 'rgba(0, 0, 0, 0.3)'; g.fillRect(0, 0, W, H) // przyciemnione tło
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 40; g.shadowOffsetY = 12
-  rounded(CARD.x, CARD.y, CARD.w, CARD.h, 22); g.fillStyle = '#e6ddcf'; g.fill(); g.restore()
+  shadowBox(CARD.x, CARD.y, CARD.w, CARD.h, 22, '#e6ddcf', 40, 12, 'rgba(0,0,0,0.35)')
   logo(W / 2 - 85, 110, 170)
   const t = fitLine(L.title || '', CARD.w - 120, 80, 50, 800)
   text(t.str, W / 2, 375, { size: t.size, weight: 800, color: L.ink || '#d9862a', align: 'center' })
@@ -278,7 +277,7 @@ function bannerQrs(B) {
 }
 const autoNote = q => !q ? '' : q.head === 'Wesprzyj kościół' ? (q.qr ? 'Zeskanuj kod w aplikacji banku' + (q.phone ? ' · BLIK ' + q.phone : '') : '') : q.lines[0] || ''
 function qrTile(q, x, y, size, label = '') {
-  if (q.qr) { g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 18; rounded(x, y, size, size, 12); g.fillStyle = '#fff'; g.fill(); g.restore(); qr(q.qr, x + 7, y + 7, size - 14) }
+  if (q.qr) { shadowBox(x, y, size, size, 12, '#fff', 18, 0, 'rgba(0,0,0,0.45)'); qr(q.qr, x + 7, y + 7, size - 14) }
   else { rounded(x, y, size, size, 12); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fill(); text('BLIK', x + size / 2, y + size * 0.42, { size: size * 0.18, weight: 700, font: 'cond', color: '#f3e3c8', align: 'center' }); const p = fitLine(q.phone, size - 16, size * 0.22, 18, 700, 'cond'); text(p.str, x + size / 2, y + size * 0.72, { size: p.size, weight: 700, font: 'cond', color: '#fff', align: 'center' }) }
   if (label) { const f = fitLine(label, size + 20, 26, 18, 700, 'cond'); text(f.str.toUpperCase(), x + size / 2, y + size + 34, { size: f.size, weight: 700, font: 'cond', color: '#fff', align: 'center', spacing: 2, shadow: 10 }) }
 }
@@ -336,7 +335,7 @@ function bannerOn(B) {
   if (B.style === 'card') {
     // karta w prawym dolnym rogu
     const w = 820, h = 300, x = W - w - 60, y = H - h - 60, q = qs[0], qw = q ? 230 : 0, tw = w - qw - (q ? 110 : 80)
-    g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 40; g.shadowOffsetY = 12; rounded(x, y, w, h, 24); g.fillStyle = '#f7f2ea'; g.fill(); g.restore()
+    shadowBox(x, y, w, h, 24, '#f7f2ea', 40, 12, 'rgba(0,0,0,0.45)')
     g.save(); rounded(x, y, w, h, 24); g.clip(); g.fillStyle = color; g.fillRect(x, y, 14, h); g.restore()
     const tl = wrap(title.toUpperCase(), tw, 64, 700, 2, 'cond')
     tl.forEach((l, i) => text(l, x + 50, y + 92 + i * 64, { size: 64, weight: 700, font: 'cond', color: B.ink || '#221c16' }))
@@ -364,7 +363,7 @@ function bannerOn(B) {
   }
   // ramka: zaokrąglony baner w kolorze, duży napis wąską czcionką, z prawej dopisek i kod QR
   const m = 40, h = 240, x = m, y = H - h - m, w = W - 2 * m
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 30; rounded(x, y, w, h, 30); g.fillStyle = 'rgba(16,14,12,0.84)'; g.fill(); g.restore()
+  shadowBox(x, y, w, h, 30, 'rgba(16,14,12,0.84)', 30, 0, 'rgba(0,0,0,0.5)')
   g.save(); g.lineWidth = 8; g.strokeStyle = color; rounded(x + 4, y + 4, w - 8, h - 8, 27); g.stroke(); g.restore()
   const many = qs.length > 1, qsz = many ? 160 : 186, qgap = 34
   const qrW = qs.length ? qs.length * qsz + (qs.length - 1) * qgap : 0
@@ -427,21 +426,38 @@ export function musicTag(t: number) {
   if (on) Object.assign(s, trackInfo(track))
   tagState.set(S, s)
   if (!s.k) return
-  const e = 1 - Math.pow(1 - s.k, 3), f = fitLine(s.title, 620, 40, 26, 700, 'sans'), a = s.artist ? fitLine(s.artist, 620, 28, 20, 500, 'sans') : null
+  // tło z cieniem, tytuł, wykonawca i QR — raz do obrazka (cień i QR co klatkę obciążały kartę); co klatkę tylko słupki
+  const e = 1 - Math.pow(1 - s.k, 3), sp = tagSprite(s)
+  const x = W - sp.w - 48, y = 48 - (1 - e) * 24
+  g.save(); g.globalAlpha *= e
+  g.drawImage(sp.c, x - TAG_PAD, y - TAG_PAD)
+  g.fillStyle = '#f6a836'
+  for (let i = 0; i < 4; i++) { const b = 14 + 24 * (0.5 + 0.5 * Math.sin(t / (190 + i * 40) + i * 1.7)); rounded(x + 30 + i * 13, y + sp.h / 2 - b / 2, 8, b, 3); g.fill() }
+  g.restore()
+}
+const TAG_PAD = 40
+let tagCache: { key: string, c: HTMLCanvasElement, w: number, h: number } | null = null
+function tagSprite(s: { title: string, artist: string, link: string }) {
+  const key = s.title + '|' + s.artist + '|' + s.link
+  if (tagCache?.key === key) return tagCache
+  const f = fitLine(s.title, 620, 40, 26, 700, 'sans'), a = s.artist ? fitLine(s.artist, 620, 28, 20, 500, 'sans') : null
   const q = s.link ? 132 : 0, h = s.link ? 156 : 124
   g.save(); g.font = fontStr(700, f.size, 'sans'); let tw = Math.max(170, g.measureText(f.str).width)
   if (a) { g.font = fontStr(500, a.size, 'sans'); tw = Math.max(tw, g.measureText(a.str).width) }
   g.restore()
-  const w = tw + 104 + 32 + (q ? q + 12 : 0), x = W - w - 48, y = 48 - (1 - e) * 24
-  g.save(); g.globalAlpha *= e
+  const w = tw + 104 + 32 + (q ? q + 12 : 0), x = TAG_PAD, y = TAG_PAD
+  const c = document.createElement('canvas'); c.width = Math.ceil(w + TAG_PAD * 2); c.height = Math.ceil(h + TAG_PAD * 2)
+  const prev = paintOn(c.getContext('2d'), S)
+  try {
+  g.save()
   g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 26; glassPanel(x, y, w, h, 'rgba(16,10,6,0.86)'); g.shadowBlur = 0
-  // słupki grają w rytm czasu, nie muzyki — mówią tylko „leci”
-  g.fillStyle = '#f6a836'
-  for (let i = 0; i < 4; i++) { const b = 14 + 24 * (0.5 + 0.5 * Math.sin(t / (190 + i * 40) + i * 1.7)); rounded(x + 30 + i * 13, y + h / 2 - b / 2, 8, b, 3); g.fill() }
   text(f.str, x + 104, y + h / 2 + (a ? -5 : 14), { size: f.size, weight: 700, font: 'sans', color: '#fbf3e6' })
   if (a) text(a.str, x + 104, y + h / 2 + 34, { size: a.size, weight: 500, font: 'sans', color: '#f6c27a' })
   if (q) qrTile({ qr: s.link, head: '' }, x + w - q - 12, y + 12, q)
   g.restore()
+  } finally { paintOn(prev.ctx, prev.look) }
+  tagCache = { key, c, w, h }
+  return tagCache
 }
 const PHOTO = { x: 30, w: 400, h: { s: 340, m: 440, l: 540 }, bust: 0.78 }
 // Pasek z mówcą i tytułem kazania (wjeżdża z lewej), z logo kościoła w białym kółku.
@@ -463,9 +479,9 @@ function lowerThird(t) {
   const w = Math.min(1500, Math.max(hasLogo ? 620 : 420, tx + Math.max(w1, w2) + 60 + (sideLogo ? 104 : 0))), bh = 150
   const x = -w + (w + 60) * e, y = H - 250
   g.save(); g.globalAlpha = e
-  g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 30
-  if (clean) { rounded(x, y, w, bh, 12); g.fillStyle = '#fbf3e6'; g.fill() } else glassPanel(x, y, w, bh, 'rgba(16,10,6,0.86)')
-  g.shadowBlur = 0
+  // panel z cieniem z pamięci (szerokość stała — zmienia się tylko położenie przy wjeździe)
+  shadowBox(x, y, w, bh, clean ? 12 : 20, clean ? '#fbf3e6' : 'rgba(16,10,6,0.86)', 30, 0, 'rgba(0,0,0,0.5)')
+  if (!clean) { rounded(x, y, w, bh, 20); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,240,220,0.26)'; g.stroke() }
   if (box) {
     // mówca wysuwa się zza dolnej krawędzi, gdy pasek już wjechał; przy wyjściu znika razem z nim
     const rise = off ? 1 : 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - S.lowerAt - 300) / 450)), 3)
@@ -478,8 +494,7 @@ function lowerThird(t) {
   // logo: białe kółko wystające nad pasek
   if (hasLogo) {
     const cx = x + 100, cy = y + bh / 2, r = 92
-    g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 24
-    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.shadowBlur = 0
+    shadowBox(cx - r, cy - r, r * 2, r * 2, r, '#fff', 24, 0, 'rgba(0,0,0,0.45)')
     const lg = img('./znak-obrys.png')
     if (lg) g.drawImage(lg, cx - 72, cy - 72, 144, 144)
   }

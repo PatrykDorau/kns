@@ -4,7 +4,7 @@
 // ogłoszenia obok, u dołu pas. Po wejściu w scenę kamera płynnie zmniejsza się z pełnego kadru, a reszta się pojawia.
 import { churchEvents, today } from '@/stores'
 import { H, W, studio } from './state'
-import { S, fitLine, g, rounded, text, withOutline, wrap } from './paint'
+import { S, fitLine, g, rounded, text, withOutline, wrap, shadowBox } from './paint'
 import { carousel, carouselStack, cdBackground, drawCarousel, drawSlide, lifeLook, slides } from './cards'
 import { drawCamera } from './camera'
 import { LIGHT_BG } from './backgrounds'
@@ -38,7 +38,7 @@ function cameraIn(x: number, y: number, w: number, h: number, r: number, sample:
 function drawFeed(t: number, x: number) {
   const list = slides(), pitch = CARD_H + CARD_GAP
   const card = (sl, y) => {
-    g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 26; g.shadowOffsetY = 8; rounded(x, y, CARD_W, CARD_H, 14); g.fillStyle = '#000'; g.fill(); g.restore()
+    shadowBox(x, y, CARD_W, CARD_H, 14, '#000', 26, 8, 'rgba(0,0,0,0.5)')
     g.save(); rounded(x, y, CARD_W, CARD_H, 14); g.clip(); drawSlide(sl, x, y, CARD_W, CARD_H); g.restore()
   }
   if (list.length === 1) { card(list[0], (H - CARD_H) / 2); return } // jedno ogłoszenie stoi
@@ -86,12 +86,12 @@ function drawFloat(L, t: number, k: number, qrs, tile, logo, sample: boolean) {
   cdBackground(L, t, false)
   const c = L.ann === false ? null : carousel(t), box = FLOAT.cam
   const x = mix(0, box.x, k), y = mix(0, box.y, k), w = mix(W, box.w, k), h = mix(H, box.h, k), r = 18 * k
-  if (!sample) { g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 36 * k; rounded(x, y, w, h, r); g.fillStyle = '#000'; g.fill(); g.restore() }
+  if (!sample) { shadowBox(x, y, w, h, r, '#000', 36 * k, 0, 'rgba(0,0,0,0.5)') }
   cameraIn(x, y, w, h, r, sample)
   if (L.banner !== false) plaque(L, box.x + 36, box.y + box.h - 136 - 36, k, qrs, tile, logo, 0)
   if (c) {
     const a = FLOAT.ann, cx = mix(W + 40, a.x, k)
-    g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 40; g.shadowOffsetY = 12; rounded(cx, a.y, a.w, a.h, 16); g.fillStyle = '#000'; g.fill(); g.restore()
+    shadowBox(cx, a.y, a.w, a.h, 16, '#000', 40, 12, 'rgba(0,0,0,0.55)')
     g.save(); rounded(cx, a.y, a.w, a.h, 16); g.clip(); drawCarousel(c, cx, a.y, a.w, a.h); g.restore()
   }
 }
@@ -101,10 +101,10 @@ export function drawVerseWindow(v, L, t: number) {
   cdBackground({ ...L, draw: false }, t, false)
   const box = FLOAT.cam, cam = L.camera !== false, a = cam ? { x: 1010, y: 250, w: 840, h: 580 } : { x: 310, y: 170, w: 1300, h: 740 }
   if (cam) {
-    if (!v.sample) { g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 36; rounded(box.x, box.y, box.w, box.h, 18); g.fillStyle = '#000'; g.fill(); g.restore() }
+    if (!v.sample) { shadowBox(box.x, box.y, box.w, box.h, 18, '#000', 36, 0, 'rgba(0,0,0,0.5)') }
     cameraIn(box.x, box.y, box.w, box.h, 18, !!v.sample)
   }
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 40; g.shadowOffsetY = 12; rounded(a.x, a.y, a.w, a.h, 18); g.fillStyle = '#fbf6ee'; g.fill(); g.restore()
+  shadowBox(a.x, a.y, a.w, a.h, 18, '#fbf6ee', 40, 12, 'rgba(0,0,0,0.45)')
   const tx = a.x + 56, tw = a.w - 112, top = 150, room = a.h - top - 44
   const r = fitLine(v.ref, tw, 50, 32, 700, 'cond')
   text(r.str, tx, a.y + 84, { size: r.size, weight: 700, font: 'cond', color: '#a8551a', spacing: 2 })
@@ -164,6 +164,6 @@ function lifeBoard(L, t: number, qrs, tile, logo, sample: boolean) {
 
   // kamera: z pełnego kadru do swojego okna
   const fx = mix(0, x, k), fy = mix(0, y, k), fw = mix(W, w, k), fh = mix(H, h, k), r = 16 * k
-  if (!sample) { g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 30 * k; rounded(fx, fy, fw, fh, r); g.fillStyle = '#000'; g.fill(); g.restore() }
+  if (!sample) { shadowBox(fx, fy, fw, fh, r, '#000', 30 * k, 0, 'rgba(0,0,0,0.5)') }
   cameraIn(fx, fy, fw, fh, r, sample)
 }

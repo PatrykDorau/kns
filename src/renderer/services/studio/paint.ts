@@ -31,6 +31,34 @@ export function fit(src, sw, sh, x, y, w, h, mode = 'contain') {
   g.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
 }
 export function rounded(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r) }
+// Zaokrąglony prostokąt (albo koło: r = połowa boku) z rozmytym cieniem — rysowany raz do obrazka, potem tylko kopiowany.
+// Cień z rozmyciem co klatkę (wizja i podgląd) to jedna z najdroższych operacji płótna na słabszej karcie.
+// Kształt zmieniający rozmiar co klatkę (przejście) — rysowany wprost, żeby nie tworzyć obrazków na każdą klatkę.
+const shadowCache = new Map<string, HTMLCanvasElement>()
+let shadowMiss = 0, shadowMissAt = 0
+export function shadowBox(x: number, y: number, w: number, h: number, r: number, fill: string, blur: number, offY = 0, color = 'rgba(0,0,0,0.5)') {
+  const rw = Math.round(w), rh = Math.round(h), rb = Math.round(blur)
+  if (rw < 1 || rh < 1) return
+  const key = rw + '|' + rh + '|' + Math.round(r) + '|' + fill + '|' + rb + '|' + Math.round(offY) + '|' + color
+  let c = shadowCache.get(key)
+  if (!c) {
+    const now = performance.now()
+    if (now - shadowMissAt > 500) { shadowMiss = 0; shadowMissAt = now }
+    if (++shadowMiss > 4 || rb === 0) {
+      g.save(); g.shadowColor = color; g.shadowBlur = blur; g.shadowOffsetY = offY; rounded(x, y, w, h, r); g.fillStyle = fill; g.fill(); g.restore()
+      return
+    }
+    const pad = Math.ceil(rb * 1.6 + Math.abs(offY))
+    c = document.createElement('canvas'); c.width = rw + pad * 2; c.height = rh + pad * 2
+    const q = c.getContext('2d')
+    q.shadowColor = color; q.shadowBlur = rb; q.shadowOffsetY = Math.round(offY)
+    q.beginPath(); q.roundRect(pad, pad, rw, rh, Math.min(r, rw / 2, rh / 2)); q.fillStyle = fill; q.fill()
+    if (shadowCache.size >= 24) shadowCache.delete(shadowCache.keys().next().value)
+  } else shadowCache.delete(key)
+  shadowCache.set(key, c)
+  const pad = (c.width - rw) / 2
+  g.drawImage(c, x - pad + (w - rw) / 2, y - pad + (h - rh) / 2)
+}
 // Grafika na cały kadr: rozmyte tło z tej samej grafiki + grafika w całości.
 // Prostokąt obrazu bez przezroczystych marginesów: wycięta postać stoi dokładnie tam, gdzie ją postawimy.
 const trims = new WeakMap<object, { x: number, y: number, w: number, h: number }>()

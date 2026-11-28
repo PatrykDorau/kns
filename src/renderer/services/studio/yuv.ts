@@ -60,7 +60,7 @@ export class YuvReader {
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     gl.viewport(0, 0, this.ow, this.oh)
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       const pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo)
       gl.bufferData(gl.PIXEL_PACK_BUFFER, this.bytes, gl.STREAM_READ)
       this.slots.push({ pbo, fence: null })
