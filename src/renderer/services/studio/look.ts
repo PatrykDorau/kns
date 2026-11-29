@@ -15,6 +15,9 @@ const sameStyles = (a, b) => {
 }
 // przejście na wizji: poprzedni wygląd znika przez pół sekundy
 export const fade: { from: Look | null; at: number } = { from: null, at: 0 }
+// koder natywny: okno „wizja” musi przeniknąć razem z pulpitem (wizjaLink.ts)
+let fadeHook: (() => void) | null = null
+export const setFadeHook = (f: (() => void) | null) => { fadeHook = f }
 const snap = l => ({ ...l, pip: { ...l.pip }, mpos: { ...l.mpos }, styles: l.styles ? copy(l.styles) : l.styles })
 const same = (a, b) => a.scene === b.scene && a.lowerThird === b.lowerThird && a.pip.corner === b.pip.corner && a.pip.size === b.pip.size && !!a.pip.on === !!b.pip.on
   && !!a.endOvl === !!b.endOvl && !!a.prayer === !!b.prayer && sameStyles(a, b) && a.media === b.media && a.omedia === b.omedia && a.ovl === b.ovl && a.mpos.corner === b.mpos.corner && a.mpos.size === b.mpos.size
@@ -26,7 +29,7 @@ export function toProgram(fn) {
   if (!studio.program.lowerThird && before.lowerThird) studio.program.lowerOff = performance.now()
   // sam pasek mówcy wjeżdża/wyjeżdża — bez przenikania całego obrazu
   const swapped = JSON.stringify(before.banner?.list) !== JSON.stringify(studio.program.banner?.list) || JSON.stringify(before.prayerLook) !== JSON.stringify(studio.program.prayerLook) || JSON.stringify(before.verse || null) !== JSON.stringify(studio.program.verse || null)
-  if (swapped || !same({ ...before, lowerThird: studio.program.lowerThird }, studio.program)) { fade.from = before; fade.at = performance.now() }
+  if (swapped || !same({ ...before, lowerThird: studio.program.lowerThird }, studio.program)) { fade.from = before; fade.at = performance.now(); fadeHook?.() }
 }
 // Zmiana idzie na podgląd; przy „Od razu na wizję” — też na wizję.
 export function change(fn) {

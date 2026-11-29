@@ -11,6 +11,7 @@ import { Atem } from './atem'
 import createYouTube from './youtube'
 import createYtPlayer from './ytPlayer'
 import { Streamer, listDevices } from './streamer'
+import { nativeAvailable, startWizja, stopWizja, wizjaKey, wizjaLive, wizjaOwe, wizjaReady, wizjaState } from './wizja'
 import { checkProjector, openIProjection } from './projectorLink'
 import CONFIG from './google-config'
 
@@ -1281,8 +1282,15 @@ app.whenReady().then(() => {
   // surowe klatki z Workera okna (poza wątkiem rysowania) — kanał MessagePort
   ipcMain.on('studio:videoPort', e => { const port = e.ports[0]; if (!port) return; port.on('message', m => streamer.writeVideo(m.data)); port.start() })
   ipcMain.on('studio:audio', (e, buf) => streamer.writeAudio(buf))
-  streamer.on('needKey', () => toControl('studio:needKey'))
-  streamer.on('owe', n => toControl('studio:owe', n))
+  streamer.on('needKey', () => (wizjaLive() ? wizjaKey() : toControl('studio:needKey')))
+  streamer.on('owe', n => (wizjaLive() ? wizjaOwe(+n || 0) : toControl('studio:owe', n)))
+  // koder „Natywny (jak OBS)”: ukryte okno wizji (poza ekranem) → tekstura → moduł natywny → H.264 do FFmpeg (src/main/wizja.ts).
+  // dry — test w „Jakości”: kodowanie bez wysyłania
+  ipcMain.handle('wizja:available', () => nativeAvailable())
+  ipcMain.handle('wizja:start', (e, o) => startWizja({ fps: +o.fps || 30, kbps: +o.kbps || 6000, w: o.quality === '720' ? 1280 : 1920, h: o.quality === '720' ? 720 : 1080 }, { load, webPreferences, toControl, video: b => { if (!o.dry) streamer.writeVideo(b) } }) || '')
+  ipcMain.on('wizja:stop', () => stopWizja())
+  ipcMain.on('wizja:state', (e, patch) => wizjaState(patch))
+  ipcMain.on('wizja:ready', () => wizjaReady())
   // telemetria transmisji (wiersz JSON na sekundę) — do szukania przyczyn zgubionych klatek; plik do ~20 MB, potem jeden zapasowy
   ipcMain.on('studio:telemetry', (e, line) => {
     if (typeof line !== 'string' || line.length > 4000) return
@@ -1297,6 +1305,7 @@ app.whenReady().then(() => {
   // Zamknięcie w trakcie nadawania: transmisja nie ma automatycznego końca, więc kończymy ją na YouTube (najwyżej 3 s czekania).
   app.on('before-quit', e => {
     const id = streamer.want?.broadcast
+    stopWizja()
     streamer.stop()
     if (!id) return
     e.preventDefault()

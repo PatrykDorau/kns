@@ -8,7 +8,7 @@ import { countdownLeft } from './cards'
 import { syncVideos } from './media'
 import { differs, fade } from './look'
 import { SCENE_DRAW, musicTag } from './scenes'
-import { encodeFrame } from './encoder'
+import { encodeSlots } from './encoder'
 
 let canvas: HTMLCanvasElement = null, main: CanvasRenderingContext2D = null, timer = 0, running = false
 let pvCanvas: HTMLCanvasElement = null, pv: CanvasRenderingContext2D = null, frameNo2 = 0
@@ -18,6 +18,12 @@ const PV = 0.5
 let monCanvas: HTMLCanvasElement = null, mon: CanvasRenderingContext2D = null, monNo = 0
 const MON = 0.4
 let scratch: HTMLCanvasElement = null
+// Koder natywny: okno „wizja” rysuje wizję w takt swojego odświeżania (rAF = klatka okna, każdą koduje proces główny);
+// pulpit wtedy nie koduje, a wizję rysuje tylko dla małego ekranu „Na wizji” (15 kl./s) — karta pracuje dla okna wizji.
+let wizjaMode = false, nativeOn = false, thin = 0
+export const setWizjaMode = (v: boolean) => { wizjaMode = v }
+export const setNativeOn = (v: boolean) => { nativeOn = v }
+const cancel = () => { if (wizjaMode) cancelAnimationFrame(timer); else clearTimeout(timer) }
 function getScratch() { if (!scratch) { scratch = document.createElement('canvas'); scratch.width = W; scratch.height = H } return scratch }
 
 // Rysuje wygląd L na płótnie ctx (scena; nieznana — jak Kamera), potem wraca do wizji na głównym płótnie.
@@ -34,7 +40,6 @@ function draw(ctx: CanvasRenderingContext2D, L: Look, t: number) {
 // n — terminy obsłużone; lastDue — terminy minione przy ostatnim takcie (następny takt dopiero przy nowym terminie,
 // także gdy koder zatkany — bez kręcenia się w miejscu); carry — zaległość z poprzedniego taktu (pominięte przez koder)
 let t0 = 0, n = 0, clockOf = -1, lastDue = 0, carry = 0
-const CATCH = 3
 function tick() {
   timer = 0
   if (!running) return
@@ -43,7 +48,8 @@ function tick() {
   else if (!studio.live && clockOf !== -1) { clockOf = -1; t0 = now; n = 0; lastDue = 0; carry = 0 }
   if (!t0) t0 = now
   let due = Math.floor((now - t0) / per) + 1 // ile terminów już minęło
-  if (due <= lastDue) { schedule(); return } // za wcześnie (zaokrąglenie zegara) — czekamy na nowy termin
+  // za wcześnie (zaokrąglenie zegara) — czekamy na nowy termin; okno „wizja” rysuje przy każdej swojej klatce (terminy liczy proces główny)
+  if (due <= lastDue && !wizjaMode) { schedule(); return }
   // bardzo długa przerwa (uśpienie, zawieszenie > 10 s): nie nadrabiamy, liczymy jako zgubione
   if (due - n > studio.fps * 10) { if (studio.live) frames.gap += due - n - 1; n = due - 1; carry = 0 }
   lastDue = due
@@ -53,14 +59,16 @@ function tick() {
 function schedule() {
   if (!running || timer) return
   const per = 1000 / studio.fps
+  if (wizjaMode) { timer = requestAnimationFrame(tick); return }
   timer = window.setTimeout(tick, Math.max(0, t0 + lastDue * per - performance.now()))
 }
 let paintAvg = 0
 function frame(t: number, due: number) {
   if (studio.program.scene === 'countdown' || studio.preview.scene === 'countdown') { const l = countdownLeft(); if (l !== studio.left) studio.left = l }
   syncVideos()
-  draw(main, studio.program, t)
-  if (fade.from && t - fade.at < 500) {
+  const skipAir = nativeOn && studio.live && thin++ % Math.max(1, Math.round(studio.fps / 15)) !== 0
+  if (!skipAir) draw(main, studio.program, t)
+  if (skipAir) { /* wizję rysuje okno „wizja” */ } else if (fade.from && t - fade.at < 500) {
     // przenikanie: poprzedni wygląd wizji znika
     const tmp = getScratch()
     draw(tmp.getContext('2d'), fade.from, t)
@@ -75,15 +83,13 @@ function frame(t: number, due: number) {
       try { draw(pv, studio.preview, t) } finally { pv.setTransform(1, 0, 0, 1, 0, 0) }
     }
   }
-  if (studio.live) {
+  if (studio.live && !wizjaMode && !nativeOn) {
     // jedna klatka na każdy minięty termin (numer klatki = jej czas w strumieniu). Każda dodatkowa klatka w takcie to
     // powtórzony obraz; przyczyna: zaległość z poprzedniego taktu (koder/FFmpeg pominął) albo spóźniony takt (zegar, zacięcie)
     const back = Math.min(carry, due - n)
-    let e = 0
-    while (e < CATCH && n < due) {
-      if (!encodeFrame(canvas, n)) break // koder zajęty — ten termin nadrobimy w następnym takcie
-      n++; e++
-    }
+    // koder zajęty (0) — terminy nadrobimy w następnym takcie
+    const e = encodeSlots(canvas, n, due - n)
+    n += e
     const extra = Math.max(0, e - 1), bySkip = Math.min(extra, back)
     studio.skipped += bySkip; frames.dup += extra - bySkip
     carry = due - n; frames.owed = carry
@@ -126,12 +132,12 @@ export function studioCanvas() {
   if (!running) { running = true; t0 = 0; n = 0; clockOf = -1; tick() }
   return canvas
 }
-export function pauseIdle() { if (!studio.live && running) { running = false; clearTimeout(timer); timer = 0 } }
+export function pauseIdle() { if (!studio.live && running) { running = false; cancel(); timer = 0 } }
 export function setFps(fps) {
   const f = [25, 30, 50, 60].includes(+fps) ? +fps : 30
   if (f === studio.fps) return
   studio.fps = f
-  if (running && !studio.live) { clearTimeout(timer); timer = 0; t0 = 0; n = 0; tick() }
+  if (running && !studio.live) { cancel(); timer = 0; t0 = 0; n = 0; tick() }
 }
 // FFmpeg pominął klatki (zatkane wysyłanie) — tyle terminów oddajemy do nadrobienia powtórzeniami, żeby czas obrazu
 // nie rozjechał się z dźwiękiem

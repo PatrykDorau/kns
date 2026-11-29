@@ -8,3 +8,6 @@ src/main/google-secret.cjs
 # taste-skill: robocze pliki kierunku wyglądu i blokada instalacji umiejętności (lokalne)
 .taste-skill/
 skills-lock.json
+
+# natywny koder — wynik budowania (build.cmd)
+native/kns-encoder/build/

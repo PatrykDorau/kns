@@ -7,13 +7,15 @@ import { H, W, frames, studio } from './state'
 import { resumeAudio } from './audio'
 import { YuvReader } from './yuv'
 import { frameBuffer, onWorker, sendVideo, toWorker, videoPipe } from './videoPipe'
-import { oweFrames } from './loop'
+import { oweFrames, setNativeOn } from './loop'
+import { startLink, stopLink } from './wizjaLink'
 import { startTelemetry, stopTelemetry } from './telemetry'
 
 let encoder: VideoEncoder = null, needKey = true
 // Koder do wyboru w „Jakości”: „gpu” — przeglądarka (WebCodecs) na karcie graficznej; pozostałe — FFmpeg (jak w OBS):
 // aplikacja oddaje gotowe klatki, FFmpeg koduje NVENC / QuickSync / AMF albo procesorem (x264).
 export const ENCODERS = [
+  ['native', 'Natywny (jak OBS)', 'Wizję rysuje osobne, ukryte okno, a koduje ją koder karty (NVIDIA NVENC, Intel QuickSync, AMD) prosto z tekstury, poza przeglądarką — jak OBS. Interfejs i filmy nie spowalniają kodowania.'],
   ['gpu', 'Karta graficzna (zalecane)', 'Najkrótsza droga: obraz nie opuszcza karty, koduje jej koder sprzętowy (na NVIDIA to też NVENC, przez Windows).'],
   ['nvenc', 'FFmpeg — NVIDIA NVENC', 'Trochę lepsza jakość przy tej samej przepływności, ale każda klatka jest kopiowana z karty do FFmpeg i z powrotem — więcej okazji do zgubienia klatki.'],
   ['qsv', 'FFmpeg — Intel QuickSync', 'Karta zintegrowana Intel przez FFmpeg.'],
@@ -96,12 +98,13 @@ function drainSoon(send: (b: Uint8Array) => void) {
   setTimeout(() => { if (y === yuv) y.drain(send, () => frameBuffer(y.bytes)) }, 8)
 }
 const onAir = (on: boolean) => document.documentElement.classList.toggle('kns-onair', on) // bez ciągłych animacji interfejsu (style.css)
-const resetCounters = () => { onAir(true); startTelemetry(); needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.dup = 0; frames.owed = 0; frames.gap = 0; frames.liveAt = performance.now() }
+const resetCounters = () => { onAir(true); needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.dup = 0; frames.owed = 0; frames.gap = 0; frames.liveAt = performance.now(); startTelemetry() }
 const rawBusyBox = { n: 0 }
 export async function startEncoding(mode = 'gpu') {
   await resumeAudio()
   encoder?.close?.(); encoder = null
   ;[outW, outH] = outSize()
+  if (mode === 'native') return startNative()
   raw = mode !== 'gpu'; rawBusyBox.n = 0
   if (raw) {
     await videoPipe()
@@ -135,15 +138,35 @@ export async function startEncoding(mode = 'gpu') {
 }
 export function stopEncoding() {
   studio.live = false; raw = false; onAir(false)
+  if (native) { native = false; setNativeOn(false); stopLink(); offStats?.(); offStats = null; offErr?.(); offErr = null; api.wizjaStop?.() }
   stopTelemetry()
   if (viaWorker) { toWorker({ cmd: 'stop' }); viaWorker = false }
   try { encoder?.close() } catch { /* już zamknięty */ }
   encoder = null
 }
 // FFmpeg wystartował od nowa (np. po zerwaniu łącza) — następna klatka kluczowa, żeby YouTube od razu miał obraz.
+// Koder „Natywny”: okno wizji + moduł natywny w procesie głównym (src/main/wizja.ts); tu tylko stan dla okna i liczniki.
+let native = false, offStats: (() => void) | null = null, offErr: (() => void) | null = null, nativeStats: any = null
+async function startNative() {
+  if (!(await api.wizjaAvailable?.())) { studio.error = 'Koder natywny niedostępny w tej wersji — wybierz „Karta graficzna”.'; return }
+  native = true; setNativeOn(true); nativeStats = null
+  offStats = api.onWizjaStats?.(st => {
+    nativeStats = st
+    frames.sent += st.chunks || 0; frames.dup += (st.dup || 0) + (st.held || 0); frames.gap += st.gap || 0
+    if (st.lat) studio.encLat = Math.round(st.lat)
+  }) || null
+  offErr = api.onWizjaError?.(m => { studio.error = m }) || null
+  startLink()
+  const err = await api.wizjaStart?.({ fps: studio.fps, kbps: Math.round(studio.bitrate / 1000), quality: settings.streamQuality })
+  if (err) { studio.error = err; stopEncoding(); return }
+  studio.encoder = 'natywny · ' + outH + 'p'
+  resetCounters()
+  studio.live = true
+}
 export function requestKeyFrame() { needKey = true; if (viaWorker) toWorker({ cmd: 'key' }) }
 // Raport Workera z ostatniej sekundy (telemetria): kawałki, najdłuższa kolejka, czas kodowania, podmienione klatki.
 export function workerStats(): Promise<any> {
+  if (native) { const st = nativeStats; nativeStats = null; return Promise.resolve(st ? { q: st.q, qMax: st.q, lat: st.lat, latMax: st.latMax, replaced: st.replaced } : null) }
   if (!viaWorker) return Promise.resolve(null)
   return new Promise(r => { statsWait = r; toWorker({ cmd: 'stats' }); setTimeout(() => { if (statsWait === r) { statsWait = null; r(null) } }, 500) })
 }
@@ -165,6 +188,22 @@ export function encodeFrame(canvas: HTMLCanvasElement, idx: number): boolean {
     posted++
     return true
   }
+  return encodeOne(canvas, ts, idx)
+}
+// Worker: jeden obraz na takt, pokrywa do k terminów (powtórzenia robi Worker z tego samego obrazu, bez kopii płótna).
+// Zwraca, ile terminów przyjął (0 — koder zatkany, nadrobimy w następnym takcie). Inne tryby — po jednej klatce na termin.
+export function encodeSlots(canvas: HTMLCanvasElement, idx: number, k: number): number {
+  if (!viaWorker) { let e = 0; while (e < k && e < 3 && encodeFrame(canvas, idx + e)) e++; return e }
+  if (!studio.live) return 0
+  const room = inFlightCap(studio.fps) - (posted - frames.sent - wOwed)
+  const take = Math.min(k, room)
+  if (take <= 0) return 0
+  const vf = new VideoFrame(source(canvas), { timestamp: Math.round(idx * 1e6 / studio.fps) })
+  toWorker({ cmd: 'frame', frame: vf, slots: take }, [vf as any])
+  posted += take
+  return take
+}
+function encodeOne(canvas: HTMLCanvasElement, ts: number, idx: number): boolean {
   if (!encoder || encoder.state !== 'configured') return false
   if (encoder.encodeQueueSize > maxQueue(studio.fps)) { onSkip(); return false } // karta nie nadąża — nadrobimy powtórzeniem
   const vf = new VideoFrame(source(canvas), { timestamp: ts })
@@ -175,7 +214,7 @@ export function encodeFrame(canvas: HTMLCanvasElement, idx: number): boolean {
   return true
 }
 // Ile klatek jest jeszcze „w drodze” (w koderze albo w kopiowaniu z karty) — do liczenia strat.
-export function inFlight() { return raw ? (yuv?.pending() || 0) + rawBusyBox.n : viaWorker ? Math.max(0, posted - frames.sent - wOwed) : (encoder?.encodeQueueSize || 0) }
+export function inFlight() { return native ? (nativeStats?.q || 0) : raw ? (yuv?.pending() || 0) + rawBusyBox.n : viaWorker ? Math.max(0, posted - frames.sent - wOwed) : (encoder?.encodeQueueSize || 0) }
 
 // Test karty graficznej przed transmisją: przez kilka sekund koduje prawdziwy obraz studia (bez wysyłania)
 // w danej rozdzielczości i tempie, tak samo jak w trakcie transmisji. Wynik: procent klatek, które trzeba by pominąć.
@@ -209,6 +248,7 @@ function paced(fps: number, ms: number, step: (idx: number) => boolean, stop: ()
   })
 }
 export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, fps: number, ms = 4000, mode = 'gpu'): Promise<{ lost: number, error?: string, lat?: number }> {
+  if (mode === 'native') return benchNative(quality, fps, ms)
   if (mode !== 'gpu') return benchFfmpeg(canvas, quality, fps, ms + 1000, mode)
   if (typeof VideoEncoder === 'undefined') return { lost: 100, error: 'Brak kodowania na karcie graficznej.' }
   const [w, h] = outSize(quality)
@@ -266,4 +306,32 @@ async function benchFfmpeg(canvas: HTMLCanvasElement, quality: string, fps: numb
     return { lost: Math.round(pct * 10) / 10 }
   } catch (e) { await api.streamStop?.().catch(() => {}); return { lost: 100, error: String(e?.message || e) } }
   finally { bench.running = false; [outW, outH] = keep }
+}
+
+// Test kodera natywnego: okno wizji + moduł natywny jak w transmisji, bez wysyłania. Strata = terminy bez nowego obrazu
+// z okna (powtórzone, dopełnione) + obrazy podmienione w kolejce kodera, w kilku pełnych sekundach po rozgrzaniu.
+async function benchNative(quality: string, fps: number, ms: number): Promise<{ lost: number, error?: string, lat?: number }> {
+  if (studio.live) return { lost: 0, error: 'Trwa transmisja.' }
+  if (!(await api.wizjaAvailable?.())) return { lost: 100, error: 'Koder natywny niedostępny w tej wersji aplikacji.' }
+  bench.running = true
+  const rows: any[] = []
+  let err = ''
+  const off = api.onWizjaStats?.(st => { rows.push(st) }), offE = api.onWizjaError?.(m => { err = m })
+  startLink()
+  try {
+    const e = await api.wizjaStart?.({ fps, kbps: quality === '720' ? 3500 : 6800, quality, dry: true })
+    if (e) return { lost: 100, error: e }
+    const need = 2 + Math.max(3, Math.round(ms / 1000)) // 2 s rozgrzewki (wczytanie okna, start kodera)
+    const until = performance.now() + need * 1000 + 6000
+    while (rows.length < need && !err && performance.now() < until) await new Promise(r => setTimeout(r, 200))
+    const use = rows.slice(2)
+    if (err) return { lost: 100, error: err }
+    if (!use.length) return { lost: 100, error: 'Okno wizji nie dało obrazu.' }
+    const due = use.length * fps
+    const bad = use.reduce((a, r) => a + (r.dup || 0) + (r.held || 0) + (r.replaced || 0) + (r.gap || 0), 0)
+    const lat = use.filter(r => r.lat).reduce((a, r, _, l) => a + r.lat / l.length, 0)
+    return { lost: Math.round(Math.min(100, (bad / due) * 100) * 10) / 10, lat: Math.round(lat) }
+  } finally {
+    off?.(); offE?.(); stopLink(); api.wizjaStop?.(); bench.running = false
+  }
 }

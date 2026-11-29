@@ -1,6 +1,6 @@
 {
   "name": "rzutnik",
-  "version": "1.5.36",
+  "version": "1.5.37",
   "description": "Aplikacja służb Kościoła Na Skale: rzutnik, stream i organizacja nabożeństw",
   "author": "Patryk Dorau",
   "private": true,
@@ -13,7 +13,8 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.main.json && vue-tsc --noEmit -p web/tsconfig.json",
     "build:main": "node skrypty/build-main.mjs",
     "dev:web": "vite --config web/vite.config.mjs",
-    "build:web": "vite build --config web/vite.config.mjs"
+    "build:web": "vite build --config web/vite.config.mjs",
+    "build:native": "cmd /c native\\kns-encoder\\build.cmd"
   },
   "build": {
     "appId": "pl.rzutnik.app",
@@ -55,6 +56,12 @@
     ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/**"
+    ],
+    "extraResources": [
+      {
+        "from": "native/kns-encoder/build/kns_encoder.node",
+        "to": "kns_encoder.node"
+      }
     ]
   },
   "devDependencies": {
@@ -65,6 +72,8 @@
     "cross-env": "^10.1.0",
     "electron": "^44.7.1",
     "electron-builder": "^26.15.3",
+    "node-addon-api": "^8.5.0",
+    "node-api-headers": "^1.5.0",
     "nodemon": "^3.1.14",
     "pdfjs-dist": "^6.4.299",
     "pptx-preview": "^1.0.7",

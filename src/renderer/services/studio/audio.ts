@@ -51,7 +51,11 @@ export async function audioGraph() {
     studio.silentFor = Math.floor((now - quietSince) / 1000)
   }, 80)
 }
+// okno „wizja” (koder natywny): filmy tylko dla obrazu — dźwięk transmisji składa pulpit
+let silent = false
+export const setSilent = (v: boolean) => { silent = v }
 export function connectMedia(el) {
+  if (silent) { el.muted = true; return }
   audioGraph().then(() => { if (mediaSources.has(el)) return; mediaSources.add(el); ac.createMediaElementSource(el).connect(mix) })
 }
 // podkład muzyczny (music.ts): element <audio> → własna głośność → miks transmisji

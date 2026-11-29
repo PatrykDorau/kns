@@ -165,6 +165,7 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
             <option v-for="[id, name] in ENCODERS" :key="id" :value="id">{{ name }}</option>
           </select>
           <span class="st-hint">{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</span>
+          <span v-if="!['gpu', 'native'].includes(settings.streamEncoder || 'gpu') && (+settings.streamFps || 30) > 30" class="st-hint st-warn">Koder FFmpeg przy {{ settings.streamFps }} kl./s: każda klatka 1080p jest kopiowana z karty do FFmpeg — laptop nie nadąża, klatki giną, a dźwięk (np. muzyka) potrafi zniknąć. Z FFmpeg ustaw 30 kl./s albo wybierz „Karta graficzna”.</span>
         </div>
         <!-- czy karta graficzna nadąży z kodowaniem -->
         <div v-if="engine === 'studio'" class="st-gpu" :class="gpu && !gpuStale && !bench.running ? (gpu.lost > 3 ? 'bad' : gpu.lost > 1 ? 'warn' : 'ok') : ''">

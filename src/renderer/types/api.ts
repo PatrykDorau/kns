@@ -149,6 +149,15 @@ export interface KnsApi {
   onStudioNeedKey: Listen
   onStudioOwe?: Listen<number>
   telemetry?: (line: string) => void
+  wizjaAvailable?: () => Promise<boolean>
+  wizjaStart?: (o: { fps: number, kbps: number, quality: string, dry?: boolean }) => Promise<string>
+  wizjaStop?: () => void
+  wizjaState?: (patch: any) => void
+  wizjaReady?: () => void
+  onWizjaState?: (h: (patch: any) => void) => () => void
+  onWizjaStats?: (h: (s: any) => void) => () => void
+  onWizjaNeedFull?: (h: () => void) => () => void
+  onWizjaError?: (h: (msg: string) => void) => () => void
   onBattery?: Listen<boolean>
   battery?: () => Promise<boolean>
   remoteState: (state: unknown) => void

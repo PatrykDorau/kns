@@ -1,0 +1,62 @@
+// Okno „wizja” (koder „Natywny (jak OBS)”): ukryte, renderowane poza ekranem; rysuje tylko wizję — ten sam kod co pulpit,
+// ze stanem przysłanym z pulpitu (wizjaLink.ts). Każdą jego klatkę proces główny koduje modułem natywnym (src/main/wizja.ts).
+// Pulpit dalej rysuje podgląd i mały ekran „Na wizji”, gra dźwięk (filmy, muzyka, mikser) i wysyła go do FFmpeg.
+import { api, churchAnnouncements, churchEvents, items, services, settings } from '@/stores'
+import { studio } from './state'
+import { fade } from './look'
+import { music } from './music'
+import { setCamera } from './camera'
+import { videos } from './media'
+import { setSilent } from './audio'
+import { setWizjaMode, studioCanvas } from './loop'
+
+let lastFade = 0, lastCamera: string | null = null
+
+// Zegar strony jak na pulpicie: czasy w stanie (wjazd paska mówcy, przenikanie, start banera…) to performance.now() pulpitu.
+function alignClock(controlOrigin: number) {
+  const own = performance.now.bind(performance), shift = performance.timeOrigin - controlOrigin
+  if (!Number.isFinite(shift) || (performance as any).__knsShift === shift) return
+  ;(performance as any).__knsShift = shift
+  performance.now = () => own() + shift
+}
+
+// pola zastępowane całością (tablice / obiekty z pulpitu); settings — klucze usunięte na pulpicie też znikają
+function replaceObject(target: any, src: any) {
+  for (const k of Object.keys(target)) if (!(k in src)) delete target[k]
+  Object.assign(target, src)
+}
+
+function apply(p: any) {
+  if (!p) return
+  if (p.origin) alignClock(p.origin)
+  if (p.settings) replaceObject(settings, p.settings)
+  if (p.items) items.value = p.items
+  if (p.services) services.value = p.services
+  if (p.events) churchEvents.value = p.events
+  if (p.announcements) churchAnnouncements.value = p.announcements
+  if (p.music) Object.assign(music, p.music)
+  // przejście (przenikanie): poprzedni wygląd wizji z tego okna, start — teraz
+  if (p.fade && p.fade !== lastFade) { lastFade = p.fade; fade.from = JSON.parse(JSON.stringify(studio.program)); fade.at = performance.now() }
+  if (p.studio) Object.assign(studio, p.studio)
+  if (p.studio && studio.camera !== lastCamera) { lastCamera = studio.camera; setCamera(studio.camera) }
+  // filmy: obraz tutaj, dźwięk na pulpicie — pilnujemy, żeby szły razem (rozjazd > 0,15 s — przeskok)
+  if (p.times) for (const [id, t] of Object.entries(p.times) as [string, number][]) {
+    const v = videos.get(id)
+    if (v && !v.paused && Math.abs(v.currentTime - t) > 0.15) v.currentTime = t + 0.03
+  }
+}
+
+export function runWizja() {
+  setSilent(true)
+  setWizjaMode(true)
+  document.documentElement.style.cssText = 'margin:0;background:#000;overflow:hidden'
+  document.body.style.cssText = 'margin:0;background:#000;overflow:hidden'
+  const c = studioCanvas()
+  c.className = ''
+  c.style.cssText = 'display:block;position:fixed;left:0;top:0;width:100vw;height:100vh'
+  document.body.appendChild(c)
+  // czcionki interfejsu (CSS) płótno samo nie wczytuje — wczytujemy wszystkie od razu
+  try { document.fonts.forEach(f => { f.load().catch(() => {}) }) } catch { /* bez czcionek — zastępcze */ }
+  api.onWizjaState?.(apply)
+  api.wizjaReady?.()
+}

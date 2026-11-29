@@ -1,5 +1,6 @@
 // Pełny test: ukryta aplikacja, kamera testowa, podstawiony YouTube, lokalny serwer RTMP, pośrednik do zerwania łącza.
 // Wszystko klikane przez przyciski w interfejsie. Bez prawdziwych usług. Po npm run build: node tests/electron/test-e2e-stream.mjs
+// Koder: KNS_E2E_ENCODER=native (natywny, po npm run build:native) — domyślnie „gpu”.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -108,7 +109,7 @@ const answerYes = () => ev(`await w(250); const b=$$('.ask-panel button').find(x
 
 try {
   await wait(1500)
-  await ev(`s.applyAccess({status:'active',roles:['admin'],edit:true,manage:true}); s.settings.streamEngine='studio'; s.settings.railFolded=false; s.settings.deskLayout='cols'; s.settings.cdLook={...(s.settings.cdLook||{}),title:'STARY NAPIS'}; s.settings.streamFps=30; s.settings.streamQuality='720'; s.role.value='stream'; await w(3000); return 1`)
+  await ev(`s.applyAccess({status:'active',roles:['admin'],edit:true,manage:true}); s.settings.streamEngine='studio'; s.settings.railFolded=false; s.settings.deskLayout='cols'; s.settings.cdLook={...(s.settings.cdLook||{}),title:'STARY NAPIS'}; s.settings.streamFps=30; s.settings.streamQuality='720'; s.settings.streamEncoder=${JSON.stringify(process.env.KNS_E2E_ENCODER || 'gpu')}; s.role.value='stream'; await w(3000); return 1`)
 
   /* ---------- Studio bez konfiguracji ---------- */
   await ev(`await clk('Odliczanie','.desk-scenes button'); await w(400); return 1`)

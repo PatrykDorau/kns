@@ -1594,3 +1594,5 @@ select { padding-right: 36px !important; }
 /* W trakcie transmisji: bez ciągłych animacji (pulsujące kropki, mrugające znaczniki). Każda taka animacja każe przerysowywać
    okno przy każdym odświeżeniu ekranu (120 Hz w laptopie) w tym samym procesie GPU, który koduje obraz dla widzów. */
 html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-iteration-count: 1 !important; }
+
+.st-hint.st-warn { color: var(--warn, #b45309); }

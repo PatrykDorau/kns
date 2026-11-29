@@ -50,7 +50,7 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
       studio.bitrate = kbps.value * 1000
       // koder: karta przez przeglądarkę (gotowe H.264) albo FFmpeg (surowe klatki — format i rozmiar dla FFmpeg)
       const enc = settings.streamEncoder || 'gpu'
-      const raw = enc !== 'gpu' ? rawInfo(studioCanvas()) : null
+      const raw = enc !== 'gpu' && enc !== 'native' ? rawInfo(studioCanvas()) : null
       const res = await api.streamStartStudio({ url: yt.value.stream.url, key: yt.value.stream.key, fps: settings.streamFps, kbps: kbps.value, broadcast: b.id, encoder: enc, raw })
       if (res?.error) { liveError.value = res.error; return }
       await startEncoding(enc)
