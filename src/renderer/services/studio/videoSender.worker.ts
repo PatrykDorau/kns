@@ -8,6 +8,7 @@ let enc: VideoEncoder | null = null, fps = 30, maxQ = 3, needKey = true, encoded
 // przed pierwszym kawałkiem koder się rozgrzewa (~0,3 s) — wtedy większy zapas kolejki
 const lim = () => (warm ? maxQ : Math.max(8, fps / 2))
 let pending: { frame: VideoFrame, key: boolean } | null = null
+let delay = 0 // test: sztuczne opóźnienie kodera (jak Media Foundation na NVIDIA ~300 ms) — w transmisji zawsze 0
 // telemetria (zerowana co raport)
 let chunks = 0, qMax = 0, latSum = 0, latMax = 0, latN = 0, replaced = 0
 const sentAt = new Map<number, number>()
@@ -44,15 +45,19 @@ self.onmessage = (e: MessageEvent) => {
   }
   if (d?.cmd === 'start') {
     stop()
-    fps = d.fps; maxQ = d.maxQ || 3; needKey = true; encoded = 0; warm = false
+    fps = d.fps; maxQ = d.maxQ || 3; needKey = true; encoded = 0; warm = false; delay = +d.delay || 0
     enc = new VideoEncoder({
       output: chunk => {
         const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b)
-        try { port?.postMessage(b) } catch { /* zamknięty */ }
-        chunks++; warm = true; post({ chunk: 1 })
-        const at = sentAt.get(chunk.timestamp)
-        if (at != null) { const l = performance.now() - at; latSum += l; latN++; latMax = Math.max(latMax, l); sentAt.delete(chunk.timestamp) }
-        if (sentAt.size > 300) sentAt.clear()
+        const ts = chunk.timestamp
+        const done = () => {
+          try { port?.postMessage(b) } catch { /* zamknięty */ }
+          chunks++; warm = true; post({ chunk: 1 })
+          const at = sentAt.get(ts)
+          if (at != null) { const l = performance.now() - at; latSum += l; latN++; latMax = Math.max(latMax, l); sentAt.delete(ts) }
+          if (sentAt.size > 300) sentAt.clear()
+        }
+        if (delay) setTimeout(done, delay); else done()
       },
       error: err => post({ error: String((err as any)?.message || err) }),
     })

@@ -14,14 +14,30 @@ export function paintOn(ctx: CanvasRenderingContext2D, look: Look) {
 const images = new Map() // adres → obraz (grafiki ogłoszeń, logo, rzutnik)
 
 /* ---------- pomocnicze ---------- */
+// Duże grafiki (zdjęcie z telefonu 4000×3000 = ~48 MB w karcie) zmniejszamy raz do wielkości kadru i rysujemy z kopii.
+// Rysowanie z oryginału w każdej klatce, przy kilku takich zdjęciach w karuzeli, przepełniało pamięć obrazów Chromium:
+// grafiki były w kółko dekodowane i wgrywane do karty, a koder (ten sam proces GPU) czekał — w transmisji 18 kl./s zamiast 30.
+// Kopia to płótno z polami naturalWidth/naturalHeight/complete jak obraz, więc reszta kodu jej nie odróżnia.
+const BIG = 2560 * 1440
+function shrunk(im: HTMLImageElement) {
+  const nw = im.naturalWidth, nh = im.naturalHeight
+  if (nw * nh <= BIG) return im
+  const s = Math.max(W / nw, H / nh) // dalej pokrywa cały kadr (tryb „wypełnij”)
+  const c: any = document.createElement('canvas'); c.width = Math.round(nw * s); c.height = Math.round(nh * s)
+  const p = c.getContext('2d'); p.imageSmoothingQuality = 'high'; p.drawImage(im, 0, 0, c.width, c.height)
+  c.naturalWidth = c.width; c.naturalHeight = c.height; c.complete = true
+  return c
+}
 export function img(url) {
   if (!url) return null
   let im = images.get(url)
   if (!im) {
-    im = new Image()
-    if (/^(https?|media):/.test(url)) im.crossOrigin = 'anonymous' // bez tego płótno „brudzi się” i karta nie zakoduje klatki
-    im.src = url
-    images.set(url, im)
+    const raw = new Image()
+    if (/^(https?|media):/.test(url)) raw.crossOrigin = 'anonymous' // bez tego płótno „brudzi się” i karta nie zakoduje klatki
+    raw.onload = () => { if (images.get(url) === raw) { try { images.set(url, shrunk(raw)) } catch { /* zostaje oryginał */ } } }
+    raw.src = url
+    images.set(url, raw)
+    im = raw
   }
   return im.complete && im.naturalWidth ? im : null
 }

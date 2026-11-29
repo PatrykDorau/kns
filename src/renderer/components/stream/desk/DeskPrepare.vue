@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings, uid } from '@/stores'
 import { ask } from '@/utils/ask'
-import { H, W } from '@/services/studio/state'
+import { H, W, studio } from '@/services/studio/state'
 import { drawPreset } from '@/services/studio/scenes'
 import { PRESET_KINDS, blankPreset, dropPreset, ensurePresets, presetEdited, presetsOf } from '@/services/studio/presets'
 import { useDesk } from '@/composables/stream/useStreamDesk'
@@ -47,20 +47,22 @@ async function fromDrive() {
 }
 async function fromFile() { const r = await looksFromFile(); if (r.error) say(r.error, true); else if (r.pack) take(r.pack, 'z pliku') }
 
-// duży podgląd presetu: własne płótno, niezależne od podglądu i wizji
+// duży podgląd presetu: własne płótno, niezależne od podglądu i wizji. Najwyżej 15 razy na sekundę, w trakcie transmisji 5:
+// dawniej przy każdym odświeżeniu ekranu (laptop 120 Hz — 120 pełnych scen na sekundę), co zajmowało proces GPU,
+// przez który idzie też koder — transmisja spadała do 0–4 kl./s, gdy ktoś otworzył „Przygotowanie”.
 const canvas = ref<HTMLCanvasElement | null>(null)
 let frame = 0
-function draw(t: number) {
+function draw() {
   const c = canvas.value, p = preset.value
-  if (c && p) {
+  if (c && p && document.visibilityState === 'visible') {
     const ctx = c.getContext('2d')
     ctx.setTransform(c.width / W, 0, 0, c.height / H, 0, 0)
-    drawPreset(ctx, p.kind, p.data, t, true)
+    drawPreset(ctx, p.kind, p.data, performance.now(), true)
   }
-  frame = requestAnimationFrame(draw)
+  frame = window.setTimeout(draw, studio.live ? 200 : 66)
 }
-onMounted(() => { frame = requestAnimationFrame(draw) })
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+onMounted(() => { draw() })
+onBeforeUnmount(() => clearTimeout(frame))
 </script>
 
 <template>

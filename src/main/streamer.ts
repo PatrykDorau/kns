@@ -341,9 +341,10 @@ class Streamer extends EventEmitter {
       if (stdin.writableLength > this.frameBytes * Math.max(4, (+this.want.fps || 30) / 2)) { this.skipped = (this.skipped || 0) + 1; this.owe++; return }
       stdin.write(b); this.payBack(); return
     }
-    if (stdin.writableLength > 48e6) { if (!this.choked) { this.choked = true; this.emit('needKey') } }
+    const bps = (+this.want.kbps || 6800) * 125 // bajty na sekundę obrazu
+    if (stdin.writableLength > Math.max(2e6, bps * 4)) { if (!this.choked) { this.choked = true; this.emit('needKey') } }
     if (this.choked) {
-      if (stdin.writableLength > 4e6 || !isKeyFrame(b)) { this.skipped = (this.skipped || 0) + 1; this.owe++; if (this.skipped % 30 === 1) this.emit('needKey'); return }
+      if (stdin.writableLength > Math.max(5e5, bps) || !isKeyFrame(b)) { this.skipped = (this.skipped || 0) + 1; this.owe++; if (this.skipped % 30 === 1) this.emit('needKey'); return }
       this.choked = false
     }
     stdin.write(b); this.payBack()

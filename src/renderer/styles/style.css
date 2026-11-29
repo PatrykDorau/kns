@@ -1590,3 +1590,7 @@ select { padding-right: 36px !important; }
 .pf-exp .icon { width: 16px; height: 16px; }
 .desk-pfiles li.pf-sub { margin-left: 22px; padding: 5px 10px; }
 .desk-pfiles li.pf-sub .pf-name b { font-weight: 600; font-size: 12.5px; }
+
+/* W trakcie transmisji: bez ciągłych animacji (pulsujące kropki, mrugające znaczniki). Każda taka animacja każe przerysowywać
+   okno przy każdym odświeżeniu ekranu (120 Hz w laptopie) w tym samym procesie GPU, który koduje obraz dla widzów. */
+html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-iteration-count: 1 !important; }

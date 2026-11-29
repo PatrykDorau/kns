@@ -36,7 +36,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
   console.log('studio: wszystkie testy OK')
 })().catch(e => { console.error(e); process.exit(1) })
 
-// Zatkany internet: zaległość > 48 MB → pomijanie klatek do najbliższej kluczowej, potem znów normalnie.
+// Zatkany internet: zaległość > ~4 s obrazu → pomijanie klatek do najbliższej kluczowej (po zejściu poniżej ~1 s), potem znów normalnie.
 ;(() => {
   const { isKeyFrame } = require('../../dist-electron/main/streamer.js')
   const key = Buffer.from([0, 0, 0, 1, 0x67, 1, 2, 0, 0, 0, 1, 0x65, 9])
@@ -45,10 +45,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
   const s = new Streamer({ dir: () => os.tmpdir() })
   let writes = 0, keys = 0
   s.on('needKey', () => keys++)
-  s.want = { studio: true }
-  s.proc = { stdin: { writable: true, writableLength: 50e6, write() { writes++ } } }
+  s.want = { studio: true, kbps: 6800 } // 850 kB/s: próg 3,4 MB, powrót poniżej 850 kB
+  s.proc = { stdin: { writable: true, writableLength: 5e6, write() { writes++ } } }
   s.writeVideo(delta); assert.equal(writes, 0) // zatkane — pominięta
-  s.proc.stdin.writableLength = 1e6
+  s.proc.stdin.writableLength = 5e5
   s.writeVideo(delta); assert.equal(writes, 0) // czekamy na kluczową
   s.writeVideo(key); assert.equal(writes, 1) // wraca
   s.writeVideo(delta); assert.equal(writes, 2)

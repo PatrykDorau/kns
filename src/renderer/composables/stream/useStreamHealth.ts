@@ -74,7 +74,7 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
       reasons = [
         { label: 'Komputer spóźnił się z klatką (powtórzona)', n: frames.dup, hint: (battery.value ? 'Laptop na baterii — podłącz zasilacz (Windows zwalnia wtedy zegar). ' : '') + 'Procesor zajęty czymś innym albo okno zminimalizowane — zamknij zbędne programy, ustaw plan zasilania „Najwyższa wydajność”.' + onGpu() },
         { label: 'Klatki, które nie powstały', n: missing + frames.gap, hint: 'Aplikacja stała dłużej (np. zawieszenie komputera).' },
-        { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: studio.skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — wybierz koder „Karta graficzna (zalecane)”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę — pomaga 30 kl./s albo 720p.') + onGpu() },
+        { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: studio.skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — wybierz koder „Karta graficzna (zalecane)”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę' + (studio.encLat ? ' (oddaje klatkę po ' + studio.encLat + ' ms)' : '') + ' — pomaga 30 kl./s albo 720p.') + onGpu() },
         { label: ff ? 'FFmpeg (koder albo internet) nie nadąża' : 'Internet nie nadąża — pominięte przed wysłaniem', n: L.skipped || 0, hint: ff ? 'Koder nie wyrabia albo wysyłanie stoi — sprawdź „Opóźnienie wysyłania”.' : 'Zmniejsz przepływność w „Jakości”.' },
       ]
     } else {

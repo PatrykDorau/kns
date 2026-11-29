@@ -23,13 +23,14 @@ const tab = computed({ get: () => settings.cfgTab || 'src', set: v => { settings
 
 // Test karty graficznej: koduje prawdziwy obraz studia przez 4 s (bez wysyłania) — czy nadąży z tą jakością.
 // Raz na uruchomienie sam (przed transmisją), potem przyciskiem. Gdy 1080p nie daje rady — od razu sprawdza 720p.
-// v: 2 — test liczony jak transmisja (stałe terminy klatek); starsze wyniki (z zawyżonym liczeniem) pomijamy
-const gpu = ref<{ q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string, v?: number } | null>(settings.gpuBench?.v === 2 ? settings.gpuBench : null)
+// v: 3 — test liczy też klatki „w drodze” przez koder, jak transmisja (wcześniejsze wyniki mówiły „nadąża”, gdy koder NVIDIA
+// z opóźnieniem ~0,3 s w transmisji gubił klatki) — starsze wyniki pomijamy, test powtarza się sam
+const gpu = ref<{ q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string, v?: number, lat?: number } | null>(settings.gpuBench?.v === 3 ? settings.gpuBench : null)
 async function testGpu() {
   if (bench.running || liveOn.value || engine.value !== 'studio') return
   const q = settings.streamQuality, fps = +settings.streamFps || 30, enc = settings.streamEncoder || 'gpu'
   const r = await benchEncoder(studioCanvas(), q, fps, 8000, enc)
-  const out = { v: 2, q, fps, enc, lost: r.lost, error: r.error, lost720: undefined as number | undefined, name: gpuName() }
+  const out = { v: 3, q, fps, enc, lost: r.lost, error: r.error, lost720: undefined as number | undefined, name: gpuName(), lat: (r as any).lat || 0 }
   if (q !== '720' && r.lost > 1 && !r.error) out.lost720 = (await benchEncoder(studioCanvas(), '720', fps, 8000, enc)).lost
   gpu.value = out; settings.gpuBench = out
 }
@@ -176,7 +177,7 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
             <small v-else-if="!gpu">Sprawdź, czy ten komputer nadąży z kodowaniem obrazu w tej jakości.</small>
             <small v-else-if="gpuStale">Zmieniono jakość albo koder — sprawdź ponownie.</small>
             <small v-else-if="gpu.error">Nie udało się: {{ gpu.error }}</small>
-            <small v-else-if="gpu.lost <= 1">{{ gpu.q }}p, {{ gpu.fps }} kl./s — nadąża ({{ gpu.lost.toLocaleString('pl') }}% pominiętych klatek).</small>
+            <small v-else-if="gpu.lost <= 1">{{ gpu.q }}p, {{ gpu.fps }} kl./s — nadąża ({{ gpu.lost.toLocaleString('pl') }}% pominiętych klatek<template v-if="gpu.lat">, koder oddaje klatkę po {{ gpu.lat }} ms</template>).</small>
             <small v-else>{{ gpu.q }}p, {{ gpu.fps }} kl./s — <b>nie nadąża</b>: {{ gpu.lost.toLocaleString('pl') }}% klatek trzeba by pominąć (szarpanie u widzów).<template v-if="gpu.lost720 != null"> W 720p: {{ gpu.lost720.toLocaleString('pl') }}%.</template></small>
           </span>
           <span class="st-gpu-act">

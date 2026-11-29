@@ -27,6 +27,11 @@ let statsWait: ((s: any) => void) | null = null
 // Ile klatek może czekać w koderze w Workerze: więcej nie pomaga (transmisja na żywo), a długa kolejka to opóźnienie
 // i pomijanie seriami. Nad progiem czeka tylko najnowsza.
 const WORKER_MAXQ = 3
+// Ile klatek może być naraz „w drodze” przez koder (oddane, a jeszcze bez gotowego kawałka). Koder NVIDIA przez Windows
+// (Media Foundation) oddaje klatkę dopiero po ~0,3 s, choć koduje 30 na sekundę bez wysiłku — to opóźnienie, nie tempo.
+// Limit liczony w klatkach (dawniej 5) przycinał wtedy tempo do 5 / 0,3 s ≈ 17 kl./s przy bezczynnej karcie, a „dług”
+// nadrabiany powtórzeniami tylko go pogłębiał. Teraz: sekunda klatek — zatrzymuje tylko koder, który naprawdę stanął.
+export const inFlightCap = (fps: number) => WORKER_MAXQ + Math.max(15, fps)
 let outW = W, outH = H, small: HTMLCanvasElement = null, sctx: CanvasRenderingContext2D = null
 
 export const outSize = (q = settings.streamQuality) => (q === '720' ? [1280, 720] : [W, H])
@@ -90,7 +95,8 @@ function drainSoon(send: (b: Uint8Array) => void) {
   if (!y || !y.pending()) return
   setTimeout(() => { if (y === yuv) y.drain(send, () => frameBuffer(y.bytes)) }, 8)
 }
-const resetCounters = () => { startTelemetry(); needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.dup = 0; frames.owed = 0; frames.gap = 0; frames.liveAt = performance.now() }
+const onAir = (on: boolean) => document.documentElement.classList.toggle('kns-onair', on) // bez ciągłych animacji interfejsu (style.css)
+const resetCounters = () => { onAir(true); startTelemetry(); needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.dup = 0; frames.owed = 0; frames.gap = 0; frames.liveAt = performance.now() }
 const rawBusyBox = { n: 0 }
 export async function startEncoding(mode = 'gpu') {
   await resumeAudio()
@@ -109,10 +115,10 @@ export async function startEncoding(mode = 'gpu') {
     onWorker(d => {
       if (d.chunk) frames.sent++
       else if (d.owe) { wOwed += d.owe; oweFrames(d.owe) }
-      else if (d.stats) { statsWait?.(d.stats); statsWait = null }
+      else if (d.stats) { if (d.stats.lat) studio.encLat = Math.round(d.stats.lat); statsWait?.(d.stats); statsWait = null }
       else if (d.error) studio.error = 'Kodowanie obrazu: ' + d.error
     })
-    toWorker({ cmd: 'start', config: config('prefer-hardware', outW, outH), fps: studio.fps, maxQ: WORKER_MAXQ })
+    toWorker({ cmd: 'start', config: config('prefer-hardware', outW, outH), fps: studio.fps, maxQ: WORKER_MAXQ, delay: (window as any).__knsEncDelay || 0 })
     studio.encoder = 'karta graficzna · ' + outH + 'p'
     resetCounters()
     studio.live = true
@@ -128,7 +134,7 @@ export async function startEncoding(mode = 'gpu') {
   studio.live = true
 }
 export function stopEncoding() {
-  studio.live = false; raw = false
+  studio.live = false; raw = false; onAir(false)
   stopTelemetry()
   if (viaWorker) { toWorker({ cmd: 'stop' }); viaWorker = false }
   try { encoder?.close() } catch { /* już zamknięty */ }
@@ -153,7 +159,7 @@ export function encodeFrame(canvas: HTMLCanvasElement, idx: number): boolean {
     if (!studio.live) return false
     // koder zatkany (w kolejce + czekająca + w drodze): nie dokładamy klatek, termin nadrobimy później
     // (na starcie koder się rozgrzewa — pierwsza klatka bywa po ~0,3 s — wtedy zapas jak dawniej)
-    if (posted - frames.sent - wOwed >= (frames.sent ? WORKER_MAXQ + 2 : maxQueue(studio.fps))) return false
+    if (posted - frames.sent - wOwed >= inFlightCap(studio.fps)) return false
     const vf = new VideoFrame(source(canvas), { timestamp: ts })
     toWorker({ cmd: 'frame', frame: vf }, [vf as any])
     posted++
@@ -202,12 +208,15 @@ function paced(fps: number, ms: number, step: (idx: number) => boolean, stop: ()
     tick()
   })
 }
-export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, fps: number, ms = 4000, mode = 'gpu'): Promise<{ lost: number, error?: string }> {
+export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, fps: number, ms = 4000, mode = 'gpu'): Promise<{ lost: number, error?: string, lat?: number }> {
   if (mode !== 'gpu') return benchFfmpeg(canvas, quality, fps, ms + 1000, mode)
   if (typeof VideoEncoder === 'undefined') return { lost: 100, error: 'Brak kodowania na karcie graficznej.' }
   const [w, h] = outSize(quality)
   let err = ''
-  const enc = new VideoEncoder({ output: () => {}, error: e => { err = String(e?.message || e) } })
+  let out = 0, posted = 0, latSum = 0
+  const at = new Map<number, number>(), delay = (window as any).__knsEncDelay || 0
+  const got = (ts: number) => { out++; const t = at.get(ts); if (t != null) { latSum += performance.now() - t; at.delete(ts) } }
+  const enc = new VideoEncoder({ output: c => { const ts = c.timestamp; if (delay) setTimeout(() => got(ts), delay); else got(ts) }, error: e => { err = String(e?.message || e) } })
   bench.running = true
   try {
     enc.configure(config('prefer-hardware', w, h, fps, quality === '720' ? 3500000 : 6800000))
@@ -215,15 +224,16 @@ export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, f
     if (w !== W) { c = document.createElement('canvas'); c.width = w; c.height = h; cx = c.getContext('2d', { alpha: false }) }
     let skipped = 0
     const r = await paced(fps, ms, idx => {
-      if (enc.encodeQueueSize > maxQueue(fps)) { skipped++; return false }
+      if (enc.encodeQueueSize > maxQueue(fps) || posted - out >= inFlightCap(fps)) { skipped++; return false }
       if (cx) cx.drawImage(canvas, 0, 0, w, h)
       const vf = new VideoFrame(c || canvas, { timestamp: Math.round(idx * 1e6 / fps) })
+      at.set(vf.timestamp, performance.now()); posted++
       enc.encode(vf, { keyFrame: idx % (fps * 2) === 0 }); vf.close()
       return true
     }, () => !!err)
     await enc.flush().catch(() => {})
     const lost = r.dup + r.owed + Math.max(0, r.due - r.made) // powtórzone (takt / koder) + terminy bez klatki
-    return { lost: err ? 100 : Math.round((Math.min(lost, r.due) / Math.max(1, r.due)) * 1000) / 10, error: err || undefined }
+    return { lost: err ? 100 : Math.round((Math.min(lost, r.due) / Math.max(1, r.due)) * 1000) / 10, error: err || undefined, lat: out ? Math.round(latSum / out) : 0 }
   } catch (e) { return { lost: 100, error: String(e?.message || e) } }
   finally { bench.running = false; try { enc.close() } catch { /* zamknięty */ } }
 }

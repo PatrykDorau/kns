@@ -97,6 +97,7 @@ export interface StudioState {
   skipped: number
   paintMs: number
   outFps?: number // klatki na sekundę, które naprawdę wyszły z kodera (telemetria)
+  encLat?: number // ile ms koder karty trzyma klatkę (od oddania do gotowego kawałka)
   late: number
   audioDb: number
   audioPeak: number

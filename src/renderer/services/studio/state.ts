@@ -46,6 +46,7 @@ export const studio = reactive<StudioState>({
   skipped: 0, // klatki pominięte, bo karta graficzna nie nadążała
   paintMs: 0, // średni czas rysowania jednej klatki (ms)
   outFps: 0, // klatki/s, które naprawdę wyszły z kodera (z telemetrii, co sekundę)
+  encLat: 0, // ile ms koder karty trzyma klatkę (od oddania do gotowego kawałka) — ostatnia sekunda
   late: 0, // klatki, które nie powstały — pętla rysowania spóźniona (komputer zajęty)
   audioDb: -100, // szczyt dźwięku w ostatniej chwili (dBFS)
   audioPeak: -100, // najwyższy szczyt z ostatnich 1,5 s (kreska na mierniku)
