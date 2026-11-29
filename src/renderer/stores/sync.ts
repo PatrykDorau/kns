@@ -40,7 +40,7 @@ export async function runSync() {
   const dir = settings.sharedDir
   if (!dir || !loaded.value) return
   const res = await shared(dir).sharedRead(dir)
-  googleExpired.value = !!res.needLogin
+  if (res.needLogin) googleExpired.value = true // (wraca do false po zalogowaniu — baza działa dalej, Dysk nie)
   if (dir === BAZA) sharedAccount.value = cloud.account() || sharedAccount.value
   if (res.error) { sharedStatus.value = res.error; return }
   if (res.templates !== undefined) churchTypes.value = mergeTypes(res.templates)

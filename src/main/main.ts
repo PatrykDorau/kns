@@ -1102,7 +1102,8 @@ app.whenReady().then(() => {
   })
   // „google” zamiast ścieżki = folder aplikacji obsługiwany przez logowanie do Dysku Google.
   const GOOGLE = 'google'
-  const gdrive = createGoogleDrive({ serviceFolderName, safeId })
+  // logowanie wygasło (Google w trybie testowym co 7 dni) — okno „Zaloguj ponownie” w aplikacji zamiast samego błędu
+  const gdrive = createGoogleDrive({ serviceFolderName, safeId, onExpired: () => toControl('google:expired') })
   const viaGoogle = async job => { try { return await job() } catch (e) { return { error: e.message, needLogin: !!e.needLogin } } }
   ipcMain.handle('google:login', () => viaGoogle(() => gdrive.login()))
   ipcMain.handle('google:logout', () => gdrive.logout())

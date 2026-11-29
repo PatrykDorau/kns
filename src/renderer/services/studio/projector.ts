@@ -1,11 +1,15 @@
 // Scena „Rzutnik”: obraz rzutnika przez sieć (WebRTC z laptopa przy rzutniku) albo to, co pokazuje Rzutnik
 // w tej aplikacji (grafika, film, tekst).
 import { H, W, studio } from './state'
-import { S, background, fit, fullImage, g, img, text } from './paint'
+import { S, background, fit, fontStr, fullImage, g, img, text, wrap } from './paint'
 import { connectMedia } from './audio'
 
 let projVideo: HTMLVideoElement = null, remoteVideo: HTMLVideoElement = null
 let lastImage: HTMLImageElement = null // poprzedni slajd — zostaje, dopóki nowy się wczytuje (bez mignięcia pustej planszy)
+let textLay: { key: string, size: number, lines: string[] } = null // ułożony tekst (zawijanie raz, nie co klatkę)
+// zawijanie z zachowaniem pustych linii (odstęp przed sygnaturą wersetu, między zwrotkami)
+const wrapKeep = (str: string, w: number, size: number) => String(str).split('\n').flatMap(l => (l.trim() ? wrap(l, w, size, 600, 99) : ['']))
+const measure = (str: string, size: number) => { g.save(); g.font = fontStr(600, size); const w = g.measureText(str).width; g.restore(); return w }
 let held: HTMLCanvasElement = null // klatka filmu sprzed przewinięcia — zostaje na obrazie, dopóki nowa się wczytuje (bez czarnego mignięcia)
 function holdFrame(v: HTMLVideoElement) {
   if (v.readyState < 2 || !v.videoWidth) return
@@ -52,12 +56,18 @@ export function projectorFrame(t) {
   if (p.kind === 'text' && p.text) {
     const s = p.style || {}
     g.fillStyle = s.bg || '#000'; g.fillRect(0, 0, W, H)
-    const lines = String(p.text).split('\n')
-    const size = Math.round((s.fs || 12) * 6.5), lh = size * 1.3
-    const total = lines.length * lh
-    const y0 = s.valign === 'top' ? 120 + size : s.valign === 'bottom' ? H - 120 - total + size : (H - total) / 2 + size
-    const align = s.align || 'center', x = align === 'left' ? 120 : align === 'right' ? W - 120 : W / 2
-    lines.forEach((l, i) => text(l, x, y0 + i * lh, { size, weight: 700, color: s.color || '#fff', align, shadow: s.shadow ? 16 : 0 }))
+    // jak na rzutniku (Stage): wielkość w % wysokości ekranu, margines 6%, zawijanie po słowach, a gdy się nie mieści — mniejsza
+    const padX = W * 0.06, padY = H * 0.06, roomW = W - 2 * padX, roomH = H - 2 * padY
+    const key = p.text + '|' + s.fs + '|' + W
+    if (textLay?.key !== key) {
+      let size = (s.fs || 12) * H / 100, lines = wrapKeep(p.text, roomW, size)
+      for (let n = 0; n < 40 && size > 12 && (lines.length * size * 1.2 > roomH || lines.some(l => measure(l, size) > roomW)); n++) { size *= 0.93; lines = wrapKeep(p.text, roomW, size) }
+      textLay = { key, size, lines }
+    }
+    const { size, lines } = textLay, lh = size * 1.2, total = lines.length * lh
+    const top = s.valign === 'top' ? padY : s.valign === 'bottom' ? H - padY - total : (H - total) / 2
+    const align = s.align || 'center', x = align === 'left' ? padX : align === 'right' ? W - padX : W / 2
+    lines.forEach((l, i) => text(l, x, top + i * lh + size * 0.95, { size, weight: 600, color: s.color || '#fff', align, shadow: s.shadow ? 16 : 0 }))
     return
   }
   background(t)

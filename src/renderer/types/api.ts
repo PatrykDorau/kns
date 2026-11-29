@@ -67,6 +67,7 @@ export interface KnsApi {
   onMirrorProgress: (cb: (p: { name: string, got: number, total: number }) => void) => () => void
   onMirrorUpProgress?: (cb: (p: { name: string, sent: number, size: number }) => void) => () => void
   googleLogin: Invoke
+  onGoogleExpired?: (cb: () => void) => () => void
   googleLogout: Invoke
   googleStatus: Invoke
   cloudIdToken: Invoke

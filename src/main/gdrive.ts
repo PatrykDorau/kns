@@ -20,7 +20,7 @@ const TOKEN = TEST_BASE ? TEST_BASE + '/token' : 'https://oauth2.googleapis.com/
 const FOLDER = 'application/vnd.google-apps.folder'
 const SIMPLE_LIMIT = 5 * 1024 * 1024 // większe pliki idą „wznawialnym” wysyłaniem
 
-export default function createGoogleDrive({ serviceFolderName, safeId }) {
+export default function createGoogleDrive({ serviceFolderName, safeId, onExpired = () => {} }: { serviceFolderName: any, safeId: any, onExpired?: () => void }) {
   const authFile = () => path.join(app.getPath('userData'), 'google-auth.bin')
   const cacheDir = () => path.join(app.getPath('userData'), 'dysk-google')
   const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
@@ -55,12 +55,12 @@ export default function createGoogleDrive({ serviceFolderName, safeId }) {
   }
 
   async function accessToken() {
-    if (!auth?.refresh) throw needLogin()
+    if (!auth?.refresh) { if (auth?.email) onExpired(); throw needLogin() }
     if (auth.access && auth.expires > Date.now() + 60000) return auth.access
     let data
     try { data = await tokenRequest({ grant_type: 'refresh_token', refresh_token: auth.refresh }) } catch (e) {
       // W trybie testowym Google unieważnia logowanie po 7 dniach.
-      if (e.code === 'invalid_grant') { auth = { email: auth.email }; saveAuth(); throw needLogin() }
+      if (e.code === 'invalid_grant') { auth = { email: auth.email }; saveAuth(); onExpired(); throw needLogin() }
       throw e
     }
     auth.access = data.access_token
@@ -72,7 +72,7 @@ export default function createGoogleDrive({ serviceFolderName, safeId }) {
   // Token tożsamości Google — do zalogowania w bazie danych (Supabase) tym samym kontem.
   // Logowanie sprzed bazy nie obejmowało tożsamości — wtedy trzeba zalogować się raz ponownie.
   async function idToken() {
-    if (!auth?.refresh) throw needLogin()
+    if (!auth?.refresh) { if (auth?.email) onExpired(); throw needLogin() }
     if (auth.id && auth.idExpires > Date.now() + 5 * 60000) return { idToken: auth.id, email: auth.email }
     auth.access = ''
     await accessToken()

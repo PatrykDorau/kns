@@ -78,7 +78,7 @@ async function importBackup() {
               </div>
               <div v-if="settings.mirrorStream && !settings.mirrorDirect && !settings.mirrorDrive" class="st-row sub"><span class="st-pill bad">Obie drogi wyłączone — Stream dostanie tylko teksty i pieśni</span></div>
               <div v-if="settings.mirrorStream && settings.mirrorDrive" class="st-row sub" role="status">
-                <span :class="['st-pill', mirrorOut.error ? 'bad' : mirrorOut.live || mirrorOut.sending ? 'wait' : 'ok']">{{ mirrorOut.error || (mirrorOut.live ? 'Wysyłam to, co na rzutniku: ' + mirrorOut.live.label + ' — ' + mirrorOut.live.pct + '%' : mirrorOut.sending ? 'Wysyłam bibliotekę: ' + mirrorOut.sending.label + ' — ' + mirrorOut.sending.pct + '% (zostało ' + mirrorOut.sending.left + ')' : mirrorOut.peers.some(pe => pe.state === 'połączony') ? 'Dysk w rezerwie — pliki idą bezpośrednio' : 'Wszystko wysłane na Dysk') }}</span>
+                <span :title="mirrorOut.errorHint" :class="['st-pill', mirrorOut.error ? 'bad' : mirrorOut.live || mirrorOut.sending ? 'wait' : 'ok']">{{ mirrorOut.error || (mirrorOut.live ? 'Wysyłam to, co na rzutniku: ' + mirrorOut.live.label + ' — ' + mirrorOut.live.pct + '%' : mirrorOut.sending ? 'Wysyłam bibliotekę: ' + mirrorOut.sending.label + ' — ' + mirrorOut.sending.pct + '% (zostało ' + mirrorOut.sending.left + ')' : mirrorOut.peers.some(pe => pe.state === 'połączony') ? 'Dysk w rezerwie — pliki idą bezpośrednio' : 'Wszystko wysłane na Dysk') }}</span>
               </div>
               <div class="st-row">
                 <span class="st-txt"><b>Obraz rzutnika</b><small>Cały ekran rzutnika (PowerPoint, strona, wszystko) — tylko na to, czego nie ma w materiałach. Bez dźwięku. W Stream: scena „Rzutnik”.</small></span>

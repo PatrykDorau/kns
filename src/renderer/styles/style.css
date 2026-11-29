@@ -1585,3 +1585,8 @@ select { padding-right: 36px !important; }
 .st-peer { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
 .st-peer span { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
 .st-peer small { color: var(--muted); font-size: 11px; }
+/* Z rzutnika: prezentacja jako jeden wiersz, slajdy po rozwinięciu */
+.pf-exp { display: inline-flex; vertical-align: middle; margin-right: 4px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--muted); }
+.pf-exp .icon { width: 16px; height: 16px; }
+.desk-pfiles li.pf-sub { margin-left: 22px; padding: 5px 10px; }
+.desk-pfiles li.pf-sub .pf-name b { font-weight: 600; font-size: 12.5px; }
