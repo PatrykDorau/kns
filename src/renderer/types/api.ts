@@ -149,6 +149,15 @@ export interface KnsApi {
   onStudioNeedKey: Listen
   onStudioOwe?: Listen<number>
   telemetry?: (line: string) => void
+  // zużycie komputera (Stream): % procesora (całość i ta aplikacja), RAM (%, MB), karta: 3D i koder wideo (%), pamięć karty (MB); null — brak liczników
+  sysUsage?: () => Promise<{ cpu: number, appCpu: number, ram: number, ramUsed: number, ramTotal: number, appMem: number, gpu: number | null, gpuEnc: number | null, gpuMem: number | null }>
+  // nagrywanie samej kamery: pendrive'y (dyski wymienne), pliki nagrania, kawałki
+  recDrives?: () => Promise<{ drives: { root: string, label: string, free: number, size: number, fs: string }[], local: string }>
+  recOpen?: (dir: string, name: string, ext: string) => Promise<{ id?: number, file?: string, error?: string }>
+  recWrite?: (id: number, chunk: Uint8Array) => Promise<string>
+  recClose?: (id: number) => Promise<void>
+  recShow?: (file: string) => Promise<void>
+  webInput?: (webContentsId: number, ev: any) => void // strona na rzutniku: zdarzenie myszy/klawiatury do podglądu i rzutnika
   wizjaAvailable?: () => Promise<boolean>
   wizjaStart?: (o: { fps: number, kbps: number, quality: string, dry?: boolean }) => Promise<string>
   wizjaStop?: () => void

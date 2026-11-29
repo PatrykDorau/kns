@@ -62,19 +62,19 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     if (engine.value === 'studio') chips.push({ id: 'lag', label: 'Opóźnienie wysyłania', value: (L.backlog || 0).toLocaleString('pl') + ' s', cls: (L.backlog || 0) > 5 ? 'bad' : (L.backlog || 0) > 2 ? 'warn' : 'ok', tip: 'Ile obrazu czeka na wysłanie. Rośnie, gdy internet nie nadąża.' })
     else chips.push({ id: 'lag', label: 'Tempo', value: L.speed || '—', cls: slow ? 'warn' : 'ok', tip: 'Poniżej 1x — komputer albo internet nie nadąża.' })
     // klatki
-    const ff = engine.value === 'studio' && (settings.streamEncoder || 'gpu') !== 'gpu'
+    const ff = engine.value === 'studio' && !['gpu', 'native'].includes(settings.streamEncoder || 'native')
     const fpsSet = +settings.streamFps || 30
     // Studio: pętla oddaje klatkę na każdy termin (czas od startu × kl./s); spóźniony takt → klatka powtórzona.
     // Strata dla widza = powtórzone (spóźnienie rysowania) + pominięte przez koder/kopiowanie + terminy bez żadnej klatki.
     let lost = 0, expected = 0, secs = 0, reasons: { label: string, n: number, hint: string }[]
     if (engine.value === 'studio') {
       secs = frames.liveAt && studio.live ? (performance.now() - frames.liveAt) / 1000 : 0
-      expected = Math.floor(secs * fpsSet)
+      expected = frames.due >= 0 ? frames.due : Math.floor(secs * fpsSet) // natywny: terminy z procesu głównego (bez skoków co sekundę)
       const missing = Math.max(0, expected - frames.sent - inFlight() - 2 - frames.owed) // w drodze i do nadrobienia — to nie straty
       reasons = [
         { label: 'Komputer spóźnił się z klatką (powtórzona)', n: frames.dup, hint: (battery.value ? 'Laptop na baterii — podłącz zasilacz (Windows zwalnia wtedy zegar). ' : '') + 'Procesor zajęty czymś innym albo okno zminimalizowane — zamknij zbędne programy, ustaw plan zasilania „Najwyższa wydajność”.' + onGpu() },
         { label: 'Klatki, które nie powstały', n: missing + frames.gap, hint: 'Aplikacja stała dłużej (np. zawieszenie komputera).' },
-        { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: studio.skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — wybierz koder „Karta graficzna (zalecane)”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę' + (studio.encLat ? ' (oddaje klatkę po ' + studio.encLat + ' ms)' : '') + ' — pomaga 30 kl./s albo 720p.') + onGpu() },
+        { label: ff ? 'Kopiowanie obrazu z karty nie nadąża' : 'Karta nie nadąża z kodowaniem', n: studio.skipped, hint: (ff ? 'Odczyt obrazu z karty nie nadąża — wybierz koder „Natywny, jak OBS”, 30 kl./s albo 720p.' : 'Koder karty ma kolejkę' + (studio.encLat ? ' (oddaje klatkę po ' + studio.encLat + ' ms)' : '') + ' — pomaga 30 kl./s albo 720p.') + onGpu() },
         { label: ff ? 'FFmpeg (koder albo internet) nie nadąża' : 'Internet nie nadąża — pominięte przed wysłaniem', n: L.skipped || 0, hint: ff ? 'Koder nie wyrabia albo wysyłanie stoi — sprawdź „Opóźnienie wysyłania”.' : 'Zmniejsz przepływność w „Jakości”.' },
       ]
     } else {

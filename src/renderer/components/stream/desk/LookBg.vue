@@ -31,7 +31,7 @@ const swatch = (id: string) => id === 'colors' ? { background: `linear-gradient(
     </div>
   </div>
   <div v-if="palettes.length" class="desk-opt-group">
-    <small class="muted">Kolory</small>
+    <small class="muted">Zestaw kolorów</small>
     <button v-for="(p, i) in palettes" :key="i" class="desk-pal" :class="{ on: isOn(p) }" :aria-label="'Zestaw kolorów ' + (i + 1)" :title="'Zestaw kolorów ' + (i + 1)" @click="usePalette(p)"><i :style="{ background: p[0] }"></i><i :style="{ background: p[1] }"></i></button>
   </div>
   <div v-if="moods.includes(look.bg)" class="desk-opt-group">

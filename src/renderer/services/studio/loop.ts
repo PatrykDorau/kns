@@ -3,8 +3,8 @@
 // Działa niezależnie od otwartego widoku (moduł), żeby wyjście z ekranu Stream nie przerwało transmisji.
 import type { Look } from '@/types'
 import { H, W, frames, studio } from './state'
-import { paintOn } from './paint'
-import { countdownLeft } from './cards'
+import { paintOn, preload, takeFresh } from './paint'
+import { countdownLeft, slideCandidates } from './cards'
 import { syncVideos } from './media'
 import { differs, fade } from './look'
 import { SCENE_DRAW, musicTag } from './scenes'
@@ -24,6 +24,33 @@ let wizjaMode = false, nativeOn = false, thin = 0
 export const setWizjaMode = (v: boolean) => { wizjaMode = v }
 export const setNativeOn = (v: boolean) => { nativeOn = v }
 const cancel = () => { if (wizjaMode) cancelAnimationFrame(timer); else clearTimeout(timer) }
+// Rozgrzewanie (okno wizji): pierwsze narysowanie sceny kosztuje — karta wgrywa jej grafiki, czcionki w nowych rozmiarach
+// i efekty — i okno raz zwalniało na 30–40 ms (2–5 powtórzonych klatek przy każdej pierwszej zmianie sceny). Okno rysuje więc
+// zawczasu każdą scenę i każdy nowy podgląd na osobnym płótnie (po jednym na klatkę), a grafiki ogłoszeń — gdy się zdekodują.
+// Po „Na wizję” wszystko jest już w karcie. Kopia wyglądu (nie ten sam obiekt) — animacje wejścia nie startują.
+let warmCv: HTMLCanvasElement = null, warmCtx: CanvasRenderingContext2D = null, warmQ: Look[] = [], warmKeys = new Set<string>()
+export function warmLook(L: Look) {
+  if (!wizjaMode || !L) return
+  const k = JSON.stringify(L)
+  if (warmKeys.has(k)) return
+  if (warmKeys.size > 300) warmKeys.clear()
+  warmKeys.add(k); warmQ.push(JSON.parse(k))
+  if (warmQ.length > 40) warmQ.shift()
+}
+// wszystkie sceny na bazie podglądu; fresh — ustawienia/biblioteka się zmieniły (wygląd scen mógł się zmienić)
+export function warmAll(base: Look, fresh = false) {
+  if (!wizjaMode || !base) return
+  if (fresh) warmKeys.clear()
+  for (const sc of Object.keys(SCENE_DRAW)) warmLook({ ...base, scene: sc })
+}
+function warmStep(t: number) {
+  if (!warmCv) { warmCv = document.createElement('canvas'); warmCv.width = W; warmCv.height = H; warmCtx = warmCv.getContext('2d', { alpha: false }) }
+  const L = warmQ.shift()
+  if (L) { try { draw(warmCtx, L, t) } catch { /* scena bez danych — nic */ } return }
+  // grafika zdekodowana od ostatniej klatki: raz do karty (rysunek mały, ale wgrywa się cała)
+  const im = takeFresh()
+  if (im) try { warmCtx.drawImage(im, 0, 0, 8, 8) } catch { /* obraz zepsuty */ }
+}
 function getScratch() { if (!scratch) { scratch = document.createElement('canvas'); scratch.width = W; scratch.height = H } return scratch }
 
 // Rysuje wygląd L na płótnie ctx (scena; nieznana — jak Kamera), potem wraca do wizji na głównym płótnie.
@@ -62,8 +89,10 @@ function schedule() {
   if (wizjaMode) { timer = requestAnimationFrame(tick); return }
   timer = window.setTimeout(tick, Math.max(0, t0 + lastDue * per - performance.now()))
 }
-let paintAvg = 0
+let paintAvg = 0, warmAt = -1e9
 function frame(t: number, due: number) {
+  // grafiki ogłoszeń dekodowane z wyprzedzeniem (co 2 s sprawdzamy nowe) — wjeżdżają bez zacięcia
+  if (t - warmAt > 2000) { warmAt = t; try { preload(slideCandidates().map(c => c.image)) } catch { /* stan jeszcze się wczytuje */ } }
   if (studio.program.scene === 'countdown' || studio.preview.scene === 'countdown') { const l = countdownLeft(); if (l !== studio.left) studio.left = l }
   syncVideos()
   const skipAir = nativeOn && studio.live && thin++ % Math.max(1, Math.round(studio.fps / 15)) !== 0
@@ -94,6 +123,7 @@ function frame(t: number, due: number) {
     studio.skipped += bySkip; frames.dup += extra - bySkip
     carry = due - n; frames.owed = carry
   } else n = due
+  if (wizjaMode) warmStep(t)
   if (monCanvas?.isConnected && monNo++ % Math.max(1, Math.round(studio.fps / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
   // ile trwa jedna klatka (rysowanie + oddanie do kodera), średnio — widać w stanie transmisji
   paintAvg = paintAvg ? paintAvg * 0.95 + (performance.now() - t) * 0.05 : performance.now() - t

@@ -85,7 +85,7 @@ function timer(style: string, o: TimerOpt) {
   } else if (style === 'plain') {
     // same duże cyfry
     if (title) text(title, o.cx, o.cy - 168 * s, { size: 40 * s, weight: 700, font: 'cond', align: 'center', color: o.ink || (o.light ? '#2b2b2b' : '#f3e3c8'), spacing: 10 * s, shadow: o.light ? 0 : 14 })
-    roughClock(clock, o.cx, o.cy + 90 * s, { size: left ? 250 * s : roughFit(clock, 1500 * s, 250 * s, 80), align: 'center', color: o.ink || (o.light ? '#2b2b2b' : '#f4ecdf') })
+    roughClock(clock, o.cx, o.cy + 90 * s, { size: left ? 250 * s : roughFit(clock, 1500 * s, 250 * s, 80), align: 'center', color: o.accent || o.ink || (o.light ? '#2b2b2b' : '#f4ecdf') }) // cyfry w kolorze akcentu (wybór „Kolor zegara”)
   } else {
     // plakietka z falowanym brzegiem (kolor obwódki logo), cyfry w kolorze akcentu
     const rx = (left >= 3600 ? 310 : 265) * s, ry = 130 * s
@@ -277,7 +277,7 @@ function rockLayout(L, t, accent, foot, subText) {
   const clockH = left ? clockSize * 0.85 : 0, noteH = note ? 66 : 0, gap = head && left ? 54 : 0
   const top = Math.max(200, (H - titleH - gap - clockH - noteH) / 2)
   fit.lines.forEach((l, i) => roughText(l, lx, top + i * lineH + fit.size * 0.86, { size: fit.size, color: ink }))
-  const clockTop = top + titleH + gap, clockColor = onLight ? ink : accent
+  const clockTop = top + titleH + gap, clockColor = accent // kolor zegara z presetu także na jasnym tle (dawniej tam zawsze kolor tekstu)
   if (left) { if (L.timer === 'plain') roughClock(clockStr(left), lx, clockTop + clockH, { size: clockSize, color: clockColor }); else drawTimer(L.timer, { cx: lx + 400, cy: clockTop + 100, scale: 0.95, accent: clockColor, light: onLight }) }
   if (note) { const f = fitLine(note, lw, 46, 28, 600); text(f.str, lx + 4, clockTop + clockH + 68, { size: f.size, weight: 600, color: soft, shadow: onLight ? 0 : 14 }) }
   // ogłoszenia wyśrodkowane po prawej

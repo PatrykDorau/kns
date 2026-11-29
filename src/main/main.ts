@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, screen, dialog, protocol, powerMonitor, powerSaveBlocker, shell, safeStorage, session, desktopCapturer } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, dialog, protocol, powerMonitor, powerSaveBlocker, shell, safeStorage, session, desktopCapturer, webContents } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -11,6 +11,8 @@ import { Atem } from './atem'
 import createYouTube from './youtube'
 import createYtPlayer from './ytPlayer'
 import { Streamer, listDevices } from './streamer'
+import { stopSysmon, sysUsage } from './sysmon'
+import { recClose, recCloseAll, recDrives, recLocalDir, recOpen, recWrite } from './recorder'
 import { nativeAvailable, startWizja, stopWizja, wizjaKey, wizjaLive, wizjaOwe, wizjaReady, wizjaState } from './wizja'
 import { checkProjector, openIProjection } from './projectorLink'
 import CONFIG from './google-config'
@@ -1286,6 +1288,22 @@ app.whenReady().then(() => {
   streamer.on('owe', n => (wizjaLive() ? wizjaOwe(+n || 0) : toControl('studio:owe', n)))
   // koder „Natywny (jak OBS)”: ukryte okno wizji (poza ekranem) → tekstura → moduł natywny → H.264 do FFmpeg (src/main/wizja.ts).
   // dry — test w „Jakości”: kodowanie bez wysyłania
+  ipcMain.handle('sys:usage', () => sysUsage())
+  // nagrywanie samej kamery na pendrive (recorder.ts)
+  ipcMain.handle('rec:drives', async () => ({ drives: await recDrives(), local: recLocalDir() }))
+  ipcMain.handle('rec:open', (_e, dir, name, ext) => recOpen(String(dir || ''), String(name || ''), String(ext || '')))
+  ipcMain.handle('rec:write', (_e, id, chunk) => recWrite(+id, chunk))
+  ipcMain.handle('rec:close', (_e, id) => recClose(+id))
+  ipcMain.handle('rec:show', (_e, file) => { if (typeof file === 'string' && file.includes('Nagrania KNS')) shell.showItemInFolder(file) })
+  // Strona na rzutniku (np. YouTube): kliknięcia, kółko i klawisze z podglądu idą do każdego okienka z tą samą stroną —
+  // podglądu i rzutnika — więc oba robią to samo (zgoda na cookies, odtwórz, pełny ekran filmu).
+  const pageGuests = (id: number) => {
+    const src = webContents.fromId(+id)
+    if (!src || src.isDestroyed()) return []
+    const url = src.getURL(), ses = session.fromPartition(PAGE_PARTITION)
+    return webContents.getAllWebContents().filter(w => !w.isDestroyed() && w.getType() === 'webview' && w.session === ses && w.getURL() === url)
+  }
+  ipcMain.on('web:input', (_e, id, ev) => { if (ev && typeof ev.type === 'string') for (const w of pageGuests(id)) { try { w.sendInputEvent(ev) } catch { /* zamknięte */ } } })
   ipcMain.handle('wizja:available', () => nativeAvailable())
   ipcMain.handle('wizja:start', (e, o) => startWizja({ fps: +o.fps || 30, kbps: +o.kbps || 6000, w: o.quality === '720' ? 1280 : 1920, h: o.quality === '720' ? 720 : 1080 }, { load, webPreferences, toControl, video: b => { if (!o.dry) streamer.writeVideo(b) } }) || '')
   ipcMain.on('wizja:stop', () => stopWizja())
@@ -1306,6 +1324,8 @@ app.whenReady().then(() => {
   app.on('before-quit', e => {
     const id = streamer.want?.broadcast
     stopWizja()
+    stopSysmon()
+    recCloseAll()
     streamer.stop()
     if (!id) return
     e.preventDefault()

@@ -20,6 +20,11 @@ const clip = computed(() => now.value - studio.clipAt < 3000)
 const level = computed(() => (clip.value ? 'clip' : studio.audioPeak > -6 ? 'hot' : studio.audioDb < -50 ? 'low' : 'ok'))
 const status = computed(() => ({ clip: 'PRZESTER — ścisz', hot: 'głośno', low: 'cisza', ok: 'dobrze' }[level.value]))
 const MARKS = [-48, -36, -24, -18, -12, -6, 0]
+// kanały L/P (gdy miernik stereo jeszcze nie ruszył — wspólny poziom)
+const chans = ['L', 'P']
+const ch = (i: number) => (studio.audioCh?.[i] ?? studio.audioDb)
+const hold = (i: number) => (studio.audioCh?.[2 + i] ?? studio.audioPeak)
+const zone = (db: number) => (db >= -6 ? 'red' : db >= -18 ? 'yellow' : '')
 
 const gain = computed(() => settings.studioGain || 0)
 </script>
@@ -32,10 +37,15 @@ const gain = computed(() => settings.studioGain || 0)
         <option v-if="missing" :value="settings.studioAudio">{{ settings.studioAudio }} (niepodłączony)</option>
         <option v-for="d in studioDevices.audio" :key="d.deviceId" :value="d.label">{{ d.label || 'Mikrofon' }}</option>
       </select></label>
-    <div class="am-bar" role="meter" :aria-valuenow="Math.round(studio.audioDb)" aria-valuemin="-60" aria-valuemax="0" aria-label="Poziom dźwięku w dB" title="Cały dźwięk transmisji: mikrofon i muzyka razem">
-      <div class="am-track">
-        <i class="am-fill" :style="{ clipPath: 'inset(0 ' + (100 - pos(studio.audioDb)) + '% 0 0)' }"></i>
-        <i class="am-peak" :style="{ left: pos(studio.audioPeak) + '%' }"></i>
+    <div class="am-bar" role="meter" :aria-valuenow="Math.round(studio.audioDb)" aria-valuemin="-60" aria-valuemax="0" aria-label="Poziom dźwięku w dB" title="Cały dźwięk transmisji: mikrofon i muzyka razem — lewy i prawy kanał">
+      <div v-for="(c, i) in chans" :key="c" class="am-ch">
+        <span class="am-l">{{ c }}</span>
+        <div class="am-track">
+          <i class="am-zones"></i>
+          <i class="am-fill" :style="{ clipPath: 'inset(0 ' + (100 - pos(ch(i))) + '% 0 0)' }"></i>
+          <i class="am-peak" :class="zone(hold(i))" :style="{ left: pos(hold(i)) + '%' }"></i>
+        </div>
+        <b class="am-db">{{ hold(i) > -60 ? Math.round(hold(i)) : '−∞' }}</b>
       </div>
       <div class="am-scale" aria-hidden="true"><span v-for="m in MARKS" :key="m" :style="{ left: pos(m) + '%' }">{{ m }}</span></div>
     </div>
@@ -51,13 +61,23 @@ const gain = computed(() => settings.studioGain || 0)
 .am { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'src state' 'bar bar' 'gain gain'; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
 .am-src { grid-area: src; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--muted); }
 .am-src select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; }
-.am-bar { grid-area: bar; min-width: 0; }
-.am-track { position: relative; height: 18px; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, var(--bg)); }
-/* kolory stref na całej szerokości, odsłaniane do poziomu: −60…−18 zielony, −18…−6 żółty, −6…0 czerwony */
-.am-fill { position: absolute; inset: 0; background: linear-gradient(90deg, #2fbf71 0 70%, #e5c33b 70% 90%, #e5484d 90% 100%); transition: clip-path 70ms linear; }
-.am-peak { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--text); transition: left 120ms linear; }
-.am-scale { position: relative; height: 14px; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.am-scale span { position: absolute; top: 1px; transform: translateX(-50%); }
+.am-bar { grid-area: bar; min-width: 0; display: grid; gap: 4px; padding-top: 2px; }
+.am-ch { display: grid; grid-template-columns: 14px 1fr 30px; align-items: center; gap: 8px; }
+.am-l { font-size: 10px; font-weight: 800; color: var(--muted); text-align: center; }
+.am-db { font-size: 11px; font-weight: 700; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+/* jak w mikserze: segmenty (diody), strefy kolorów zawsze widoczne przygaszone, zapalone do poziomu;
+   −60…−18 zielony, −18…−6 żółty, −6…0 czerwony */
+.am-track { position: relative; height: 12px; border-radius: 3px; background: color-mix(in srgb, #000 35%, var(--bg)); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45); overflow: hidden;
+  --seg: repeating-linear-gradient(90deg, #000 0 calc(100% / 48 - 2px), transparent calc(100% / 48 - 2px) calc(100% / 48)); }
+.am-zones, .am-fill { position: absolute; inset: 2px; border-radius: 1px; -webkit-mask: var(--seg); mask: var(--seg);
+  background: linear-gradient(90deg, #22c55e 0 70%, #facc15 70% 90%, #ef4444 90% 100%); }
+.am-zones { opacity: .16; }
+.am-fill { filter: drop-shadow(0 0 3px rgba(34, 197, 94, .55)) saturate(1.15); transition: clip-path 70ms linear; }
+.am-peak { position: absolute; top: 2px; bottom: 2px; width: 3px; margin-left: -2px; border-radius: 1px; background: #86efac; box-shadow: 0 0 6px #22c55e; transition: left 120ms linear; }
+.am-peak.yellow { background: #fde047; box-shadow: 0 0 6px #facc15; }
+.am-peak.red { background: #fca5a5; box-shadow: 0 0 6px #ef4444; }
+.am-scale { position: relative; height: 13px; margin: 0 38px 0 22px; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.am-scale span { position: absolute; top: 0; transform: translateX(-50%); }
 .am-scale span:last-child { transform: translateX(-100%); }
 .am-state { grid-area: state; min-width: 92px; padding: 4px 8px; border-radius: 6px; font-size: 12px; text-align: center; background: color-mix(in srgb, #2fbf71 18%, transparent); color: #2fbf71; }
 .am-hot .am-state { background: color-mix(in srgb, #e5c33b 20%, transparent); color: #d9a400; }

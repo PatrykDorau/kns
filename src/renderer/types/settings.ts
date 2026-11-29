@@ -20,6 +20,8 @@ export interface Settings {
   mirrorDrive?: boolean // pliki rzutnika do Streamu przez Dysk Google
   mirrorBlock?: string[] // komputery ze Streamem (id), którym rzutnik nie wysyła bezpośrednio
   mirrorLive?: boolean
+  mirrorAsk?: boolean // Stream: nowe pliki z rzutnika czekają na „Przyjmij” (domyślnie tak); false — przyjmowane same
+  mirrorAutoWipe?: boolean // Stream: lista „Z rzutnika” i pliki czyszczone same 15 min po końcu transmisji (domyślnie tak)
   mirrorLiveOn?: boolean // jednorazowe włączenie mirrorLive po zmianie domyślnej
   checkItems?: { id: string, text: string }[] // własne punkty listy przed transmisją
   checkDone?: { day: string, ids: string[] } // co odhaczono tego dnia
@@ -51,6 +53,9 @@ export interface Settings {
   studioCamera: string
   studioAudio: string
   studioGain?: number // wzmocnienie dźwięku z miksera w dB (suwak przy mierniku)
+  recAuto?: boolean // nagrywanie samej kamery (pendrive) rusza i kończy się razem z transmisją
+  recDrive?: string // wybrany pendrive do nagrań („E:\”); brak/niepodłączony — pierwszy podłączony
+  recFolded?: boolean // sekcja „Nagrywanie” zwinięta
   streamKbps: number
   pipCorner: string
   pipSize: string
@@ -63,7 +68,8 @@ export interface Settings {
   launchMode?: string // jak uruchamiać aplikację: 'stream' | 'display' | 'full'; puste — pytaj przy starcie
   projectorIp?: string // adres IP rzutnika Epson (połączenie ręczne w iProjection)
   cfgTab?: string // otwarta zakładka Ustawień nadawania
-  streamEncoder?: string // koder studia: 'gpu' (przeglądarka) | 'nvenc' | 'qsv' | 'amf' | 'x264' (FFmpeg)
+  encNative?: boolean // raz przestawiono koder na natywny (domyślny)
+  streamEncoder?: string // koder studia: 'native' (domyślny) | 'gpu' (przeglądarka) | 'nvenc' | 'qsv' | 'amf' | 'x264' (FFmpeg)
   gpuBench?: { q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string, v?: number } // ostatni test karty graficznej
   mediaOpen: boolean
   screenShare: boolean // ten komputer wysyła obraz rzutnika przez sieć
@@ -79,6 +85,7 @@ export interface Settings {
   studioHidden: string[]
   studioOrder?: string[] // kolejność ogłoszeń w pętli (id); nowe dochodzą na koniec
   annSource?: string // materiał z Biblioteki Streamu zamiast ogłoszeń na scenach ('' — ogłoszenia z aplikacji)
+  annSourceBy?: Record<string, string> // to samo osobno dla sceny: countdown, life, loop (pętla ogłoszeń); brak klucza — annSource
   studioExtra?: { id: string; title: string; pic?: string; text?: string }[] // własne ogłoszenia tylko na transmisję, na tym komputerze
   studioSlideSec: number
   // wygląd sceny „Odliczanie”: tło, napis nad zegarem, podpis (tylko przy zegarze na środku), układ, przyciemnienie grafiki (0–80)

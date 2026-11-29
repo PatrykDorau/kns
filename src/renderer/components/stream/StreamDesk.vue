@@ -7,6 +7,7 @@ import { studio } from '@/services/studio'
 import { provideDesk } from '@/composables/stream/useStreamDesk'
 import type { Service } from '@/types'
 import DeskHealth from './desk/DeskHealth.vue'
+import SysUsage from './desk/SysUsage.vue'
 import DeskMonitors from './desk/DeskMonitors.vue'
 import DeskOverlays from './desk/DeskOverlays.vue'
 import DeskScenes from './desk/DeskScenes.vue'
@@ -16,6 +17,8 @@ import DeskStart from './desk/DeskStart.vue'
 import SceneTab from './desk/SceneTab.vue'
 import DeskAirControls from './desk/DeskAirControls.vue'
 import DeskAtem from './desk/DeskAtem.vue'
+import DeskRecord from './desk/DeskRecord.vue'
+import { rec } from '@/services/studio/record'
 import DeskYouTube from './desk/DeskYouTube.vue'
 import DeskSettings from './desk/DeskSettings.vue'
 import LiveChat from './desk/LiveChat.vue'
@@ -43,6 +46,8 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <b v-if="liveOn" class="desk-onair" :class="live.running ? 'live' : 'wait'">{{ live.running ? '● NA ŻYWO' : 'Łączę z YouTube…' }}</b>
           <span v-if="liveOn && live.time" class="desk-clock">{{ live.time }}</span>
           <span class="spacer"></span>
+          <b v-if="rec.on" class="rec-live" title="Nagrywanie samej kamery (sekcja „Nagrywanie” w prawej kolumnie)"><i></i>REC</b>
+          <SysUsage v-if="engine === 'studio'" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>
           <slot name="actions" />
@@ -106,6 +111,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
       <DeskYouTube />
       <DeskSettings />
       <DeskAtem />
+      <DeskRecord v-if="engine === 'studio'" />
       <slot name="side" />
       </div>
       </Transition>

@@ -34,7 +34,8 @@ const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, ve
 // niezależna miara strat (oczekiwane = czas × kl./s). Zwykły obiekt: zmienia się co klatkę, nie ma budzić widoku.
 // dup — powtórzone, bo takt rysowania się spóźnił; owed — do nadrobienia po pominięciu (koder/FFmpeg zajęty);
 // gap — terminy porzucone po bardzo długiej przerwie (> 10 s).
-export const frames = { sent: 0, liveAt: 0, dup: 0, owed: 0, gap: 0 }
+// due — koder natywny: ile klatek powinno już wyjść (liczy proces główny, razem z sent — co sekundę); -1 — z czasu
+export const frames = { sent: 0, liveAt: 0, dup: 0, owed: 0, gap: 0, due: -1 }
 export const studio = reactive<StudioState>({
   program: look(), // to, co idzie na YouTube
   preview: look(), // to, co przygotowujemy
@@ -50,6 +51,7 @@ export const studio = reactive<StudioState>({
   late: 0, // klatki, które nie powstały — pętla rysowania spóźniona (komputer zajęty)
   audioDb: -100, // szczyt dźwięku w ostatniej chwili (dBFS)
   audioPeak: -100, // najwyższy szczyt z ostatnich 1,5 s (kreska na mierniku)
+  audioCh: [-100, -100, -100, -100], // miernik stereo: szczyt L, szczyt P, zapamiętany szczyt L, P (dBFS)
   clipAt: 0, // kiedy ostatnio był przester (ms)
   silentFor: 0, // ile sekund cisza (np. odpięty kabel z miksera)
   cameraLabel: '', // nazwa urządzenia, które naprawdę gra (pusta — kamera nie gra)

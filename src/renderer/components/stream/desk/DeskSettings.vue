@@ -28,7 +28,7 @@ const tab = computed({ get: () => settings.cfgTab || 'src', set: v => { settings
 const gpu = ref<{ q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string, v?: number, lat?: number } | null>(settings.gpuBench?.v === 3 ? settings.gpuBench : null)
 async function testGpu() {
   if (bench.running || liveOn.value || engine.value !== 'studio') return
-  const q = settings.streamQuality, fps = +settings.streamFps || 30, enc = settings.streamEncoder || 'gpu'
+  const q = settings.streamQuality, fps = +settings.streamFps || 30, enc = settings.streamEncoder || 'native'
   const r = await benchEncoder(studioCanvas(), q, fps, 8000, enc)
   const out = { v: 3, q, fps, enc, lost: r.lost, error: r.error, lost720: undefined as number | undefined, name: gpuName(), lat: (r as any).lat || 0 }
   if (q !== '720' && r.lost > 1 && !r.error) out.lost720 = (await benchEncoder(studioCanvas(), '720', fps, 8000, enc)).lost
@@ -47,8 +47,8 @@ async function useStrong() {
   gpuSet.value = strong.value?.vendor || 'mocniejsza'
 }
 onMounted(async () => { gpuInfo.value = (await api.gpuInfo?.().catch(() => null)) || null })
-const gpuStale = computed(() => !!gpu.value && (gpu.value.q !== settings.streamQuality || gpu.value.fps !== (+settings.streamFps || 30) || (gpu.value.enc || 'gpu') !== (settings.streamEncoder || 'gpu')))
-const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncoder || 'gpu'))?.[2] || '')
+const gpuStale = computed(() => !!gpu.value && (gpu.value.q !== settings.streamQuality || gpu.value.fps !== (+settings.streamFps || 30) || (gpu.value.enc || 'gpu') !== (settings.streamEncoder || 'native')))
+const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncoder || 'native'))?.[2] || '')
 onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.value) { gpuAuto.done = true; setTimeout(testGpu, 2500) } })
 </script>
 
@@ -161,11 +161,11 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
         </div>
         <div v-if="engine === 'studio'" class="st-stack">
           <label>Koder</label>
-          <select :value="settings.streamEncoder || 'gpu'" :disabled="liveOn" aria-label="Koder" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">
+          <select :value="settings.streamEncoder || 'native'" :disabled="liveOn" aria-label="Koder" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">
             <option v-for="[id, name] in ENCODERS" :key="id" :value="id">{{ name }}</option>
           </select>
           <span class="st-hint">{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</span>
-          <span v-if="!['gpu', 'native'].includes(settings.streamEncoder || 'gpu') && (+settings.streamFps || 30) > 30" class="st-hint st-warn">Koder FFmpeg przy {{ settings.streamFps }} kl./s: każda klatka 1080p jest kopiowana z karty do FFmpeg — laptop nie nadąża, klatki giną, a dźwięk (np. muzyka) potrafi zniknąć. Z FFmpeg ustaw 30 kl./s albo wybierz „Karta graficzna”.</span>
+          <span v-if="!['gpu', 'native'].includes(settings.streamEncoder || 'native') && (+settings.streamFps || 30) > 30" class="st-hint st-warn">Koder FFmpeg przy {{ settings.streamFps }} kl./s: każda klatka 1080p jest kopiowana z karty do FFmpeg — laptop nie nadąża, klatki giną, a dźwięk (np. muzyka) potrafi zniknąć. Z FFmpeg ustaw 30 kl./s albo wybierz „Natywny, jak OBS”.</span>
         </div>
         <!-- czy karta graficzna nadąży z kodowaniem -->
         <div v-if="engine === 'studio'" class="st-gpu" :class="gpu && !gpuStale && !bench.running ? (gpu.lost > 3 ? 'bad' : gpu.lost > 1 ? 'warn' : 'ok') : ''">

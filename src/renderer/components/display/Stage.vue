@@ -6,7 +6,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // followStep: podgląd pętli idzie za rzutnikiem zamiast liczyć slajdy samodzielnie.
 // frozen: wszystko staje w miejscu — film pauzuje, pętla nie przechodzi dalej.
 // instant: zmiana na inny materiał bez przenikania (podgląd w panelu) — przejścia między slajdami pętli zostają.
-const props = defineProps({ item: Object, live: Boolean, mirror: Boolean, frozen: Boolean, instant: Boolean, followStep: { type: Number, default: null } })
+// interact: strona internetowa w podglądzie da się klikać — każde kliknięcie idzie też na rzutnik (ta sama strona)
+const props = defineProps({ item: Object, live: Boolean, mirror: Boolean, frozen: Boolean, instant: Boolean, interact: Boolean, followStep: { type: Number, default: null } })
 const emit = defineEmits(['video', 'step', 'webmax'])
 const root = ref(null)
 const video = ref(null)
@@ -100,8 +101,47 @@ function webApply() {
     el.executeJavaScript(`window.scrollTo({ top: ${+c.scroll || 0}, behavior: 'smooth' }); Math.max(0, document.documentElement.scrollHeight - innerHeight)`).then(m => emit('webmax', m)).catch(() => {})
   } catch { /* strona jeszcze się ładuje */ }
 }
+// Film na stronie (YouTube i inne): „na cały ekran” — odtwarzacz na całe okienko strony (bez pełnego ekranu przeglądarki,
+// który w okienku na rzutniku bywa zawodny); odtwórz/pauza — na każdym okienku z tą stroną (podgląd bez dźwięku).
+const FILL_CSS = 'html.kns-fill, html.kns-fill body { overflow: hidden !important; background: #000 !important } html.kns-fill #movie_player, html.kns-fill .html5-video-player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 2147483646 !important; background: #000 !important } html.kns-fill video.kns-solo { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; object-fit: contain !important; z-index: 2147483647 !important; background: #000 !important } html.kns-fill .ytp-chrome-top, html.kns-fill .ytp-chrome-bottom, html.kns-fill .ytp-gradient-top, html.kns-fill .ytp-gradient-bottom, html.kns-fill .ytp-pause-overlay, html.kns-fill .ytp-ce-element { opacity: 0 !important; pointer-events: none !important }'
+let cssOn = null
+function webFill() {
+  const el = webEl.value, c = current.value
+  if (!el || !webReady.value || c?.type !== 'web') return
+  if (cssOn !== el) { cssOn = el; el.insertCSS(FILL_CSS).catch(() => {}) }
+  // poza YouTube: sam element <video> największy na stronie
+  el.executeJavaScript(`(() => { const on = ${!!c.fill}; document.documentElement.classList.toggle('kns-fill', on); if (!document.querySelector('#movie_player')) { const v = [...document.querySelectorAll('video')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; document.querySelectorAll('video.kns-solo').forEach(x => x.classList.remove('kns-solo')); if (v && on) v.classList.add('kns-solo') } if (on) window.scrollTo(0, 0); window.dispatchEvent(new Event('resize')) })()`).catch(() => {})
+}
+function webCmd() {
+  const el = webEl.value, c = current.value, cmd = c?.webCmd
+  if (!el || !webReady.value || c?.type !== 'web' || !cmd || Date.now() - cmd.at > 10000) return
+  const js = cmd.c === 'play' ? 'v.play()' : cmd.c === 'pause' ? 'v.pause()' : '(v.currentTime = 0, v.play())'
+  el.executeJavaScript(`(() => { const v = [...document.querySelectorAll('video')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; if (v) { ${js} } })()`, true).catch(() => {})
+}
+watch(() => current.value?.fill, webFill)
+watch(() => current.value?.webCmd?.at, webCmd)
+// Klikanie w podglądzie: przezroczysta warstwa nad stroną łapie mysz i klawisze, przelicza na współrzędne strony (1920×1080)
+// i oddaje procesowi głównemu — ten wysyła je do wszystkich okienek z tą stroną (podgląd i rzutnik robią to samo).
+const KEYS = { ' ': 'Space', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Enter: 'Enter', Backspace: 'Backspace', Escape: 'Escape', Tab: 'Tab', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' }
+let moveAt = 0
+function webSend(ev) { const el = webEl.value; if (!el || !webReady.value) return; try { window.api?.webInput?.(el.getWebContentsId(), ev) } catch { /* strona się ładuje */ } }
+function webPos(e) { const r = e.currentTarget.getBoundingClientRect(); return { x: Math.round((e.clientX - r.left) / webScale.value), y: Math.round((e.clientY - r.top) / webScale.value) } }
+function webMouse(e, type) {
+  if (type === 'mouseMove') { const now = performance.now(); if (now - moveAt < 30) return; moveAt = now }
+  if (type === 'mouseDown') e.currentTarget.focus()
+  webSend({ type, ...webPos(e), button: ['left', 'middle', 'right'][e.button] || 'left', clickCount: type === 'mouseMove' ? 0 : e.detail || 1 })
+}
+function webWheel(e) { webSend({ type: 'mouseWheel', ...webPos(e), deltaX: -e.deltaX, deltaY: -e.deltaY, canScroll: true }) }
+function webKey(e, down) {
+  const k = KEYS[e.key] || (e.key.length === 1 ? e.key : '')
+  if (!k) return
+  e.preventDefault()
+  const modifiers = [e.ctrlKey && 'control', e.shiftKey && 'shift', e.altKey && 'alt'].filter(Boolean)
+  webSend({ type: down ? 'keyDown' : 'keyUp', keyCode: k, modifiers })
+  if (down && e.key.length === 1 && !e.ctrlKey && !e.altKey) webSend({ type: 'char', keyCode: e.key, modifiers })
+}
 function webRef(el) { if (el !== webEl.value) { webEl.value = el; webReady.value = false } }
-function onWebReady() { webReady.value = true; webApply(); setTimeout(webApply, 1500) } // drugi raz — po doczytaniu obrazków
+function onWebReady() { webReady.value = true; cssOn = null; webApply(); webFill(); setTimeout(() => { webApply(); webFill() }, 1500) } // drugi raz — po doczytaniu obrazków
 watch(() => [current.value?.scroll, current.value?.zoom, props.live], webApply)
 const resize = new ResizeObserver(() => { fit(); if (root.value) webScale.value = root.value.clientWidth / WEB_W })
 onMounted(() => { resize.observe(root.value); fit(); webScale.value = root.value.clientWidth / WEB_W })
@@ -172,6 +212,7 @@ function onEnded(e) {
         />
         <div v-else-if="current.type === 'web'" class="webbox">
           <webview :ref="webRef" :src="current.url" partition="rzutnik-strona" class="webpage" :style="{ transform: 'scale(' + webScale + ')' }" @dom-ready="onWebReady"></webview>
+          <div v-if="interact" class="webhit" tabindex="0" title="Klikaj jak w przeglądarce — to samo dzieje się na rzutniku" @mousedown.prevent="webMouse($event, 'mouseDown')" @mouseup="webMouse($event, 'mouseUp')" @mousemove="webMouse($event, 'mouseMove')" @contextmenu.prevent @wheel.prevent="webWheel" @keydown="webKey($event, true)" @keyup="webKey($event, false)"></div>
         </div>
         <div v-else class="txt" :class="{ shadow: current.shadow }" :data-fs="current.fs" :style="{ color: current.color, textShadow: textShadow(current), alignItems: VALIGN[current.valign] || 'center' }">
           <div :style="{ textAlign: current.align }">{{ shown }}</div>

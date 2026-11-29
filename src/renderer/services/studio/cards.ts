@@ -50,7 +50,13 @@ export function carouselStack(t, count) {
 export const hasSermon = () => { const n = nearestService.value; return !!(n?.sermonTitle || n?.passage || n?.speaker) }
 // Zamiast ogłoszeń z aplikacji — materiał z Biblioteki Streamu (prezentacja, film, zdjęcie, napis), wybrany w Bibliotece.
 // Wszystkie sceny, które pokazują ogłoszenia (Odliczanie, Życie kościoła, „Ogłoszenia w pętli”), biorą wtedy jego.
-export const annSource = () => { const id = settings.annSource; return id && mediaSlide(id) ? id : '' }
+// Osobno dla każdej sceny z ogłoszeniami: Odliczanie, Życie kościoła i pętla ogłoszeń (scena Materiał / okienko).
+export const ANN_SCENES: [string, string][] = [['countdown', 'Odliczanie'], ['life', 'Życie kościoła'], ['loop', 'Ogłoszenia w pętli']]
+export const annKey = (scene?: string) => (scene === 'countdown' || scene === 'life' ? scene : 'loop')
+export function annSource(scene = S?.scene) {
+  const by = settings.annSourceBy, k = annKey(scene), id = by && k in by ? by[k] : settings.annSource
+  return id && mediaSlide(id) ? id : ''
+}
 export function slides(life = S?.scene === 'life') {
   const src = annSource()
   if (src) return [{ id: '@src:' + src, title: '', media: src }]

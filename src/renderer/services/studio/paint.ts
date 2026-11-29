@@ -14,33 +14,45 @@ export function paintOn(ctx: CanvasRenderingContext2D, look: Look) {
 const images = new Map() // adres → obraz (grafiki ogłoszeń, logo, rzutnik)
 
 /* ---------- pomocnicze ---------- */
-// Duże grafiki (zdjęcie z telefonu 4000×3000 = ~48 MB w karcie) zmniejszamy raz do wielkości kadru i rysujemy z kopii.
-// Rysowanie z oryginału w każdej klatce, przy kilku takich zdjęciach w karuzeli, przepełniało pamięć obrazów Chromium:
-// grafiki były w kółko dekodowane i wgrywane do karty, a koder (ten sam proces GPU) czekał — w transmisji 18 kl./s zamiast 30.
-// Kopia to płótno z polami naturalWidth/naturalHeight/complete jak obraz, więc reszta kodu jej nie odróżnia.
+// Grafiki dekodowane poza rysowaniem: createImageBitmap rozpakowuje (i duże zmniejsza do wielkości kadru) w tle,
+// a płótno dostaje gotową bitmapę. Rysowanie wprost z <img> dekodowało grafikę przy pierwszym narysowaniu — w takcie klatki:
+// każde nowe ogłoszenie wjeżdżające w „Życiu kościoła” zatrzymywało obraz na 1–2 klatki (w oknie wizji od razu widać).
+// Duże zdjęcie z telefonu (4000×3000 = ~48 MB w karcie) rysowane co klatkę z oryginału przepełniało też pamięć obrazów Chromium.
+// Bitmapa dostaje pola naturalWidth/naturalHeight/complete jak obraz, więc reszta kodu jej nie odróżnia.
+// Dopóki grafika się nie zdekoduje, img() zwraca null (jak przy wczytywaniu).
 const BIG = 2560 * 1440
-function shrunk(im: HTMLImageElement) {
-  const nw = im.naturalWidth, nh = im.naturalHeight
-  if (nw * nh <= BIG) return im
-  const s = Math.max(W / nw, H / nh) // dalej pokrywa cały kadr (tryb „wypełnij”)
-  const c: any = document.createElement('canvas'); c.width = Math.round(nw * s); c.height = Math.round(nh * s)
-  const p = c.getContext('2d'); p.imageSmoothingQuality = 'high'; p.drawImage(im, 0, 0, c.width, c.height)
-  c.naturalWidth = c.width; c.naturalHeight = c.height; c.complete = true
-  return c
+const asImage = (o: any, w: number, h: number) => { try { Object.defineProperties(o, { naturalWidth: { value: w }, naturalHeight: { value: h }, complete: { value: true } }) } catch { /* już ma */ } return o }
+async function decoded(raw: HTMLImageElement, url: string) {
+  const nw = raw.naturalWidth, nh = raw.naturalHeight
+  // animowane GIF-y i SVG zostają obrazem (bitmapa to jedna klatka / SVG bez stałego rozmiaru)
+  if (/\.(gif|svg)(\?|$)/i.test(url) || /^data:image\/(gif|svg)/i.test(url)) { await raw.decode().catch(() => {}); return raw }
+  const s = nw * nh > BIG ? Math.max(W / nw, H / nh) : 1 // dalej pokrywa cały kadr (tryb „wypełnij”)
+  const w = Math.max(1, Math.round(nw * s)), h = Math.max(1, Math.round(nh * s))
+  const bm = await createImageBitmap(raw, s < 1 ? { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' } : {})
+  return asImage(bm, bm.width, bm.height)
 }
+const ready = new WeakSet<object>()
+// świeżo zdekodowane — okno wizji wgrywa je do karty zawczasu (loop.ts, warmStep)
+const fresh: any[] = []
+export const takeFresh = () => fresh.shift()
 export function img(url) {
   if (!url) return null
   let im = images.get(url)
   if (!im) {
     const raw = new Image()
     if (/^(https?|media):/.test(url)) raw.crossOrigin = 'anonymous' // bez tego płótno „brudzi się” i karta nie zakoduje klatki
-    raw.onload = () => { if (images.get(url) === raw) { try { images.set(url, shrunk(raw)) } catch { /* zostaje oryginał */ } } }
+    raw.onload = () => {
+      decoded(raw, url).catch(async () => { await raw.decode().catch(() => {}); return raw })
+        .then(out => { if (images.get(url) === raw) { ready.add(out); images.set(url, out); if (fresh.length < 50) fresh.push(out) } })
+    }
     raw.src = url
     images.set(url, raw)
     im = raw
   }
-  return im.complete && im.naturalWidth ? im : null
+  return ready.has(im) ? im : null
 }
+// Wczytaj (i zdekoduj) z wyprzedzeniem — np. wszystkie ogłoszenia, zanim któreś wjedzie na wizję.
+export function preload(urls: (string | undefined)[]) { for (const u of urls) if (u) img(u) }
 export function fit(src, sw, sh, x, y, w, h, mode = 'contain') {
   const s = mode === 'cover' ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh)
   const dw = sw * s, dh = sh * s

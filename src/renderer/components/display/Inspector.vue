@@ -190,7 +190,14 @@ watch(selectedIndex, i => nextTick(() => {
   <template v-else-if="selected.type === 'web'">
     <label for="wUrl">Adres strony</label>
     <input id="wUrl" style="width:100%" :value="selected.url" type="text" inputmode="url" placeholder="np. https://www.biblia.info.pl" spellcheck="false" @change="setUrl($event)" @keydown.enter="setUrl($event)">
-    <p class="note">Strona otwiera się w osobnym, zamkniętym oknie (bez dostępu do komputera). Na rzutniku i w podglądzie wygląda tak samo; przewija się przyciskami poniżej. Niektóre strony wymagają logowania albo pokazują zgodę na pliki cookie — wtedy lepiej zrzut ekranu.</p>
+    <p class="note">Strona otwiera się w osobnym, zamkniętym oknie (bez dostępu do komputera). W podglądzie da się klikać, przewijać kółkiem i pisać jak w przeglądarce — to samo dzieje się na rzutniku (np. zgoda na pliki cookie, odtworzenie filmu).</p>
+    <label>Film na stronie</label>
+    <div class="row2 web-scroll">
+      <button title="Odtwórz film na stronie (podgląd bez dźwięku, dźwięk z rzutnika)" @click="selected.webCmd = { c: 'play', at: Date.now() }"><Icon name="play" />Odtwórz</button>
+      <button title="Zatrzymaj film" @click="selected.webCmd = { c: 'pause', at: Date.now() }"><Icon name="pause" />Pauza</button>
+      <button title="Film od początku" @click="selected.webCmd = { c: 'restart', at: Date.now() }">Od początku</button>
+    </div>
+    <label class="check" title="Odtwarzacz (np. YouTube) wypełnia cały ekran rzutnika — bez reszty strony"><input v-model="selected.fill" type="checkbox"> Film na cały ekran</label>
     <label>Przewijanie</label>
     <div class="row2 web-scroll">
       <button title="Na samą górę" @click="scrollWeb(-Infinity)">Na górę</button>

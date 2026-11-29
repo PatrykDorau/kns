@@ -109,7 +109,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.42 · 28.11.2026'
+const VERSION = '4.43 · 29.11.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -1609,6 +1609,42 @@ export default defineComponent({
     // Facebook: drugi sposób logowania (gdy włączony w config.ts i w Supabase)
     const facebook = !!CONFIG.facebook && useSupa && !window.knsDesktop
     const startFb = () => guard(async () => { await drive.signInFacebook() })
+    // E-mail i hasło (obok Google): logowanie, nowe konto (link potwierdzający na maila), „Nie pamiętam hasła” (link na maila)
+    // i nowe hasło po kliknięciu tego linku. pw.mode: 'in' | 'up' | 'reset'; pw.open — formularz rozwinięty w okienku.
+    const pwOn = useSupa && !!drive.signInPassword && !window.knsDesktop
+    const pw = reactive({ open: false, mode: 'in', email: '', pass: '', name: '', busy: false, err: '', note: '', recovery: false, pass2: '' })
+    const pwSet = (mode) => { pw.mode = mode; pw.err = ''; pw.note = '' }
+    async function pwSubmit() {
+      pw.err = ''; pw.note = ''
+      const email = pw.email.trim()
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { pw.err = 'Wpisz swój adres e-mail.'; return }
+      if (pw.mode !== 'reset' && pw.pass.length < (pw.mode === 'up' ? 8 : 1)) { pw.err = pw.mode === 'up' ? 'Hasło: co najmniej 8 znaków.' : 'Wpisz hasło.'; return }
+      if (pw.mode === 'up' && !pw.name.trim()) { pw.err = 'Wpisz imię i nazwisko — administrator zobaczy je przy zatwierdzaniu.'; return }
+      pw.busy = true
+      try {
+        if (pw.mode === 'reset') { await drive.resetPassword(email); pw.note = 'Wysłaliśmy link na ' + email + '. Kliknij go i ustaw nowe hasło (sprawdź też folder Spam).'; return }
+        if (pw.mode === 'up') {
+          const r = await drive.signUpPassword(email, pw.pass, pw.name)
+          if (r.exists) { pw.mode = 'reset'; pw.note = 'Ten adres ma już konto (np. przez Google). Wyślij link i ustaw do niego hasło.'; return }
+          if (!r.done) { pw.note = 'Prawie gotowe — kliknij link, który wysłaliśmy na ' + email + ' (sprawdź też Spam). Potem administrator zatwierdzi konto.'; pw.pass = ''; return }
+        } else await drive.signInPassword(email, pw.pass)
+        pw.pass = ''
+        await guard(enter)
+      } catch (e) { pw.err = e.message || String(e) } finally { pw.busy = false }
+    }
+    // link „ustaw nowe hasło” z maila
+    if (pwOn) {
+      drive.onRecovery?.(() => { pw.recovery = true })
+      if (new URLSearchParams(location.search).get('haslo') === 'nowe') { pw.recovery = true; history.replaceState(null, '', location.pathname) }
+    }
+    async function pwNew() {
+      pw.err = ''
+      if (pw.pass.length < 8) { pw.err = 'Hasło: co najmniej 8 znaków.'; return }
+      if (pw.pass !== pw.pass2) { pw.err = 'Hasła się różnią.'; return }
+      pw.busy = true
+      try { await drive.setPassword(pw.pass); pw.recovery = false; pw.pass = ''; pw.pass2 = ''; status.value = 'Hasło ustawione — od teraz możesz logować się e-mailem i hasłem.'; if (!ready.value) await guard(enter) }
+      catch (e) { pw.err = e.message || String(e) } finally { pw.busy = false }
+    }
     // po zalogowaniu zawsze od góry strony głównej (przewinięta strona gościa nie zostawia pozycji)
     watch(ready, ok => { if (ok) window.scrollTo(0, 0) })
     // widoki z osobnych plików — w tle, gdy przeglądarka ma wolną chwilę po pokazaniu strony
@@ -2657,7 +2693,7 @@ export default defineComponent({
       if (song.value) return song.value.isNew ? '/piesn/nowa' : '/piesn/' + song.value.id
       if (tplType.value || tplView.value) return '/szablony'
       if (annView.value) return annTab.value === 'gift' ? (giftOpen.value ? '/wydawka/' + encodeURIComponent(giftOpen.value) : '/wydawka')
-        : annTab.value === 'survey' ? (surveyOpen.value ? '/ankiety/' + encodeURIComponent(surveyOpen.value) : '/ankiety') : '/ogloszenia'
+        : annTab.value === 'survey' ? (surveyOpen.value ? '/ankiety/' + encodeURIComponent(surveyOpen.value) : '/ankiety') : annTab.value === 'stage' ? '/do-ogloszenia' : '/ogloszenia'
       if (protoView.value) return '/materialy'
       if (songView.value) return '/piesni'
       if (peopleView.value) return '/osoby'
@@ -2698,7 +2734,7 @@ export default defineComponent({
     watch(ready, r => { if (r) loadMyTasks() }, { immediate: true })
     let routing = 0 // trwa przejście z paska — adres już jest właściwy, więc bez nowego wpisu w historii
     // adres → moduł: wyłączony moduł (albo bez dostępu) nie otwiera się z linku ani ze starego powiadomienia
-    const ROUTE_MODULE = { kalendarz: 'cal', wydarzenie: 'cal', 'kalendarz-google': 'cal', nabozenstwo: 'svc', nabozenstwa: 'svc', ogloszenia: 'anns', ogloszenie: 'anns', wydawka: 'gifts', ankiety: 'surveys', modlitwa: 'pray', 'zaangazuj-sie': 'serve', posluchaj: 'listen', asb: 'asb', statystyki: 'asb', cele: 'goals', cel: 'goals', glosowania: 'votes', zgloszenia: 'bugs', piesni: 'songs', piesn: 'songs', protokoly: 'mats', protokol: 'mats', materialy: 'mats', material: 'mats', szablony: 'tpl' }
+    const ROUTE_MODULE = { kalendarz: 'cal', wydarzenie: 'cal', 'kalendarz-google': 'cal', nabozenstwo: 'svc', nabozenstwa: 'svc', ogloszenia: 'anns', 'do-ogloszenia': 'anns', ogloszenie: 'anns', wydawka: 'gifts', ankiety: 'surveys', modlitwa: 'pray', 'zaangazuj-sie': 'serve', posluchaj: 'listen', asb: 'asb', statystyki: 'asb', cele: 'goals', cel: 'goals', glosowania: 'votes', zgloszenia: 'bugs', piesni: 'songs', piesn: 'songs', protokoly: 'mats', protokol: 'mats', materialy: 'mats', material: 'mats', szablony: 'tpl' }
     async function applyRoute(path) {
       routing++
       try {
@@ -2716,6 +2752,7 @@ export default defineComponent({
           if (!sv) { await restLoaded; sv = services.value.find(x => x.id === id) } // starsze — dociągane w tle
           if (sv) { open(sv); if (edit && canEdit.value) svcEditing.value = true }
         } else if (view === 'ogloszenia') openAnns()
+        else if (view === 'do-ogloszenia') { openAnns(); annTab.value = 'stage' }
         else if (view === 'wydawka') { openAnns(); annTab.value = 'gift'; giftOpen.value = id }
         else if (view === 'ankiety') { openAnns(); annTab.value = 'survey'; surveyOpen.value = id }
         else if (view === 'modlitwa') prayView.value = true
@@ -2818,7 +2855,7 @@ export default defineComponent({
       shareLink, shareTarget, qr, openQr, loadQrLib, qrPng, loadAsb, toast, showToast, updateReady, timeRange, annTab, giftOpen, surveyOpen, shrinkImage, newMinistryFile, ministryFiles, saveMinistryInternal, myLeadIds, loadProtocols, reloadPage, ministryNames, svcListView, openServices, serveTab, seekingAll, openMinistry, loadServe, loadGoals, pendingLink, LINK_KIND, LINK_LABEL, linkedMinistry,
       serveSections, canCreateMinistry, addTo, addQuery, addPeople, openAddPerson, addCandidates, addPerson, removeFromMinistry,
       inbox, inboxOpen, unread, openInbox, agoText, readAll, openNotice, noticeTarget,
-      openAnns, openAnn, newAnn, closeAnn, saveAnn, removeAnn, serveView, serve, openServe, joinMinistry, leaveMinistry, decideMinistry, editMinistry, mEdit, memberNames, toggleLeader, saveMinistry, deleteMinistry, needsName, profileView, profile, profileDirty, openProfile, saveProfile, groupNames, directoryShown, notifyGroupsShown, sermonSlot, songSlots, songsIn, songSheet, songSheetSlot, pickSongsFor, removeSong, moveIn, canReview, canSubmit, reviewItems, approveEvent, approveAnn, rejectEvent, rejectAnn, eventEditable, eventEditing, svcEditing, signup, signupGroups, seatsText, SIGNUP_STATUS, toggleSignup, signupJoin, signupLeave, signupDecide, signupPaid, zlg, closeAll, lastSermon, thoughtList, annEditing, canNotify, notify, directory, openNotify, closeNotify, notifyGroups, toggleGroup, notifySummary, pubWeek, guestCat, guestCats, guestDeck, loginView, showLogin, gisBtn, gisOn, facebook, startFb, imgBusy, pickAnnImage, pickEventImage, vidBusy, pickAnnVideo, videoInfo, newsBusy, toggleNewsletter, pub, pubItems, eventIsPublic,
+      openAnns, openAnn, newAnn, closeAnn, saveAnn, removeAnn, serveView, serve, openServe, joinMinistry, leaveMinistry, decideMinistry, editMinistry, mEdit, memberNames, toggleLeader, saveMinistry, deleteMinistry, needsName, profileView, profile, profileDirty, openProfile, saveProfile, groupNames, directoryShown, notifyGroupsShown, sermonSlot, songSlots, songsIn, songSheet, songSheetSlot, pickSongsFor, removeSong, moveIn, canReview, canSubmit, reviewItems, approveEvent, approveAnn, rejectEvent, rejectAnn, eventEditable, eventEditing, svcEditing, signup, signupGroups, seatsText, SIGNUP_STATUS, toggleSignup, signupJoin, signupLeave, signupDecide, signupPaid, zlg, closeAll, lastSermon, thoughtList, annEditing, canNotify, notify, directory, openNotify, closeNotify, notifyGroups, toggleGroup, notifySummary, pubWeek, guestCat, guestCats, guestDeck, loginView, showLogin, gisBtn, gisOn, facebook, startFb, pwOn, pw, pwSet, pwSubmit, pwNew, imgBusy, pickAnnImage, pickEventImage, vidBusy, pickAnnVideo, videoInfo, newsBusy, toggleNewsletter, pub, pubItems, eventIsPublic,
       hasCouncil, canApprove, canWriteProto, dateTime, protoView, protoKind, protocols, protoBusy, protoError, loadProtoKind, openProtocols,
       currentProto, protoDirty, protoSavedOnce, protoEditable, openProto, newProto, protoForEvent, closeProto, saveProto, removeProto,
       VISIBILITY, canAddProto, meetingEvents, eventTitle, eventProtocols, protoEditing, protoFile, pickProtoFile, protoUrl,
@@ -2884,6 +2921,18 @@ export default defineComponent({
     <small v-if="push.error" class="pa-err">{{ push.error }}</small>
   </div>
   <div v-if="updateReady" class="update-ready" role="status"><svg class="i"><use href="#refresh"/></svg><span>Jest nowa wersja aplikacji.</span><button class="primary small" @click="reloadPage">Odśwież</button></div>
+  <!-- link „ustaw nowe hasło” z maila -->
+  <div v-if="pw.recovery" class="login-screen login-pop" role="dialog" aria-modal="true" aria-label="Nowe hasło">
+    <form class="login-card login-pw" novalidate @submit.prevent="pwNew">
+      <img src="logo.png" alt="Kościół Na Skale">
+      <h1 class="login-title">Ustaw nowe hasło</h1>
+      <label>Nowe hasło<input v-model="pw.pass" type="password" autocomplete="new-password" placeholder="co najmniej 8 znaków"></label>
+      <label>Powtórz hasło<input v-model="pw.pass2" type="password" autocomplete="new-password"></label>
+      <p v-if="pw.err" class="login-pw-err" role="alert">{{ pw.err }}</p>
+      <button class="primary" type="submit" :disabled="pw.busy">{{ pw.busy ? 'Zapisuję…' : 'Zapisz hasło' }}</button>
+      <button type="button" class="ghost link" @click="pw.recovery = false">Anuluj</button>
+    </form>
+  </div>
   <div v-if="offline" class="offline"><svg class="i"><use href="#cloudoff"/></svg>Brak internetu — zmian nie da się teraz zapisać.</div>
   <p v-if="error" class="error" role="alert">{{ error }}
     <button v-if="/konta|konto/.test(error) && !drive.demo" class="ghost link" :disabled="busy" @click="otherAccount">Zaloguj innym kontem</button></p>
@@ -2960,6 +3009,26 @@ export default defineComponent({
       {{ busy ? 'Wczytuję…' : drive.account() ? 'Zaloguj ponownie' : 'Zaloguj przez Google' }}
     </button>
     <button v-if="facebook && !busy" class="login-fb" @click="startFb"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>Zaloguj przez Facebooka</button>
+    <!-- e-mail i hasło: zwinięte pod przyciskiem, żeby Google zostało pierwszym wyborem -->
+    <template v-if="pwOn && !busy">
+      <div class="login-or"><span>albo</span></div>
+      <button v-if="!pw.open" class="login-mail" @click="pw.open = true; pwSet('in')"><svg class="i"><use href="#mail"/></svg>E-mail i hasło</button>
+      <form v-else class="login-pw" novalidate @submit.prevent="pwSubmit">
+        <div class="login-pw-tabs" role="tablist">
+          <button type="button" role="tab" :aria-selected="pw.mode === 'in'" :class="{ on: pw.mode === 'in' }" @click="pwSet('in')">Zaloguj</button>
+          <button type="button" role="tab" :aria-selected="pw.mode === 'up'" :class="{ on: pw.mode === 'up' }" @click="pwSet('up')">Nowe konto</button>
+        </div>
+        <label v-if="pw.mode === 'up'">Imię i nazwisko<input v-model="pw.name" autocomplete="name" placeholder="np. Anna Kowalska"></label>
+        <label>E-mail<input v-model="pw.email" type="email" autocomplete="email" inputmode="email" placeholder="twoj@adres.pl"></label>
+        <label v-if="pw.mode !== 'reset'">Hasło<input v-model="pw.pass" type="password" :autocomplete="pw.mode === 'up' ? 'new-password' : 'current-password'" :placeholder="pw.mode === 'up' ? 'co najmniej 8 znaków' : ''"></label>
+        <p v-if="pw.mode === 'reset'" class="login-pw-hint">Wyślemy link do ustawienia nowego hasła. Działa też dla konta zakładanego przez Google.</p>
+        <p v-if="pw.err" class="login-pw-err" role="alert">{{ pw.err }}</p>
+        <p v-if="pw.note" class="login-pw-ok" role="status">{{ pw.note }}</p>
+        <button class="primary" type="submit" :disabled="pw.busy">{{ pw.busy ? 'Chwileczkę…' : pw.mode === 'up' ? 'Załóż konto' : pw.mode === 'reset' ? 'Wyślij link' : 'Zaloguj się' }}</button>
+        <button v-if="pw.mode === 'in'" type="button" class="ghost link" @click="pwSet('reset')">Nie pamiętam hasła</button>
+        <button v-else-if="pw.mode === 'reset'" type="button" class="ghost link" @click="pwSet('in')">Wróć do logowania</button>
+      </form>
+    </template>
     <p v-if="drive.account()" class="note">jako {{ drive.account() }} · <button class="ghost link" :disabled="busy" @click="otherAccount">inne konto</button></p>
     <p class="note login-note">{{ api.enabled ? 'Nowe konto czeka na zatwierdzenie przez administratora.' : 'Zaloguj się kontem Google, które ma dostęp do folderu „Aplikacja KNS Nabo”.' }}</p>
     </div>

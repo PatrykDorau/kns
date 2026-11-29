@@ -11,6 +11,7 @@ if (props.look.photo === undefined) props.look.photo = LOWER_DEFAULT.photo // no
 
 <template>
   <div class="desk-cd desk-banner" role="group" aria-label="Pasek mówcy">
+    <h4 class="prep-h">Wygląd</h4>
     <div class="desk-opt-group">
       <small class="muted">Styl</small>
       <button :class="{ on: look.style !== 'edit' }" @click="look.style = 'rock'">Ciemny</button>

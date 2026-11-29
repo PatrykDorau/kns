@@ -8,9 +8,9 @@ import { music } from './music'
 import { setCamera } from './camera'
 import { videos } from './media'
 import { setSilent } from './audio'
-import { setWizjaMode, studioCanvas } from './loop'
+import { setWizjaMode, studioCanvas, warmAll, warmLook } from './loop'
 
-let lastFade = 0, lastCamera: string | null = null
+let lastFade = 0, lastCamera: string | null = null, warmAt = 0, warmTimer = 0
 
 // Zegar strony jak na pulpicie: czasy w stanie (wjazd paska mówcy, przenikanie, start banera…) to performance.now() pulpitu.
 function alignClock(controlOrigin: number) {
@@ -37,7 +37,20 @@ function apply(p: any) {
   if (p.music) Object.assign(music, p.music)
   // przejście (przenikanie): poprzedni wygląd wizji z tego okna, start — teraz
   if (p.fade && p.fade !== lastFade) { lastFade = p.fade; fade.from = JSON.parse(JSON.stringify(studio.program)); fade.at = performance.now() }
-  if (p.studio) Object.assign(studio, p.studio)
+  // wizja i podgląd — te same obiekty, tylko z nowymi polami: animacje wejścia (Życie kościoła, szkic, plakietka muzyki)
+  // pamiętają swój start po obiekcie wyglądu; nowy obiekt przy każdej paczce stanu = animacja od początku
+  if (p.studio) {
+    const { program, preview, ...rest } = p.studio
+    Object.assign(studio, rest)
+    if (program) replaceObject(studio.program, program)
+    if (preview) replaceObject(studio.preview, preview)
+  }
+  // rozgrzewanie (loop.ts): nowy podgląd od razu, wszystkie sceny po zmianie ustawień/biblioteki (najwyżej co 3 s)
+  if (p.studio) warmLook(studio.preview)
+  if (p.settings || p.items || p.announcements || p.events || p.services) {
+    clearTimeout(warmTimer)
+    warmTimer = window.setTimeout(() => { warmAt = Date.now(); warmAll(studio.preview, true) }, Math.max(0, 3000 - (Date.now() - warmAt)))
+  }
   if (p.studio && studio.camera !== lastCamera) { lastCamera = studio.camera; setCamera(studio.camera) }
   // filmy: obraz tutaj, dźwięk na pulpicie — pilnujemy, żeby szły razem (rozjazd > 0,15 s — przeskok)
   if (p.times) for (const [id, t] of Object.entries(p.times) as [string, number][]) {

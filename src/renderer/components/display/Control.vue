@@ -192,7 +192,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
             <div v-if="!selected" class="placeholder">Wybierz coś z listy po lewej</div>
             <div v-else-if="selected.missing" class="placeholder">Nie znaleziono pliku:<br>{{ selected.path }}</div>
             <div v-else-if="!canGo" class="placeholder">{{ selected.type === 'song' ? 'Pieśń nie ma jeszcze tekstu' : selected.type === 'web' ? 'Wpisz adres strony po prawej' : 'Pętla jest pusta — dodaj slajdy po prawej' }}</div>
-            <Stage v-else ref="previewStage" instant :item="selectedView" :mirror="mirroring" :follow-step="followStep" @video="onPreviewVideo" @step="onPreviewStep" @webmax="m => { if (selected?.type === 'web') selected.webMax = m }" />
+            <Stage v-else ref="previewStage" instant interact :item="selectedView" :mirror="mirroring" :follow-step="followStep" @video="onPreviewVideo" @step="onPreviewStep" @webmax="m => { if (selected?.type === 'web') selected.webMax = m }" />
             <button v-if="showLive" class="livepip" :title="'Na rzutniku: ' + label(liveItem) + ' — kliknij, aby wrócić do tego materiału'" :aria-label="'Wróć do materiału na rzutniku: ' + label(liveItem)" @click="selectedId = liveId">
               <Stage ref="liveStage" :item="liveMini" :follow-step="liveFollow" :frozen="frozen" />
               <span class="lp-tag" :class="{ off: hidden, ice: frozen && !hidden }">{{ hidden ? 'UKRYTE' : frozen ? 'ZAMROŻONE' : 'NA ŻYWO' }}</span>

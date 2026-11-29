@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/common/Icon.vue'
+import AnnSource from './AnnSource.vue'
 import Thumb from '@/components/common/Thumb.vue'
 import ChurchMaterials from '@/components/display/ChurchMaterials.vue'
 import LibraryTrash from '@/components/common/LibraryTrash.vue'
@@ -7,6 +8,7 @@ import { ref } from 'vue'
 import { busy, itemById, items, label, loadServiceFiles, nearestService, prettyDate, settings, trashFor, trashItem } from '@/stores'
 import { computed } from 'vue'
 import { ANN_MEDIA, PROJ_MEDIA, setOverlayMode, setScene, showMediaFull, showMediaOverlay, slideCandidates, studio } from '@/services/studio'
+import { annSource } from '@/services/studio/cards'
 import { overlayItem } from '@/composables/stream/ovlAsk'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { mediaKind } from '@/composables/stream/useStudioMedia'
@@ -19,8 +21,7 @@ const confirmDel = ref('') // usuwanie: najpierw pytanie
 // pętla ogłoszeń (ta sama co w odliczaniu): które — zakładka „Ogłoszenia”
 const ann = computed(() => { const all = slideCandidates(), on = all.filter(x => !studio.hidden.includes(x.id)); return { all: all.length, on: on.length, pic: on.find(x => x.image)?.image || '' } })
 // Co pokazują sceny z ogłoszeniami (Odliczanie, Życie kościoła, ta pętla): ogłoszenia z aplikacji albo materiał z Biblioteki
-const annSrc = computed({ get: () => (settings.annSource && itemById(settings.annSource) ? settings.annSource : ''), set: v => { settings.annSource = v } })
-const annSrcItem = computed(() => (annSrc.value ? itemById(annSrc.value) : null))
+const annSrcItem = computed(() => { const id = annSource('loop'); return id ? itemById(id) : null })
 const annPv = computed(() => studio.preview.scene === 'media' && studio.preview.media === ANN_MEDIA)
 const annAir = computed(() => studio.program.scene === 'media' && studio.program.media === ANN_MEDIA)
 // rzutnik w okienku na innej scenie (np. kamera z rzutnikiem w rogu)
@@ -59,10 +60,7 @@ async function fromService() {
     <div class="desk-media-it desk-media-ann" :class="{ on: annPv, live: annAir }">
       <button class="desk-media-pic" title="Ogłoszenia w pętli na cały ekran" @click="showMediaFull(ANN_MEDIA)"><Thumb v-if="annSrcItem" :item="annSrcItem" /><img v-else-if="ann.pic" :src="ann.pic" alt=""><span v-else class="desk-ann-ph"><Icon name="slides" /></span></button>
       <span class="desk-media-meta"><b>Ogłoszenia w pętli</b><small v-if="annSrcItem">zamiast nich: {{ label(annSrcItem) }}</small><small v-else>{{ ann.on }} z {{ ann.all }} · co {{ studio.slideEvery }} s</small></span>
-      <label class="desk-ann-src" title="Co pokazują sceny z ogłoszeniami (Odliczanie, Życie kościoła i ta pętla). Materiał z Biblioteki: prezentacja zmienia slajdy sama (jeśli ma „automatycznie”), film gra z dźwiękiem w transmisji, gdy scena jest na wizji.">
-        <span>Na scenach:</span>
-        <select v-model="annSrc" aria-label="Co pokazują sceny zamiast ogłoszeń"><option value="">ogłoszenia z aplikacji</option><option v-for="it in mediaList" :key="it.id" :value="it.id">{{ label(it) }} ({{ mediaKind(it) }})</option></select>
-      </label>
+      <AnnSource scene="loop" text="Tu i w okienku:" />
       <span class="desk-media-act">
         <button :class="{ on: annPv }" title="Na cały ekran (scena Materiał) — zmieniają się same" @click="showMediaFull(ANN_MEDIA)"><Icon name="monitor" />Na ekran</button>
         <button title="Które ogłoszenia i co ile sekund" @click="deskTab = 'slides'"><Icon name="gear" />Ustaw</button>

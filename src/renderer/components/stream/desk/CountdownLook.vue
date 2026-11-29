@@ -5,6 +5,7 @@ import { CD_DEFAULT } from '@/services/studio/cards'
 import { LAYOUTS, TIMERS, layoutThumb } from '@/services/studio/countdown'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import LookBg from './LookBg.vue'
+import AnnSource from './AnnSource.vue'
 import PhotoPicker from './PhotoPicker.vue'
 import TextColor from './TextColor.vue'
 
@@ -26,11 +27,14 @@ const content = computed(() => ['rock', 'edit', 'chat', 'top', 'split', 'poster'
 const FIELDS = { rock: { sub: true, brand: true, foot: true }, edit: { sub: true, brand: true, foot: true }, chat: { sub: true, brand: true, foot: true }, top: { sub: 'text' }, center: { sub: true }, split: { sub: 'text', foot: true }, poster: { sub: 'text', brand: true, foot: true }, bar: { sub: 'text', foot: true }, minimal: { foot: true } }
 const fields = computed(() => FIELDS[cd.layout] || {})
 const showSub = computed(() => fields.value.sub === true || (fields.value.sub === 'text' && cd.show === 'text')) // układy z ogłoszeniami w środku
+// kolory zegara pod ręką (pomarańczowy i niebieski kościoła); własny — próbnik obok
+const ACCENTS = ['#f6a836', '#1a2a9a', '#e5484d', '#2f9e6b', '#f5e66c', '#ffffff', '#2b2b2b']
 const subLabel = computed(() => content.value && cd.show === 'text' ? 'Napis w środku' : 'Podpis')
 </script>
 
 <template>
   <div class="desk-cd" role="group" aria-label="Wygląd odliczania">
+    <h4 class="prep-h">Układ</h4>
     <div class="desk-layouts" role="group" aria-label="Układ">
       <button v-for="[id, name, tip] in LAYOUTS" :key="id" class="desk-layout" :class="{ on: cd.layout === id }" :aria-pressed="cd.layout === id" :title="tip" @click="cd.layout = id">
         <img v-if="thumbs[id]" :src="thumbs[id]" alt=""><span v-else class="desk-layout-ph"></span>{{ name }}
@@ -39,20 +43,21 @@ const subLabel = computed(() => content.value && cd.show === 'text' ? 'Napis w �
     <div v-if="cd.layout !== 'bar' && cd.layout !== 'chat'" class="desk-opt-group">
       <small class="muted">Zegar</small>
       <button v-for="[id, name] in TIMERS" :key="id" :class="{ on: cd.timer === id }" :aria-pressed="cd.timer === id" @click="cd.timer = id">{{ name }}</button>
-      <label class="desk-color" title="Kolor akcentu (zegar, ramka, paski)"><input v-model="cd.accent" type="color" aria-label="Kolor akcentu"></label>
-      <button class="small" title="Pomarańczowy kościoła" @click="cd.accent = CD_DEFAULT.accent">kolor kościoła</button>
     </div>
-    <div v-else class="desk-opt-group">
-      <small class="muted">Kolor</small>
-      <label class="desk-color" title="Kolor akcentu (zegar, pasek)"><input v-model="cd.accent" type="color" aria-label="Kolor akcentu"></label>
-      <button class="small" @click="cd.accent = CD_DEFAULT.accent">kolor kościoła</button>
-    </div>
+    <h4 class="prep-h">Tło i kolory</h4>
     <LookBg :look="cd" />
+    <div class="desk-opt-group">
+      <small class="muted">Zegar i akcent</small>
+      <label class="desk-color" title="Własny kolor zegara, ramek i pasków"><input v-model="cd.accent" type="color" aria-label="Kolor zegara i akcentu"></label>
+      <button v-for="c in ACCENTS" :key="c" class="desk-swatch" :class="{ on: (cd.accent || '').toLowerCase() === c }" :style="{ background: c }" :title="c === '#f6a836' ? 'Pomarańczowy kościoła' : c === '#1a2a9a' ? 'Niebieski kościoła' : c" :aria-label="'Kolor zegara ' + c" @click="cd.accent = c"></button>
+    </div>
     <TextColor :look="cd" />
+    <h4 class="prep-h">Treść</h4>
     <div v-if="content" class="desk-opt-group">
       <small class="muted">W środku</small>
       <button :class="{ on: cd.show !== 'text' }" title="Ogłoszenia w pętli (które — zakładka „Ogłoszenia” niżej)" @click="cd.show = 'ann'">Ogłoszenia</button>
       <button :class="{ on: cd.show === 'text' }" title="Własny duży napis zamiast ogłoszeń" @click="cd.show = 'text'">Napis</button>
+      <AnnSource v-if="cd.show !== 'text'" scene="countdown" />
       <template v-if="cd.layout === 'split'">
         <small class="muted">Z lewej</small>
         <select v-model="cd.photo" aria-label="Co z lewej">

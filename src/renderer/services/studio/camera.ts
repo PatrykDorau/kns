@@ -119,3 +119,5 @@ setInterval(() => {
     later(Math.min(10000, 1500 * (tries + 1)), tries ? 'Nadal brak obrazu z kamery — ponawiam (sprawdź kabel USB)…' : 'Brak obrazu z kamery — łączę ponownie…')
   } else if (tries) { tries = 0; studio.error = '' }
 }, 1000)
+// obraz z kamery bez niczego (nagrywanie samej kamery — record.ts); null, gdy kamera nie gra
+export const cameraTrack = (): MediaStreamTrack | null => { const t = camStream?.getVideoTracks()[0]; return t && t.readyState === 'live' ? t : null }

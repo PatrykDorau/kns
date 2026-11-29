@@ -173,6 +173,7 @@ export const projFiles = reactive({
   seenAt: 0, show: null as null | { kind: string, label: string, file: string, hidden?: boolean, url?: string }, up: [] as { name: string, label: string, pct: number }[], error: '', errorHint: '', screen: false,
   // przesyłanie bezpośrednie: rzutnik je oferuje / to połączenie działa / rzutnik wyłączył ten komputer; Dysk po stronie rzutnika
   directOn: false, direct: false, blocked: false, driveOn: true,
+  wipedAt: 0, // kiedy lista wyczyściła się sama po nabożeństwie
 })
 let client: ReturnType<typeof clientDirect> | null = null, myName = ''
 const avail = new Set<string>()
@@ -187,7 +188,7 @@ function startClient() {
   if (!myName) api.hostname?.().then(n => { myName = n || '' }).catch(() => {})
   client = clientDirect({
     id: settings.deviceId || 'stream', name: () => myName || 'Komputer ze Streamem', send: m => inn?.send(m),
-    onState: () => { projFiles.direct = !!client?.connected(); if (projFiles.direct) for (const f of projFiles.list) if ((f.state === 'error' || f.state === 'new') && avail.has(f.name)) fetchProjFile(f.name) },
+    onState: () => { projFiles.direct = !!client?.connected(); if (projFiles.direct) for (const f of projFiles.list) if ((f.state === 'error' || (f.state === 'new' && !askFirst())) && avail.has(f.name)) fetchProjFile(f.name) },
   })
   client.hello()
 }
@@ -203,8 +204,11 @@ function fileOf(name: string) {
   if (!f) { projFiles.list.push({ name, label: name, size: 0, kind: '', state: 'new', got: 0, total: 0, error: '', missing: false }); f = projFiles.list.at(-1) }
   return f
 }
-// czekamy na decyzję: trwa transmisja, a automat w jej trakcie wyłączony
-const holdBack = () => studio.live && !settings.mirrorLive
+// czekamy na decyzję: „Pytaj, zanim przyjmę” (domyślnie) albo trwa transmisja, a automat w jej trakcie wyłączony
+export const askFirst = () => settings.mirrorAsk !== false
+const holdBack = () => askFirst() || (studio.live && !settings.mirrorLive)
+// pliki czekające na decyzję (zakładka „Z rzutnika” świeci i miga)
+export const projAsk = computed(() => projFiles.list.filter(f => f.state === 'new'))
 export function fetchProjFile(name: string, first = false) {
   const f = fileOf(name)
   if (cached.has(name) || f.state === 'loading' || f.state === 'queued') return
@@ -260,7 +264,7 @@ async function onFiles(m) {
     const f = fileOf(n)
     if (have[n]) { cached.set(n, have[n]); f.state = 'done' }
     // bezpośrednio — od razu (nie zajmuje internetu); przez Dysk w trakcie transmisji — po decyzji
-    else if ((directUsable() && avail.has(n)) || (!holdBack() && (f.state === 'new' || f.missing))) { if (f.state === 'new' || retryable(f)) fetchProjFile(n) }
+    else if ((directUsable() && avail.has(n) && !askFirst()) || (!holdBack() && (f.state === 'new' || f.missing))) { if (f.state === 'new' || retryable(f)) fetchProjFile(n) }
   }
 }
 let helloAt = 0
@@ -281,7 +285,7 @@ export function onShow(m) {
       if (m.label) { f.label = m.label; f.kind = m.kind }
       gone.delete(m.file) // rzutnik znowu tego używa
       const busy = f.state === 'loading' || f.state === 'queued'
-      if (!busy && holdBack() && !(directUsable() && avail.has(m.file))) { studio.projector = { kind: 'loading', remote: true, ask: true }; return }
+      if (!busy && f.state !== 'error' && holdBack() && (askFirst() || !(directUsable() && avail.has(m.file)))) { studio.projector = { kind: 'loading', remote: true, ask: true }; return }
       studio.projector = { kind: 'loading', remote: true, missing: f.missing }
       if (f.state === 'new') fetchProjFile(m.file, true)
       return
@@ -293,6 +297,13 @@ export function onShow(m) {
   studio.projector = { kind: 'none', remote: true }
 }
 // Po nabożeństwie: pliki z Dysku i kopie na tym komputerze (to, co jest teraz na wizji, zostaje).
+// Odrzucone pliki: znikają z listy i nie pobierają się (do czasu, aż rzutnik znowu ich użyje — wtedy wracają z pytaniem)
+export function rejectProjFiles(names: string[]) {
+  for (const n of names) { gone.add(n); const i = queue.indexOf(n); if (i >= 0) queue.splice(i, 1) }
+  projFiles.list = projFiles.list.filter(f => !names.includes(f.name) || f.state === 'done' || f.state === 'loading')
+  if (lastShow?.file && names.includes(lastShow.file) && studio.projector?.remote) studio.projector = { kind: 'none', remote: true }
+}
+export const AUTO_WIPE_MS = 15 * 60000
 export async function wipeProjFiles() {
   const keep = lastShow?.file ? [lastShow.file] : []
   const r = await api.mirrorWipe(keep)
@@ -415,4 +426,15 @@ export function startProjectorMirror() {
     for (const f of projFiles.list) if (f.state === 'error') fetchProjFile(f.name)
   })
   watch(holdBack, on => { if (!on) for (const f of projFiles.list) if (f.state === 'new') fetchProjFile(f.name) })
+  // po nabożeństwie: 15 min po końcu transmisji (gdy nie ruszyła ponownie) — pliki z rzutnika usunięte, lista pusta
+  let wipeT = 0
+  watch(() => studio.live, (on, was) => {
+    clearTimeout(wipeT)
+    if (on || !was || settings.mirrorAutoWipe === false) return
+    wipeT = window.setTimeout(async () => {
+      if (studio.live || !projFiles.list.length) return
+      const r = await wipeProjFiles().catch(e => ({ error: e?.message }))
+      projFiles.wipedAt = r?.error ? 0 : Date.now()
+    }, AUTO_WIPE_MS)
+  })
 }

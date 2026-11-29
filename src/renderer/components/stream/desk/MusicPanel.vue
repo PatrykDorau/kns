@@ -70,28 +70,31 @@ async function findLinks() {
     <p class="desk-help">Gra na każdej scenie, tylko na transmisji (nie w nagłośnieniu sali) — np. przy odliczaniu albo na planszy końcowej.</p>
     <p v-if="!settings.musicList.length" class="desk-help"> Własne utwory z kanału YouTube pobierzesz w YouTube Studio (Treści → ⋮ → Pobierz) i dodasz tutaj.</p>
     <template v-else>
-      <div class="desk-music-ctl">
-        <button class="primary small" :class="{ on: music.all && music.playing }" title="Gra całą listę po kolei (albo losowo) — na końcu cisza, chyba że „W kółko”" @click="playAllMusic"><Icon name="play" />Odtwórz wszystkie ({{ settings.musicList.length }})</button>
-        <button class="iconbtn solid" :title="music.playing ? 'Pauza (płynnie)' : 'Odtwórz'" :aria-label="music.playing ? 'Pauza' : 'Odtwórz'" @click="toggleMusic"><Icon :name="music.playing ? 'pause' : 'play'" /></button>
-        <button class="iconbtn" title="Następny utwór" aria-label="Następny utwór" @click="nextMusic"><Icon name="right" /></button>
-        <button class="small" :disabled="!music.playing" title="Płynne wyciszenie (3 s) i zatrzymanie" @click="stopMusic(3)">Wycisz</button>
-        <MusicNow />
+      <!-- karta odtwarzacza: co gra, postęp, sterowanie i głośność -->
+      <div class="mp-card">
+        <MusicNow big />
+        <div class="mp-ctl">
+          <button class="mp-play" :class="{ on: music.playing }" :title="music.playing ? 'Pauza (płynnie)' : 'Odtwórz'" :aria-label="music.playing ? 'Pauza' : 'Odtwórz'" @click="toggleMusic"><Icon :name="music.playing ? 'pause' : 'play'" /></button>
+          <button class="mp-btn" title="Następny utwór" aria-label="Następny utwór" @click="nextMusic"><Icon name="skip" /></button>
+          <button class="mp-fade" :disabled="!music.playing" title="Płynne wyciszenie (3 s) i zatrzymanie" @click="stopMusic(3)">Wycisz</button>
+          <label class="mp-vol" :title="'Głośność podkładu na transmisji: ' + Math.round(settings.musicVolume * 100) + '%'"><Icon name="volume" /><input type="range" min="0" max="1" step="0.01" :value="settings.musicVolume" :style="{ '--v': settings.musicVolume * 100 + '%' }" aria-label="Głośność podkładu" @input="setMusicVolume(+($event.target as HTMLInputElement).value)"><small>{{ Math.round(settings.musicVolume * 100) }}%</small></label>
+        </div>
+        <div class="mp-opts">
+          <button class="mp-all" :class="{ on: music.all && music.playing }" title="Gra całą listę po kolei (albo losowo) — na końcu cisza, chyba że „W kółko”" @click="playAllMusic"><Icon name="play" />Odtwórz wszystkie <em>{{ settings.musicList.length }}</em></button>
+          <button class="mp-chip" :class="{ on: settings.musicLoop }" :aria-pressed="!!settings.musicLoop" title="Po ostatnim utworze od początku" @click="settings.musicLoop = !settings.musicLoop"><Icon name="loop" />W kółko</button>
+          <button class="mp-chip" :class="{ on: settings.musicShuffle }" :aria-pressed="!!settings.musicShuffle" title="Kolejność losowa" @click="settings.musicShuffle = !settings.musicShuffle"><Icon name="sort" />Losowo</button>
+          <button class="mp-chip" :class="{ on: settings.musicDuck }" :aria-pressed="!!settings.musicDuck" title="Gdy ktoś mówi do mikrofonu, podkład cichnie do 25% i wraca po 1,5 s ciszy" @click="settings.musicDuck = !settings.musicDuck"><Icon name="volume" />Ściszaj pod mową<span v-if="music.ducked" class="mp-ducked">ściszone</span></button>
+          <label v-if="settings.musicDuck" class="desk-music-duck" title="Im bardziej w lewo, tym cichszy głos ścisza muzykę">Czułość<input type="range" min="-55" max="-20" step="1" :value="-(settings.musicDuckDb ?? -38) - 75" aria-label="Czułość ściszania" @input="settings.musicDuckDb = -75 - +($event.target as HTMLInputElement).value"></label>
+        </div>
       </div>
-      <label class="desk-music-vol"><Icon name="volume" /><input type="range" min="0" max="1" step="0.01" :value="settings.musicVolume" aria-label="Głośność podkładu" @input="setMusicVolume(+($event.target as HTMLInputElement).value)"><small>{{ Math.round(settings.musicVolume * 100) }}%</small></label>
-      <div class="desk-music-opts">
-        <label class="check"><input v-model="settings.musicLoop" type="checkbox"> W kółko</label>
-        <label class="check"><input v-model="settings.musicShuffle" type="checkbox"> Losowo</label>
-        <small v-if="music.all && music.playing" class="muted">gra cała lista</small>
-        <label class="check" title="Gdy ktoś mówi do mikrofonu, podkład cichnie do 25% i wraca po 1,5 s ciszy"><input v-model="settings.musicDuck" type="checkbox"> Ściszaj pod mową</label>
-        <label v-if="settings.musicDuck" class="desk-music-duck" title="Im bardziej w lewo, tym cichszy głos ścisza muzykę">Czułość<input type="range" min="-55" max="-20" step="1" :value="-(settings.musicDuckDb ?? -38) - 75" aria-label="Czułość ściszania" @input="settings.musicDuckDb = -75 - +($event.target as HTMLInputElement).value"></label>
-        <small v-if="music.ducked" class="desk-music-ducked">ściszone</small>
-        <button class="small desk-music-find" :disabled="linkBusy" title="Szuka utworów bez linku wśród filmów kanału YouTube — link to kod QR na plakietce" @click="findLinks"><Icon name="qr" />{{ linkBusy ? 'Szukam…' : 'Znajdź linki na kanale' }}</button>
+      <div class="mp-tools">
+        <button class="small" :disabled="linkBusy" title="Szuka utworów bez linku wśród filmów kanału YouTube — link to kod QR na plakietce" @click="findLinks"><Icon name="qr" />{{ linkBusy ? 'Szukam…' : 'Znajdź linki na kanale' }}</button>
       </div>
       <p v-if="linkNote" class="desk-help">{{ linkNote }}</p>
       <label v-if="settings.musicList.length > PAGE" class="searchbox desk-music-search"><Icon name="search" /><input v-model="query" :placeholder="'Szukaj wśród ' + settings.musicList.length + ' utworów'" aria-label="Szukaj utworu" @input="limit = PAGE"></label>
       <ul class="desk-music-list">
-        <li v-for="t in shown" :key="t.id" :class="{ on: music.current === t.id, playing: music.current === t.id && music.playing }">
-          <button class="desk-music-play" :title="'Odtwórz: ' + t.name" @click="playMusic(t.id)"><MusicEq v-if="music.current === t.id && music.playing" /><Icon v-else name="play" /><span>{{ t.name }}</span></button>
+        <li v-for="(t, i) in shown" :key="t.id" :class="{ on: music.current === t.id, playing: music.current === t.id && music.playing }">
+          <button class="desk-music-play" :title="'Odtwórz: ' + t.name" @click="playMusic(t.id)"><span class="mp-n"><MusicEq v-if="music.current === t.id && music.playing" /><template v-else><em>{{ i + 1 }}</em><Icon name="play" /></template></span><span>{{ t.name }}</span></button>
           <Icon v-if="t.yt" name="video" class="desk-music-qr" title="Gra z YouTube" />
           <Icon v-if="t.link" name="qr" class="desk-music-qr" title="Ma link — kod QR na plakietce" />
           <button class="iconbtn" :class="{ on: editing === t.id }" title="Tytuł, wykonawca i link na plakietkę" :aria-label="'Plakietka: ' + t.name" :aria-expanded="editing === t.id" @click="editing = editing === t.id ? '' : t.id"><Icon name="pencil" /></button>
@@ -144,4 +147,36 @@ async function findLinks() {
 .desk-music-play { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; justify-content: flex-start; border: 0; background: transparent; text-align: left; }
 .desk-music-play span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desk-music-list li.playing .desk-music-play { color: var(--accent, #f2a53c); }
+.mp-card { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 7%, var(--panel2)), var(--panel2) 55%); }
+.mp-ctl { display: flex; align-items: center; gap: 8px; }
+.mp-play { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0 !important; border-radius: 50%; background: var(--accent); color: #1a140c; box-shadow: 0 6px 16px -6px var(--accent); }
+.mp-play .icon { width: 20px; height: 20px; }
+.mp-play:not(.on) .icon { margin-left: 2px; fill: currentColor; }
+.mp-play:hover { filter: brightness(1.08); }
+.mp-btn { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.mp-btn .icon { width: 18px; height: 18px; }
+.mp-btn .icon :deep(path:first-child), .mp-btn :deep(path:first-child) { fill: currentColor; }
+.mp-fade { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; }
+.mp-vol { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 120px; margin-left: 6px; color: var(--muted); }
+.mp-vol .icon { width: 16px; height: 16px; flex: none; }
+.mp-vol small { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.mp-vol input { flex: 1; min-width: 0; height: 4px; -webkit-appearance: none; appearance: none; border-radius: 99px; background: linear-gradient(90deg, var(--accent) var(--v), color-mix(in srgb, var(--text) 14%, transparent) var(--v)); }
+.mp-vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.mp-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mp-all { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+.mp-all em { font-style: normal; padding: 0 6px; border-radius: 99px; font-size: 11px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.mp-all.on { color: #3ccf73; border-color: color-mix(in srgb, #3ccf73 50%, transparent) !important; }
+.mp-chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; color: var(--muted); background: transparent; }
+.mp-chip .icon { width: 14px; height: 14px; }
+.mp-chip.on { color: var(--text); background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important; }
+.mp-ducked { margin-left: 4px; padding: 0 6px; border-radius: 99px; font-size: 10.5px; color: #1a140c; background: var(--accent); }
+.mp-tools { display: flex; justify-content: flex-end; }
+.mp-n { position: relative; display: grid; place-items: center; width: 22px; flex: none; }
+.mp-n em { font-style: normal; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mp-n .icon { display: none; width: 14px; height: 14px; }
+.desk-music-play:hover .mp-n em { display: none; }
+.desk-music-play:hover .mp-n .icon { display: block; }
+.desk-music-list li { padding: 0 4px; }
+.desk-music-list li:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
 </style>

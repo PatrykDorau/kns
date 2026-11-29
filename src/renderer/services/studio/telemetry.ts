@@ -5,8 +5,9 @@
 import { api } from '@/stores'
 import { frames, studio } from './state'
 import { workerStats } from './encoder'
+import { sys, watchSys } from './sys'
 
-let timer = 0, lt = { n: 0, max: 0 }, obs: PerformanceObserver | null = null
+let unSys: (() => void) | null = null, timer = 0, lt = { n: 0, max: 0 }, obs: PerformanceObserver | null = null
 let last = { sent: 0, dup: 0, skipped: 0, at: 0 }
 
 function view() {
@@ -17,7 +18,7 @@ function view() {
 async function sample() {
   const now = performance.now(), dt = (now - last.at) / 1000 || 1
   const sent = frames.sent - last.sent
-  studio.outFps = Math.round(sent / dt * 10) / 10
+  if (frames.due < 0) studio.outFps = Math.round(sent / dt * 10) / 10 // koder natywny — tempo z procesu głównego
   const w = await workerStats().catch(() => null)
   const row = {
     t: new Date().toISOString(),
@@ -30,6 +31,7 @@ async function sample() {
     paint: studio.paintMs,
     vis: document.visibilityState, focus: document.hasFocus(),
     view: view(), scene: studio.program.scene,
+    cpu: sys.cpu, appCpu: sys.appCpu, gpu: sys.gpu, gpuEnc: sys.gpuEnc, ram: sys.ram, // zużycie komputera (%) — co 2 s
   }
   last = { sent: frames.sent, dup: frames.dup, skipped: studio.skipped, at: now }
   lt = { n: 0, max: 0 }
@@ -41,10 +43,12 @@ export function startTelemetry() {
   last = { sent: frames.sent, dup: frames.dup, skipped: studio.skipped, at: performance.now() }
   try { obs = new PerformanceObserver(l => { for (const e of l.getEntries()) { lt.n++; lt.max = Math.max(lt.max, e.duration) } }); obs.observe({ type: 'longtask' }) } catch { obs = null }
   api.telemetry?.(JSON.stringify({ t: new Date().toISOString(), start: studio.encoder, fps: studio.fps }))
+  unSys = watchSys()
   timer = window.setInterval(() => { sample() }, 1000)
 }
 export function stopTelemetry() {
   if (timer) { clearInterval(timer); timer = 0 }
+  unSys?.(); unSys = null
   obs?.disconnect(); obs = null
   studio.outFps = 0
 }

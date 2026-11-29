@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
 import { music, slideCandidates, studio } from '@/services/studio'
-import { projFiles } from '@/services/projectorMirror'
+import { fetchProjFile, projAsk, projFiles } from '@/services/projectorMirror'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import MediaTab from './MediaTab.vue'
 import SlidesTab from './SlidesTab.vue'
@@ -16,6 +16,9 @@ import ProjectorFiles from './ProjectorFiles.vue'
 const { deskTab, mediaList } = useDesk()
 const slideList = computed(() => slideCandidates())
 const projWaiting = computed(() => projFiles.list.filter(f => f.state !== 'done').length) // czeka albo właśnie się pobiera
+// pliki od rzutnika czekające na „Przyjmij” — zakładka świeci i miga, a nad źródłami pasek (z każdej zakładki)
+const askN = computed(() => projAsk.value.length)
+const acceptAll = () => { for (const f of projAsk.value) fetchProjFile(f.name) }
 const shownSlides = computed(() => slideList.value.filter(x => !studio.hidden.includes(x.id)).length)
 </script>
 
@@ -23,9 +26,15 @@ const shownSlides = computed(() => slideList.value.filter(x => !studio.hidden.in
   <section class="desk-sources" aria-label="Źródła">
     <div class="desk-tabs" role="tablist" aria-label="Źródła">
       <button role="tab" :aria-selected="deskTab === 'media'" :class="{ on: deskTab === 'media' }" @click="deskTab = 'media'"><Icon name="image" />Biblioteka <em>{{ mediaList.length }}</em></button>
-      <button role="tab" :aria-selected="deskTab === 'proj'" :class="{ on: deskTab === 'proj' }" @click="deskTab = 'proj'"><Icon name="monitor" />Z rzutnika <em :class="{ live: projWaiting }">{{ projWaiting || projFiles.list.length }}</em></button>
+      <button role="tab" :aria-selected="deskTab === 'proj'" :class="{ on: deskTab === 'proj', 'tab-ask': askN }" :title="askN ? 'Rzutnik przesyła pliki — czekają na Twoją decyzję' : 'Pliki przesłane przez rzutnik'" @click="deskTab = 'proj'"><Icon name="monitor" />Z rzutnika <em :class="{ live: projWaiting, ask: askN }">{{ askN ? askN + ' czeka' : projWaiting || projFiles.list.length }}</em></button>
       <button role="tab" :aria-selected="deskTab === 'slides'" :class="{ on: deskTab === 'slides' }" @click="deskTab = 'slides'"><Icon name="slides" />Ogłoszenia <em>{{ shownSlides }}/{{ slideList.length }}</em></button>
       <button role="tab" :aria-selected="deskTab === 'music'" :class="{ on: deskTab === 'music' }" @click="deskTab = 'music'"><MusicEq v-if="music.playing" /><Icon v-else name="music" />Muzyka <em v-if="music.playing" class="live">gra</em><em v-else>{{ settings.musicList.length }}</em></button>
+    </div>
+    <div v-if="askN && deskTab !== 'proj'" class="pf-ask pf-ask-mini" role="alert">
+      <span class="pf-ask-dot" aria-hidden="true"></span>
+      <b>Rzutnik przesyła {{ askN === 1 ? '1 plik' : askN + (askN < 5 ? ' pliki' : ' plików') }} — czeka na Twoją decyzję</b>
+      <button class="small" @click="deskTab = 'proj'">Zobacz</button>
+      <button class="primary small" @click="acceptAll"><Icon name="check" />Przyjmij wszystkie</button>
     </div>
     <div class="desk-panel" role="tabpanel">
       <MediaTab v-if="deskTab === 'media'" />

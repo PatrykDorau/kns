@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { itemById, label, settings, uid } from '@/stores'
 import { showSlide, studio, upcomingService } from '@/services/studio'
-import { cardPic, currentSpeaker, hasSermon, moveSlide, setCardPic } from '@/services/studio/cards'
+import { ANN_SCENES, annSource, cardPic, currentSpeaker, hasSermon, moveSlide, setCardPic } from '@/services/studio/cards'
 import PhotoPicker from './PhotoPicker.vue'
 
 // Zakładka „Ogłoszenia”: pętla ogłoszeń w odliczaniu — które są w pętli, co ile sekund, pokaż teraz.
@@ -14,6 +14,9 @@ const writing = ref(false), newTitle = ref(''), newText = ref('')
 const extra = (x: { title: string; pic?: string; text?: string }) => { settings.studioExtra = [...(settings.studioExtra || []), { id: 'x' + uid(), ...x }] }
 function addText() { extra({ title: newTitle.value.trim(), text: newText.value.trim() }); newTitle.value = ''; newText.value = ''; writing.value = false }
 function dropExtra(id: string) { settings.studioExtra = (settings.studioExtra || []).filter(x => x.id !== id) }
+// sceny, które zamiast ogłoszeń pokazują materiał z Biblioteki (wybór przy scenie i w Bibliotece)
+const replaced = computed(() => ANN_SCENES.map(([k, name]) => ({ k, name, id: annSource(k) })).filter(r => r.id).map(r => ({ ...r, what: label(itemById(r.id)) })))
+function backToAnn() { settings.annSourceBy = { }; settings.annSource = '' }
 // przeciąganie kafelków i strzałki
 const dragged = ref(''), over = ref('')
 function drop(to: string) { if (dragged.value) moveSlide(dragged.value, to); dragged.value = ''; over.value = '' }
@@ -21,7 +24,7 @@ function step(id: string, by: number) { const i = props.slides.findIndex(x => x.
 </script>
 
 <template>
-  <p v-if="settings.annSource && itemById(settings.annSource)" class="desk-help" role="status">Sceny pokazują teraz z Biblioteki: <b>{{ label(itemById(settings.annSource)) }}</b> — te ogłoszenia czekają. <button class="small" @click="settings.annSource = ''">Wróć do ogłoszeń</button></p>
+  <p v-if="replaced.length" class="desk-help" role="status">Z Biblioteki zamiast ogłoszeń: <template v-for="(r, i) in replaced" :key="r.k">{{ i ? ' · ' : '' }}{{ r.name }} — <b>{{ r.what }}</b></template>. <button class="small" @click="backToAnn">Wróć do ogłoszeń wszędzie</button></p>
   <div class="desk-slide-bar">
     <label>Zmiana co <select v-model.number="settings.studioSlideSec"><option v-for="v in [5, 8, 10, 15, 20]" :key="v" :value="v">{{ v }} s</option></select></label>
     <small class="muted">Kliknij grafikę — pokaże się teraz. Oko — w pętli albo pominięte. Tylko „dla wszystkich” z „Pokaż na nabożeństwie”.</small>

@@ -45,6 +45,8 @@ export interface LibraryItem extends Partial<TextStyle> {
   url?: string
   zoom?: number
   scroll?: number
+  fill?: boolean // strona: film (np. YouTube) na całe okienko strony
+  webCmd?: { c: 'play' | 'pause' | 'restart', at: number } // strona: polecenie dla filmu (podgląd i rzutnik)
   webMax?: number // ile da się przewinąć (z podglądu; nie trzeba zapisywać)
   // pętla / prezentacja
   seconds?: number

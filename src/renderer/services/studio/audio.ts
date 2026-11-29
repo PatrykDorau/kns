@@ -32,6 +32,10 @@ export async function audioGraph() {
   mix.connect(worklet)
   // poziom dźwięku (miernik na pulpicie i ostrzeżenie o ciszy)
   meter = ac.createAnalyser(); meter.fftSize = 1024; mix.connect(meter)
+  // stereo: osobno lewy i prawy kanał (miernik L/P na pulpicie)
+  const split = ac.createChannelSplitter(2); mix.connect(split)
+  const chans = [0, 1].map(i => { const a = ac.createAnalyser(); a.fftSize = 1024; split.connect(a, i); return a })
+  const chHold = [-100, -100], chAt = [0, 0]
   voice = ac.createAnalyser(); voice.fftSize = 2048
   // wzmocnienie wejścia (suwak przy mierniku): mikser → wzmocnienie → miks
   micGain = ac.createGain(); micGain.gain.value = dbToGain(settings.studioGain || 0); micGain.connect(mix); micGain.connect(voice)
@@ -49,6 +53,15 @@ export async function audioGraph() {
     if (db >= -1) studio.clipAt = Date.now()
     if (db > -55) quietSince = now
     studio.silentFor = Math.floor((now - quietSince) / 1000)
+    const ch = chans.map((a, i) => {
+      a.getFloatTimeDomainData(buf)
+      let pk = 0
+      for (let j = 0; j < buf.length; j++) pk = Math.max(pk, Math.abs(buf[j]))
+      const d = pk > 0 ? Math.max(-100, Math.round(20 * Math.log10(pk) * 10) / 10) : -100
+      if (d >= chHold[i] || now - chAt[i] > 1500) { chHold[i] = d; chAt[i] = now }
+      return d
+    })
+    studio.audioCh = [ch[0], ch[1], chHold[0], chHold[1]]
   }, 80)
 }
 // okno „wizja” (koder natywny): filmy tylko dla obrazu — dźwięk transmisji składa pulpit
@@ -115,3 +128,11 @@ export async function resumeAudio() {
 }
 // stan dźwięku (konsola i testy)
 export const audioInfo = () => ({ state: ac?.state || 'brak', rate: ac?.sampleRate, mic: micStream?.getAudioTracks().map(t => t.label + ' · ' + t.readyState + (t.muted ? ' · wyciszony' : '')) || [], settings: micStream?.getAudioTracks()[0]?.getSettings() })
+// dźwięk z miksera (po wzmocnieniu, bez muzyki i filmów) — nagrywanie samej kamery (record.ts)
+let recDest: MediaStreamAudioDestinationNode = null
+export async function mixerTrack(): Promise<MediaStreamTrack> {
+  await audioGraph()
+  if (ac.state === 'suspended') await ac.resume().catch(() => {})
+  if (!recDest) { recDest = ac.createMediaStreamDestination(); recDest.channelCount = 2; micGain.connect(recDest) }
+  return recDest.stream.getAudioTracks()[0]
+}

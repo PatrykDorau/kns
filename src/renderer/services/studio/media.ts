@@ -93,8 +93,9 @@ export function airMedia(L = studio.program) {
   if (L.scene === 'media' && L.media) ids.push(L.media)
   if (L.ovl !== 'off' && L.omedia && L.scene !== 'media' && !ids.includes(L.omedia)) ids.push(L.omedia)
   // materiał z Biblioteki zamiast ogłoszeń: gra (film, prezentacja sama zmienia slajdy) tam, gdzie scena pokazuje ogłoszenia
-  const src = annSource()
-  if (src && !ids.includes(src) && (['countdown', 'life'].includes(L.scene) || (L.scene === 'media' && L.media === ANN_MEDIA) || (L.ovl !== 'off' && L.omedia === ANN_MEDIA && L.scene !== 'media'))) ids.push(src)
+  const where = ['countdown', 'life'].includes(L.scene) ? L.scene : (L.scene === 'media' && L.media === ANN_MEDIA) || (L.ovl !== 'off' && L.omedia === ANN_MEDIA && L.scene !== 'media') ? 'loop' : ''
+  const src = where ? annSource(where) : ''
+  if (src && !ids.includes(src)) ids.push(src)
   return ids
 }
 // Filmy: grają tylko te na wizji (dźwięk w transmisji); film, który właśnie wszedł na wizję — od początku.

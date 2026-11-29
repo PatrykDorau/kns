@@ -8,7 +8,7 @@ import { music } from './music'
 import { videos } from './media'
 
 // pola stanu studia, które są tylko pulpitu (liczniki, miernik dźwięku, stan kodera) — nie idą do okna
-const LOCAL = new Set(['skipped', 'paintMs', 'outFps', 'encLat', 'late', 'audioDb', 'audioPeak', 'clipAt', 'silentFor', 'cameraLabel', 'hardware', 'error', 'encoder', 'left', 'remoteScreen'])
+const LOCAL = new Set(['skipped', 'paintMs', 'outFps', 'encLat', 'late', 'audioDb', 'audioPeak', 'audioCh', 'clipAt', 'silentFor', 'cameraLabel', 'hardware', 'error', 'encoder', 'left', 'remoteScreen'])
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null))
 function pickStudio() {
   const o: any = {}

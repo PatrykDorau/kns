@@ -18,6 +18,7 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
 
 <template>
   <div class="desk-cd" role="group" aria-label="Wygląd końca">
+    <h4 class="prep-h">Układ</h4>
     <div class="desk-opt-group">
       <small class="muted">Układ</small>
       <button v-for="[id, name, tip] in END_LAYOUTS" :key="id" :class="{ on: en.layout === id }" :aria-pressed="en.layout === id" :title="tip" @click="en.layout = id">{{ name }}</button>
@@ -30,8 +31,10 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
       </select>
       <button class="small" title="Grafika z dysku — trafi też do Biblioteki" @click="addPic">Z dysku…</button>
     </div>
+    <h4 v-if="en.layout !== 'image'" class="prep-h">Tło i kolory</h4>
     <LookBg v-if="en.layout !== 'image'" :look="en" />
     <TextColor v-if="en.layout !== 'image'" :look="en" />
+    <h4 v-if="en.layout !== 'image'" class="prep-h">Treść</h4>
     <div v-if="en.layout !== 'image'" class="desk-opt-group desk-cd-text">
       <label>Napis <input v-model="en.title" maxlength="60"></label>
       <label>Podpis <input v-model="en.sub" maxlength="90"></label>

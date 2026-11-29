@@ -15,8 +15,8 @@ let encoder: VideoEncoder = null, needKey = true
 // Koder do wyboru w „Jakości”: „gpu” — przeglądarka (WebCodecs) na karcie graficznej; pozostałe — FFmpeg (jak w OBS):
 // aplikacja oddaje gotowe klatki, FFmpeg koduje NVENC / QuickSync / AMF albo procesorem (x264).
 export const ENCODERS = [
-  ['native', 'Natywny (jak OBS)', 'Wizję rysuje osobne, ukryte okno, a koduje ją koder karty (NVIDIA NVENC, Intel QuickSync, AMD) prosto z tekstury, poza przeglądarką — jak OBS. Interfejs i filmy nie spowalniają kodowania.'],
-  ['gpu', 'Karta graficzna (zalecane)', 'Najkrótsza droga: obraz nie opuszcza karty, koduje jej koder sprzętowy (na NVIDIA to też NVENC, przez Windows).'],
+  ['native', 'Natywny, jak OBS (zalecane)', 'Wizję rysuje osobne, ukryte okno, a koduje ją koder karty (NVIDIA NVENC, Intel QuickSync, AMD) prosto z tekstury, poza przeglądarką — jak OBS. Interfejs i filmy nie spowalniają kodowania.'],
+  ['gpu', 'Karta graficzna (przez przeglądarkę)', 'Zapasowy: koduje koder karty przez przeglądarkę, w tym samym procesie co interfejs i filmy — przy 60 kl./s bywa dławiony.'],
   ['nvenc', 'FFmpeg — NVIDIA NVENC', 'Trochę lepsza jakość przy tej samej przepływności, ale każda klatka jest kopiowana z karty do FFmpeg i z powrotem — więcej okazji do zgubienia klatki.'],
   ['qsv', 'FFmpeg — Intel QuickSync', 'Karta zintegrowana Intel przez FFmpeg.'],
   ['amf', 'FFmpeg — AMD AMF', 'Karta AMD przez FFmpeg.'],
@@ -98,7 +98,7 @@ function drainSoon(send: (b: Uint8Array) => void) {
   setTimeout(() => { if (y === yuv) y.drain(send, () => frameBuffer(y.bytes)) }, 8)
 }
 const onAir = (on: boolean) => document.documentElement.classList.toggle('kns-onair', on) // bez ciągłych animacji interfejsu (style.css)
-const resetCounters = () => { onAir(true); needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.dup = 0; frames.owed = 0; frames.gap = 0; frames.liveAt = performance.now(); startTelemetry() }
+const resetCounters = () => { onAir(true); needKey = true; studio.skipped = 0; studio.late = 0; frames.sent = 0; frames.dup = 0; frames.owed = 0; frames.gap = 0; frames.due = native ? 0 : -1; frames.liveAt = performance.now(); startTelemetry() }
 const rawBusyBox = { n: 0 }
 export async function startEncoding(mode = 'gpu') {
   await resumeAudio()
@@ -138,7 +138,7 @@ export async function startEncoding(mode = 'gpu') {
 }
 export function stopEncoding() {
   studio.live = false; raw = false; onAir(false)
-  if (native) { native = false; setNativeOn(false); stopLink(); offStats?.(); offStats = null; offErr?.(); offErr = null; api.wizjaStop?.() }
+  if (native) { native = false; frames.due = -1; setNativeOn(false); stopLink(); offStats?.(); offStats = null; offErr?.(); offErr = null; api.wizjaStop?.() }
   stopTelemetry()
   if (viaWorker) { toWorker({ cmd: 'stop' }); viaWorker = false }
   try { encoder?.close() } catch { /* już zamknięty */ }
@@ -148,12 +148,14 @@ export function stopEncoding() {
 // Koder „Natywny”: okno wizji + moduł natywny w procesie głównym (src/main/wizja.ts); tu tylko stan dla okna i liczniki.
 let native = false, offStats: (() => void) | null = null, offErr: (() => void) | null = null, nativeStats: any = null
 async function startNative() {
-  if (!(await api.wizjaAvailable?.())) { studio.error = 'Koder natywny niedostępny w tej wersji — wybierz „Karta graficzna”.'; return }
+  if (!(await api.wizjaAvailable?.())) return startEncoding('gpu') // brak modułu (wersja deweloperska bez build:native) — koder karty przez przeglądarkę
   native = true; setNativeOn(true); nativeStats = null
   offStats = api.onWizjaStats?.(st => {
     nativeStats = st
     frames.sent += st.chunks || 0; frames.dup += (st.dup || 0) + (st.held || 0); frames.gap += st.gap || 0
     if (st.lat) studio.encLat = Math.round(st.lat)
+    if (st.due != null) frames.due = st.due
+    if (st.ms > 0) studio.outFps = Math.round((st.chunks || 0) / (st.ms / 1000) * 10) / 10
   }) || null
   offErr = api.onWizjaError?.(m => { studio.error = m }) || null
   startLink()

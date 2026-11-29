@@ -29,7 +29,7 @@ export const nativeAvailable = () => !!loadNative()
 
 let win: BrowserWindow | null = null, enc: any = null, hooks: Hooks | null = null, opts: Opts | null = null
 let t0 = 0, n = 0, stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }, timer: NodeJS.Timeout | null = null, lastErr = ''
-let beat: NodeJS.Timeout | null = null, lastPaint = 0, lastRepl = 0
+let beat: NodeJS.Timeout | null = null, lastPaint = 0, lastRepl = 0, tsOff = NaN
 let ready = false, pendingState: any[] = []
 
 export function wizjaWindow() { return win && !win.isDestroyed() ? win : null }
@@ -59,8 +59,13 @@ function onPaint(e: any) {
   try {
     if (!enc || !t0) return
     stats.paints++; lastPaint = performance.now()
-    const per = 1000 / opts.fps, now = performance.now()
-    const exact = (now - t0) / per // ile terminów minęło (ułamkowo)
+    // czas klatki: kiedy okno ją narysowało (znacznik klatki), nie kiedy proces główny ją odebrał — chwilowo zajęty proces
+    // główny (zapis do FFmpeg, inne okna) dostawał kilka klatek naraz i liczył to jako zacięcie (powtórzenie + pominięcie).
+    // Przesunięcie zegarów: najmniejsze widziane opóźnienie (znacznik → odbiór).
+    const per = 1000 / opts.fps, now = lastPaint, ts = +tex.textureInfo?.timestamp / 1000
+    let at = now
+    if (Number.isFinite(ts) && ts > 0) { const d = now - ts; if (!(d >= tsOff) || d - tsOff > 1000) tsOff = d; /* nowe okno (znaczniki od zera) albo długie zawieszenie — nowe przesunięcie */ at = Math.min(now, ts + tsOff) }
+    const exact = (at - t0) / per // ile terminów minęło (ułamkowo)
     if (exact - n > opts.fps * 10) { stats.gap += Math.floor(exact - n) - 1; n = Math.floor(exact) } // zawieszenie > 10 s — bez nadrabiania
     // Każda klatka okna to jeden termin. Klatki okna przychodzą równo (co 1/kl./s), ale w dowolnej fazie względem terminów —
     // przy twardym przypisaniu drgania co kilka ms dawały na przemian 2 i 0 terminów (powtórzenie + zgubiony obraz).
@@ -87,24 +92,27 @@ export function startWizja(o: Opts, h: Hooks): string | void {
     enc = new N.Encoder({ width: o.w, height: o.h, fps: o.fps, kbps: o.kbps }, (b: Buffer) => { stats.chunks++; dump?.write(b); hooks?.video(b) })
   } catch (e) { enc = null; return 'Koder natywny: ' + (e?.message || e) }
   openWindow(o.fps)
-  t0 = 0; n = 0; stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }; lastErr = ''; lastPaint = 0; lastRepl = 0
-  // Okno poza ekranem daje klatkę tylko przy zmianie obrazu (albo staje przy zacięciu strony): po ~3 klatkach bez nowej
+  t0 = 0; n = 0; stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }; lastErr = ''; lastPaint = 0; lastRepl = 0; tsOff = NaN
+  // Okno poza ekranem daje klatkę tylko przy zmianie obrazu (albo staje przy zacięciu strony): po ~100 ms bez nowej (krótsze przerwy to opóźnienie odbioru, nie zacięcie — nadrabia znacznik klatki)
   // dopełniamy terminy powtórzeniem ostatniego obrazu (strumień do YouTube płynie równo) i każemy oknu przerysować się.
   beat = setInterval(() => {
     if (!enc || !t0) return
     const per = 1000 / opts.fps, now = performance.now()
-    if (now - (lastPaint || t0) < per * 3) return
+    if (now - (lastPaint || t0) < Math.max(per * 6, 100)) return
     const k = Math.floor((now - t0) / per) - n
     if (k > 0 && enc.repeat(k)) { stats.held += k; n += k }
     wizjaWindow()?.webContents.invalidate()
   }, 50)
   // zegar klatek rusza, gdy okno wizji jest gotowe (wczytanie strony trwa) — terminy liczone od tej chwili
   if (ready) t0 = performance.now()
+  let statAt = performance.now()
   timer = setInterval(() => {
     if (!enc) return
-    const s = enc.stats(), repl = s.replaced - lastRepl
+    const s = enc.stats(), repl = s.replaced - lastRepl, now = performance.now()
     lastRepl = s.replaced
-    hooks?.toControl('wizja:stats', { ...stats, q: s.q, lat: s.lat, latMax: s.latMax, replaced: repl, name: s.name })
+    // due — terminy klatek od startu zegara (ile klatek powinno wyjść), ms — długość tej „sekundy” (tempo bez drgań timera)
+    hooks?.toControl('wizja:stats', { ...stats, q: s.q, lat: s.lat, latMax: s.latMax, replaced: repl, name: s.name, due: t0 ? n : 0, ms: now - statAt })
+    statAt = now
     stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }
   }, 1000)
 }
@@ -133,6 +141,6 @@ export function wizjaReady() {
   for (const p of pendingState) w?.webContents.send('wizja:state', p)
   pendingState = []
   hooks?.toControl('wizja:needFull')
-  // pierwsza klatka po pełnym stanie z pulpitu (chwila na wczytanie grafik) — wcześniej byłby pusty kadr
-  setTimeout(() => { if (enc && !t0) t0 = performance.now() }, 400)
+  // pierwsza klatka po pełnym stanie z pulpitu (chwila na wczytanie grafik i rozgrzanie scen) — wcześniej byłby pusty kadr
+  setTimeout(() => { if (enc && !t0) t0 = performance.now() }, 900)
 }

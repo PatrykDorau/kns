@@ -47,6 +47,18 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
     if (error?.code === '42501' || /row-level security|permission denied/i.test(msg)) return new Error('Nie masz uprawnień do tej zmiany — poproś administratora o odpowiednią rangę.')
     return new Error(msg || 'Błąd bazy danych.')
   }
+  // błędy logowania hasłem po polsku
+  function passError(error) {
+    const msg = String(error?.message || error || '')
+    if (/Invalid login credentials/i.test(msg)) return new Error('Zły e-mail albo hasło. Konto zakładane przez Google nie ma hasła — ustaw je przez „Nie pamiętam hasła”.')
+    if (/Email not confirmed/i.test(msg)) return new Error('Najpierw potwierdź adres — kliknij link w mailu od nas (sprawdź też Spam).')
+    if (/Password should be|weak.?password/i.test(msg)) return new Error('Hasło jest za słabe — co najmniej 8 znaków, najlepiej litery i cyfry.')
+    if (/rate limit|too many|security purposes/i.test(msg)) return new Error('Za dużo prób naraz — spróbuj za kilka minut.')
+    if (/invalid.*email|Unable to validate email/i.test(msg)) return new Error('To nie wygląda na poprawny adres e-mail.')
+    if (/Signups not allowed|Email signups are disabled|provider is not enabled/i.test(msg)) return new Error('Logowanie hasłem nie jest jeszcze włączone — użyj Google.')
+    if (/same.*password|different from the old/i.test(msg)) return new Error('Nowe hasło musi być inne niż poprzednie.')
+    return toError(error)
+  }
   const check = res => { if (res.error) throw toError(res.error); return res.data }
   // Wszystkie wiersze (baza oddaje najwyżej 1000 naraz).
   async function all(query) {
@@ -289,6 +301,11 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (action === 'electionNominate') return check(await sb.rpc('election_nominate', { e: data.e, who: data.who || null, withdraw: !!data.withdraw, label: data.label || null }))
       if (action === 'electionReview') return check(await sb.rpc('election_review', { c: data.c, ok: data.ok }))
       if (action === 'electionStatus') return check(await sb.rpc('election_status', { e: data.e, s: data.s }))
+      // prośby o ogłoszenie na nabożeństwie (supabase/prosby-ogloszen.sql)
+      if (action === 'stageList') return { list: check(await sb.rpc('stage_req_list', { since: data?.since || null })) || [] }
+      if (action === 'stageAdd') { const id = check(await sb.rpc('stage_req_add', { d: data.date, t: data.text })); pushInbox(); return { id } }
+      if (action === 'stageMark') return check(await sb.rpc('stage_req_mark', { rid: data.id, on_: !!data.done }))
+      if (action === 'stageDelete') return check(await sb.rpc('stage_req_delete', { rid: data.id }))
       if (action === 'bugReport') return check(await sb.rpc('bug_report', { t: data.title, b: data.body || '', pg: data.page || '', dev: data.device || '' }))
       if (action === 'bugsList') return { list: check(await sb.rpc('bugs_list')) || [], backlog: !!check(await sb.rpc('can_backlog')) }
       if (action === 'bugUpdate') return check(await sb.rpc('bug_update', { bid: data.id, st: data.status ?? null, who: data.assignee || null, nt: data.note ?? null, unassign: !!data.unassign }))
@@ -420,6 +437,30 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (error) throw toError(error)
       session = data?.session || null
     },
+    // Logowanie e-mailem i hasłem (Supabase: Authentication → Providers → Email). Nowe konto: link potwierdzający na maila,
+    // po kliknięciu — prośba o dostęp jak przy Google (supabase/haslo.sql). Hasło do istniejącego konta Google — „Nie pamiętam hasła”.
+    async signInPassword(email, password) {
+      const { data, error } = await sb.auth.signInWithPassword({ email: String(email).trim(), password })
+      if (error) throw passError(error)
+      session = data?.session || null
+    },
+    async signUpPassword(email, password, name) {
+      const { data, error } = await sb.auth.signUp({ email: String(email).trim(), password, options: { data: { full_name: String(name || '').trim() }, emailRedirectTo: location.origin + '/' } })
+      if (error) throw passError(error)
+      if (data?.session) { session = data.session; return { done: true } } // potwierdzanie adresu wyłączone w bazie
+      // adres już ma konto (np. Google) — baza nie zdradza tego wprost: brak tożsamości
+      return { exists: Array.isArray(data?.user?.identities) && !data.user.identities.length }
+    },
+    async resetPassword(email) {
+      const { error } = await sb.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: location.origin + '/?haslo=nowe' })
+      if (error) throw passError(error)
+    },
+    async setPassword(password) {
+      const { error } = await sb.auth.updateUser({ password })
+      if (error) throw passError(error)
+    },
+    // link „ustaw nowe hasło” z maila: sesja odzyskiwania — strona pokazuje pole na nowe hasło
+    onRecovery(cb) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') cb() }) },
     forget() { session = null; sb.auth.signOut({ scope: 'local' }).catch(() => {}) },
     signOut() { session = null; sb.auth.signOut({ scope: 'local' }).catch(() => {}); files?.signOut(); desk?.logout() },
 

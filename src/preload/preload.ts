@@ -134,6 +134,13 @@ contextBridge.exposeInMainWorld('api', {
   onStudioOwe: on('studio:owe'),
   telemetry: line => ipcRenderer.send('studio:telemetry', line),
   // koder „Natywny (jak OBS)”: ukryte okno wizji sterowane stanem z pulpitu
+  sysUsage: invoke('sys:usage'),
+  recDrives: invoke('rec:drives'),
+  recOpen: invoke('rec:open'),
+  recWrite: invoke('rec:write'),
+  recClose: invoke('rec:close'),
+  recShow: invoke('rec:show'),
+  webInput: (id: number, ev: any) => ipcRenderer.send('web:input', id, ev),
   wizjaAvailable: invoke('wizja:available'),
   wizjaStart: invoke('wizja:start'),
   wizjaStop: () => ipcRenderer.send('wizja:stop'),

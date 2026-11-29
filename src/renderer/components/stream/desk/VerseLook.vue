@@ -10,6 +10,7 @@ const PLACES = [['bottom', 'Na dole', 'Pas u dołu obrazu, na 1–2 wersety'], [
 
 <template>
   <div class="desk-cd">
+    <h4 class="prep-h">Wygląd</h4>
     <div class="desk-opt-group">
       <small class="muted">Miejsce</small>
       <button v-for="[id, name, tip] in PLACES" :key="id" :class="{ on: look.place === id }" :aria-pressed="look.place === id" :title="tip" @click="look.place = id">{{ name }}</button>

@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount } from 'vue'
+import { sys, watchSys } from '@/services/studio/sys'
+
+// Nagłówek pulpitu: zużycie procesora, karty graficznej i pamięci (co 2 s); szczegóły w podpowiedzi.
+// Kolor: do 70% spokojnie, do 90% uwaga, powyżej — komputer na granicy (transmisja może gubić klatki).
+const stop = watchSys()
+onBeforeUnmount(stop)
+const lvl = (v: number | null) => (v == null ? '' : v >= 90 ? 'bad' : v >= 70 ? 'warn' : 'ok')
+const gb = (mb: number) => (mb / 1024).toLocaleString('pl', { maximumFractionDigits: 1 })
+const cells = computed(() => [
+  { id: 'cpu', label: 'CPU', v: sys.cpu },
+  { id: 'gpu', label: 'GPU', v: sys.gpu },
+  { id: 'ram', label: 'RAM', v: sys.ram },
+].filter(c => c.v != null))
+const tip = computed(() => [
+  'Procesor: ' + sys.cpu + '% (ta aplikacja: ' + sys.appCpu + '%)',
+  sys.gpu != null ? 'Karta graficzna: ' + sys.gpu + '% (najbardziej zajęty silnik 3D), koder wideo: ' + (sys.gpuEnc ?? 0) + '%' + (sys.gpuMem ? ', pamięć karty: ' + gb(sys.gpuMem) + ' GB' : '') : 'Karta graficzna: brak liczników Windows',
+  'Pamięć: ' + gb(sys.ramUsed) + ' z ' + gb(sys.ramTotal) + ' GB (ta aplikacja: ' + gb(sys.appMem) + ' GB)',
+  'Powyżej 90% komputer nie ma zapasu — zamknij inne programy.',
+].join('\n'))
+</script>
+
+<template>
+  <span v-if="sys.at" class="sysu" :title="tip" role="status" aria-label="Zużycie komputera">
+    <span v-for="c in cells" :key="c.id" class="sysu-c" :class="lvl(c.v)"><small>{{ c.label }}</small><i :style="{ '--v': c.v + '%' }"></i><b>{{ c.v }}%</b></span>
+  </span>
+</template>

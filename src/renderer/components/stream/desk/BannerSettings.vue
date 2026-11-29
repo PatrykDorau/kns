@@ -35,6 +35,7 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
 
 <template>
   <div class="desk-cd desk-banner" role="group" aria-label="Baner">
+    <h4 class="prep-h">Wygląd</h4>
     <div v-if="b.style !== 'image'" class="desk-opt-group">
       <small class="muted">Wzór</small>
       <button v-for="[name, p] in PRESETS" :key="name" class="small" @click="Object.assign(b, p)">{{ name }}</button>
@@ -42,6 +43,9 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
     <div class="desk-opt-group">
       <small class="muted">Styl</small>
       <button v-for="[id, name, tip] in STYLES" :key="id" :class="{ on: b.style === id }" :aria-pressed="b.style === id" :title="tip" @click="b.style = id">{{ name }}</button>
+    </div>
+    <div v-if="b.style !== 'image'" class="desk-opt-group">
+      <small class="muted">Kolor banera</small>
       <label v-if="b.style !== 'image'" class="desk-color" title="Kolor banera"><input v-model="b.color" type="color" aria-label="Kolor banera"></label>
       <button v-for="c in b.style === 'image' ? [] : ['#f6a836', '#f5e532', '#e5484d', '#4f8ef7', '#ffffff']" :key="c" class="desk-swatch" :class="{ on: b.color === c }" :style="{ background: c }" :title="c" :aria-label="'Kolor ' + c" @click="b.color = c"></button>
     </div>
@@ -62,6 +66,7 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
     </template>
     <template v-else>
     <TextColor :look="b" />
+    <h4 class="prep-h">Treść</h4>
     <div class="desk-opt-group desk-cd-text">
       <label>Napis <input v-model="b.title" maxlength="60"></label>
       <label>Podpis <input v-model="b.sub" maxlength="80"></label>
@@ -77,6 +82,7 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
     </div>
     <p class="desk-help">Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo, {opis kodu} — podpis do kodu QR.</p>
     </template>
+    <h4 class="prep-h">Kolejka banerów</h4>
     <div class="desk-opt-group desk-bn-queue">
       <small class="muted">Kolejka</small>
       <button v-for="(q, i) in set.queue" :key="q.id" class="small bn-q" :class="{ on: editing === q.id }" :title="'Edytuj: ' + (q.style === 'image' ? picName(q) : q.title)" @click="editQueued(q)">
