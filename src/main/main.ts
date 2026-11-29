@@ -1136,13 +1136,23 @@ app.whenReady().then(() => {
     }
     return out
   })
-  let mirrorQueue = Promise.resolve()
+  // Dwa tory: „na rzutniku teraz” (bieżący slajd i reszta tej prezentacji) — od razu, obok reszty biblioteki; biblioteka
+  // w tle, po jednym pliku. Dawniej jeden tor: duży film z biblioteki (przy 600 kB/s nawet kwadrans) blokował slajdy,
+  // które właśnie szły na rzutnik — Stream ich nie dostawał.
+  let mirrorQueue = Promise.resolve(), mirrorLiveQueue = Promise.resolve(), mirrorLiveBusy = 0
   const MIRROR_UP_LIMIT = 600e3 // B/s (~5 Mb/s) w trakcie wyświetlania
-  ipcMain.handle('mirror:upload', (e, file, name) => {
+  ipcMain.handle('mirror:upload', (e, file, name, opt) => {
     if (typeof file !== 'string' || !MIRROR_NAME.test(String(name)) || !fs.existsSync(file)) return { error: 'Nieprawidłowy plik.' }
-    // rzutnik wyświetla — wysyłanie przycięte: to samo Wi-Fi niesie obraz do rzutnika (np. Epson iProjection) i transmisję
-    const job = mirrorQueue.then(() => viaGoogle(() => gdrive.mirrorUpload(file, name, { limit: () => (output && !output.isDestroyed() ? MIRROR_UP_LIMIT : 0) })))
-    mirrorQueue = job.catch(() => {})
+    const live = !!opt?.live, cap = Math.max(0, +opt?.cap || 0)
+    // rzutnik wyświetla — wysyłanie przycięte: to samo Wi-Fi niesie obraz do rzutnika (np. Epson iProjection) i transmisję;
+    // gdy idzie tor „teraz”, biblioteka prawie staje (oddaje mu łącze)
+    // cap — od okna: tor „teraz” szybciej (mniej, gdy Stream właśnie nadaje — to samo łącze do internetu), biblioteka wolniej
+    const limit = () => (live ? cap : mirrorLiveBusy ? 60e3 : cap || (output && !output.isDestroyed() ? MIRROR_UP_LIMIT : 0))
+    let last = 0
+    const onProgress = (sent, size) => { if (Date.now() - last > 1000 || sent === size) { last = Date.now(); toControl('mirror:upProgress', { name, sent, size }) } }
+    const run = () => { if (live) mirrorLiveBusy++; return viaGoogle(() => gdrive.mirrorUpload(file, name, { limit, onProgress })).finally(() => { if (live) mirrorLiveBusy-- }) }
+    const job = (live ? mirrorLiveQueue : mirrorQueue).then(run)
+    if (live) mirrorLiveQueue = job.catch(() => {}); else mirrorQueue = job.catch(() => {})
     return job
   })
   // pobieranie: jeden plik — jedno pobieranie (rzutnik przypomina co 5 s, co pokazuje), postęp do okna
@@ -1160,6 +1170,36 @@ app.whenReady().then(() => {
   // które pliki są już na tym komputerze (nazwa → ścieżka)
   ipcMain.handle('mirror:have', (e, names) => Object.fromEntries((Array.isArray(names) ? names : []).filter(n => MIRROR_NAME.test(String(n)) && fs.existsSync(mirrorCopy(n))).map(n => [n, mirrorCopy(n)])))
   ipcMain.handle('mirror:clean', () => viaGoogle(() => gdrive.mirrorClean(7)))
+  // Przesyłanie bezpośrednie (rzutnik → Stream, WebRTC między komputerami, bez Dysku): rzutnik czyta plik kawałkami,
+  // Stream zapisuje je do „.part” w tej samej pamięci podręcznej co pobrane z Dysku i na końcu zmienia nazwę.
+  ipcMain.handle('mirror:read', async (e, file, offset, len) => {
+    if (typeof file !== 'string' || /^https?:/.test(file)) return { error: 'Nieprawidłowy plik.' }
+    let fh = null
+    try {
+      fh = await fs.promises.open(file, 'r')
+      const size = (await fh.stat()).size, at = Math.max(0, +offset || 0)
+      const n = Math.max(0, Math.min(Math.min(+len || 1 << 20, 4 << 20), size - at))
+      const data = Buffer.alloc(n)
+      if (n) await fh.read(data, 0, n, at)
+      return { data, size }
+    } catch (err) { return { error: err.message } } finally { await fh?.close().catch(() => {}) }
+  })
+  ipcMain.handle('mirror:write', async (e, name, offset, data) => {
+    if (!MIRROR_NAME.test(String(name)) || !(data instanceof Uint8Array)) return { error: 'Nieprawidłowe dane.' }
+    const part = mirrorCopy(name) + '.part'
+    await fs.promises.mkdir(path.dirname(part), { recursive: true })
+    const fh = await fs.promises.open(part, +offset ? 'r+' : 'w')
+    try { await fh.write(data, 0, data.length, +offset || 0) } finally { await fh.close() }
+    return { ok: true }
+  })
+  ipcMain.handle('mirror:commit', async (e, name, size) => {
+    if (!MIRROR_NAME.test(String(name))) return { error: 'Nieprawidłowa nazwa.' }
+    const part = mirrorCopy(name) + '.part'
+    const st = await fs.promises.stat(part).catch(() => null)
+    if (!st || st.size !== +size) { await fs.promises.rm(part, { force: true }).catch(() => {}); return { error: 'Plik niekompletny.' } }
+    await fs.promises.rename(part, mirrorCopy(name))
+    return { path: mirrorCopy(name) }
+  })
   // po nabożeństwie: wszystko z Dysku i kopie na tym komputerze (poza tym, co jest teraz na wizji)
   ipcMain.handle('mirror:wipe', async (e, keep) => {
     const res = await viaGoogle(() => gdrive.mirrorClean(0))

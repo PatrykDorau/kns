@@ -5,6 +5,7 @@ import { label, settings } from '@/stores'
 import { remote as remoteScreen } from '@/services/screenShare'
 import { ANN_MEDIA, addCountdown, setCountdown, studio } from '@/services/studio'
 import PresetPicker from './PresetPicker.vue'
+import ProjLinkStatus from './ProjLinkStatus.vue'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { fetchAllProjFiles, projFiles } from '@/services/projectorMirror'
 
@@ -38,7 +39,8 @@ const projectorNote = computed(() => remoteScreen.state === 'on' ? '● obraz z 
   <PresetPicker v-if="studio.preview.scene === 'countdown'" kind="cd" />
   <PresetPicker v-if="studio.preview.scene === 'end'" kind="end" />
   <PresetPicker v-if="studio.preview.scene === 'life'" kind="life" />
-  <p v-if="studio.preview.scene === 'projector'" class="desk-ov-note" :class="remoteScreen.state === 'on' || studio.projector.kind !== 'none' ? 'ok' : 'muted'">{{ projectorNote }}</p>
+  <ProjLinkStatus v-if="studio.preview.scene === 'projector'" />
+  <p v-if="studio.preview.scene === 'projector' && settings.streamLyrics !== 'remote'" class="desk-ov-note" :class="remoteScreen.state === 'on' || studio.projector.kind !== 'none' ? 'ok' : 'muted'">{{ projectorNote }}</p>
   <div v-if="studio.preview.scene === 'projector' && (waiting.length || projFiles.sending)" class="desk-opt-group" role="status">
     <small v-if="projFiles.sending" class="muted">Rzutnik wysyła: {{ projFiles.sending.label }}<template v-if="projFiles.sending.left > 1"> (i {{ projFiles.sending.left - 1 }} więcej)</template></small>
     <template v-if="waiting.length">

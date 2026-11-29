@@ -1579,3 +1579,9 @@ select { padding-right: 36px !important; }
 .sp-pic.on { border-color: #3fb950; }
 .sp-del { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
 .sp-quick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Ustawienia → Dla streamu: komputery ze Streamem (przesyłanie bezpośrednie) */
+.st-peers { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px 18px; }
+.st-peer { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
+.st-peer span { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.st-peer small { color: var(--muted); font-size: 11px; }

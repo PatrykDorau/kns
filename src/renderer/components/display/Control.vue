@@ -8,6 +8,7 @@ import ChurchMaterials from '@/components/display/ChurchMaterials.vue'
 import SongsPanel from '@/components/display/SongsPanel.vue'
 import Inspector from '@/components/display/Inspector.vue'
 import AppSettings from '@/components/display/AppSettings.vue'
+import MirrorStatus from '@/components/display/MirrorStatus.vue'
 import SongManager from '@/components/display/SongManager.vue'
 import TextPopup from '@/components/display/TextPopup.vue'
 import ServiceImport from '@/components/display/ServiceImport.vue'
@@ -140,6 +141,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
       <button class="iconbtn" title="Zmień służbę" aria-label="Zmień służbę" @click="role = null"><Icon name="left" /></button>
       <Brand />
       <h1>Rzutnik</h1>
+      <MirrorStatus />
       <span class="spacer"></span>
       <label v-if="displays.length > 1" class="screen">
         Wyświetlaj na

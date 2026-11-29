@@ -63,6 +63,8 @@ export async function init() {
   if (saved) Object.assign(settings, saved, { songStyle: { ...settings.songStyle, ...saved.songStyle } })
   if (!settings.remoteToken) settings.remoteToken = uid()
   if (!settings.lyricsKey) settings.lyricsKey = uid() + uid() + uid()
+  // napisy pieśni dla Streamu zawsze włączone (bez przełącznika — wyłączone po cichu zabierały napisy z transmisji)
+  settings.lyricsOnline = true
   if (!settings.deviceId) settings.deviceId = uid() + uid() // ten komputer na liście rzutników
   items.value = ((await api.loadStore('library')) || []).map(migrate)
   // Rzutnik i Stream mają od teraz osobne biblioteki: napisy dodane w Stream (wygląd napisu z paska Streamu) przechodzą do Streamu,

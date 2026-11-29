@@ -5,6 +5,7 @@ import { settings } from '@/stores'
 import { ask } from '@/utils/ask'
 import { fetchAllProjFiles, fetchProjFile, projFiles, wipeProjFiles, type ProjFile } from '@/services/projectorMirror'
 import { studio } from '@/services/studio'
+import ProjLinkStatus from './ProjLinkStatus.vue'
 
 // Zakładka „Z rzutnika”: pliki, które rzutnik z innego komputera przesłał przez Dysk Google — co jest gotowe, co się
 // pobiera (pasek postępu), ponawianie po błędzie i decyzja o pobraniu w trakcie transmisji.
@@ -27,6 +28,7 @@ async function wipe() {
 </script>
 
 <template>
+  <ProjLinkStatus />
   <div class="desk-media-bar">
     <button class="small" :disabled="!open.length" @click="fetchAllProjFiles"><Icon name="import" />Pobierz wszystkie<template v-if="open.length"> ({{ open.length }})</template></button>
     <label class="check" title="W trakcie transmisji pobieranie jest przycięte do 2 MB/s, żeby internet został dla streamu. Wyłączone — nowe pliki czekają na Twoją decyzję."><input v-model="settings.mirrorLive" type="checkbox"> Pobieraj sam także w trakcie transmisji</label>

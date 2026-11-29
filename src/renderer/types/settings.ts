@@ -16,6 +16,9 @@ export interface Settings {
   lyricsBar: boolean
   lyricsOnline: boolean
   mirrorStream?: boolean
+  mirrorDirect?: boolean // pliki rzutnika do Streamu bezpośrednio między komputerami (pierwszeństwo przed Dyskiem)
+  mirrorDrive?: boolean // pliki rzutnika do Streamu przez Dysk Google
+  mirrorBlock?: string[] // komputery ze Streamem (id), którym rzutnik nie wysyła bezpośrednio
   mirrorLive?: boolean
   mirrorLiveOn?: boolean // jednorazowe włączenie mirrorLive po zmianie domyślnej
   checkItems?: { id: string, text: string }[] // własne punkty listy przed transmisją

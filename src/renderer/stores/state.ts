@@ -23,6 +23,7 @@ export const settings = reactive<Settings>({
   lyrics: false, lyricsPos: 'dol', lyricsSize: 6, lyricsBar: false, // dawne napisy dla OBS — nieużywane, zostają w zapisanych ustawieniach
   lyricsOnline: true, lyricsKey: '', // napisy przez internet (kns-nabo.netlify.app/napisy?k=…)
   mirrorStream: true, // materiały rzutnika dla Streamu na innym komputerze (Dysk Google + kanał na żywo)
+  mirrorDirect: true, mirrorDrive: true, mirrorBlock: [], // przesyłanie: bezpośrednio (przed Dyskiem) / przez Dysk Google; komputery ze Streamem, którym nie wysyłamy
   mirrorLive: true, // Stream: nowe pliki z rzutnika pobierane same także w trakcie transmisji (przycięte do 2 MB/s); wyłączone — czekają na decyzję
   remoteToken: '',
   songSort: 'number', // 'number' | 'title'

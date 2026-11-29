@@ -5,6 +5,11 @@ import { differs, music, previewCanvas, programMonitor, reconnectCamera, setFps,
 import { api } from '@/stores'
 import Icon from '@/components/common/Icon.vue'
 import MusicEq from './MusicEq.vue'
+import ProjLinkStatus from './ProjLinkStatus.vue'
+import { PROJ_MEDIA } from '@/services/studio'
+import type { Look } from '@/types'
+// rzutnik widać na tym wyglądzie (scena „Rzutnik” albo okienko z rzutnikiem) — wtedy stan łącza z rzutnikiem obok
+const showsProj = (L: Look) => L.scene === 'projector' || (L.omedia === PROJ_MEDIA && L.ovl !== 'off' && L.scene !== 'media')
 import AudioMeter from './AudioMeter.vue'
 import { SCENE_NAME } from '@/composables/stream/useStreamDesk'
 
@@ -84,11 +89,11 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) }
   <div ref="slot" class="mons-slot" :style="docked ? { height: slotH + 'px' } : null">
   <div class="studio-mons" :class="{ single: studio.direct, docked }" :style="docked ? { top: dockAt.top + 'px', right: dockAt.right + 'px', width: dockAt.width + 'px' } : null">
     <figure v-if="!studio.direct" class="mon pvw">
-      <figcaption>Podgląd <small>{{ SCENE_NAME[studio.preview.scene] }}</small></figcaption>
+      <figcaption>Podgląd <small>{{ SCENE_NAME[studio.preview.scene] }}</small><ProjLinkStatus v-if="showsProj(studio.preview) && !showsProj(studio.program)" compact /></figcaption>
       <div class="mon-scr"><div ref="pvEl" class="studio-host"></div></div>
     </figure>
     <figure class="mon pgm">
-      <figcaption>Na wizji <small>{{ SCENE_NAME[studio.program.scene] }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="!studio.cameraLabel && reconnectCamera()"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
+      <figcaption>Na wizji <small>{{ SCENE_NAME[studio.program.scene] }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="!studio.cameraLabel && reconnectCamera()"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
       <div class="mon-scr"><div ref="stageEl" class="studio-host"></div></div>
     </figure>
     <!-- przypięte: „Na wizję” pod ręką -->

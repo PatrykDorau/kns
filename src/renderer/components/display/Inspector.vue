@@ -157,6 +157,9 @@ watch(selectedIndex, i => nextTick(() => {
     <label for="lSec">Czas slajdu: {{ selected.seconds }} s</label>
     <input id="lSec" v-model.number="selected.seconds" type="range" min="1" max="60" step="1">
     <p class="note">Inny czas dla pojedynczego slajdu wpisz w polu przy nim. Filmy grają do końca.</p>
+    <label v-if="settings.mirrorStream" class="check" title="Wyłączone — ten materiał nie idzie do Streamu w tle (oszczędza czas i miejsce). Gdy pokażesz go na rzutniku, i tak pójdzie.">
+      <input type="checkbox" :checked="!selected.noStream" @change="selected.noStream = !($event.target as HTMLInputElement).checked || undefined"> Do Streamu (wysyłaj w tle)
+    </label>
 
     <label class="check"><input type="checkbox" :checked="selected.auto !== false" @change="selected.auto = ($event.target as HTMLInputElement).checked"> Przełączaj slajdy automatycznie</label>
     <p class="note">Prezentacje importują się z wyłączonym automatem. Po wyłączeniu pętla czeka — slajdy zmieniasz strzałkami pod podglądem, klawiszami <kbd>↓</kbd> <kbd>↑</kbd> albo klikając slajd na liście.</p>
@@ -212,6 +215,9 @@ watch(selectedIndex, i => nextTick(() => {
     <p v-if="selected.fit !== 'cover'" class="note">Czarny = rzutnik w tym miejscu nie świeci — na ścianie widać tylko obraz. Przezroczyste (0%) pokaże pulpit Windows z ekranu rzutnika.</p>
     <label v-if="selected.type === 'video'" class="check">
       <input v-model="selected.loop" type="checkbox"> Odtwarzaj w kółko
+    </label>
+    <label v-if="settings.mirrorStream" class="check" title="Wyłączone — ten plik nie idzie do Streamu w tle (oszczędza czas i miejsce). Gdy pokażesz go na rzutniku, i tak pójdzie.">
+      <input type="checkbox" :checked="!selected.noStream" @change="selected.noStream = !($event.target as HTMLInputElement).checked || undefined"> Do Streamu (wysyłaj w tle)
     </label>
   </template>
 </template>

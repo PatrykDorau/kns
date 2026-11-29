@@ -61,7 +61,11 @@ export interface KnsApi {
   mirrorClean: Invoke
   mirrorHave: Invoke
   mirrorWipe: Invoke
+  mirrorRead?: (file: string, offset: number, len: number) => Promise<{ data?: Uint8Array, size?: number, error?: string }>
+  mirrorWrite?: (name: string, offset: number, data: Uint8Array) => Promise<{ ok?: boolean, error?: string }>
+  mirrorCommit?: (name: string, size: number) => Promise<{ path?: string, error?: string }>
   onMirrorProgress: (cb: (p: { name: string, got: number, total: number }) => void) => () => void
+  onMirrorUpProgress?: (cb: (p: { name: string, sent: number, size: number }) => void) => () => void
   googleLogin: Invoke
   googleLogout: Invoke
   googleStatus: Invoke

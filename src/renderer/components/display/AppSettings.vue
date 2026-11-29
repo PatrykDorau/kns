@@ -4,6 +4,9 @@ import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { api, flush, output, remoteUrl, settings, uid } from '@/stores'
 import { share } from '@/services/screenShare'
+import { mirrorOut } from '@/services/projectorMirror'
+// przesyłanie bezpośrednie: komputer ze Streamem włączony / wyłączony z wysyłania
+const togglePeer = (id: string, on: boolean) => { const l = settings.mirrorBlock || []; settings.mirrorBlock = on ? l.filter(x => x !== id) : [...l.filter(x => x !== id), id] }
 import { focusOnce } from '@/utils/dom'
 import ProjectorLink from './ProjectorLink.vue'
 
@@ -55,8 +58,27 @@ async function importBackup() {
             <p class="st-help">Laptop ze streamem dostaje stąd obraz rzutnika i napisy pieśni — przez internet, w dowolnej sieci. W Stream ten komputer pojawi się na liście sam.</p>
             <div class="st-card">
               <div class="st-row">
-                <span class="st-txt"><b>Materiały dla Streamu (zalecane)</b><small>Stream pokazuje to samo co rzutnik — zdjęcia, filmy, prezentacje, teksty i pieśni — z własnej kopii, w pełnej jakości. Pliki idą w tle przez Dysk Google, potem przez internet tylko „co pokazać”. Lżejsze i pewniejsze niż obraz ekranu; film na Streamie bez dźwięku (dźwięk z konsoli).</small></span>
+                <span class="st-txt"><b>Materiały dla Streamu (zalecane)</b><small>Stream pokazuje to samo co rzutnik — zdjęcia, filmy, prezentacje, teksty i pieśni — z własnej kopii, w pełnej jakości. Pliki idą w tle bezpośrednio do laptopa ze streamem albo przez Dysk Google, a w trakcie pokazu przez internet idzie tylko „co pokazać”. Lżejsze i pewniejsze niż obraz ekranu; film na Streamie bez dźwięku (dźwięk z konsoli).</small></span>
                 <input v-model="settings.mirrorStream" class="sw" type="checkbox" aria-label="Materiały dla Streamu">
+              </div>
+              <div v-if="settings.mirrorStream" class="st-row sub">
+                <span class="st-txt"><b>Bezpośrednio do Streamu</b><small>Prosto z tego komputera na laptop ze streamem — jedno przesłanie, bez Dysku i bez zajmowania internetu (najszybciej w tej samej sieci). Ma pierwszeństwo przed Dyskiem.</small></span>
+                <input v-model="settings.mirrorDirect" class="sw" type="checkbox" aria-label="Przesyłanie bezpośrednio do Streamu">
+              </div>
+              <div v-if="settings.mirrorStream && settings.mirrorDirect" class="st-peers">
+                <span v-if="!mirrorOut.peers.length" class="st-hint">Żaden komputer ze Streamem jeszcze się nie zgłosił. Pliki idą tylko do komputera, który w Stream ma wybrany ten rzutnik (Ustawienia nadawania → Rzutnik jest: Inny laptop).</span>
+                <label v-for="pe in mirrorOut.peers" :key="pe.id" class="st-peer" :title="pe.blocked ? 'Ten komputer nie dostaje plików bezpośrednio' : 'Ten komputer dostaje pliki bezpośrednio'">
+                  <input type="checkbox" :checked="!pe.blocked" :aria-label="'Wysyłaj bezpośrednio do: ' + pe.name" @change="togglePeer(pe.id, ($event.target as HTMLInputElement).checked)">
+                  <span><b>{{ pe.name }}</b><small>{{ pe.blocked ? 'wyłączony — nie wysyłam' : pe.file ? 'wysyłam: ' + pe.file + ' — ' + pe.pct + '%' : pe.state }}</small></span>
+                </label>
+              </div>
+              <div v-if="settings.mirrorStream" class="st-row sub">
+                <span class="st-txt"><b>Przez Dysk Google</b><small>Gdy komputery są w różnych sieciach albo połączenie bezpośrednie nie przejdzie. Przy obu włączonych — tylko awaryjnie.</small></span>
+                <input v-model="settings.mirrorDrive" class="sw" type="checkbox" aria-label="Przesyłanie przez Dysk Google">
+              </div>
+              <div v-if="settings.mirrorStream && !settings.mirrorDirect && !settings.mirrorDrive" class="st-row sub"><span class="st-pill bad">Obie drogi wyłączone — Stream dostanie tylko teksty i pieśni</span></div>
+              <div v-if="settings.mirrorStream && settings.mirrorDrive" class="st-row sub" role="status">
+                <span :class="['st-pill', mirrorOut.error ? 'bad' : mirrorOut.live || mirrorOut.sending ? 'wait' : 'ok']">{{ mirrorOut.error || (mirrorOut.live ? 'Wysyłam to, co na rzutniku: ' + mirrorOut.live.label + ' — ' + mirrorOut.live.pct + '%' : mirrorOut.sending ? 'Wysyłam bibliotekę: ' + mirrorOut.sending.label + ' — ' + mirrorOut.sending.pct + '% (zostało ' + mirrorOut.sending.left + ')' : mirrorOut.peers.some(pe => pe.state === 'połączony') ? 'Dysk w rezerwie — pliki idą bezpośrednio' : 'Wszystko wysłane na Dysk') }}</span>
               </div>
               <div class="st-row">
                 <span class="st-txt"><b>Obraz rzutnika</b><small>Cały ekran rzutnika (PowerPoint, strona, wszystko) — tylko na to, czego nie ma w materiałach. Bez dźwięku. W Stream: scena „Rzutnik”.</small></span>
@@ -66,8 +88,8 @@ async function importBackup() {
                 <span :class="['st-pill', share.error ? 'bad' : share.viewers ? 'ok' : 'wait']">{{ share.error || (!output.open ? 'Obraz ruszy po „Rozpocznij wyświetlanie”' : share.viewers ? 'Stream odbiera obraz' + (share.viewers > 1 ? ' (' + share.viewers + ')' : '') : 'Czekam na laptop ze streamem') }}</span>
               </div>
               <div class="st-row">
-                <span class="st-txt"><b>Napisy pieśni</b><small>Bieżąca zwrotka — na transmisję w Stream.</small></span>
-                <input v-model="settings.lyricsOnline" class="sw" type="checkbox" aria-label="Napisy przez internet">
+                <span class="st-txt"><b>Napisy pieśni</b><small>Bieżąca zwrotka — na transmisję w Stream. Wysyłane zawsze.</small></span>
+                <span class="st-pill ok">zawsze</span>
               </div>
               <div v-if="settings.lyricsOnline || settings.screenShare || settings.mirrorStream" class="st-stack">
                 <span class="st-lbl">Adres tego rzutnika (do wklejenia ręcznie w Stream)</span>
