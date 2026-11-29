@@ -53,6 +53,8 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
     if (/Invalid login credentials/i.test(msg)) return new Error('Zły e-mail albo hasło. Konto zakładane przez Google nie ma hasła — ustaw je przez „Nie pamiętam hasła”.')
     if (/Email not confirmed/i.test(msg)) return new Error('Najpierw potwierdź adres — kliknij link w mailu od nas (sprawdź też Spam).')
     if (/Password should be|weak.?password/i.test(msg)) return new Error('Hasło jest za słabe — co najmniej 8 znaków, najlepiej litery i cyfry.')
+    if (error?.code === 'over_email_send_rate_limit' || /email rate limit/i.test(msg)) return new Error('Wysłaliśmy już za dużo maili w tej godzinie — spróbuj za godzinę albo zaloguj się przez Google.')
+    if (error?.code === 'email_address_not_authorized' || /not authorized/i.test(msg)) return new Error('Na ten adres nie możemy jeszcze wysłać maila (poczta aplikacji nie jest skonfigurowana) — zaloguj się przez Google.')
     if (/rate limit|too many|security purposes/i.test(msg)) return new Error('Za dużo prób naraz — spróbuj za kilka minut.')
     if (/invalid.*email|Unable to validate email/i.test(msg)) return new Error('To nie wygląda na poprawny adres e-mail.')
     if (/Signups not allowed|Email signups are disabled|provider is not enabled/i.test(msg)) return new Error('Logowanie hasłem nie jest jeszcze włączone — użyj Google.')
@@ -302,8 +304,9 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (action === 'electionReview') return check(await sb.rpc('election_review', { c: data.c, ok: data.ok }))
       if (action === 'electionStatus') return check(await sb.rpc('election_status', { e: data.e, s: data.s }))
       // prośby o ogłoszenie na nabożeństwie (supabase/prosby-ogloszen.sql)
-      if (action === 'stageList') return { list: check(await sb.rpc('stage_req_list', { since: data?.since || null })) || [] }
-      if (action === 'stageAdd') { const id = check(await sb.rpc('stage_req_add', { d: data.date, t: data.text })); pushInbox(); return { id } }
+      if (action === 'stageList') { const r = check(await sb.rpc('stage_req_list', { since: data?.since || null })) || {}; return { list: r.list || [], host: !!r.host } }
+      if (action === 'stageAdd') { const id = check(await sb.rpc('stage_req_add', { d: data.date, t: data.text || '', ann: data.ann || null })); pushInbox(); return { id } }
+      if (action === 'stageReview') { const r = check(await sb.rpc('stage_req_review', { rid: data.id, ok: !!data.ok, t: data.text || null })); pushInbox(); return r }
       if (action === 'stageMark') return check(await sb.rpc('stage_req_mark', { rid: data.id, on_: !!data.done }))
       if (action === 'stageDelete') return check(await sb.rpc('stage_req_delete', { rid: data.id }))
       if (action === 'bugReport') return check(await sb.rpc('bug_report', { t: data.title, b: data.body || '', pg: data.page || '', dev: data.device || '' }))

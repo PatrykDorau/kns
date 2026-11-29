@@ -52,6 +52,8 @@ export interface Settings {
   streamEngine: 'studio' | 'simple' | string
   studioCamera: string
   studioAudio: string
+  monitorOut?: string // odsłuch: wyjście dźwięku (nazwa urządzenia; puste — domyślne)
+  monitorVol?: number // odsłuch: głośność 0…1
   studioGain?: number // wzmocnienie dźwięku z miksera w dB (suwak przy mierniku)
   recAuto?: boolean // nagrywanie samej kamery (pendrive) rusza i kończy się razem z transmisją
   recDrive?: string // wybrany pendrive do nagrań („E:\”); brak/niepodłączony — pierwszy podłączony

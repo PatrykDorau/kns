@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
-import { setGain, studio } from '@/services/studio'
+import { setGain, setMonitor, setMonitorOut, setMonitorVol, studio } from '@/services/studio'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 
 // Dźwięk transmisji pod wizją: duży miernik jak w mikserze (zielony do −18 dB, żółty do −6, czerwony do 0),
@@ -27,6 +27,13 @@ const hold = (i: number) => (studio.audioCh?.[2 + i] ?? studio.audioPeak)
 const zone = (db: number) => (db >= -6 ? 'red' : db >= -18 ? 'yellow' : '')
 
 const gain = computed(() => settings.studioGain || 0)
+// odsłuch w słuchawkach: lista wyjść dźwięku (odświeżana po podłączeniu/odłączeniu)
+const outs = ref<MediaDeviceInfo[]>([])
+const loadOuts = async () => { try { outs.value = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications') } catch { outs.value = [] } }
+onMounted(() => { loadOuts(); navigator.mediaDevices?.addEventListener('devicechange', loadOuts) })
+onBeforeUnmount(() => navigator.mediaDevices?.removeEventListener('devicechange', loadOuts))
+const outMissing = computed(() => !!settings.monitorOut && !outs.value.some(d => d.label === settings.monitorOut))
+const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
 </script>
 
 <template>
@@ -54,11 +61,20 @@ const gain = computed(() => settings.studioGain || 0)
       <span>Wzmocnienie <em>{{ gain > 0 ? '+' : '' }}{{ gain }} dB</em></span>
       <input type="range" min="-24" max="24" step="1" :value="gain" aria-label="Wzmocnienie dźwięku w dB" @input="setGain(+($event.target as HTMLInputElement).value)" @dblclick="setGain(0)">
     </label>
+    <div class="am-mon" :class="{ on: studio.monitor }" role="group" aria-label="Odsłuch">
+      <button type="button" class="am-mon-btn" :aria-pressed="studio.monitor" title="Odsłuch — słyszysz w słuchawkach dokładnie to, co idzie na stream (mikser, muzyka, filmy). Nie zmienia dźwięku transmisji." @click="setMonitor(!studio.monitor)"><Icon name="headphones" />{{ studio.monitor ? 'Odsłuch włączony' : 'Odsłuch' }}</button>
+      <select :value="settings.monitorOut || ''" aria-label="Wyjście odsłuchu (słuchawki)" title="Gdzie grać odsłuch — wybierz słuchawki" @change="setMonitorOut(($event.target as HTMLSelectElement).value)">
+        <option value="">domyślne wyjście</option>
+        <option v-if="outMissing" :value="settings.monitorOut">{{ settings.monitorOut }} (niepodłączone)</option>
+        <option v-for="d in outs" :key="d.deviceId" :value="d.label">{{ d.label || 'Wyjście dźwięku' }}</option>
+      </select>
+      <input type="range" min="0" max="100" step="1" :value="monVol" :aria-label="'Głośność odsłuchu ' + monVol + '%'" :title="'Głośność odsłuchu: ' + monVol + '%'" @input="setMonitorVol(+($event.target as HTMLInputElement).value / 100)">
+    </div>
   </div>
 </template>
 
 <style scoped>
-.am { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'src state' 'bar bar' 'gain gain'; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.am { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'src state' 'bar bar' 'gain gain' 'mon mon'; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
 .am-src { grid-area: src; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--muted); }
 .am-src select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; }
 .am-bar { grid-area: bar; min-width: 0; display: grid; gap: 4px; padding-top: 2px; }
@@ -89,4 +105,10 @@ const gain = computed(() => settings.studioGain || 0)
 .am-gain { grid-area: gain; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
 .am-gain em { color: var(--text); font-style: normal; font-variant-numeric: tabular-nums; }
 .am-gain input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.am-mon { grid-area: mon; display: flex; align-items: center; gap: 8px; padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--line); font-size: 12px; }
+.am-mon-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer; }
+.am-mon-btn :deep(svg) { width: 15px; height: 15px; }
+.am-mon.on .am-mon-btn { background: #2f9e6b; border-color: #2f9e6b; color: #fff; }
+.am-mon select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; }
+.am-mon input { width: 90px; flex: none; accent-color: #2f9e6b; }
 </style>

@@ -6,13 +6,14 @@ import Giveaways from '@/components/Giveaways.vue'
 import CardDeck from '@/components/CardDeck.vue'
 import Surveys from '@/components/Surveys.vue'
 import StageRequests from '@/components/StageRequests.vue'
+import StageAsk from '@/components/StageAsk.vue'
 
 // wszystkie ogłoszenia (lista albo talia kart — zapamiętane na tym urządzeniu); kolejne zakładki — wydawka (rzeczy za darmo) i ankiety
 const AUD_COLOR = { public: '#f2a65a', members: '#7cc4a4', council: '#c79bf2' }
 const AUD_WORD = { public: 'Publiczne', members: 'Członkowie', council: 'Rada' }
 const remembered = () => { try { return localStorage.getItem('kns-ann-mode') === 'cards' ? 'cards' : 'list' } catch { return 'list' } }
 export default defineComponent({
-  components: { Giveaways, CardDeck, Surveys, StageRequests },
+  components: { Giveaways, CardDeck, Surveys, StageRequests, StageAsk },
   setup() {
     const app = useApp()
     const annMode = ref(remembered())
@@ -33,15 +34,15 @@ export default defineComponent({
 </script>
 
 <template>
-  <div v-if="api.enabled" class="serve-tabs ann-tabs" role="tablist">
+  <div v-if="api.enabled" class="serve-tabs ann-tabs" :class="{ many: [stageOn, modOn('gifts'), modOn('surveys')].filter(Boolean).length > 2 }" role="tablist">
     <button role="tab" :aria-selected="annTab === 'ann'" @click="annTab = 'ann'; giftOpen = ''; surveyOpen = ''"><svg class="i"><use href="#megaphone"/></svg>Ogłoszenia</button>
-    <button role="tab" :aria-selected="annTab === 'stage'" title="Prośby do prowadzącego nabożeństwo, co ma ogłosić" @click="annTab = 'stage'; giftOpen = ''; surveyOpen = ''"><svg class="i"><use href="#mic"/></svg>Do ogłoszenia</button>
+    <button v-if="stageOn && canSubmit" role="tab" :aria-selected="annTab === 'stage'" :title="stageHost ? 'Lista prowadzącego nabożeństwo: co ogłosić, prośby do zatwierdzenia' : 'Poproś prowadzącego, żeby coś ogłosił na nabożeństwie'" @click="annTab = 'stage'; giftOpen = ''; surveyOpen = ''"><svg class="i"><use href="#mic"/></svg>Do ogłoszenia</button>
     <button v-if="modOn('gifts')" role="tab" :aria-selected="annTab === 'gift'" @click="annTab = 'gift'; surveyOpen = ''"><svg class="i"><use href="#gift"/></svg>Wydawka</button>
     <button v-if="modOn('surveys')" role="tab" :aria-selected="annTab === 'survey'" @click="annTab = 'survey'; giftOpen = ''"><svg class="i"><use href="#check"/></svg>Ankiety</button>
   </div>
   <Giveaways v-if="annTab === 'gift' && modOn('gifts')" />
   <Surveys v-else-if="annTab === 'survey' && modOn('surveys')" />
-  <StageRequests v-else-if="annTab === 'stage' && api.enabled" />
+  <template v-else-if="annTab === 'stage' && stageOn && canSubmit"><StageAsk /><StageRequests v-if="stageHost" /></template>
   <template v-else>
   <div v-if="canAnnounce" class="ann-new-row">
     <button class="primary" @click="newAnn"><svg class="i"><use href="#plus"/></svg>Nowe ogłoszenie</button>

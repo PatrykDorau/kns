@@ -33,6 +33,7 @@ export default defineComponent({ components: { MinistryPicker }, setup: () => us
     </div>
     <a v-if="currentAnn.link" class="button ann-link" :href="currentAnn.link" target="_blank" rel="noopener"><svg class="i"><use href="#link"/></svg>{{ currentAnn.linkText || 'Otwórz link' }}<svg class="i chev"><use href="#chev"/></svg></a>
     <p class="saved" role="status"><template v-if="status"><svg class="i"><use href="#check"/></svg>{{ status }}</template></p>
+    <button v-if="stageOn && canSubmit && currentAnn.status !== 'pending' && currentAnn.audience !== 'council' && announcements.some(x => x.id === currentAnn.id)" class="ann-edit-btn" @click="askStage(currentAnn)"><svg class="i"><use href="#mic"/></svg>{{ stageHost ? 'Dodaj do listy prowadzącego' : 'Poproś o ogłoszenie na nabożeństwie' }}</button>
     <button v-if="annEditable" class="ann-edit-btn" @click="annEditing = true"><svg class="i"><use href="#pencil"/></svg>Edytuj ogłoszenie</button>
   </article>
   <template v-else>
@@ -50,6 +51,10 @@ export default defineComponent({ components: { MinistryPicker }, setup: () => us
     <section v-if="drive.uploadImage || currentAnn.image || annEditable" class="form-sec">
       <h3><svg class="i fs-ic"><use href="#image"/></svg>Grafika i film <small>opcjonalnie</small></h3>
       <p class="form-hint"><svg class="i"><use href="#info"/></svg><span>Grafikę wgrasz z telefonu albo komputera — albo wkleisz link z <b>Dysku Google</b> (plik udostępniony „Każda osoba mająca link”).</span></p>
+      <div class="ann-proj" :class="{ off: !currentAnn.image }">
+        <label class="check"><input type="checkbox" :checked="!!(currentAnn.image && currentAnn.projector)" :disabled="!currentAnn.image" @change="currentAnn.projector = $event.target.checked"><span><b>Pokaż w prezentacji na nabożeństwie</b><small>grafika w pętli ogłoszeń na rzutniku (przed i po nabożeństwie)</small></span></label>
+        <p class="ann-proj-note"><svg class="i"><use href="#info"/></svg><span v-if="!currentAnn.image">Żeby to zaznaczyć, najpierw dodaj grafikę z informacjami — na rzutniku widać tylko grafikę, więc musi być na niej to, co najważniejsze: co, kiedy, gdzie.</span><span v-else>Na rzutniku widać tylko grafikę — sprawdź, czy jest na niej to, co najważniejsze: co, kiedy, gdzie.</span></p>
+      </div>
       <label>Grafika</label>
       <img v-if="currentAnn.image" class="ann-img edit" :src="currentAnn.image" alt="">
       <div v-if="drive.uploadImage && annEditable" class="row">
@@ -58,8 +63,6 @@ export default defineComponent({ components: { MinistryPicker }, setup: () => us
       </div>
       <input ref="annImg" type="file" accept="image/*" hidden @change="pickAnnImage">
       <ImageLinkInput v-if="annEditable && !currentAnn.image" @pick="u => { const first = !currentAnn.image; currentAnn.image = u; if (first && !annSavedOnce) currentAnn.projector = true }" />
-      <label v-if="currentAnn.image" class="check"><input v-model="currentAnn.projector" type="checkbox">Pokaż na nabożeństwie w ogłoszeniach — ta grafika w pętli ogłoszeń na rzutniku (przed i po)</label>
-      <p v-if="currentAnn.image && currentAnn.projector" class="note" style="margin:4px 0 0">Na rzutniku widać tylko grafikę — umieść na niej to, co najważniejsze: co, kiedy, gdzie.</p>
       <label for="anVideo" class="fs-gap">Film</label>
       <div v-if="videoInfo(currentAnn.video)" class="ann-video">
         <video v-if="videoInfo(currentAnn.video).kind === 'file'" :src="videoInfo(currentAnn.video).src" controls playsinline preload="metadata"></video>

@@ -51,6 +51,7 @@ export const studio = reactive<StudioState>({
   late: 0, // klatki, które nie powstały — pętla rysowania spóźniona (komputer zajęty)
   audioDb: -100, // szczyt dźwięku w ostatniej chwili (dBFS)
   audioPeak: -100, // najwyższy szczyt z ostatnich 1,5 s (kreska na mierniku)
+  monitor: false, // odsłuch transmisji w słuchawkach (audio.ts setMonitor) — po uruchomieniu zawsze wyłączony
   audioCh: [-100, -100, -100, -100], // miernik stereo: szczyt L, szczyt P, zapamiętany szczyt L, P (dBFS)
   clipAt: 0, // kiedy ostatnio był przester (ms)
   silentFor: 0, // ile sekund cisza (np. odpięty kabel z miksera)

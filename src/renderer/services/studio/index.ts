@@ -8,7 +8,7 @@ export { addCountdown, countdownLeft, setCountdown, showSlide, slideCandidates, 
 export { airMedia, mediaCtl, mediaSlide } from './media'
 export { setRemoteScreen } from './projector'
 export { listCameras, reconnectCamera, setCamera } from './camera'
-export { audioInfo, setAudio, setGain } from './audio'
+export { audioInfo, setAudio, setGain, setMonitor, setMonitorOut, setMonitorVol, monitorInfo } from './audio'
 export { addMusic, addPlaylist, clearMusic, findMusicLinks, startDuck, music, nextMusic, playAllMusic, playMusic, removeMusic, setMusicVolume, stopMusic, toggleMusic, trackInfo, ytLink } from './music'
 export { ENCODERS, bench, benchEncoder, checkHardware, gpuName, inFlight, rawInfo, outSize, requestKeyFrame, startEncoding, stopEncoding } from './encoder'
 export { oweFrames, pauseIdle, previewCanvas, setFps, studioCanvas, programMonitor } from './loop'

@@ -102,6 +102,7 @@ export interface StudioState {
   audioDb: number
   audioPeak: number
   audioCh: number[]
+  monitor: boolean
   clipAt: number
   silentFor: number
   camera: string

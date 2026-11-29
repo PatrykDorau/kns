@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <!-- od pierwszej chwili: tło strony (to samo co w manifeście) i style rysującej się góry (sam rysunek wkleja vite.config.mjs — kns-backdrop-inline) -->
 <style>
-html, body { background: #0b0b0a; } html[data-theme="light"], html[data-theme="light"] body { background: #f3f1ec; }
+html, body { background: #f3f1ec; } html[data-theme="dark"], html[data-theme="dark"] body { background: #0b0b0a; } html[data-theme="light"], html[data-theme="light"] body { background: #f3f1ec; }
 .kns-backdrop { position: fixed; inset: auto 0 0 0; height: min(80vh, 760px); z-index: 0; pointer-events: none; overflow: hidden; color: var(--text, #f3f3f6); opacity: .3; }
 .kns-backdrop svg { width: 100%; height: 100%; overflow: visible; }
 .kns-backdrop path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke;
@@ -41,7 +41,7 @@ html[data-theme="light"] .kns-backdrop .kb-cross-g { filter: none; }
 .kns-backdrop .kb-back { opacity: .45; }
 @media (max-width: 700px) { .kns-backdrop { height: 64vh; } }
 </style>
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kns-theme') || 'dark' } catch (e) { document.documentElement.dataset.theme = 'dark' }</script>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kns-theme') || 'light' } catch (e) { document.documentElement.dataset.theme = 'light' } if (document.documentElement.dataset.theme === 'light') document.querySelector('meta[name=theme-color]').setAttribute('content', '#f3f1ec')</script>
 </head>
 <body>
 <!-- Ikony (kreskowe 24×24), używane przez <svg class="i"><use href="#..."></svg> -->

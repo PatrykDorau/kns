@@ -1238,8 +1238,10 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .login-screen .deck-img { height: auto; margin: 0; }
 .login-screen .deck-text { text-align: left; }
 @media (max-width: 1023px) { .login-screen .guest-deck .deck-stack { width: min(300px, 76vw); aspect-ratio: 1; } .login-screen .guest-deck .deck-ph { font-size: 80px; } }
-.serve-tabs.ann-tabs { grid-template-columns: repeat(3, 1fr); }
-@media (max-width: 480px) { .serve-tabs.ann-tabs button { font-size: 13px; gap: 4px; padding-left: 2px; padding-right: 2px; } .serve-tabs.ann-tabs button .i { width: 16px; height: 16px; } }
+.serve-tabs.ann-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+.serve-tabs.ann-tabs::-webkit-scrollbar { display: none; }
+.serve-tabs.ann-tabs button { flex: 1 0 auto; }
+@media (max-width: 480px) { .serve-tabs.ann-tabs button { font-size: 13px; gap: 4px; padding-left: 9px; padding-right: 9px; } .serve-tabs.ann-tabs button .i { width: 16px; height: 16px; } .serve-tabs.ann-tabs.many button { font-size: 12.5px; padding-left: 6px; padding-right: 6px; } .serve-tabs.ann-tabs.many button .i { display: none; } }
 /* cele wsparcia: okienko z kwotą dziesięciny i karta bieżącego miesiąca */
 .tithe-pop { display: flex; flex-direction: column; gap: 10px; }
 .tithe-in { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; }
@@ -1307,3 +1309,12 @@ html, body { overflow-x: clip; } /* odlatujące karty talii nie poszerzają stro
 .viewas-bar .i { width: 18px; height: 18px; flex: none; }
 .viewas-bar span { flex: 1; }
 .viewas-bar button { min-height: 34px; padding: 4px 12px; border-radius: 10px; background: rgba(255, 255, 255, .85) !important; color: #2a1906 !important; border: 0 !important; font-weight: 700; }
+
+/* ogłoszenie: „w prezentacji na nabożeństwie” — widoczne od razu, aktywne dopiero z grafiką */
+.ann-proj { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--panel2, var(--panel)); }
+.ann-proj label.check { align-items: flex-start; }
+.ann-proj label.check span { display: flex; flex-direction: column; gap: 2px; }
+.ann-proj label.check small { color: var(--muted); font-size: 13px; }
+.ann-proj.off label.check { opacity: .55; }
+.ann-proj-note { display: flex; gap: 8px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.ann-proj-note .i { flex: none; width: 16px; height: 16px; margin-top: 2px; }

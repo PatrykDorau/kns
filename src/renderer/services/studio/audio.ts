@@ -136,3 +136,36 @@ export async function mixerTrack(): Promise<MediaStreamTrack> {
   if (!recDest) { recDest = ac.createMediaStreamDestination(); recDest.channelCount = 2; micGain.connect(recDest) }
   return recDest.stream.getAudioTracks()[0]
 }
+// Odsłuch: dokładnie to, co idzie na stream (mikser po wzmocnieniu + muzyka + filmy) → wybrane wyjście (słuchawki),
+// z własną głośnością — nie zmienia dźwięku transmisji. Osobny element <audio> z setSinkId (wybór wyjścia bez ruszania
+// reszty dźwięków komputera). Po uruchomieniu aplikacji zawsze wyłączony (głośniki w sali + mikrofon = sprzężenie).
+let monGain: GainNode = null, monEl: HTMLAudioElement = null
+const monVol = () => Math.max(0, Math.min(1, settings.monitorVol ?? 0.8))
+async function monSink() {
+  if (!monEl?.setSinkId) return
+  let id = ''
+  if (settings.monitorOut) id = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audiooutput' && d.label === settings.monitorOut)?.deviceId || ''
+  if (monEl.sinkId !== id) await monEl.setSinkId(id).catch(() => monEl.setSinkId(''))
+}
+export async function setMonitor(on: boolean) {
+  studio.monitor = !!on
+  await audioGraph()
+  if (!monGain) {
+    monGain = ac.createGain(); monGain.gain.value = 0
+    const dest = ac.createMediaStreamDestination(); dest.channelCount = 2
+    mix.connect(monGain); monGain.connect(dest)
+    monEl = new Audio(); monEl.srcObject = dest.stream
+  }
+  if (on) {
+    if (ac.state === 'suspended') await ac.resume().catch(() => {})
+    await monSink()
+    monGain.gain.setTargetAtTime(monVol(), ac.currentTime, 0.03)
+    await monEl.play().catch(e => { studio.monitor = false; studio.error = 'Odsłuch nie ruszył: ' + (e?.message || e) })
+  } else { monGain.gain.setTargetAtTime(0, ac.currentTime, 0.03); setTimeout(() => { if (!studio.monitor) monEl.pause() }, 150) }
+}
+export const monitorInfo = () => ({ on: studio.monitor, playing: !!monEl && !monEl.paused, gain: monGain?.gain.value ?? 0, sink: monEl?.sinkId ?? '' })
+export async function setMonitorOut(label: string) { settings.monitorOut = label || ''; await monSink() }
+export function setMonitorVol(v: number) {
+  settings.monitorVol = Math.max(0, Math.min(1, +v || 0))
+  if (monGain && studio.monitor) monGain.gain.setTargetAtTime(monVol(), ac.currentTime, 0.03)
+}
