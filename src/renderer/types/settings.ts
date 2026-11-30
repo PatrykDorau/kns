@@ -117,6 +117,7 @@ export interface Settings {
   prayerSub?: string
   prayerLink?: string // kod QR do strony z prośbami modlitewnymi
   prayerLinkLabel?: string
+  prayerTextSize?: number // rozmiar napisów modlitwy (80–130%)
   musicList: { id: string; name: string; path: string; title?: string; artist?: string; link?: string; yt?: string }[] // podkład muzyczny na transmisji (title, artist, link — do plakietki; puste: z nazwy pliku; yt — film z YouTube zamiast pliku)
   verseLook?: any // wygląd nakładki „Werset” (preset)
   verseBible?: number // przekład nakładki „Werset”: 0 główny, 1 drugi

@@ -1,13 +1,13 @@
 // Sceny: co rysujemy na płótnie dla każdej sceny, napisy pieśni i pasek z mówcą.
 import { ANN_MEDIA, H, W, studio } from './state'
-import { S, background, fitLine, fontStr, fullImage, g, img, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
+import { S, background, fitLine, fontStr, fullImage, g, img, luminance, tk, withTextScale, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
 import { CARD, armed, bankQr, bannerNow, fill, lowerLookOf, lowerPic, prayerLook, presetBanners, setDemo, carousel, cdBackground, cdLook, drawCarousel, endLook, paper, qr, setArmed, zeroAt } from './cards'
 import { bottomBand, glassPanel, hairline, roughFit, roughText, shade } from './rough'
 import { cleanInk, pill } from './clean'
 import { settings } from '@/stores'
 import { drawVerseWindow, drawLife } from './life'
 import { music, trackInfo } from './music'
-import { drawCountdown } from './countdown'
+import { caps, drawCountdown } from './countdown'
 import { LIGHT_BG } from './backgrounds'
 import { drawCamera } from './camera'
 import { drawMedia, drawSlideOf, mediaOverlay, mediaSlide, mediaUrl } from './media'
@@ -32,7 +32,7 @@ export const SCENE_DRAW = {
   },
   // Koniec: tło (jak w odliczaniu), podziękowanie, najbliższe nabożeństwo i kody QR (wsparcie, YouTube, Spotify)
   // w jednym z układów: karta z kafelkami, napis obok kodów albo duży napis z kodami u dołu.
-  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => endBoard(L, t)) }, // układ „karta” stoi na jasnej karcie
+  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t))) }, // układ „karta” stoi na jasnej karcie
   // Życie kościoła: kamera w ramce z ogłoszeniami, wydarzeniami i kodem QR
   life(t) { drawLife(t, L => bannerQrs(L), (q, x, y, size, label) => qrTile(q, x, y, size, label), logo); lowerThird(t); lyrics(t) },
   // Rzutnik — z kamerą w okienku, gdy włączona (wybrany róg, małe albo duże)
@@ -88,6 +88,8 @@ function endBoard(L, t) {
     cameraPip(); return
   }
   cdBackground(L, t, L.layout !== 'cards')
+  if (L.layout === 'invite') { endInvite(L); cameraPip(); return }
+  if (L.layout === 'panel') { endPanel(L); cameraPip(); return }
   if (L.layout === 'rock') { endRock(L); cameraPip(); return }
   if (L.layout === 'edit') { endClean(L); cameraPip(); return }
   const prev = setHalo(light && L.layout !== 'cards' ? 'rgba(244,237,227,0.92)' : '')
@@ -109,7 +111,7 @@ function endClean(L) {
   logo(lx, 64, 92)
   if (L.brand) pill(L.brand, lx + 130, 74, ink)
   const lines = wrap(String(L.title || ''), tiles.length ? 960 : lw, 130, 400, 4, 'display')
-  lines.forEach((l, i) => text(l, lx, 370 + i * 140, { size: 130, weight: 400, font: 'display', color: ink }))
+  lines.forEach((l, i) => text(l, lx, 370 + i * 140 * tk(), { size: 130, weight: 400, font: 'display', color: ink }))
   const sub = fill(L.sub)
   if (sub) { const f = fitLine(sub, lw, 42, 26, 700, 'sans'); text(f.str, lx + 4, 980, { size: f.size, weight: 700, font: 'sans', color: onLight ? accent : ink }) }
   const q = 250, gap = 40, total = tiles.length * q + (tiles.length - 1) * gap, x = W - 110 - q
@@ -119,7 +121,7 @@ function endClean(L) {
     const note = L.bg === 'krem' ? side : accent
     if (tl.qr) {
       text(tl.head, x - 28, y + q / 2 - 24, { size: 40, weight: 400, font: 'display', color: side, align: 'right' })
-      tl.lines.forEach((l, n) => { const f = fitLine(l, 400, 24, 18, 700, 'sans'); text(f.str, x - 28, y + q / 2 + 18 + n * 34, { size: f.size, weight: 700, font: 'sans', color: note, align: 'right' }) })
+      tl.lines.forEach((l, n) => { const f = fitLine(l, 400, 24, 18, 700, 'sans'); text(f.str, x - 28, y + q / 2 + 18 + n * 34 * tk(), { size: f.size, weight: 700, font: 'sans', color: note, align: 'right' }) })
     } else {
       // bez kodu QR: sam numer BLIK, duży, w miejscu kodu
       text(tl.head, x + q, y + q / 2 - 56, { size: 44, weight: 400, font: 'display', color: side, align: 'right' })
@@ -142,7 +144,7 @@ function endRock(L) {
   const head = String(L.title || '').toUpperCase(), lines = wrap(head, lw, 176, 400, 4, 'poster')
   lines.forEach((l, i) => roughText(l, lx, 360 + i * 182, { size: Math.min(176, roughFit(l, lw, 176)), color: ink }))
   const sub = fill(L.sub)
-  if (sub) wrap(sub, lw, 44, 600, 2).forEach((l, i) => text(l, lx + 4, 360 + (lines.length - 1) * 182 + 86 + i * 56, { size: 44, weight: 600, color: L.ink || (onLight ? ink : '#fbe3bd'), shadow: onLight ? 0 : 14 }))
+  if (sub) wrap(sub, lw, 44, 600, 2).forEach((l, i) => text(l, lx + 4, 360 + (lines.length - 1) * 182 * tk() + 86 + i * 56 * tk(), { size: 44, weight: 600, color: L.ink || (onLight ? ink : '#fbe3bd'), shadow: onLight ? 0 : 14 }))
   const tiles = endTiles()
   if (!tiles.length) return
   const tw = 700, th = 268, gap = 26, x = W - tw - 90, total = tiles.length * th + (tiles.length - 1) * gap
@@ -153,7 +155,7 @@ function endRock(L) {
     if (tl.qr) { rounded(x, y, th, th, 10); g.fillStyle = '#fff'; g.fill(); qr(tl.qr, x + 14, y + 14, th - 28) }
     const tx = tl.qr ? x + th + 34 : x + 10, mid = y + th / 2
     roughText(tl.head.toUpperCase(), tx, mid - 18, { size: roughFit(tl.head.toUpperCase(), x + tw - tx, 64, 36), color: L.accent || '#f6a836' })
-    if (tl.qr) tl.lines.forEach((l, k) => { const f = fitLine(l, x + tw - tx, 30, 20, 500); text(f.str, tx, mid + 32 + k * 40, { size: f.size, weight: k ? 700 : 500, color: '#f4ecdf' }) })
+    if (tl.qr) tl.lines.forEach((l, k) => { const f = fitLine(l, x + tw - tx, 30, 20, 500); text(f.str, tx, mid + 32 + k * 40 * tk(), { size: f.size, weight: k ? 700 : 500, color: '#f4ecdf' }) })
     else { text('BLIK na numer', tx, mid + 26, { size: 32, weight: 600, color: '#f4ecdf' }); roughText(tl.phone, tx, mid + 100, { size: 70, color: L.accent || '#f6a836' }) }
     y += th + gap
   }
@@ -183,7 +185,7 @@ function endCards(L) {
     const x = x0 + i * (tw + gap)
     tileCard(x, y, tw, th)
     text(tl.head, x + tw / 2, y + 66, { size: 40, weight: 800, color: '#2b2b2b', align: 'center' })
-    if (tl.qr) { qr(tl.qr, x + (tw - 250) / 2, y + 92, 250); tl.lines.forEach((l, k) => text(l, x + tw / 2, y + 385 + k * 38, { size: k ? 30 : 27, weight: k ? 800 : 500, color: k ? '#2b2b2b' : '#6b6258', align: 'center' })) }
+    if (tl.qr) { qr(tl.qr, x + (tw - 250) / 2, y + 92, 250); tl.lines.forEach((l, k) => text(l, x + tw / 2, y + 385 + k * 38 * tk(), { size: k ? 30 : 27, weight: k ? 800 : 500, color: k ? '#2b2b2b' : '#6b6258', align: 'center' })) }
     else { text('Przelew BLIK na numer', x + tw / 2, y + 180, { size: 34, weight: 600, color: '#6b6258', align: 'center' }); text(tl.phone, x + tw / 2, y + 265, { size: 64, weight: 800, color: '#e8952f', align: 'center' }); text('Dziękujemy za każde wsparcie!', x + tw / 2, y + 360, { size: 28, weight: 500, color: '#6b6258', align: 'center' }) }
   })
 }
@@ -192,7 +194,7 @@ function endSide(L, light) {
   const soft = L.ink || (light ? '#5d5146' : '#efe6da'), sh = light ? 0 : 20
   logo(150, 150, 200, !light)
   const lines = wrap(L.title || '', 860, 92, 800, 3)
-  lines.forEach((l, i) => text(l, 140, 500 + i * 108, { size: 92, weight: 800, color: L.ink || (light ? '#d9862a' : '#f6a836'), shadow: sh }))
+  lines.forEach((l, i) => text(l, 140, 500 + i * 108 * tk(), { size: 92, weight: 800, color: L.ink || (light ? '#d9862a' : '#f6a836'), shadow: sh }))
   let y = 500 + (lines.length - 1) * 108 + 90
   for (const l of [fill(L.sub)].filter(Boolean)) { wrap(l, 860, 40, 600, 2).forEach(x => { text(x, 140, y, { size: 40, weight: 600, color: soft, shadow: sh }); y += 54 }); y += 14 }
   const tiles = endTiles()
@@ -206,7 +208,7 @@ function endSide(L, light) {
     if (tl.qr) qr(tl.qr, x + 28, ty + 32, q)
     const tx = tl.qr ? x + q + 64 : x + 40, mid = ty + th / 2
     text(tl.head, tx, mid - 30, { size: 44, weight: 800, color: '#2b2b2b' })
-    if (tl.qr) tl.lines.forEach((l, k) => { const f = fitLine(l, x + tw - tx - 30, k ? 32 : 30, 22, k ? 800 : 500); text(f.str, tx, mid + 26 + k * 46, { size: f.size, weight: k ? 800 : 500, color: k ? '#e8952f' : '#6b6258' }) })
+    if (tl.qr) tl.lines.forEach((l, k) => { const f = fitLine(l, x + tw - tx - 30, k ? 32 : 30, 22, k ? 800 : 500); text(f.str, tx, mid + 26 + k * 46 * tk(), { size: f.size, weight: k ? 800 : 500, color: k ? '#e8952f' : '#6b6258' }) })
     else { text('BLIK na numer', tx, mid + 22, { size: 32, weight: 600, color: '#6b6258' }); text(tl.phone, tx, mid + 96, { size: 64, weight: 800, color: '#e8952f' }) }
     ty += th + gap
   }
@@ -218,20 +220,22 @@ function endSide(L, light) {
 function prayerOverlay() {
   if (!S.prayer) return
   const P = prayerLook()
-  withOutline(P.outline, () => prayerBand(P))
+  withOutline(P.outline, () => withTextScale(P.textSize, () => (P.style === 'glow' ? prayerGlow(P) : prayerBand(P))))
 }
 // Werset na dolnym pasie: im dłuższy tekst, tym mniejsze litery, do pięciu linii; niżej odnośnik i przekład.
-function verseOverlay() {
+const verseOverlay = () => withTextScale(S.verse?.look?.textSize, verseOn)
+function verseOn() {
   const v = S.verse
   if (!v) return
   const place = v.look?.place || 'bottom'
   if (place === 'window') { drawVerseWindow(v, v.look, performance.now()); return }
+  if (place === 'quote') { verseQuote(v); return }
   if (place !== 'bottom') { verseSide(v, place); return }
   const tw = W - 360
   let size = 56, lines = wrap(v.text, tw, size, 400, 9, 'serif')
   while (lines.length > (size > 40 ? 3 : 5) && size > 32) { size -= 4; lines = wrap(v.text, tw, size, 400, 9, 'serif') }
   lines = lines.slice(0, 5)
-  const lh = Math.round(size * 1.3), h = lines.length * lh + 124, y = H - h
+  const lh = Math.round(size * 1.3 * tk()), h = lines.length * lh + 124 * tk(), y = H - h
   bottomBand(y)
   lines.forEach((l, i) => text(l, W / 2, y + 44 + (i + 1) * lh - lh * 0.25, { size, weight: 400, font: 'serif', align: 'center', shadow: 24 }))
   const r = fitLine(v.ref + (v.tr ? '  ·  ' + v.tr : ''), tw, 30, 22, 700, 'cond')
@@ -241,13 +245,13 @@ function verseOverlay() {
 function verseSide(v, place) {
   const w = 680, x = place === 'left' ? 0 : W - w, tw = w - 130, top = 190, room = H - top - 70
   let size = 46, lines = wrap(v.text, tw, size, 400, 80, 'serif')
-  while (lines.length * size * 1.34 > room && size > 24) { size -= 2; lines = wrap(v.text, tw, size, 400, 80, 'serif') }
+  while (lines.length * size * 1.34 * tk() > room && size > 24) { size -= 2; lines = wrap(v.text, tw, size, 400, 80, 'serif') }
   const lh = Math.round(size * 1.34), from = top + Math.max(0, (room - lines.length * lh) / 2)
   g.fillStyle = 'rgba(16,12,9,0.88)'; g.fillRect(x, 0, w, H)
   const r = fitLine(v.ref, tw, 56, 34, 700, 'cond')
   text(r.str, x + 65, 106, { size: r.size, weight: 700, font: 'cond', color: '#f6c27a', spacing: 2 })
   if (v.tr) { const t = fitLine(v.tr, tw, 26, 20, 500); text(t.str, x + 65, 146, { size: t.size, weight: 500, color: '#d8d0c4' }) }
-  lines.forEach((l, i) => text(l, x + 65, from + (i + 1) * lh - lh * 0.25, { size, weight: 400, font: 'serif' }))
+  lines.forEach((l, i) => text(l, x + 65, from + (i * tk() + 1) * lh - lh * 0.25, { size, weight: 400, font: 'serif' }))
 }
 function prayerBand(P) {
   const txt = P.text || '', sub = P.sub || '', label = P.head || '', link = String(P.link || '').trim(), h = 300, y = H - h
@@ -290,7 +294,7 @@ function endOverlay() {
   if (k < 1) drawBanner(list[(i - 1 + list.length) % list.length]) // poprzedni stoi pod spodem, nowy wchodzi na niego — pas nie prześwituje
   g.save(); g.globalAlpha = k; drawBanner(list[i]); g.restore()
 }
-const drawBanner = B => { if (B) withOutline(B.outline, () => bannerOn(B)) }
+const drawBanner = B => { if (B) withOutline(B.outline, () => withTextScale(B.textSize, () => bannerOn(B))) }
 // Baner z gotowej grafiki (też PNG z przezroczystością): widać ją w całości, przy wybranym miejscu kadru.
 const PIC_BOX = { bottom: { w: W - 80, h: 420 }, corner: { w: 680, h: 460 }, full: { w: W, h: H } }
 function bannerPic(B) {
@@ -307,6 +311,7 @@ function bannerOn(B) {
   const qs = bannerQrs(B), color = B.color || '#f6a836'
   const title = String(B.title || ''), sub = fill(B.sub), note = fill(String(B.note || '').split('{opis kodu}').join(qs.length === 1 && B.style !== 'card' ? autoNote(qs[0]) : ''))
   if (!title && !sub && !note && !qs.length) return
+  if (B.style === 'ribbon') { bannerRibbon(B, qs, title, sub, note); return }
   if (B.style === 'edit') {
     // czysty pas u dołu: kremowy, elegancki napis, kody QR po prawej
     const bh = 250, y = H - bh, tw = 180, gap = 22, ink = B.ink || '#1a2a9a', qrW = qs.length * tw + Math.max(0, qs.length - 1) * gap, tx0 = W - 70 - qrW
@@ -326,8 +331,8 @@ function bannerOn(B) {
     logo(70, y + 60, 130, true)
     // długi tytuł schodzi na dwie linie, żeby nie wejść pod kody QR
     const maxT = tx0 - 320, big = title.toUpperCase(), fits = roughFit(big, maxT, 104, 56), two = big && fits <= 56, heads = two ? wrap(big, maxT, 62, 400, 2, 'poster') : [big]
-    heads.forEach((l, i) => roughText(l, 260, y + (two ? 92 + i * 66 : sub || note ? 124 : 164), { size: two ? Math.min(62, roughFit(l, maxT, 62, 30)) : fits, color: B.ink || color }))
-    let ly = y + (two ? 212 : 186)
+    heads.forEach((l, i) => roughText(l, 260, y + (two ? 92 + i * 66 * tk() : sub || note ? 124 : 164), { size: two ? Math.min(62, roughFit(l, maxT, 62, 30)) : fits, color: B.ink || color }))
+    let ly = y + (two ? 92 + 120 * tk() : 186)
     for (const l of [sub, note].filter(Boolean)) { const f = fitLine(l, maxT, 36, 24, 600); text(f.str, 262, ly, { size: f.size, weight: 600, color: B.ink || '#f4ecdf', shadow: 10 }); ly += 46 }
     qs.forEach((q, i) => qrTile(q, tx0 + i * (tw + gap), y + 26, tw - 10, q.head === 'Wesprzyj kościół' ? 'Wsparcie' : q.head))
     return
@@ -338,7 +343,7 @@ function bannerOn(B) {
     shadowBox(x, y, w, h, 24, '#f7f2ea', 40, 12, 'rgba(0,0,0,0.45)')
     g.save(); rounded(x, y, w, h, 24); g.clip(); g.fillStyle = color; g.fillRect(x, y, 14, h); g.restore()
     const tl = wrap(title.toUpperCase(), tw, 64, 700, 2, 'cond')
-    tl.forEach((l, i) => text(l, x + 50, y + 92 + i * 64, { size: 64, weight: 700, font: 'cond', color: B.ink || '#221c16' }))
+    tl.forEach((l, i) => text(l, x + 50, y + 92 + i * 64 * tk(), { size: 64, weight: 700, font: 'cond', color: B.ink || '#221c16' }))
     let ly = y + 92 + (tl.length - 1) * 64 + 54
     if (sub) { const f = fitLine(sub, tw, 32, 22, 600); text(f.str, x + 50, ly, { size: f.size, weight: 600, color: B.ink || '#6b5d50' }); ly += 44 }
     if (note) wrap(note, tw, 26, 500, 2).forEach(l => { text(l, x + 50, ly, { size: 26, weight: 500, color: '#8a7b6c' }); ly += 34 })
@@ -374,7 +379,7 @@ function bannerOn(B) {
   if (note && !many) {
     noteW = 420
     const nl = wrap(note.toUpperCase(), noteW, 30, 700, 4, 'cond')
-    nl.forEach((l, i) => text(l, rx - 34, y + h / 2 - (nl.length - 1) * 17 + i * 34 + 10, { size: 30, weight: 700, font: 'cond', color: color, align: 'right' }))
+    nl.forEach((l, i) => text(l, rx - 34, y + h / 2 - (nl.length - 1) * 17 * tk() + i * 34 * tk() + 10, { size: 30, weight: 700, font: 'cond', color: color, align: 'right' }))
   }
   const maxT = rx - (noteW ? noteW + 70 : 50) - (x + 60)
   const t = fitLine(title.toUpperCase(), maxT, 112, 56, 700, 'cond')
@@ -386,7 +391,7 @@ function endCenter(L, light) {
   const sh = light ? 0 : 24, tiles = endTiles(), top = tiles.length ? 90 : 200
   logo(W / 2 - 90, top, 180, !light)
   const lines = wrap(L.title || '', W - 300, 104, 800, 2)
-  lines.forEach((l, i) => text(l, W / 2, top + 330 + i * 120, { size: 104, weight: 800, color: L.ink || (light ? '#d9862a' : '#fff'), align: 'center', shadow: sh }))
+  lines.forEach((l, i) => text(l, W / 2, top + 330 + i * 120 * tk(), { size: 104, weight: 800, color: L.ink || (light ? '#d9862a' : '#fff'), align: 'center', shadow: sh }))
   let y = top + 330 + (lines.length - 1) * 120 + 80
   for (const l of [fill(L.sub)].filter(Boolean)) { const f = fitLine(l, W - 300, 42, 28, 600); text(f.str, W / 2, y, { size: f.size, weight: 600, color: L.ink || (light ? '#5d5146' : '#f3e3c8'), align: 'center', shadow: sh }); y += 58 }
   if (!tiles.length) return
@@ -395,7 +400,7 @@ function endCenter(L, light) {
   tiles.forEach((tl, i) => {
     const x = x0 + i * (tw + gap)
     tileCard(x, ty, tw, th)
-    if (tl.qr) { qr(tl.qr, x + 24, ty + 30, 176); const hd = fitLine(tl.head, tw - 244, 32, 22, 800); text(hd.str, x + 222, ty + 100, { size: hd.size, weight: 800, color: '#2b2b2b' }); wrap(tl.lines[0], tw - 244, 24, 500, 3).forEach((s2, j) => text(s2, x + 222, ty + 140 + j * 30, { size: 24, weight: 500, color: '#6b6258' })) }
+    if (tl.qr) { qr(tl.qr, x + 24, ty + 30, 176); const hd = fitLine(tl.head, tw - 244, 32, 22, 800); text(hd.str, x + 222, ty + 100, { size: hd.size, weight: 800, color: '#2b2b2b' }); wrap(tl.lines[0], tw - 244, 24, 500, 3).forEach((s2, j) => text(s2, x + 222, ty + 140 + j * 30 * tk(), { size: 24, weight: 500, color: '#6b6258' })) }
     else { text(tl.head, x + tw / 2, ty + 76, { size: 34, weight: 800, color: '#2b2b2b', align: 'center' }); text('BLIK na numer', x + tw / 2, ty + 124, { size: 28, weight: 600, color: '#6b6258', align: 'center' }); text(tl.phone, x + tw / 2, ty + 192, { size: 54, weight: 800, color: '#e8952f', align: 'center' }) }
   })
   setOutline(prevOutline)
@@ -461,7 +466,8 @@ function tagSprite(s: { title: string, artist: string, link: string }) {
 }
 const PHOTO = { x: 30, w: 400, h: { s: 340, m: 440, l: 540 }, bust: 0.78 }
 // Pasek z mówcą i tytułem kazania (wjeżdża z lewej), z logo kościoła w białym kółku.
-function lowerThird(t) {
+const lowerThird = (t: number) => withTextScale((lowerLookOf() as { textSize?: number }).textSize, () => lowerOn(t))
+function lowerOn(t: number) {
   const L = lowerLookOf(), who = fill(L.name), what = fill(L.sub)
   if (!who && !what) return
   // po wyłączeniu pasek wyjeżdża w lewo (pół sekundy)
@@ -470,12 +476,13 @@ function lowerThird(t) {
   const k = off ? 1 - Math.min(1, (t - S.lowerOff) / 500) : Math.min(1, (t - S.lowerAt) / 500), e = 1 - Math.pow(1 - k, 3)
   // zdjęcie mówcy wycięte z tła (PNG) stoi na pasku i wychodzi nad niego — zajmuje miejsce logo
   const it = mediaSlide(lowerPic(L)), pic = it?.type === 'image' && img(mediaUrl(it.path)), box = pic && trimmed(pic), bust = box ? box.h * PHOTO.bust : 0, pk = box ? Math.min(PHOTO.w / box.w, (PHOTO.h[L.photoSize] || PHOTO.h.m) / bust) : 0, pw = box ? box.w * pk : 0, ph = bust * pk
+  if (L.style === 'sign') { lowerSign(L, who, what, e, pic, box); return }
   const hasLogo = L.logo !== false && !box, sideLogo = !!box && L.logo !== false, tx = box ? PHOTO.x + pw + 30 : hasLogo ? 222 : 44, clean = L.style === 'edit' // napisy zaczynają się za logo
   const maxText = 1500 - tx - 60
   const name = fitLine(who, maxText, 46, 34, 800)
   const sub = fitLine(what, maxText, 32, 24, 500)
-  g.save(); g.font = `800 ${name.size}px "Segoe UI", system-ui, sans-serif`; const w1 = g.measureText(name.str).width
-  g.font = `500 ${sub.size}px "Segoe UI", system-ui, sans-serif`; const w2 = g.measureText(sub.str).width; g.restore()
+  g.save(); g.font = fontStr(800, name.size); const w1 = g.measureText(name.str).width
+  g.font = fontStr(500, sub.size); const w2 = g.measureText(sub.str).width; g.restore()
   const w = Math.min(1500, Math.max(hasLogo ? 620 : 420, tx + Math.max(w1, w2) + 60 + (sideLogo ? 104 : 0))), bh = 150
   const x = -w + (w + 60) * e, y = H - 250
   g.save(); g.globalAlpha = e
@@ -502,5 +509,145 @@ function lowerThird(t) {
   withOutline(L.outline, () => {
     text(name.str, x + tx, y + (what ? 66 : 88), { size: name.size, weight: clean ? 400 : 800, font: clean ? 'display' : 'ui', color: L.ink || (clean ? '#1a2a9a' : '#fff'), alpha: e })
     if (what) text(sub.str, x + tx, y + 116, { size: sub.size, weight: clean ? 700 : 500, font: clean ? 'sans' : 'ui', color: L.ink || (clean ? '#1a2a9a' : '#d6d8e0'), alpha: e })
+  })
+}
+/* ---------- nowe, lekkie układy: szeryf DM Serif, małe rozstrzelone napisy, cienkie linie ---------- */
+// na jasnej karcie napis zawsze ciemny — kolor wybrany pod ciemne tło (biały, żółty) by zniknął
+const onCard = (c: string, fallback: string) => (c && luminance(c) < 0.6 ? c : fallback)
+const tileName = (h: string) => (h === 'Wesprzyj kościół' ? 'Wsparcie' : h === 'Spotify' ? 'Podcast' : h)
+// Koniec „Zaproszenie”: karta jak drukowane zaproszenie — podwójna cienka ramka, kursywa, kody QR w rzędzie.
+function endInvite(L) {
+  if (!LIGHT_BG.includes(L.bg)) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 0, W, H) }
+  const ink = onCard(L.ink, '#2a1a12'), accent = onCard(L.accent, '#a8551a'), tiles = endTiles(), cw = 1120
+  let size = 140, lines = wrap(String(L.title || ''), cw - 200, size, 400, 3, 'display')
+  while (lines.length > 1 && size > 96) { size -= 8; lines = wrap(String(L.title || ''), cw - 200, size, 400, 3, 'display') }
+  const sub = fill(L.sub), lh = size * 1.08 * tk(), q = 170
+  const h = 120 + (L.brand ? 40 : 0) + lines.length * lh + (sub ? 64 : 0) + (tiles.length ? 80 + q + 44 : 0) + 96
+  const x = (W - cw) / 2, y = Math.max(40, (H - h) / 2)
+  shadowBox(x, y, cw, h, 4, '#fffcf6', 60, 24, 'rgba(60,40,20,0.25)')
+  g.save(); g.strokeStyle = '#c9b79c'; g.lineWidth = 2; g.strokeRect(x + 24, y + 24, cw - 48, h - 48); g.lineWidth = 1; g.strokeRect(x + 34, y + 34, cw - 68, h - 68); g.restore()
+  const prev = setOutline('')
+  let ty = y + 120
+  if (L.brand) { caps(L.brand, W / 2, ty, cw - 220, 22, accent, 'center', 0.32); ty += 40 }
+  lines.forEach((l, i) => text(l, W / 2, ty + (i + 0.8) * lh, { size, weight: 400, font: 'display', italic: true, color: ink, align: 'center' }))
+  ty += lines.length * lh
+  if (sub) { const f = fitLine(sub, cw - 220, 32, 22, 700, 'sans'); text(f.str, W / 2, ty + 44, { size: f.size, weight: 700, font: 'sans', color: '#5f4a3c', align: 'center' }); ty += 64 }
+  if (tiles.length) {
+    const gap = 76, x0 = W / 2 - (tiles.length * q + (tiles.length - 1) * gap) / 2, qy = ty + 70
+    tiles.forEach((tl, i) => {
+      const qx = x0 + i * (q + gap)
+      g.save(); g.strokeStyle = '#e4d9c8'; g.lineWidth = 2; g.strokeRect(qx - 1, qy - 1, q + 2, q + 2); g.restore()
+      if (tl.qr) qr(tl.qr, qx, qy, q)
+      else { g.fillStyle = '#fff'; g.fillRect(qx, qy, q, q); caps('BLIK', qx + q / 2, qy + 66, q - 20, 22, accent, 'center', 0.2); const p = fitLine(tl.phone, q - 16, 38, 22, 400, 'display'); text(p.str, qx + q / 2, qy + 122, { size: p.size, weight: 400, font: 'display', color: ink, align: 'center' }) }
+      caps(tileName(tl.head), qx + q / 2, qy + q + 38, q + 60, 17, ink, 'center', 0.22)
+    })
+  }
+  setOutline(prev)
+}
+// Koniec „Jasny panel”: z lewej podziękowanie w szeryfie, z prawej biały panel z kodami QR i numerem BLIK.
+function endPanel(L) {
+  const onLight = LIGHT_BG.includes(L.bg), ink = L.ink || cleanInk(L.bg).ink, accent = L.accent || (onLight ? '#b5653a' : '#e3b26b'), sh = onLight ? 0 : 20, tiles = endTiles()
+  if (!onLight) shade(0.6, 0.8)
+  logo(130, 110, 72, !onLight)
+  if (L.brand) caps(L.brand, 226, 156, 700, 20, ink)
+  const lw = tiles.length ? 980 : 1600
+  let size = 150, lines = wrap(String(L.title || ''), lw, size, 400, 3, 'display')
+  while (lines.length > 2 && size > 100) { size -= 10; lines = wrap(String(L.title || ''), lw, size, 400, 3, 'display') }
+  const sub = wrap(fill(L.sub), lw, 34, 700, 2, 'sans'), lh = size * 1.05 * tk(), bh = lines.length * lh + (sub.length ? 30 + sub.length * 46 * tk() : 0)
+  let ty = (H - bh) / 2 + 20
+  lines.forEach((l, i) => text(l, 130, ty + (i + 0.82) * lh, { size, weight: 400, font: 'display', color: ink, shadow: sh }))
+  ty += lines.length * lh + 30
+  sub.forEach((l, i) => text(l, 134, ty + 34 + i * 46 * tk(), { size: 34, weight: 700, font: 'sans', color: ink, alpha: 0.82, shadow: sh }))
+  if (!tiles.length) return
+  const pw = 620, row = 190, gap = 34, ph = tiles.length * row + (tiles.length - 1) * gap + 104, px = W - 110 - pw, py = (H - ph) / 2
+  const prev = setOutline('')
+  shadowBox(px, py, pw, ph, 28, '#ffffff', 50, 18, 'rgba(26,42,154,0.14)')
+  const pink = '#1f2b3a', soft = '#6a7480', pacc = onCard(accent, '#b5653a')
+  let ry = py + 52
+  tiles.forEach((tl, i) => {
+    if (i) { g.fillStyle = 'rgba(31,43,58,0.12)'; g.fillRect(px + 52, ry - gap / 2, pw - 104, 1) }
+    const tx = tl.qr ? px + 52 + row + 32 : px + 56, tw = px + pw - 52 - tx
+    if (tl.qr) {
+      qr(tl.qr, px + 52, ry, row)
+      const hd = fitLine(tl.head, tw, 46, 30, 400, 'display'); text(hd.str, tx, ry + 76, { size: hd.size, weight: 400, font: 'display', color: pink })
+      let ly = ry + 116
+      for (const l of tl.lines) for (const s of wrap(l, tw, 22, 700, 2, 'sans')) { text(s, tx, ly, { size: 22, weight: 700, font: 'sans', color: soft }); ly += 30 }
+    } else {
+      caps(tl.head + ' · BLIK', tx, ry + 64, tw, 20, pacc, 'left', 0.25)
+      const p = fitLine(tl.phone, tw, 76, 40, 700, 'sans'); text(p.str, tx, ry + 150, { size: p.size, weight: 700, font: 'sans', color: pink })
+    }
+    ry += row + gap
+  })
+  setOutline(prev)
+}
+// Baner „Wstążka”: jasna kapsuła na środku u dołu — kod w kółku, napis w szeryfie, logo; zasłania mało.
+function bannerRibbon(B, qs, title: string, sub: string, note: string) {
+  const q = qs[0], code = q?.qr ? q : null, ink = onCard(B.ink, '#1f2b3a'), soft = '#6a5a4a', h = 190, d = code ? 150 : 0
+  const line = [sub, note, q && !code && q.phone ? 'BLIK ' + q.phone : ''].filter(Boolean).join(' · ')
+  g.save(); g.font = fontStr(400, 56, 'display'); const t1 = g.measureText(title).width; g.font = fontStr(700, 26, 'sans'); const t2 = g.measureText(line).width; g.restore()
+  const tw = Math.min(1180, Math.max(t1, t2, 360)), w = 44 + (d ? d + 36 : 0) + tw + 36 + 104 + 44, x = (W - w) / 2, y = H - h - 64
+  shadowBox(x, y, w, h, h / 2, 'rgba(251,246,238,0.96)', 44, 14, 'rgba(0,0,0,0.42)')
+  const prev = setOutline('')
+  if (code) { const cx = x + 20 + d / 2 + 0, cy = y + h / 2, qs2 = Math.round(d * 0.64); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + 0, cy, d / 2, 0, Math.PI * 2); g.fill(); qr(code.qr, cx - qs2 / 2, cy - qs2 / 2, qs2) }
+  const tx = x + 44 + (d ? d + 16 : 0)
+  const t = fitLine(title, tw, 56, 36, 400, 'display'); text(t.str, tx, y + (line ? 98 : 118), { size: t.size, weight: 400, font: 'display', color: ink })
+  if (line) { const f = fitLine(line, tw, 26, 18, 700, 'sans'); text(f.str, tx + 2, y + 140, { size: f.size, weight: 700, font: 'sans', color: soft }) }
+  const lr = 52, lx = x + w - 44 - lr, ly = y + h / 2
+  shadowBox(lx - lr, ly - lr, lr * 2, lr * 2, lr, '#fff', 14, 2, 'rgba(0,0,0,0.18)')
+  const lg = img('./znak-obrys.png'); if (lg) g.drawImage(lg, lx - lr * 0.78, ly - lr * 0.78, lr * 1.56, lr * 1.56)
+  setOutline(prev)
+}
+// Modlitwa „Światło”: obraz przygaszony z ciepłą poświatą, spokojny napis na środku.
+function prayerGlow(P) {
+  const txt = P.text || '', sub = P.sub || '', label = P.head || '', link = String(P.link || '').trim(), ink = P.ink || '#fbf3e6', acc = '#e3b26b'
+  g.fillStyle = 'rgba(12,8,5,0.52)'; g.fillRect(0, 0, W, H)
+  const v = g.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 1150); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)')
+  g.fillStyle = v; g.fillRect(0, 0, W, H)
+  const glow = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, 720); glow.addColorStop(0, 'rgba(243,201,139,0.2)'); glow.addColorStop(1, 'rgba(243,201,139,0)')
+  g.fillStyle = glow; g.fillRect(0, 0, W, H)
+  const cy = H / 2 + 20
+  if (label) caps(label, W / 2, cy - 150, W - 500, 26, acc, 'center', 0.34)
+  if (txt) { const f = fitLine(txt, W - 360, 104, 56, 400, 'display', true); text(f.str, W / 2, cy - 10, { size: f.size, weight: 400, font: 'display', italic: true, color: ink, align: 'center', shadow: 20 }) }
+  g.fillStyle = acc; g.globalAlpha *= 0.8; g.fillRect(W / 2 - 40, cy + 54, 80, 2); g.globalAlpha /= 0.8
+  if (sub) { const s = fitLine(sub, W - 500, 30, 22, 700, 'sans'); text(s.str, W / 2, cy + 124, { size: s.size, weight: 700, font: 'sans', color: ink, align: 'center', alpha: 0.85 }) }
+  if (link) { const q = 170; qrTile({ qr: link, head: '' }, W - q - 90, H - q - 90, q, P.label) }
+}
+// Werset „Cytat”: tekst wprost na obrazie, miękki cień z lewej, duży cudzysłów — bez pudełka.
+function verseQuote(v) {
+  const L = v.look || {}, ink = L.ink || '#fbf3e6', acc = L.accent || '#e3b26b', tw = 920, room = H - 440
+  const gr = g.createLinearGradient(0, 0, W * 0.78, 0); gr.addColorStop(0, 'rgba(18,14,11,0.86)'); gr.addColorStop(0.55, 'rgba(18,14,11,0.62)'); gr.addColorStop(1, 'rgba(18,14,11,0)')
+  g.fillStyle = gr; g.fillRect(0, 0, W, H)
+  let size = 60, lines = wrap(v.text, tw, size, 400, 40, 'display')
+  while (lines.length * size * 1.3 * tk() > room && size > 28) { size -= 2; lines = wrap(v.text, tw, size, 400, 40, 'display') }
+  const lh = Math.round(size * 1.3 * tk()), block = 150 + lines.length * lh + 80, top = (H - block) / 2, x = 140
+  text('“', x - 6, top + 200, { size: 260, weight: 400, font: 'display', color: acc, alpha: 0.75 })
+  lines.forEach((l, i) => text(l, x, top + 150 + (i + 0.8) * lh, { size, weight: 400, font: 'display', color: ink, shadow: 18 }))
+  caps(v.ref + (v.tr ? '  ·  ' + v.tr : ''), x + 2, top + 150 + lines.length * lh + 70, tw, 24, acc, 'left', 0.3)
+}
+// Pasek mówcy „Podpis”: bez prostokąta — zdjęcie w kółku, imię w szeryfie, złota kreska, temat małymi literami.
+function lowerSign(L, who: string, what: string, e: number, pic, box) {
+  const dx = (1 - e) * -80, cy = H - 190, r = 76, color = L.color || '#e3b26b'
+  g.save(); g.globalAlpha *= e
+  const shadeG = g.createRadialGradient(0, H, 0, 0, H, 1200); shadeG.addColorStop(0, 'rgba(0,0,0,0.66)'); shadeG.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = shadeG; g.fillRect(0, H - 620, 1400, 620)
+  let tx = 110 + dx
+  if (box || L.logo !== false) {
+    const cx = 110 + dx + r
+    shadowBox(cx - r - 5, cy - r - 5, (r + 5) * 2, (r + 5) * 2, r + 5, '#fbf3e6', 20, 4, 'rgba(0,0,0,0.4)')
+    g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip()
+    if (box) { const s = box.w * 0.82; g.fillStyle = '#8a9aa8'; g.fillRect(cx - r, cy - r, r * 2, r * 2); g.drawImage(pic, box.x + (box.w - s) / 2, box.y, s, s, cx - r, cy - r, r * 2, r * 2) }
+    else { g.fillStyle = '#fff'; g.fillRect(cx - r, cy - r, r * 2, r * 2); const lg = img('./znak-obrys.png'); if (lg) g.drawImage(lg, cx - r * 0.8, cy - r * 0.8, r * 1.6, r * 1.6) }
+    g.restore()
+    tx = cx + r + 40
+  }
+  g.restore()
+  const name = fitLine(who, 1300, 80, 48, 400, 'display')
+  withOutline(L.outline, () => {
+    text(name.str, tx, what ? cy - 4 : cy + 28, { size: name.size, weight: 400, font: 'display', color: L.ink || '#fff', alpha: e, shadow: 22 })
+    if (what) {
+      g.save(); g.globalAlpha *= e; g.fillStyle = color; g.fillRect(tx + 2, cy + 22, 90, 4); g.restore()
+      const f = fitLine(what.toUpperCase(), 1300, 26, 18, 700, 'sans')
+      text(f.str, tx + 2, cy + 74, { size: f.size, weight: 700, font: 'sans', color: L.ink || '#f4ecdf', alpha: e, shadow: 14, spacing: f.size * 0.24 })
+    }
   })
 }

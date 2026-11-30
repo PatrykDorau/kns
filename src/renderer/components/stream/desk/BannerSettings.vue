@@ -14,7 +14,7 @@ const { mediaList } = useDesk()
 const images = computed(() => mediaList.value.filter(it => it.type === 'image'))
 const PLACES = [['bottom', 'Na dole', 'Na środku przy dolnej krawędzi'], ['corner', 'W rogu', 'W prawym dolnym rogu, mała'], ['full', 'Cały kadr', 'Na cały obraz; PNG z przezroczystością zostawia kamerę widoczną']] as const
 const picName = q => label(images.value.find(it => it.id === q.pic) || { title: 'Grafika' })
-const STYLES = [['rock', 'Ciemny pas', 'Ciemny pas u dołu z logo i wielkim napisem'], ['edit', 'Jasny pas', 'Kremowy pas z elegancką typografią'], ['frame', 'Ramka', 'Zaokrąglony baner w kolorze przez całą szerokość'], ['band', 'Pasek', 'Ciemny pasek u dołu przechodzący w obraz, z logo'], ['card', 'Karta', 'Jasna karta w prawym dolnym rogu — zasłania mniej'], ['image', 'Grafika', 'Gotowa grafika z Biblioteki zamiast napisów']] as const
+const STYLES = [['rock', 'Ciemny pas', 'Ciemny pas u dołu z logo i wielkim napisem'], ['edit', 'Jasny pas', 'Kremowy pas z elegancką typografią'], ['frame', 'Ramka', 'Zaokrąglony baner w kolorze przez całą szerokość'], ['band', 'Pasek', 'Ciemny pasek u dołu przechodzący w obraz, z logo'], ['card', 'Karta', 'Jasna karta w prawym dolnym rogu — zasłania mniej'], ['ribbon', 'Wstążka', 'Jasna kapsuła na środku u dołu, kod w kółku — zasłania mało'], ['image', 'Grafika', 'Gotowa grafika z Biblioteki zamiast napisów']] as const
 const QRS = [['all', 'Wszystkie (wsparcie, YouTube, Spotify)'], ['bank', 'Wsparcie (przelew / BLIK)'], ['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny link'], ['none', 'Bez kodu']] as const
 const PRESETS = [
   ['Podziękowanie', { title: 'Dziękujemy, że byliście z nami!', sub: BANNER_DEFAULT.sub, note: '', qr: 'all' }],

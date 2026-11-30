@@ -4,7 +4,7 @@ import qrcode from 'qrcode-generator'
 import { currentAnnouncements, nearestService, projectorGraphics, servicePlace, serviceTime, sortedServices, today } from '@/stores'
 import type { StudioSlide } from '@/types'
 import { H, W, studio } from './state'
-import { S, background, fit, fitLine, g, img, paintOn, rounded, text, trimmed, withOutline, wrap } from './paint'
+import { S, background, fit, fitLine, g, img, paintOn, rounded, text, tk, trimmed, withOutline, withTextScale, wrap } from './paint'
 import { drawMedia, drawSlideOf, mediaSlide, mediaUrl } from './media'
 import { BACKGROUNDS, BG_IDS } from './backgrounds'
 import { drawCamera } from './camera'
@@ -92,7 +92,7 @@ export function textSlide(sl, x, y, w, h) {
   bl.forEach(l => { text(l, x + w / 2, cy + 20 * k, { size: Math.round(42 * k), weight: 500, color: '#2a1a10', align: 'center' }); cy += 56 * k })
 }
 // ogłoszenia mają swoje grafiki — obwódka napisów planszy ich nie dotyczy
-export const drawSlide = (sl, x, y, w, h) => withOutline('', () => slideOn(sl, x, y, w, h))
+export const drawSlide = (sl, x, y, w, h) => withOutline('', () => withTextScale(100, () => slideOn(sl, x, y, w, h)))
 function slideOn(sl, x, y, w, h) {
   if (sl.media) { g.save(); g.fillStyle = '#000'; g.fillRect(x, y, w, h); g.translate(x, y); g.scale(w / W, h / H); drawSlideOf(sl.media, it => drawMedia(it, true)); g.restore(); return }
   if (sl.im) fit(sl.im, sl.im.naturalWidth, sl.im.naturalHeight, x, y, w, h, 'cover')
@@ -144,7 +144,7 @@ export function serviceCard(x, y, w, h) {
   const eye = fitLine('NAJBLIŻSZE NABOŻEŃSTWO', tw, Math.round(32 * k), Math.round(24 * k), 700, 'cond')
   text(eye.str, tx, ty, { size: eye.size, weight: 700, font: 'cond', color: PAGE.accent, spacing: 6 * k })
   ty += 34 * k
-  lines.forEach((l, i) => text(l, tx, ty + (i + 0.82) * lh, { size, weight: 400, font: 'serif', color: PAGE.ink }))
+  lines.forEach((l, i) => text(l, tx, ty + (i * tk() + 0.82) * lh, { size, weight: 400, font: 'serif', color: PAGE.ink }))
   ty += lines.length * lh
   const wf = fitLine(where, tw, Math.round(36 * k), Math.round(24 * k), 500, 'sans')
   text(wf.str, tx, ty + 44 * k, { size: wf.size, weight: 500, font: 'sans', color: PAGE.soft })
@@ -186,11 +186,12 @@ function sermonCard(x, y, w, h) {
   const when = n?.date === today() ? 'DZIŚ KAZANIE' : 'KAZANIE · ' + new Date(n.date + 'T12:00').toLocaleDateString('pl', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()
   const eye = fitLine(when, col, Math.round(34 * k), Math.round(24 * k), 700, 'cond')
   text(eye.str, tx, top - size * 0.86 - 14 * k, { size: eye.size, weight: 700, font: 'cond', color: PAGE.accent, spacing: 5 * k })
-  lines.forEach((l, i) => text(l, tx, top + i * lh, { size, weight: 400, font: 'serif', color: PAGE.ink }))
+  lines.forEach((l, i) => text(l, tx, top + i * lh * tk(), { size, weight: 400, font: 'serif', color: PAGE.ink }))
   if (foot) { const f = fitLine(foot, tw, Math.round(36 * k), Math.round(26 * k), 600, 'sans'); text(f.str, tx, y + h - 66 * k, { size: f.size, weight: 600, font: 'sans', color: PAGE.soft }) }
   g.restore()
 }
-export const drawCarousel = (c, x, y, w, h) => withOutline('', () => carouselOn(c, x, y, w, h))
+// ogłoszenia mają własne grafiki i karty — rozmiar napisów planszy ich nie dotyczy
+export const drawCarousel = (c, x, y, w, h) => withOutline('', () => withTextScale(100, () => carouselOn(c, x, y, w, h)))
 function carouselOn(c, x, y, w, h) {
   if (c.cur === c.prev) { drawSlide(c.cur, x, y, w, h); return } // jedno (np. materiał z Biblioteki) — raz, nie dwa razy
   drawSlide(c.prev, x, y, w, h)
@@ -311,7 +312,7 @@ export const bannerNow = () => {
   return { list: [list[i < 0 ? i + list.length : i]], sec: 10, at: 0 }
 }
 // wizja: kopia z chwili wysłania; podgląd (i miniatury presetów przez S.prayerLook) — jak banery
-export const prayerLook = () => S?.prayerLook || ({ ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
+export const prayerLook = () => S?.prayerLook || ({ textSize: settings.prayerTextSize, ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
 // banery presetu: edycja i miniatura pokazują jeden, kolejka rusza dopiero na wizji
 export const presetBanners = (d, edit = false) => ((!edit && d.cycle && d.queue?.length) ? d.queue : [d.banner]).map(b => ({ ...BANNER_DEFAULT, ...b }))
 const dimmed = L => { g.fillStyle = 'rgba(0,0,0,' + Math.max(0, Math.min(0.8, (L.dim ?? 45) / 100)) + ')'; g.fillRect(0, 0, W, H) }
@@ -330,7 +331,7 @@ export function fill(str) {
 // Rysowanie gór zaczyna się, gdy plansza wchodzi na ekran: osobny zegar dla podglądu i wizji; kopia przy przenikaniu
 // i miniatury pokazują gotowy rysunek, a podgląd w Przygotowaniu (S.loop) rysuje w kółko.
 const sketchSeen = new WeakMap<object, { start: number, last: number }>()
-function sketchLine(L, t, color, at, cross = undefined) {
+export function sketchLine(L, t, color, at, cross = undefined) {
   const onAir = S === studio.program || S === studio.preview
   if (S?.loop) { drawSketch(t, false, color, at, cross, 'x'); return }
   if (demo || L.draw === false || !onAir) { drawSketch(t, true, color, at, cross); return }

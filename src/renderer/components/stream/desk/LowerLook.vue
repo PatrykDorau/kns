@@ -14,8 +14,9 @@ if (props.look.photo === undefined) props.look.photo = LOWER_DEFAULT.photo // no
     <h4 class="prep-h">Wygląd</h4>
     <div class="desk-opt-group">
       <small class="muted">Styl</small>
-      <button :class="{ on: look.style !== 'edit' }" @click="look.style = 'rock'">Ciemny</button>
+      <button :class="{ on: look.style !== 'edit' && look.style !== 'sign' }" @click="look.style = 'rock'">Ciemny</button>
       <button :class="{ on: look.style === 'edit' }" @click="look.style = 'edit'">Jasny</button>
+      <button :class="{ on: look.style === 'sign' }" title="Bez prostokąta: zdjęcie w kółku, imię w szeryfie, kreska w wybranym kolorze" @click="look.style = 'sign'">Podpis</button>
     </div>
     <TextColor :look="look" />
     <div class="desk-opt-group desk-cd-text">
@@ -36,7 +37,7 @@ if (props.look.photo === undefined) props.look.photo = LOWER_DEFAULT.photo // no
     <div class="desk-opt-group">
       <small class="muted">Kolor</small>
       <label class="desk-color" title="Kolor paska"><input v-model="look.color" type="color" aria-label="Kolor paska"></label>
-      <button v-for="c in ['#f6a836', '#f5e532', '#e5484d', '#4f8ef7', '#ffffff']" :key="c" class="desk-swatch" :class="{ on: look.color === c }" :style="{ background: c }" :title="c" :aria-label="'Kolor ' + c" @click="look.color = c"></button>
+      <button v-for="c in ['#f6a836', '#e3b26b', '#f5e532', '#e5484d', '#4f8ef7', '#ffffff']" :key="c" class="desk-swatch" :class="{ on: look.color === c }" :style="{ background: c }" :title="c" :aria-label="'Kolor ' + c" @click="look.color = c"></button>
       <label class="check"><input v-model="look.logo" type="checkbox"> Logo kościoła</label>
       <button class="small" title="Przywróć domyślny pasek" @click="Object.assign(look, LOWER_DEFAULT)">Domyślny</button>
     </div>

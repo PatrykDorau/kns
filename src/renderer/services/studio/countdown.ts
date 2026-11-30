@@ -1,10 +1,11 @@
 // Odliczanie: układy planszy i style zegara (wybierane w Studio → Odliczanie). Każdy układ rysuje tło,
 // treść (ogłoszenia w pętli albo własny napis) i zegar w wybranym stylu; zwraca, ile sekund zostało.
 import { H, W, studio } from './state'
-import { fit, fitLine, fontStr, g, img, luminance, paintOn, rounded, setHalo, setOutline, text, withOutline, wrap, shadowBox } from './paint'
-import { carousel, cdBackground, countdownLeft, drawCarousel, fill, paper, setDemo, topWave } from './cards'
+import { fit, fitLine, fontStr, g, img, luminance, paintOn, rounded, setHalo, setOutline, text, tk, withOutline, withTextScale, wrap, shadowBox } from './paint'
+import { carousel, cdBackground, countdownLeft, drawCarousel, fill, paper, setDemo, sketchLine, topWave } from './cards'
 import { clockFor, clockWidth, glassPanel, hairline, roughClock, roughFit, roughText, shade, steady, textWidth, titleFit } from './rough'
-import { cleanInk, pill } from './clean'
+import { CLEAN, cleanBackground, cleanInk, isClean, pill } from './clean'
+import { drawCamera } from './camera'
 import { mediaSlide, mediaUrl } from './media'
 import { BACKGROUNDS, LIGHT_BG } from './backgrounds'
 
@@ -18,6 +19,8 @@ export const LAYOUTS = [
   ['poster', 'Plakat', 'Duży napis i zegar z lewej, ogłoszenie z prawej (przechylone)'],
   ['bar', 'Pasek', 'Ogłoszenia na cały ekran, zegar w pasku u dołu'],
   ['minimal', 'Minimal', 'Cienka ramka, napis rozstrzelony u góry, sam zegar'],
+  ['arch', 'Łuk', 'Okno w kształcie łuku (góry, zdjęcie albo kamera), obok spokojny zegar'],
+  ['line', 'Oś czasu', 'Duży zegar, pod nim linia z kropką, która dochodzi do startu'],
 ] as const
 export const TIMERS = [
   ['blob', 'Plakietka'], ['bubble', 'Dymek'], ['pill', 'Pigułka'], ['flip', 'Klapki'], ['plain', 'Same cyfry'],
@@ -32,7 +35,8 @@ const shadow = (blur = 30, y = 10, c = 'rgba(0,0,0,0.35)') => { g.shadowColor = 
 /* ---------- zegary ---------- */
 type TimerOpt = { ink?: string, cx: number, cy: number, scale?: number, title?: string, done?: string, accent: string, light: boolean }
 // plakietki i dymki mają własne tło, obwódka dotyczy tylko napisów leżących wprost na planszy
-export const drawTimer = (style: string, o: TimerOpt) => style === 'plain' || style === 'flip' ? timer(style, o) : withOutline('', () => timer(style, o))
+// rozmiar napisów nie dotyczy plakietek i klapek (cyfry mają tam stałe miejsce); same cyfry rosną razem z napisami
+export const drawTimer = (style: string, o: TimerOpt) => style === 'plain' ? timer(style, o) : withTextScale(100, () => (style === 'flip' ? timer(style, o) : withOutline('', () => timer(style, o))))
 function timer(style: string, o: TimerOpt) {
   const left = countdownLeft(), s = o.scale || 1, after = String(o.done || '').toUpperCase().trim().split(/\s+/)
   const clock = left ? clockStr(left) : after.pop() // po zerze: ostatnie słowo jako główne, reszta nad nim
@@ -118,7 +122,7 @@ function annBox(t, x, y, w, h, r = 18) {
 // napis jako treść (gdy wybrane „Napis” albo w układach bez ogłoszeń): duży, wąską czcionką, do 3 linii
 function bigText(str, x, y, w, { size = 130, color = '#2b2b2b', align = 'left', lines = 3, shadowPx = 0 } = {}) {
   const ls = wrap(String(str || '').toUpperCase(), w, size, 700, lines, 'cond')
-  ls.forEach((l, i) => text(l, align === 'center' ? x + w / 2 : x, y + i * size * 0.98, { size, weight: 700, font: 'cond', color, align, shadow: shadowPx }))
+  ls.forEach((l, i) => text(l, align === 'center' ? x + w / 2 : x, y + i * size * 0.98 * tk(), { size, weight: 700, font: 'cond', color, align, shadow: shadowPx }))
   return ls.length * size * 0.98
 }
 // lewa strona układu „Dzielony”: kolor akcentu (domyślnie), szkic, papier albo grafika z Biblioteki
@@ -143,7 +147,7 @@ function logoAt(x, y, size, ring = true) {
 /* ---------- układy ---------- */
 export function drawCountdown(L, t) {
   const prev = setHalo(LIGHT_BG.includes(L.bg) && L.layout !== 'edit' && L.layout !== 'chat' ? 'rgba(244,237,227,0.92)' : '')
-  try { return withOutline(L.outline, () => layout(L, t)) } finally { setHalo(prev) }
+  try { return withOutline(L.outline, () => withTextScale(L.textSize, () => layout(L, t))) } finally { setHalo(prev) }
 }
 function layout(L, t) {
   const light = LIGHT_BG.includes(L.bg), accent = L.accent || '#f6a836', ink = L.ink || (light ? '#2b2b2b' : '#fff')
@@ -154,6 +158,8 @@ function layout(L, t) {
     case 'rock': return rockLayout(L, t, accent, foot, subText)
     case 'edit': return cleanLayout(L, t, foot, subText)
     case 'chat': return chatLayout(L, t, foot, subText)
+    case 'arch': return archLayout(L, t, foot, subText)
+    case 'line': return lineLayout(L, t, foot, subText)
     case 'center': {
       cdBackground(L, t)
       const left = T(W / 2, H / 2 - 40, L.timer === 'blob' ? 1.7 : 1.5)
@@ -195,7 +201,7 @@ function layout(L, t) {
       const left = countdownLeft()
       const head = left ? L.title : L.done
       const hl = wrap(String(head || '').toUpperCase(), 700, 120, 700, 2, 'cond')
-      hl.forEach((l, i) => text(l, 116, 420 + i * 116, { size: 120, weight: 700, font: 'cond', color: ink, shadow: light ? 0 : 20 }))
+      hl.forEach((l, i) => text(l, 116, 420 + i * 116 * tk(), { size: 120, weight: 700, font: 'cond', color: ink, shadow: light ? 0 : 20 }))
       const ty = 420 + hl.length * 116 + 110
       if (left) {
         // z godzinami cyfry mniejsze, żeby nie wejść pod ogłoszenie
@@ -286,7 +292,7 @@ function rockLayout(L, t, accent, foot, subText) {
     annBox(t, 1088, (H - 402) / 2, 714, 402, 10)
   } else if (box) {
     const words = wrap(subBig(L), 760, 96, 700, 5, 'cond')
-    words.forEach((l, i) => text(l, 1445, (H - (words.length - 1) * 104) / 2 + 30 + i * 104, { size: 96, weight: 700, font: 'cond', align: 'center', color: ink, shadow: onLight ? 0 : 20 }))
+    words.forEach((l, i) => text(l, 1445, (H - (words.length - 1) * 104 * tk()) / 2 + 30 + i * 104 * tk(), { size: 96, weight: 700, font: 'cond', align: 'center', color: ink, shadow: onLight ? 0 : 20 }))
   }
   if (foot) { const up = foot.toUpperCase(); roughText(up, W - 60, H - 44, { size: roughFit(up, 900, 52, 30, 'cond', 2), font: 'cond', weight: 700, align: 'right', color: soft, spacing: 2 }) }
   return left
@@ -311,7 +317,7 @@ function chatLayout(L, t, foot, subText) {
   const inner = fit.lines.length * lineH + (left ? clock * 0.82 + 34 : 0) + (note ? 84 : 0)
   let py = y + (h - inner) / 2
   const prevOutline = setOutline('')
-  fit.lines.forEach((l, i) => text(l, cx, py + (i + 0.82) * lineH, { size: fit.size, weight: 700, font: 'cond', align: 'center', color: speech, spacing: 3 }))
+  fit.lines.forEach((l, i) => text(l, cx, py + (i * tk() + 0.82) * lineH, { size: fit.size, weight: 700, font: 'cond', align: 'center', color: speech, spacing: 3 }))
   py += fit.lines.length * lineH
   if (left) { py += 34 + clock * 0.82; steady((c, x2) => text(c, x2, py, { size: clock, weight: 400, font: 'serif', italic: true, align: 'center', color: speech }), clockStrNow, cx, clock, 'serif', 400, 'center', true) }
   if (note) { const f = fitLine(note, w - 130, 40, 26, 600); text(f.str, cx, py + 84, { size: f.size, weight: 600, align: 'center', color: speech }) }
@@ -328,7 +334,7 @@ function chatLayout(L, t, foot, subText) {
   g.save(); g.translate(mcx, my + mh / 2); g.rotate(0.014); g.translate(-mcx, -(my + mh / 2))
   g.save(); shadow(40, 14); bubbleShape(mx, my, mw, mh, mx + mw - 90, my + mh + 70, mx + mw - 230); g.fillStyle = '#fff'; g.fill(); g.restore()
   if (ann) { const prev = setHalo(''); g.save(); rounded(mx + 22, my + 22, mw - 44, mh - 44, 18); g.clip(); drawCarousel(carousel(t), mx + 22, my + 22, mw - 44, mh - 44); g.restore(); setHalo(prev) }
-  else withOutline('', () => { const ls = wrap(box, mw - 90, 76, 400, 4, 'display'); ls.forEach((l, i) => text(l, mcx, my + mh / 2 + 26 + (i - (ls.length - 1) / 2) * 88, { size: 76, weight: 400, font: 'display', color: '#2b2b2b', align: 'center' })) })
+  else withOutline('', () => { const ls = wrap(box, mw - 90, 76, 400, 4, 'display'); ls.forEach((l, i) => text(l, mcx, my + mh / 2 + 26 + (i - (ls.length - 1) / 2) * 88 * tk(), { size: 76, weight: 400, font: 'display', color: '#2b2b2b', align: 'center' })) })
   g.restore()
   return left
 }
@@ -351,12 +357,12 @@ function cleanLayout(L, t, foot, subText) {
   // zegar tej samej szerokości co napis (Same cyfry); inne style zegara mają własny rozmiar
   const sized = (fit, fallback) => (left && L.timer === 'plain' ? clockFor(clockStr(left), textWidth(fit.lines, fit.size, 'display'), 'display', 400, 130, 280) : fallback)
   const block = (x, top, fit, clockSize, align: 'left' | 'center') => {
-    fit.lines.forEach((l, i) => text(l, x, top + (i + 0.82) * fit.size * 1.05, { size: fit.size, weight: 400, font: 'display', color: ink, align, shadow: onLight ? 0 : 20 }))
-    const y = top + fit.lines.length * fit.size * 1.05 + (left ? clockSize * 0.98 : 0)
+    fit.lines.forEach((l, i) => text(l, x, top + (i + 0.82) * fit.size * 1.05 * tk(), { size: fit.size, weight: 400, font: 'display', color: ink, align, shadow: onLight ? 0 : 20 }))
+    const y = top + (fit.lines.length * fit.size * 1.05 + (left ? clockSize * 0.98 : 0)) * tk()
     if (left) cleanClock(L, x, y, clockSize, accent, align, onLight)
     return y
   }
-  const height = (fit, clockSize) => fit.lines.length * fit.size * 1.05 + (left ? clockSize * 0.98 : 0)
+  const height = (fit, clockSize) => (fit.lines.length * fit.size * 1.05 + (left ? clockSize * 0.98 : 0)) * tk()
   if (L.bg === 'czern') {
     logoAt(W / 2 - 46, 46, 92)
     const line = [foot, L.brand].filter(Boolean).join('   ·   ').toUpperCase()
@@ -386,9 +392,90 @@ function cleanLayout(L, t, foot, subText) {
   if (foot) px += pill(foot, px, 80, ink) + 16
   if (L.brand && px < 760) pill(L.brand, px, 80, ink)
   const fit = titleFit(head, lw, 170, 110, 'display'), clock = sized(fit, 200), noteH = subText && !textBox ? 70 : 0, top = Math.max(180, (H - height(fit, clock) - noteH) / 2), y = block(lx, top, fit, clock, 'left')
-  if (subText && !textBox) text(subText, lx + 4, y + 56, { size: 38, weight: 700, font: 'sans', italic: true, color: ink })
+  if (subText && !textBox) text(subText, lx + 4, y + 56 * tk(), { size: 38, weight: 700, font: 'sans', italic: true, color: ink })
   if (ann) cleanCard(t, 1180, (H - 382) / 2, 680)
-  else if (textBox) { const ls = wrap(subText, 620, 84, 400, 4, 'display'); ls.forEach((l, i) => text(l, 1520, (H - (ls.length - 1) * 96) / 2 + 28 + i * 96, { size: 84, weight: 400, font: 'display', color: block2 ? '#fbf3e6' : ink, align: 'center' })) }
+  else if (textBox) { const ls = wrap(subText, 620, 84, 400, 4, 'display'); ls.forEach((l, i) => text(l, 1520, (H - (ls.length - 1) * 96 * tk()) / 2 + 28 + i * 96 * tk(), { size: 84, weight: 400, font: 'display', color: block2 ? '#fbf3e6' : ink, align: 'center' })) }
+  return left
+}
+// Napis wpisany wielkimi literami (domyślne „ZACZYNAMY ZA”) w szeryfie wygląda lepiej zdaniem: „Zaczynamy za”.
+const sentence = (s: string) => { s = String(s || '').trim(); return s && s === s.toUpperCase() ? s[0] + s.slice(1).toLowerCase() : s }
+export const hexA = (hex: string, a: number) => { const n = parseInt(String(hex || '#2b2b2b').slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})` }
+// tło bez linii gór (te dwa układy mają własne miejsce na rysunek albo potrzebują spokoju)
+function calmBackground(L, t) {
+  if (isClean(L.bg)) { cleanBackground(L.bg, L.layout); return }
+  cdBackground(L, t, false)
+  if (!LIGHT_BG.includes(L.bg)) shade(0.55, 0.75)
+}
+// mały napis rozstrzelony wielkimi literami (Manrope)
+export const caps = (str: string, x: number, y: number, maxW: number, size: number, color: string, align: 'left' | 'center' | 'right' = 'left', spacing = 0.3, alpha = 1) => {
+  const f = fitLine(String(str || '').toUpperCase(), maxW, size, Math.round(size * 0.7), 700, 'sans')
+  text(f.str, x, y, { size: f.size, weight: 700, font: 'sans', color, align, spacing: f.size * spacing, alpha })
+}
+// Łuk: okno jak w kościele — w środku nasze góry rysowane kreską (albo zdjęcie, albo kamera); obok napis i zegar w szeryfie.
+function archLayout(L, t, foot, subText) {
+  calmBackground(L, t)
+  const onLight = LIGHT_BG.includes(L.bg), ink = L.ink || cleanInk(L.bg).ink, accent = L.accent || '#b5653a', left = countdownLeft(), sh = onLight ? 0 : 20
+  const ax = 150, ay = 110, aw = 620, ah = 860, r = aw / 2, br = 18
+  const arch = () => { g.beginPath(); g.moveTo(ax, ay + ah - br); g.lineTo(ax, ay + r); g.arc(ax + r, ay + r, r, Math.PI, 0); g.lineTo(ax + aw, ay + ah - br); g.arcTo(ax + aw, ay + ah, ax + aw - br, ay + ah, br); g.lineTo(ax + br, ay + ah); g.arcTo(ax, ay + ah, ax, ay + ah - br, br); g.closePath() }
+  const id = L.photo || '', it = id && !id.startsWith('@') && mediaSlide(id), im = it?.type === 'image' && img(mediaUrl(it.path))
+  g.save(); arch(); g.clip()
+  if (im) fit(im, im.naturalWidth, im.naturalHeight, ax, ay, aw, ah, 'cover')
+  else if (id === '@camera') drawCamera(ax, ay, aw, ah)
+  else {
+    // kolor napisów rozjaśniony tłem: przy zielonym — szałwia, przy granatowym — gołębi
+    g.fillStyle = CLEAN[L.bg]?.bg || '#fbf3e6'; g.fillRect(ax, ay, aw, ah)
+    const gr = g.createLinearGradient(0, ay, 0, ay + ah); gr.addColorStop(0, hexA(ink, 0.16)); gr.addColorStop(1, hexA(ink, 0.58))
+    g.fillStyle = gr; g.fillRect(ax, ay, aw, ah)
+    sketchLine(L, t, '#fbf3e6', [ax + r + 40, 0.62, ay + ah + 40], '#f6c27a')
+  }
+  g.restore()
+  // obok: kiedy, napis, zegar, kreska, podpis
+  const tx = 900, tw = W - tx - 120
+  // większe napisy — odstępy rosną razem z nimi (blok trochę wyżej, żeby się zmieścił)
+  const vy = (y: number) => 250 + (y - 250) * tk() - (tk() - 1) * 120
+  if (foot) caps(foot, tx + 4, vy(250), tw, 26, accent)
+  if (left) {
+    const title = sentence(L.title)
+    if (title) { const f = fitLine(title, tw, 76, 48, 400, 'display', true); text(f.str, tx, vy(380), { size: f.size, weight: 400, font: 'display', italic: true, color: ink, shadow: sh }) }
+    if (L.timer === 'plain') { const size = left >= 3600 ? 230 : 300; steady((c, x2) => text(c, x2, vy(650), { size, weight: 400, font: 'display', color: ink, align: 'center', shadow: sh }), clockStr(left), tx, size, 'display', 400) }
+    else drawTimer(L.timer, { cx: tx + 330, cy: vy(560), scale: 1, title: '', accent, light: onLight, ink: L.ink })
+  } else {
+    const ls = wrap(sentence(L.done), tw, 150, 400, 2, 'display')
+    ls.forEach((l, i) => text(l, tx, vy(520) + i * 160 * tk(), { size: 150, weight: 400, font: 'display', color: ink, shadow: sh }))
+  }
+  g.fillStyle = accent; g.fillRect(tx + 4, vy(742), 120, 4)
+  if (subText) { const f = fitLine(subText, tw, 34, 24, 700, 'sans'); text(f.str, tx + 4, vy(816), { size: f.size, weight: 700, font: 'sans', color: ink, alpha: 0.85, shadow: sh }) }
+  if (L.brand) caps(L.brand, W - 186, 118, 700, 20, ink, 'right')
+  logoAt(W - 158, 72, 70)
+  return left
+}
+// Oś czasu: duży zegar na środku, pod nim linia od kwadransa przed startem do startu; kropka idzie razem z czasem.
+const SPAN = 15 * 60
+const hm = (ms: number) => new Date(ms).toLocaleTimeString('pl', { hour: '2-digit', minute: '2-digit' })
+function lineLayout(L, t, foot, subText) {
+  calmBackground(L, t)
+  const onLight = LIGHT_BG.includes(L.bg), ink = L.ink || cleanInk(L.bg).ink, accent = L.accent || ink, left = countdownLeft(), sh = onLight ? 0 : 20
+  const ly = (y: number) => 560 + (y - 560) * tk() // odstępy rosną razem z napisami
+  logoAt(90, 80, 70)
+  if (L.brand) caps(L.brand, 190, 126, 800, 20, ink)
+  if (foot) caps(foot, W - 90, 126, 820, 20, ink, 'right', 0.25)
+  if (left) {
+    const title = sentence(L.title)
+    if (title) { const f = fitLine(title, W - 400, 70, 44, 400, 'display', true); text(f.str, W / 2, ly(340), { size: f.size, weight: 400, font: 'display', italic: true, color: ink, align: 'center', shadow: sh }) }
+    if (L.timer === 'plain') { const size = left >= 3600 ? 280 : 350; steady((c, x2) => text(c, x2, ly(660), { size, weight: 400, font: 'display', color: accent, align: 'center', shadow: sh }), clockStr(left), W / 2, size, 'display', 400, 'center') }
+    else drawTimer(L.timer, { cx: W / 2, cy: ly(560), scale: 1.3, title: '', accent, light: onLight, ink: L.ink })
+  } else {
+    const f = fitLine(sentence(L.done), W - 300, 200, 90, 400, 'display'); text(f.str, W / 2, ly(600), { size: f.size, weight: 400, font: 'display', color: ink, align: 'center', shadow: sh })
+  }
+  // linia: od (start − 15 min) do startu; wcześniej kropka czeka na początku
+  const x0 = 260, x1 = W - 260, y = ly(850), start = Date.now() + left * 1000, from = start - SPAN * 1000, p = Math.max(0, Math.min(1, 1 - left / SPAN)), dx = x0 + (x1 - x0) * p
+  g.fillStyle = hexA(ink, 0.25); g.fillRect(x0, y - 1, x1 - x0, 2)
+  g.fillStyle = accent; rounded(x0, y - 3, Math.max(6, dx - x0), 6, 3); g.fill()
+  g.beginPath(); g.arc(dx, y, 13, 0, Math.PI * 2); g.fillStyle = CLEAN[L.bg]?.bg || '#fbf7ee'; g.fill(); g.lineWidth = 5; g.strokeStyle = accent; g.stroke()
+  const lab = { size: 26, weight: 700, font: 'sans' as const, color: ink, alpha: 0.8, shadow: sh }
+  text(hm(from), x0, y + 58, lab)
+  text(left ? hm(start) + ' start' : 'start', x1, y + 58, { ...lab, align: 'right' })
+  if (subText) { const f = fitLine(subText, x1 - x0 - 500, 26, 20, 700, 'sans'); text(f.str, W / 2, y + 58, { ...lab, size: f.size, align: 'center' }) }
   return left
 }
 const showBig = L => L.show === 'text' && !!L.sub

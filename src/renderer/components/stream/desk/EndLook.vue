@@ -10,7 +10,7 @@ import TextColor from './TextColor.vue'
 const props = defineProps<{ en: any }>()
 for (const [k, v] of Object.entries(END_DEFAULT)) if (props.en[k] === undefined) props.en[k] = v // nowe pola po aktualizacji
 const { mediaList, addMediaFiles } = useDesk()
-const END_LAYOUTS = [['rock', 'Mocny napis', 'Wielki plakatowy napis z lewej, kody QR w panelu'], ['edit', 'Elegancki', 'Elegancka typografia, kody QR bez ramek'], ['cards', 'Karta z kafelkami', 'Jak grafiki ogłoszeń: karta, pod napisem kody QR obok siebie'], ['side', 'Napis obok kodów', 'Po lewej podziękowanie i najbliższe nabożeństwo, po prawej kody QR'], ['center', 'Duży napis', 'Duże podziękowanie na środku, kody QR małe u dołu'], ['image', 'Sama grafika', 'Tylko wybrana grafika (np. przygotowana plansza) na cały ekran']] as const
+const END_LAYOUTS = [['rock', 'Mocny napis', 'Wielki plakatowy napis z lewej, kody QR w panelu'], ['edit', 'Elegancki', 'Elegancka typografia, kody QR bez ramek'], ['cards', 'Karta z kafelkami', 'Jak grafiki ogłoszeń: karta, pod napisem kody QR obok siebie'], ['side', 'Napis obok kodów', 'Po lewej podziękowanie i najbliższe nabożeństwo, po prawej kody QR'], ['center', 'Duży napis', 'Duże podziękowanie na środku, kody QR małe u dołu'], ['invite', 'Zaproszenie', 'Karta jak drukowane zaproszenie: podwójna ramka, kursywa, kody QR w rzędzie'], ['panel', 'Jasny panel', 'Napis w szeryfie z lewej, biały panel z kodami QR i numerem BLIK z prawej'], ['image', 'Sama grafika', 'Tylko wybrana grafika (np. przygotowana plansza) na cały ekran']] as const
 const images = computed(() => mediaList.value.filter(it => it.type === 'image'))
 // grafika z dysku: dodaje do Biblioteki i od razu wybiera
 async function addPic() { const before = new Set(mediaList.value.map(x => x.id)); if (await addMediaFiles()) { const n = mediaList.value.find(x => x.type === 'image' && !before.has(x.id)); if (n) props.en.pic = n.id } }
@@ -38,7 +38,7 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
     <div v-if="en.layout !== 'image'" class="desk-opt-group desk-cd-text">
       <label>Napis <input v-model="en.title" maxlength="60"></label>
       <label>Podpis <input v-model="en.sub" maxlength="90"></label>
-      <label v-if="en.layout === 'rock' || en.layout === 'edit'">Nazwa <input v-model="en.brand" maxlength="40"></label>
+      <label v-if="['rock', 'edit', 'invite', 'panel'].includes(en.layout)">{{ en.layout === 'invite' ? 'Nad napisem' : 'Nazwa' }} <input v-model="en.brand" maxlength="40"></label>
       <button class="small" title="Przywróć domyślny wygląd" @click="Object.assign(en, END_DEFAULT)">Domyślny</button>
     </div>
     <p class="desk-help">Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo.</p>

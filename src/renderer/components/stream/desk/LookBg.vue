@@ -8,13 +8,13 @@ import { useDesk } from '@/composables/stream/useStreamDesk'
 // Wybór tła planszy (Odliczanie, Koniec): miniatury gotowych teł, dwa kolory, grafika z Biblioteki albo kamera na żywo.
 const props = defineProps<{ look: { ink?: string, bg: string, draw?: boolean, c1: string, c2: string, image: string, dim: number } }>()
 const { mediaList, deskTab } = useDesk()
-const BGS = [['krem', 'Krem'], ['piasek', 'Piasek'], ['paper', 'Papier'], ['sketch', 'Szkic'], ['colors', 'Kolory'], ['image', 'Grafika'], ['camera', 'Kamera']] as const
+const BGS = [['krem', 'Krem'], ['piasek', 'Piasek'], ['szalwia', 'Szałwia'], ['paper', 'Papier'], ['sketch', 'Szkic'], ['colors', 'Kolory'], ['image', 'Grafika'], ['camera', 'Kamera']] as const
 const palettes = computed(() => PALETTES[props.look.bg] || [])
 const isOn = ([ink, accent]) => (props.look as any).accent === accent && props.look.ink === ink
 function usePalette([ink, accent]) { props.look.ink = ink; (props.look as any).accent = accent }
 // nowe tło od razu z dobranymi kolorami
 function pick(id: string) { props.look.bg = id; if (PALETTES[id]) usePalette(PALETTES[id][0]); else { props.look.ink = ''; (props.look as any).accent = '#f6a836' } }
-const moods = ['krem', 'piasek'] // linia gór rysuje się kreską
+const moods = ['krem', 'piasek', 'szalwia'] // linia gór rysuje się kreską
 const thumbs = Object.fromEntries(BGS.filter(([id]) => !['colors', 'image', 'camera'].includes(id)).map(([id]) => [id, bgThumb(id)]))
 const images = computed(() => mediaList.value.filter(it => it.type === 'image'))
 const shown = (id: string) => props.look.bg === id

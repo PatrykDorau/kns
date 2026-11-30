@@ -24,12 +24,12 @@ const late = window.setTimeout(redraw, 2000)
 onBeforeUnmount(() => { clearTimeout(timer); clearTimeout(late) })
 const content = computed(() => ['rock', 'edit', 'chat', 'top', 'split', 'poster', 'bar'].includes(cd.layout))
 // które pola dany układ naprawdę pokazuje; podpis „text” — tylko gdy w środku jest napis zamiast ogłoszeń
-const FIELDS = { rock: { sub: true, brand: true, foot: true }, edit: { sub: true, brand: true, foot: true }, chat: { sub: true, brand: true, foot: true }, top: { sub: 'text' }, center: { sub: true }, split: { sub: 'text', foot: true }, poster: { sub: 'text', brand: true, foot: true }, bar: { sub: 'text', foot: true }, minimal: { foot: true } }
+const FIELDS = { rock: { sub: true, brand: true, foot: true }, edit: { sub: true, brand: true, foot: true }, chat: { sub: true, brand: true, foot: true }, top: { sub: 'text' }, center: { sub: true }, split: { sub: 'text', foot: true }, poster: { sub: 'text', brand: true, foot: true }, bar: { sub: 'text', foot: true }, minimal: { foot: true }, arch: { sub: true, brand: true, foot: true }, line: { sub: true, brand: true, foot: true } }
 const fields = computed(() => FIELDS[cd.layout] || {})
 const showSub = computed(() => fields.value.sub === true || (fields.value.sub === 'text' && cd.show === 'text')) // układy z ogłoszeniami w środku
 // kolory zegara pod ręką (pomarańczowy i niebieski kościoła); własny — próbnik obok
 const ACCENTS = ['#f6a836', '#1a2a9a', '#e5484d', '#2f9e6b', '#f5e66c', '#ffffff', '#2b2b2b']
-const subLabel = computed(() => content.value && cd.show === 'text' ? 'Napis w środku' : 'Podpis')
+const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.value && cd.show === 'text' ? 'Napis w środku' : 'Podpis')
 </script>
 
 <template>
@@ -53,6 +53,19 @@ const subLabel = computed(() => content.value && cd.show === 'text' ? 'Napis w �
     </div>
     <TextColor :look="cd" />
     <h4 class="prep-h">Treść</h4>
+    <div v-if="cd.layout === 'arch'" class="desk-opt-group">
+      <small class="muted">W łuku</small>
+      <select v-model="cd.photo" aria-label="Co w łuku">
+        <optgroup label="Gotowe">
+          <option value="">Góry</option>
+          <option value="@camera">Kamera</option>
+        </optgroup>
+        <optgroup v-if="images.length" label="Grafiki z Biblioteki">
+          <option v-for="it in images" :key="it.id" :value="it.id">{{ label(it) }}</option>
+        </optgroup>
+      </select>
+      <PhotoPicker :model-value="cd.photo?.startsWith('@') ? '' : cd.photo" text="Zdjęcie z Materiałów…" @update:model-value="cd.photo = $event" />
+    </div>
     <div v-if="content" class="desk-opt-group">
       <small class="muted">W środku</small>
       <button :class="{ on: cd.show !== 'text' }" title="Ogłoszenia w pętli (które — zakładka „Ogłoszenia” niżej)" @click="cd.show = 'ann'">Ogłoszenia</button>

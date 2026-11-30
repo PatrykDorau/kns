@@ -61,5 +61,5 @@ function sketch() {
 
 export const BACKGROUNDS = { mountains, sketch }
 // (tło „Góra” z motywami Szczyt, Świt, Noc, Żar i Czerń zostało usunięte — dawne presety przechodzą na Krem)
-export const BG_IDS = ['krem', 'piasek', 'paper', 'sketch', 'colors', 'image', 'camera']
-export const LIGHT_BG = ['paper', 'sketch', 'krem', 'piasek'] // jasne tła — tekst na nich ciemny
+export const BG_IDS = ['krem', 'piasek', 'szalwia', 'paper', 'sketch', 'colors', 'image', 'camera']
+export const LIGHT_BG = ['paper', 'sketch', 'krem', 'piasek', 'szalwia'] // jasne tła — tekst na nich ciemny

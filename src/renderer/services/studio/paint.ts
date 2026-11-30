@@ -144,7 +144,12 @@ for (const [family, file, descriptors] of [['DM Serif Display', 'dm-serif-displa
   const shape = (descriptors.weight === '700' ? '700' : '400') + '-' + (descriptors.style || 'normal')
   for (const [part, unicodeRange] of [['latin', LATIN], ['latin-ext', LATIN_EXT]]) new FontFace(family, `url(./fonts/${file}-${part}-${shape}.woff2)`, { ...descriptors, unicodeRange }).load().then(f => document.fonts.add(f)).catch(() => {})
 }
-export const fontStr = (weight, size, font: Font = 'ui', italic = false) => `${italic ? 'italic ' : ''}${weight} ${size}px ${FAMILY[font] || FAMILY.ui}`
+// Rozmiar napisów z presetu (80–130%): mnoży każdy rozmiar czcionki w czasie rysowania planszy albo nakładki — pomiary
+// (zawijanie, dopasowanie do szerokości) liczą się w tym samym rozmiarze, więc dłuższe napisy same się zawijają albo zmniejszają.
+let tscale = 1
+export const tk = () => tscale
+export function withTextScale<R>(pct: number | undefined, draw: () => R) { const p = tscale; tscale = Math.max(0.8, Math.min(1.3, (+pct || 100) / 100)); try { return draw() } finally { tscale = p } }
+export const fontStr = (weight, size, font: Font = 'ui', italic = false) => `${italic ? 'italic ' : ''}${weight} ${Math.round(size * tscale * 10) / 10}px ${FAMILY[font] || FAMILY.ui}`
 // Obwódka ciemnych napisów na jasnych planszach (ustawiana na czas rysowania planszy).
 let halo = ''
 export function setHalo(c: string) { const p = halo; halo = c; return p }
@@ -161,7 +166,7 @@ const darkHex = (c: string) => { const m = /^#([0-9a-f]{6})$/i.exec(c); if (!m) 
 const sprites = new Map<string, { c: HTMLCanvasElement, ox: number, oy: number }>()
 if (typeof document !== 'undefined') document.fonts?.addEventListener?.('loadingdone', () => sprites.clear()) // doczytana czcionka — narysuj od nowa
 function sprite(str: string, o: { size: number, weight: number, color: string, align: string, shadow: number, font: Font, italic: boolean, spacing: number }, stroke: string, strokeW: number) {
-  const key = [str, o.size, o.weight, o.color, o.align, o.shadow, o.font, o.italic, o.spacing, stroke, strokeW].join('|')
+  const key = [str, o.size, o.weight, o.color, o.align, o.shadow, o.font, o.italic, o.spacing, stroke, strokeW, tscale].join('|')
   let sp = sprites.get(key)
   if (sp) { sprites.delete(key); sprites.set(key, sp); return sp } // ostatnio używane na koniec
   const c = document.createElement('canvas'), p = c.getContext('2d')

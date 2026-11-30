@@ -9,8 +9,9 @@ defineProps<{ look: { ink?: string, style?: string, head: string, text: string, 
     <h4 class="prep-h">Wygląd</h4>
     <div class="desk-opt-group">
       <small class="muted">Styl</small>
-      <button :class="{ on: look.style !== 'edit' }" @click="look.style = 'rock'">Ciemny</button>
+      <button :class="{ on: look.style !== 'edit' && look.style !== 'glow' }" @click="look.style = 'rock'">Ciemny</button>
       <button :class="{ on: look.style === 'edit' }" @click="look.style = 'edit'">Jasny</button>
+      <button :class="{ on: look.style === 'glow' }" title="Obraz przygaszony z ciepłą poświatą, napis na środku" @click="look.style = 'glow'">Światło</button>
     </div>
     <TextColor :look="look" />
     <div class="desk-opt-group desk-cd-text">

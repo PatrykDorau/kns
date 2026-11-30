@@ -13,9 +13,10 @@ const QRS = [['bank', 'Wsparcie (przelew / BLIK)'], ['youtube', 'YouTube'], ['sp
     <h4 class="prep-h">Układ</h4>
     <div class="desk-opt-group">
       <small class="muted">Układ</small>
-      <button :class="{ on: look.layout !== 'frame' }" title="Kamera na całą wysokość, ogłoszenia jadą z prawej i nachodzą na obraz" @click="look.layout = 'side'">Boczny</button>
+      <button :class="{ on: !['frame', 'float', 'column'].includes(look.layout) }" title="Kamera na całą wysokość, ogłoszenia jadą z prawej i nachodzą na obraz" @click="look.layout = 'side'">Boczny</button>
       <button :class="{ on: look.layout === 'float' }" title="Kamera w oknie na tle, ogłoszenie nachodzi na nią z prawej, baner w rogu" @click="look.layout = 'float'">Pływający</button>
       <button :class="{ on: look.layout === 'frame' }" title="Kamera w oknie, ogłoszenia obok, u dołu pas z wydarzeniami" @click="look.layout = 'frame'">Ramka</button>
+      <button :class="{ on: look.layout === 'column' }" title="Kamera w zaokrąglonym oknie, obok kolumna z wydarzeniami i kodem QR" @click="look.layout = 'column'">Kolumna</button>
     </div>
     <h4 class="prep-h">Tło i kolory</h4>
     <LookBg :look="look" />
