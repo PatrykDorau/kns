@@ -322,6 +322,7 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       // pytania (Q&A) do wydarzenia (supabase/pytania.sql)
       if (action === 'qaInfo') return check(await sb.rpc('qa_info', { eid: data.id }))
       if (action === 'qaRemove') return check(await sb.rpc('qa_remove', { eid: data.id }))
+      if (action === 'qaExport') return check(await sb.rpc('qa_public', { t: data.token, v: null }))
       if (action === 'qaSetup') return check(await sb.rpc('qa_setup', { eid: data.id, on_: data.open !== false, mods: data.mods || null }))
       // prośby o ogłoszenie na nabożeństwie (supabase/prosby-ogloszen.sql)
       if (action === 'stageList') { const r = check(await sb.rpc('stage_req_list', { since: data?.since || null })) || {}; return { list: r.list || [], host: !!r.host } }

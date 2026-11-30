@@ -849,6 +849,14 @@ const WEB_ORIGIN = WEB_URL ? new URL(WEB_URL).origin : ''
 const isWeb = url => { try { return !!WEB_ORIGIN && new URL(url).origin === WEB_ORIGIN } catch { return false } }
 // Strona internetowa jako materiał Rzutnika (webview w podglądzie i na rzutniku): osobna sesja, bez preloadu.
 const PAGE_PARTITION = 'rzutnik-strona'
+// YouTube i Google na stronie w Rzutniku: okno zgody na pliki cookie zasłania film, a w okienku rzutnika trudno je kliknąć —
+// zapisana odpowiedź „Odrzuć wszystko” (SOCS=CAI, tylko niezbędne pliki), więc okno się nie pokazuje.
+function skipConsent() {
+  const jar = session.fromPartition(PAGE_PARTITION).cookies
+  const expirationDate = Math.floor(Date.now() / 1000) + 365 * 86400
+  for (const domain of ['.youtube.com', '.google.com', '.youtube-nocookie.com'])
+    jar.set({ url: 'https://www' + domain, domain, path: '/', name: 'SOCS', value: 'CAI', secure: true, sameSite: 'lax', expirationDate }).catch(() => {})
+}
 // Wbudowana strona: tylko adres kns-nabo, bez dostępu do Node, z małym preloadem (logowanie, Rzutnik/Stream);
 // linki na zewnątrz otwierają się w przeglądarce.
 app.on('web-contents-created', (_e, contents) => {
@@ -1005,6 +1013,7 @@ function onDisplayAdded(e, display) {
 
 /* ---------- start ---------- */
 app.whenReady().then(() => {
+  skipConsent()
   protocol.handle('media', serveMedia)
 
   ipcMain.handle('displays:get', () => displays())

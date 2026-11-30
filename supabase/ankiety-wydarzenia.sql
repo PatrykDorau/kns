@@ -64,7 +64,7 @@ begin
   if not fresh then eid := old.event_id; end if;
   if fresh then
     if eid is not null then
-      select date into d from events where id = eid;
+      select greatest(date, case when data ->> 'endDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then (data ->> 'endDate')::date end) into d from events where id = eid; -- kilkudniowe: od dnia końca
       if not found then raise exception 'Najpierw zapisz wydarzenie.'; end if;
       if not survey_ev_owner(eid) then raise exception 'Ankietę do wydarzenia dodaje jego twórca albo osoba z prawem edycji.'; end if;
       if not staff and (select count(*) from surveys where created_by = auth.uid() and expires >= now()) >= 3 then

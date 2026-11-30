@@ -9,6 +9,7 @@ import { BAZA, api, appUpdate, busy, cloud, confirmId, frozen, frozenAt, hidden,
 import { SYNC_EVERY, markSynced, mergeTwinSongs, pushSoon, sharedAccount, songsChanged, syncIfStale, syncShared } from './sync'
 import { projectorGraphics, purgeOldTrash, syncAnnouncements } from './library'
 import { startKidsCalls } from './kidsCalls'
+import { startQaScreen } from './qaScreen'
 
 /* ---------- zapis ---------- */
 // Przez IPC przechodzą tylko zwykłe obiekty, nie reaktywne — stąd kopia przez JSON.
@@ -70,6 +71,7 @@ export async function init() {
   if (!settings.encNative) { if (!settings.streamEncoder || settings.streamEncoder === 'gpu') settings.streamEncoder = 'native'; settings.encNative = true }
   if (!settings.deviceId) settings.deviceId = uid() + uid() // ten komputer na liście rzutników
   startKidsCalls() // wezwania z Kids Club na rzutniku
+  startQaScreen() // prośby z pytań (Q&A) o ekran pytań na rzutniku
   items.value = ((await api.loadStore('library')) || []).map(migrate)
   // Rzutnik i Stream mają od teraz osobne biblioteki: napisy dodane w Stream (wygląd napisu z paska Streamu) przechodzą do Streamu,
   // reszta zostaje w Rzutniku.

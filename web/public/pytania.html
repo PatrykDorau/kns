@@ -10,7 +10,7 @@
 <!-- Pytania (Q&A) do wydarzenia z kodu QR (bez konta): /pytania?t=<token>. Funkcje bazy z supabase/pytania.sql.
      Gość: losowy identyfikator urządzenia (łapka w górę raz, swoje pytania do usunięcia). Zalogowany w aplikacji na tym
      urządzeniu (ta sama domena — sesja Supabase z localStorage): moderator widzi ukryte i przyciski moderacji.
-     Odświeżanie co 5 s. Test z udawanymi danymi: ?t=test (moderacja włączona, bez bazy). -->
+     Odświeżanie co 4 s (ekran na rzutnik — co 1 s). Test z udawanymi danymi: ?t=test (moderacja włączona, bez bazy). -->
 <style>
   :root { --bg: #f3f1ec; --panel: #e9e6de; --panel2: #e0ddd4; --line: #d6cdbb; --text: #141612; --muted: #5b5d52; --accent: #f2a53c; --accent-ink: #2a1906; --ok: #2f8a57; --bad: #c8423b; --now: #f2c94c; color-scheme: light; }
   :root[data-theme="dark"] { --bg: #0b0b0a; --panel: #171615; --panel2: #1f1e1c; --line: #34322e; --text: #f4f2ec; --muted: #aca89f; --ok: #8fd19e; --bad: #ff8a8d; color-scheme: dark; }
@@ -76,33 +76,54 @@
   .tabs b { display: inline-block; min-width: 22px; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--panel2); font-size: 12.5px; }
   .mod button.show { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .modbar a { color: inherit; font-weight: 400; font-size: 13px; }
-  /* ekran na rzutnik (?ekran=1 — w rzutniku jako strona internetowa): pytanie „na ekranie” w dużych literach na tle KNS,
-     kod QR do zadawania pytań; moderator wybiera pytanie z telefonu (strona pytań działa jak pilot) */
-  body.screen { overflow: hidden; background: #160f0b; }
+  .modbar .row { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .modbar .row > span { font-size: 13px; color: var(--muted); margin-right: 2px; }
+  .modbar .row button { min-height: 34px; padding: 0 12px; font-size: 13.5px; }
+  .modbar .row button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .modbar .scr-st { font-size: 13.5px; font-weight: 600; }
+  .modbar .scr-st.on { color: var(--ok); } .modbar .scr-st.wait { color: #b5651d; }
+  .modbar .show { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  /* ekran na rzutnik (?ekran=1 — w rzutniku jako strona internetowa): pytanie „na ekranie” w dużych literach i kod QR do zadawania
+     pytań. Tło wybiera moderator (bg): minimal — ciemne, cienka ramka; jasne — papier; brak — samo pytanie i kod
+     na czarnym (rzutnik w tym miejscu nie świeci). Moderator wybiera pytanie z telefonu (strona pytań działa jak pilot). */
+  body.screen { overflow: hidden; background: #000; }
   body.screen main { display: none; }
-  #scr { display: none; }
-  body.screen #scr { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; padding: 4.5vh 5vw; color: #fff8ee; font-family: "Bricolage Grotesque", system-ui, sans-serif;
-    background: linear-gradient(180deg, rgba(14, 9, 6, .9) 0%, rgba(14, 9, 6, .6) 45%, rgba(14, 9, 6, .9) 100%), url("swit.svg") center / cover no-repeat, #160f0b; }
+  #scr { display: none; --s-bg: #0f0f0e; --s-ink: #f4f1ea; --s-muted: #b9b3a7; --s-accent: #f2a53c; --s-line: rgba(255, 255, 255, .28); }
+  #scr.bg-jasne { --s-bg: #f3f1ec; --s-ink: #171512; --s-muted: #6a655b; --s-accent: #b5651d; --s-line: rgba(23, 21, 18, .25); }
+  #scr.bg-brak { --s-bg: #000; --s-ink: #fff; --s-muted: #cfcfcf; --s-accent: #f2a53c; }
+  body.screen #scr { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; padding: 6.5vh 7vw; background: var(--s-bg); color: var(--s-ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; }
+  body.screen #scr.bg-minimal::before, body.screen #scr.bg-jasne::before { content: ""; position: absolute; inset: 3.2vh 2.6vw; border: 2px solid var(--s-line); pointer-events: none; }
+  body.screen #scr.bg-brak { grid-template-rows: 1fr auto; padding: 6vh 6vw; }
   #scr .s-top { display: flex; align-items: center; gap: 1.6vw; }
   #scr .s-top img { width: 4.4vw; min-width: 44px; }
   #scr .s-top div { flex: 1; min-width: 0; }
-  #scr .s-top small { display: block; font-size: max(14px, 1.3vw); letter-spacing: .14em; text-transform: uppercase; color: #f6a836; font-weight: 700; }
+  #scr .s-top small { display: block; font-size: max(14px, 1.3vw); letter-spacing: .14em; text-transform: uppercase; color: var(--s-accent); font-weight: 700; }
   #scr .s-top b { display: block; font-size: max(20px, 2.2vw); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #scr .s-mid { display: flex; flex-direction: column; justify-content: center; max-width: 82vw; }
-  #scr .s-label { display: inline-flex; align-self: flex-start; margin-bottom: 2.4vh; padding: .5vh 1.2vw; border-radius: 999px; background: #f6a836; color: #241505; font-size: max(14px, 1.35vw); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-  #scr .s-q { margin: 0; font-size: clamp(28px, 4.6vw, 96px); line-height: 1.12; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; text-shadow: 0 2px 30px rgba(0, 0, 0, .45); animation: s-in .6s cubic-bezier(.2, .8, .2, 1); }
+  /* minimal i jasne: tytuł rozstrzelony u góry, bez znaku (znak — mały, na dole) */
+  #scr.bg-minimal .s-top, #scr.bg-jasne .s-top { justify-content: center; text-align: center; }
+  #scr.bg-minimal .s-top img, #scr.bg-jasne .s-top img { display: none; }
+  #scr.bg-minimal .s-top div, #scr.bg-jasne .s-top div { flex: 0 1 auto; }
+  #scr.bg-minimal .s-top b, #scr.bg-jasne .s-top b { font-size: max(16px, 1.5vw); font-weight: 700; letter-spacing: .32em; text-transform: uppercase; color: var(--s-muted); }
+  #scr.bg-minimal .s-top small, #scr.bg-jasne .s-top small { display: none; }
+  #scr .s-mid { display: flex; flex-direction: column; justify-content: center; max-width: 84vw; }
+  #scr.bg-minimal .s-mid, #scr.bg-jasne .s-mid { align-items: center; text-align: center; margin: 0 auto; }
+  #scr .s-label { display: inline-flex; align-self: flex-start; margin-bottom: 2.4vh; padding: .5vh 1.2vw; border-radius: 999px; background: var(--s-accent); color: #241505; font-size: max(14px, 1.35vw); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  #scr.bg-minimal .s-label, #scr.bg-jasne .s-label { align-self: center; padding: 0; background: none; color: var(--s-accent); letter-spacing: .3em; font-weight: 700; }
+  #scr.bg-brak .s-label { display: none; }
+  #scr .s-q { margin: 0; font-size: clamp(28px, 4.6vw, 96px); line-height: 1.12; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; animation: s-in .45s cubic-bezier(.2, .8, .2, 1); }
   #scr .s-q.long { font-size: clamp(24px, 3.4vw, 72px); }
-  #scr .s-who { margin-top: 2.4vh; font-size: max(16px, 1.7vw); color: #f3d7ae; }
+  #scr .s-who { margin-top: 2.4vh; font-size: max(16px, 1.7vw); color: var(--s-muted); }
   #scr .s-idle { font-size: clamp(30px, 5vw, 100px); font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
-  #scr .s-idle span { display: block; margin-top: 2vh; max-width: 60vw; font-size: max(18px, 2vw); font-weight: 500; letter-spacing: 0; color: #f3d7ae; }
+  #scr .s-idle span { display: block; margin: 2vh auto 0; max-width: 60vw; font-size: max(18px, 2vw); font-weight: 500; letter-spacing: 0; color: var(--s-muted); }
   #scr .s-bot { display: flex; align-items: flex-end; justify-content: space-between; gap: 3vw; }
-  #scr .s-next { font-size: max(14px, 1.3vw); color: #e9cfa8; max-width: 60vw; }
-  #scr .s-next b { color: #fff8ee; }
-  #scr .s-qr { display: flex; align-items: center; gap: 1.4vw; padding: 1vw; border-radius: 1.2vw; background: rgba(255, 248, 238, .1); backdrop-filter: blur(6px); }
+  #scr .s-mark { width: 3.4vw; min-width: 34px; opacity: .85; }
+  #scr.bg-brak .s-mark { visibility: hidden; }
+  #scr .s-qr { display: flex; align-items: center; gap: 1.4vw; padding: 1vw; border-radius: 1.2vw; background: color-mix(in srgb, var(--s-ink) 8%, transparent); }
   #scr .s-qr img { width: 9vw; min-width: 90px; border-radius: .6vw; background: #fff; padding: .4vw; }
-  #scr .s-qr span { font-size: max(14px, 1.25vw); line-height: 1.3; }
-  #scr .s-qr b { display: block; font-size: max(16px, 1.6vw); color: #f6a836; }
+  #scr .s-qr span { font-size: max(14px, 1.25vw); line-height: 1.3; color: var(--s-muted); }
+  #scr .s-qr b { display: block; font-size: max(16px, 1.6vw); color: var(--s-accent); }
   #scr.idle .s-qr img { width: 13vw; }
+  #scr.bg-brak .s-qr { background: none; padding: 0; }
   @keyframes s-in { from { opacity: 0; transform: translateY(2vh); } }
   @media (prefers-reduced-motion: reduce) { #scr .s-q { animation: none; } }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -118,6 +139,7 @@
   <footer>Pytanie może być anonimowe — imię jest opcjonalne. Łapka w górę pomaga wybrać pytania, na które odpowiemy najpierw.</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script type="module" src="qa-export.js"></script>
 <script>
 (() => {
   const SB = { url: 'https://igkjlgdpvgdeqfqctnnf.supabase.co', key: 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI' }
@@ -154,7 +176,7 @@
     return data
   }
   // tryb testowy bez bazy
-  const T = { title: 'Konferencja testowa', date: new Date().toISOString().slice(0, 10), place: 'Hotel Forza', open: true, mod: true, signed: true, questions: [
+  const T = { title: 'Konferencja testowa', date: new Date().toISOString().slice(0, 10), place: 'Hotel Forza', open: true, mod: true, signed: true, bg: params.get('tlo') || 'minimal', screen: '', questions: [
     { id: 1, body: 'Jak czytać Biblię codziennie, kiedy brakuje czasu?', name: 'Ania', status: 'now', votes: 7, mine: false, voted: true },
     { id: 2, body: 'Co z dziećmi w trakcie konferencji?', name: '', status: 'open', votes: 3, mine: true, voted: false },
     { id: 3, body: 'Czy nagrania będą dostępne?', name: 'Tomek', status: 'answered', votes: 5, mine: false, voted: false },
@@ -166,6 +188,8 @@
     if (name === 'qa_vote') { q.voted = b.up; q.votes += b.up ? 1 : -1; return q.votes }
     if (name === 'qa_mod') { if (b.act === 'delete') T.questions = T.questions.filter(x => x !== q); else { if (b.act === 'now') T.questions.forEach(x => { if (x.status === 'now') x.status = 'open' }); q.status = b.act } return null }
     if (name === 'qa_open') { T.open = b.on_; return null }
+    if (name === 'qa_screen_bg') { T.bg = b.bg; return null }
+    if (name === 'qa_screen_request') { T.screen = T.screen === 'on' ? 'on' : 'wait'; return T.screen }
   }
 
   let data = null, sort = store.get('kns-qa-sort') || 'top', busy = false, note = '', err = '', draft = '', screen = params.has('ekran'), tab = 'live'
@@ -193,20 +217,32 @@
     return qrSrc
   }
   let shownKey = ''
+  const BGS = [['minimal', 'Minimal'], ['jasne', 'Jasne'], ['brak', 'Bez tła']]
   function renderScreen() {
     const el = document.getElementById('scr')
     const now = data.questions.find(q => q.status === 'now')
-    const next = data.questions.filter(q => q.status === 'open').sort((a, b) => b.votes - a.votes)[0]
-    const key = JSON.stringify([now?.id, now?.body, now?.votes, data.title, next?.id, !!qrImg(), data.open])
+    const bg = BGS.some(b => b[0] === data.bg) ? data.bg : 'minimal'
+    const key = JSON.stringify([now?.id, now?.body, now?.name, data.title, !!qrImg(), data.open, bg])
     if (key === shownKey) return // bez migania przy każdym odświeżeniu
     shownKey = key
-    el.className = now ? '' : 'idle'
+    el.className = 'bg-' + bg + (now ? '' : ' idle')
     const qr = qrImg() ? '<div class="s-qr"><img src="' + qrImg() + '" alt=""><span><b>Zadaj pytanie</b>zeskanuj kod telefonem<br>bez logowania</span></div>' : ''
-    el.innerHTML = '<div class="s-top"><img src="znak.png" alt=""><div><small>Pytania · Q&amp;A</small><b>' + esc(data.title) + '</b></div></div>'
-      + '<div class="s-mid">' + (now
-        ? '<span class="s-label">Pytanie</span><p class="s-q' + (now.body.length > 160 ? ' long' : '') + '">' + esc(now.body) + '</p><div class="s-who">' + (now.name ? '— ' + esc(now.name) : '') + '</div>'
-        : '<div class="s-idle">' + (data.open ? 'Masz pytanie?' : 'Dziękujemy za pytania') + '<span>' + (data.open ? 'Zeskanuj kod i napisz — prowadzący wybierze pytania do odpowiedzi.' : 'Zadawanie pytań jest zamknięte.') + '</span></div>') + '</div>'
-      + '<div class="s-bot"><div class="s-next">' + (now && next ? 'Następne z największą liczbą łapek: <b>' + esc(next.body.length > 90 ? next.body.slice(0, 88) + '…' : next.body) + '</b>' : '') + '</div>' + (data.open ? qr : '') + '</div>'
+    const top = bg === 'brak' ? '' : '<div class="s-top"><img src="znak.png" alt=""><div><small>Pytania · Q&amp;A</small><b>' + esc(data.title) + '</b></div></div>'
+    const mid = now
+      ? '<span class="s-label">Pytanie</span><p class="s-q' + (now.body.length > 160 ? ' long' : '') + '">' + esc(now.body) + '</p><div class="s-who">' + (now.name ? '— ' + esc(now.name) : '') + '</div>'
+      : bg === 'brak' ? '' : '<div class="s-idle">' + (data.open ? 'Masz pytanie?' : 'Dziękujemy za pytania') + '<span>' + (data.open ? 'Zeskanuj kod i napisz — prowadzący wybierze pytania do odpowiedzi.' : 'Zadawanie pytań jest zamknięte.') + '</span></div>'
+    el.innerHTML = top + '<div class="s-mid">' + mid + '</div>'
+      + '<div class="s-bot"><img class="s-mark" src="znak.png" alt="">' + (data.open ? qr : '<span></span>') + '</div>'
+  }
+  // moderator: na rzutniku — stan ekranu pytań i prośba do osoby przy rzutniku (aplikacja na komputer)
+  const SCR = { on: ['on', 'Ekran pytań jest na rzutniku'], wait: ['wait', 'Czeka na zgodę osoby przy rzutniku…'] }
+  function modbar() {
+    const st = SCR[data.screen]
+    return '<div class="modbar"><b>Moderujesz pytania</b><button id="tog">' + (data.open ? 'Zamknij zadawanie' : 'Otwórz zadawanie') + '</button>'
+      + '<div class="row"><span>Rzutnik:</span>' + (st ? '<span class="scr-st ' + st[0] + '">' + st[1] + '</span>' : '<button id="req" class="show">Poproś o ekran pytań</button>')
+      + '<a href="' + esc(screenUrl()) + '" target="_blank" rel="noopener">podgląd ekranu</a></div>'
+      + '<div class="row" role="group" aria-label="Tło ekranu na rzutniku"><span>Tło ekranu:</span>' + BGS.map(([id, n]) => '<button data-bg="' + id + '" class="' + ((data.bg || 'minimal') === id ? 'on' : '') + '" aria-pressed="' + ((data.bg || 'minimal') === id) + '">' + n + '</button>').join('') + '</div>'
+      + '<div class="row"><span>Pobierz pytania:</span><button data-exp="docx">Word</button><button data-exp="txt">Tekst</button><button data-exp="csv">Excel (CSV)</button></div></div>'
   }
   function render() {
     if (!data) return
@@ -221,7 +257,8 @@
     const exp = data.expires ? new Date(data.expires) : null, left = exp ? Math.ceil((exp - Date.now()) / 86400000) : 0
     const dd = d => d.toLocaleDateString('pl', { day: 'numeric', month: 'long' })
     if (data.archived) html += '<p class="closed">Pytania są w archiwum — tylko do odczytu. Dziękujemy za wszystkie pytania!</p>'
-    if (data.mod && !data.archived) html += '<div class="modbar"><b>Moderujesz pytania<br><a href="' + esc(screenUrl()) + '" target="_blank" rel="noopener">Ekran na rzutnik</a> — w rzutniku dodaj „Strona internetowa” z tym adresem; „Na ekran” przy pytaniu pokazuje je tam</b><button id="cpy">Kopiuj adres ekranu</button><button id="tog">' + (data.open ? 'Zamknij zadawanie' : 'Otwórz zadawanie') + '</button></div>'
+    if (data.mod && !data.archived) html += modbar()
+    else if (data.mod) html += '<div class="modbar"><b>Archiwum</b><div class="row"><span>Pobierz pytania:</span><button data-exp="docx">Word</button><button data-exp="txt">Tekst</button><button data-exp="csv">Excel (CSV)</button></div></div>'
     if (data.open) html += '<form class="ask" id="f" novalidate><label for="qt" style="display:block;font-weight:700;margin-bottom:8px">Twoje pytanie <span class="count" id="cnt">' + draft.length + '/500</span></label>'
       + '<textarea id="qt" maxlength="500" placeholder="Napisz pytanie…">' + esc(draft) + '</textarea>'
       + '<div class="ask-row"><input id="qn" maxlength="60" autocomplete="given-name" placeholder="Imię (opcjonalnie)" value="' + esc(store.get('kns-qa-name') || '') + '"><button class="send" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Wysyłam…' : 'Wyślij pytanie') + '</button></div>'
@@ -264,16 +301,24 @@
     const b = e.target.closest('button'); if (!b) return
     if (b.dataset.sort) { sort = b.dataset.sort; store.set('kns-qa-sort', sort); render(); return }
     if (b.dataset.tab) { tab = b.dataset.tab; render(); return }
-    if (b.id === 'cpy') { try { await navigator.clipboard.writeText(screenUrl()); b.textContent = 'Skopiowano' } catch { prompt('Adres ekranu:', screenUrl()) } return }
+    if (b.dataset.exp) { if (window.qaExport) window.qaExport.qaDownload(data, b.dataset.exp); else { err = 'Odśwież stronę i spróbuj jeszcze raz.'; render() } return }
     try {
       if (b.id === 'tog') { await rpc('qa_open', { t: token, on_: !data.open }) }
+      else if (b.id === 'req') { data.screen = 'wait'; render(); data.screen = await rpc('qa_screen_request', { t: token }) }
+      else if (b.dataset.bg) { data.bg = b.dataset.bg; render(); await rpc('qa_screen_bg', { t: token, bg: b.dataset.bg }) }
       else if (b.dataset.vote) {
         const q = data.questions.find(x => String(x.id) === b.dataset.vote); if (!q) return
         q.voted = !q.voted; q.votes += q.voted ? 1 : -1; render() // od razu, potem z bazy
         await rpc('qa_vote', { t: token, v: voter, qid: q.id, up: q.voted })
       } else if (b.dataset.act) {
         if (b.dataset.act === 'delete' && !confirm('Usunąć to pytanie?')) return
-        await rpc('qa_mod', { t: token, qid: +b.dataset.id, act: b.dataset.act, v: voter })
+        // od razu na liście (i na rzutniku — ekran odświeża się co sekundę), potem z bazy
+        const act = b.dataset.act, q = data.questions.find(x => String(x.id) === b.dataset.id)
+        if (q && act !== 'delete') { if (act === 'now') data.questions.forEach(x => { if (x.status === 'now') x.status = 'open' }); q.status = act; render() }
+        const call = rpc('qa_mod', { t: token, qid: +b.dataset.id, act, v: voter })
+        // „Na ekran”, a ekranu pytań nie ma na rzutniku — prośba do osoby przy rzutniku
+        if (act === 'now' && data.mod && !data.screen) { data.screen = 'wait'; rpc('qa_screen_request', { t: token }).then(st => { data.screen = st; render() }, () => {}) }
+        await call
       } else return
       await load()
     } catch (x) { err = x.message; render(); await load() }
@@ -281,7 +326,7 @@
 
   if (!token) { app.innerHTML = '<div class="msg"><b>Brak pytań</b>Zeskanuj kod QR jeszcze raz.</div>'; return }
   load()
-  setInterval(() => { if ((screen || !document.hidden) && !busy) load() }, screen ? 2000 : 5000)
+  setInterval(() => { if ((screen || !document.hidden) && !busy) load() }, screen ? 1000 : 4000)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })
 })()
 </script>

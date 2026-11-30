@@ -14,6 +14,12 @@ create table if not exists public.qa_boards (
   created timestamptz not null default now()
 );
 alter table public.qa_boards add column if not exists expires timestamptz;
+-- ekran pytań na rzutniku: tło (minimal | jasne | brak) i prośba moderatora o wyświetlenie, którą przyjmuje osoba przy
+-- rzutniku (aplikacja na komputer — jak wezwania z Kids Club); screen_ack — rzutnik pokazuje ekran pytań (null — zdjęty)
+alter table public.qa_boards add column if not exists screen_bg text not null default 'minimal';
+alter table public.qa_boards add column if not exists screen_req timestamptz;
+alter table public.qa_boards add column if not exists screen_by text not null default '';
+alter table public.qa_boards add column if not exists screen_ack timestamptz;
 create table if not exists public.qa_questions (
   id bigserial primary key,
   event_id text not null references public.qa_boards(event_id) on delete cascade,
@@ -82,7 +88,8 @@ language plpgsql security definer set search_path = public as $$
 declare b qa_boards; d date; staff boolean := has_flag('edit'); exp timestamptz;
 begin
   perform qa_cleanup();
-  select date into d from events where id = eid;
+  -- wydarzenie kilkudniowe: liczymy od dnia końca (data->>'endDate')
+  select greatest(date, case when data ->> 'endDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then (data ->> 'endDate')::date end) into d from events where id = eid;
   if not found then raise exception 'Najpierw zapisz wydarzenie.'; end if;
   if not qa_mod_of(eid) then raise exception 'Pytania włącza twórca wydarzenia albo osoba z prawem edycji.'; end if;
   if mods is not null and cardinality(mods) > 20 then raise exception 'Najwyżej 20 moderatorów.'; end if;
@@ -105,6 +112,13 @@ begin
   delete from qa_boards where event_id = eid;
 end $$;
 
+-- ekran pytań na rzutniku: on — rzutnik go pokazuje, wait — prośba czeka na osobę przy rzutniku (30 min), '' — nic
+create or replace function public.qa_screen_state(b qa_boards) returns text
+language sql stable as $$
+  select case when b.screen_ack is not null and b.screen_ack >= coalesce(b.screen_req, '-infinity'::timestamptz) and b.screen_ack > now() - interval '12 hours' then 'on'
+              when b.screen_req > now() - interval '30 minutes' then 'wait' else '' end
+$$;
+
 -- strona pytań (także bez konta): tytuł, pytania (ukryte tylko dla moderatorów), moje głosy
 create or replace function public.qa_public(t text, v text default null) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -117,6 +131,7 @@ begin
   m := qa_mod_of(b.event_id);
   return jsonb_build_object('title', coalesce(nullif(e.data ->> 'title', ''), 'Pytania'), 'date', e.date, 'place', coalesce(e.data ->> 'place', ''),
     'open', b.open and not qa_archived(b), 'archived', qa_archived(b), 'expires', b.expires, 'mod', m, 'signed', auth.uid() is not null,
+    'endDate', coalesce(e.data ->> 'endDate', ''), 'bg', b.screen_bg, 'screen', qa_screen_state(b),
     'questions', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'body', q.body, 'name', q.name, 'status', q.status, 'votes', q.votes,
         'created', q.created, 'mine', q.voter = me, 'voted', exists (select 1 from qa_votes x where x.question = q.id and x.voter = me))
         order by q.created)
@@ -185,7 +200,53 @@ begin
   update qa_boards set open = on_ where event_id = b.event_id;
 end $$;
 
-revoke all on function public.qa_mod_of(text), public.qa_voter(text), public.qa_cleanup(), public.qa_live(qa_boards), public.qa_archived(qa_boards) from public, anon, authenticated;
+-- moderator: tło ekranu pytań
+create or replace function public.qa_screen_bg(t text, bg text) returns void
+language plpgsql security definer set search_path = public as $$
+declare b qa_boards;
+begin
+  select * into b from qa_boards where token = t;
+  if b.event_id is null or not qa_mod_of(b.event_id) then raise exception 'Pytania moderuje prowadzący.'; end if;
+  if bg not in ('minimal', 'jasne', 'brak') then raise exception 'Nieznane tło.'; end if;
+  update qa_boards set screen_bg = bg where event_id = b.event_id;
+end $$;
+-- moderator: prośba do rzutnika o pokazanie ekranu pytań (osoba przy rzutniku przyjmuje albo odkłada)
+create or replace function public.qa_screen_request(t text) returns text
+language plpgsql security definer set search_path = public as $$
+declare b qa_boards;
+begin
+  select * into b from qa_boards where token = t;
+  if b.event_id is null or not qa_mod_of(b.event_id) then raise exception 'Pytania moderuje prowadzący.'; end if;
+  if qa_archived(b) then raise exception 'Pytania są już w archiwum.'; end if;
+  if qa_screen_state(b) = 'on' then return 'on'; end if;
+  update qa_boards set screen_req = now(), screen_by = coalesce((select coalesce(nullif(name, ''), split_part(email, '@', 1)) from people where id = auth.uid()), '')
+   where event_id = b.event_id returning * into b;
+  return qa_screen_state(b);
+end $$;
+-- komputer z rzutnikiem: prośby czekające na decyzję (członkowie zalogowani w aplikacji na komputer)
+create or replace function public.qa_screen_list() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_active() then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', b.event_id, 'token', b.token, 'title', coalesce(nullif(e.data ->> 'title', ''), 'Pytania'),
+      'by', b.screen_by, 'req', b.screen_req, 'question', (select q.body from qa_questions q where q.event_id = b.event_id and q.status = 'now' limit 1)) order by b.screen_req)
+    from qa_boards b join events e on e.id = b.event_id
+    where qa_screen_state(b) = 'wait' and not qa_archived(b)), '[]'::jsonb);
+end $$;
+-- komputer z rzutnikiem: ekran pytań pokazany (on_) albo zdjęty / prośba odłożona
+create or replace function public.qa_screen_ack(eid text, on_ boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_active() then raise exception 'Tylko dla członków.'; end if;
+  if on_ then update qa_boards set screen_ack = now() where event_id = eid;
+  else update qa_boards set screen_ack = null, screen_req = null where event_id = eid; end if;
+end $$;
+
+revoke all on function public.qa_mod_of(text), public.qa_voter(text), public.qa_cleanup(), public.qa_live(qa_boards), public.qa_archived(qa_boards), public.qa_screen_state(qa_boards) from public, anon, authenticated;
+revoke all on function public.qa_screen_list(), public.qa_screen_ack(text, boolean) from public, anon;
+grant execute on function public.qa_screen_list(), public.qa_screen_ack(text, boolean) to authenticated;
+revoke all on function public.qa_screen_bg(text, text), public.qa_screen_request(text) from public, anon;
+grant execute on function public.qa_screen_bg(text, text), public.qa_screen_request(text) to authenticated;
 revoke all on function public.qa_info(text), public.qa_setup(text, boolean, uuid[]), public.qa_remove(text) from public, anon;
 grant execute on function public.qa_info(text), public.qa_setup(text, boolean, uuid[]), public.qa_remove(text) to authenticated;
 revoke all on function public.qa_public(text, text), public.qa_ask(text, text, text, text), public.qa_vote(text, text, bigint, boolean), public.qa_mod(text, bigint, text, text), public.qa_open(text, boolean) from public;

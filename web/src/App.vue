@@ -110,7 +110,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.47 · 30.11.2026'
+const VERSION = '4.48 · 30.11.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -418,6 +418,8 @@ export default defineComponent({
       ready.value = false; services.value = []; current.value = null
       gate.value = ''; me.value = null; people.value = []; try { localStorage.removeItem('kns-photos'); localStorage.removeItem('kns-snap') } catch { /* bez pamięci */ } peopleView.value = false; annView.value = false; currentAnn.value = null
       currentProto.value = null; protoView.value = false; currentEvent.value = null; tplView.value = false; tplType.value = null; calView.value = false
+      loginView.value = false // po wylogowaniu — strona dla gości (okienko logowania dopiero po „Zaloguj się”)
+      if (location.pathname.startsWith('/logowanie')) history.replaceState(history.state, '', '/')
     }
     /* ---------- przeniesienie danych z Dysku do bazy (administrator, jednorazowo) ---------- */
     const migrating = ref(''), migrated = ref('')
@@ -546,7 +548,7 @@ export default defineComponent({
     if (theme.value === 'light') document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f3f1ec')
     // Ilustracje w karcie najbliższego nabożeństwa — zmieniają się co 9 s (płynnie).
     // Karta najbliższego nabożeństwa: zdjęcia z ostatniego nabożeństwa (z Dysku, przez skrypt Google), a bez nich — ilustracje.
-    const ILLUSTRATIONS = ['swit.svg', 'pole.svg', 'jezioro.svg', 'noc.svg']
+    const ILLUSTRATIONS = ['pole.svg', 'jezioro.svg', 'noc.svg']
     // Lista zdjęć z linkami (ważne godzinę) zapamiętana na 50 minut — po odświeżeniu zdjęcia są od razu, bez mignięcia
     // ilustracji; bez zapamiętanej listy karta czeka chwilę na zdjęcia (najwyżej 3 s), zanim pokaże ilustracje.
     const PHOTOS_KEY = 'kns-photos'
@@ -812,7 +814,7 @@ export default defineComponent({
     const pendingEvents = ref([]), pendingAnns = ref([]) // zgłoszenia czekające na zatwierdzenie (moje albo do zatwierdzenia)
     let typesBase = 0
     const typeOf = id => types.value.find(t => t.id === id) || { id, name: 'Inne', color: '#8f98a8', time: '', place: '', program: [] }
-    // nazwa rodzaju wydarzenia: przy „Inne” — to, co wpisał twórca (np. Konferencja, Warsztaty)
+    // nazwa rodzaju wydarzenia: przy „Inne” — to, co wpisał twórca (np. Warsztaty, Koncert)
     const evTypeName = ev => (ev?.type === 'inne' && String(ev.typeName || '').trim()) || typeOf(ev?.type).name
     const eventTypes = computed(() => types.value.filter(t => t.id !== 'nabozenstwo'))
     const clockNow = () => new Date().toLocaleTimeString('pl', { hour: '2-digit', minute: '2-digit' })
@@ -823,7 +825,7 @@ export default defineComponent({
     // Jeden kalendarz: nabożeństwa i pozostałe wydarzenia.
     const calItems = computed(() => [
       ...services.value.filter(s => s.date).map(s => ({ kind: 'service', id: s.id, type: 'nabozenstwo', date: s.date, time: s.time || DEFAULT_TIME, place: s.place || DEFAULT_PLACE, title: s.sermonTitle ? 'Nabożeństwo: ' + s.sermonTitle : 'Nabożeństwo', ref: s })),
-      ...events.value.filter(e => e.date).map(e => ({ kind: 'event', id: e.id, type: e.type, date: e.date, time: timeRange(e), place: e.place || '', title: e.title || typeOf(e.type).name, ref: e })),
+      ...events.value.filter(e => e.date).map(e => ({ kind: 'event', id: e.id, type: e.type, date: e.date, end: lastDay(e), time: timeRange(e), place: e.place || '', title: e.title || typeOf(e.type).name, ref: e })),
     ].sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00'))))
     // Filtr kalendarza: nic nie zaznaczone = wszystko; gotowe zestawy dla każdego (Dla mnie — według rang),
     // pojedyncze rodzaje do doprecyzowania; wyszukiwanie po nazwie, miejscu i rodzaju. Zapamiętane na tym urządzeniu.
@@ -870,7 +872,7 @@ export default defineComponent({
       do {
         for (let i = 0; i < 7; i++) {
           const date = localDate(d)
-          out.push({ date, day: d.getDate(), inMonth: date.startsWith(month0.value), items: visibleItems.value.filter(it => it.date === date) })
+          out.push({ date, day: d.getDate(), inMonth: date.startsWith(month0.value), items: visibleItems.value.filter(it => onDay(it, date)) })
           d.setDate(d.getDate() + 1)
         }
       } while (localDate(d).startsWith(month0.value))
@@ -879,8 +881,8 @@ export default defineComponent({
     // Pod kalendarzem: wybrany dzień albo najbliższe — bez filtra 60 dni (co najmniej 5 pozycji); z filtrem albo
     // wyszukiwaniem bez ograniczenia czasu (np. najbliższy wyjazd za pół roku też się pokaże).
     const agenda = computed(() => {
-      if (selDay.value) return visibleItems.value.filter(it => it.date === selDay.value)
-      const next = visibleItems.value.filter(it => it.date >= todayStr.value)
+      if (selDay.value) return visibleItems.value.filter(it => onDay(it, selDay.value))
+      const next = visibleItems.value.filter(it => (it.end || it.date) >= todayStr.value)
       if (calSel.value.length || calQuery.value.trim()) return next.slice(0, 30)
       const until = localDate(new Date(Date.now() + 60 * 86400000))
       const near = next.filter(it => it.date <= until)
@@ -1623,7 +1625,7 @@ export default defineComponent({
       const name = id => pub.value.types.find(t => t.id === id)?.name || typeOf(id).name
       return [
         ...pub.value.services.map((s, i) => ({ key: 's' + i, date: s.date, time: s.time || DEFAULT_TIME, place: s.place || DEFAULT_PLACE, title: 'Nabożeństwo' + (s.sermonTitle ? ': ' + s.sermonTitle : ''), sub: [s.passage, s.speaker].filter(Boolean).join(' · '), color: color('nabozenstwo') })),
-        ...pub.value.events.map((e, i) => ({ key: 'e' + i, date: e.date, time: e.time, place: e.place, title: e.title || name(e.type), sub: e.description, color: color(e.type) })),
+        ...pub.value.events.map((e, i) => ({ key: 'e' + i, date: e.date, end: lastDay(e), time: timeRange(e) || e.time, place: e.place, title: e.title || name(e.type), sub: e.description, color: color(e.type) })),
       ].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
     })
     // Ekran dla gości: talia nadchodzących nabożeństw i wydarzeń oraz publicznych ogłoszeń (dane z public_preview).
@@ -1724,6 +1726,8 @@ export default defineComponent({
       setTimeout(() => { if (showLogin.value && gisBtn.value === el && !el.querySelector('iframe, div[role=button]')) gisOn.value = 'off' }, 3000)
     }
     watch(showLogin, v => { if (v) nextTick(() => renderGis()) }, { immediate: true })
+    // okienko zbudowane od nowa (np. po wylogowaniu) — nowe, puste miejsce na przycisk: rysujemy go jeszcze raz
+    watch(gisBtn, (el, old) => { if (el && el !== old && showLogin.value) nextTick(() => renderGis()) })
     const guestCats = computed(() => {
       if (!pub.value) return []
       const when = it => shortDate(it.date) + (it.time ? ' · ' + it.time : '')
@@ -1737,7 +1741,7 @@ export default defineComponent({
     // Podgląd: najbliższe 7 dni jako kartki (jak tydzień na stronie głównej).
     const pubWeek = computed(() => Array.from({ length: 7 }, (_, i) => {
       const date = localDate(new Date(asDate(todayStr.value).getTime() + i * 86400000))
-      return { date, wd: wd(date), n: day(date), items: pubItems.value.filter(it => it.date === date) }
+      return { date, wd: wd(date), n: day(date), items: pubItems.value.filter(it => onDay(it, date)) }
     }))
     /* ---------- ASB: grafik spotkań i pomysły ---------- */
     const asbView = ref(false), asbForm = ref(null), asbPreview = ref(null) // asbPreview: podgląd spotkania (bez edycji)
@@ -2237,7 +2241,14 @@ export default defineComponent({
     // głosowania podpięte pod otwarte wydarzenie
     /* ---------- trwa teraz: wydarzenie, które właśnie się odbywa; obecność na spotkaniach ---------- */
     // godziny wydarzenia do wyświetlenia: „18:00–20:00” albo samo „18:00”
-    function timeRange(e) { return e?.time ? e.time + (e.endTime ? '–' + e.endTime : '') : '' }
+    // wydarzenie kilkudniowe (endDate po dacie początku): „pt 18:00 – nd 14:00”
+    const lastDay = e => (e?.endDate && e.date && e.endDate > e.date ? e.endDate : '')
+    const onDay = (it, date) => it.date === date || (!!it.end && it.date < date && date <= it.end)
+    const dShort = d => asDate(d).toLocaleDateString('pl', { weekday: 'short', day: 'numeric', month: 'numeric' })
+    function timeRange(e) {
+      if (lastDay(e)) return (e.time ? e.time + ' ' : '') + '– ' + dShort(e.endDate) + (e.endTime ? ' ' + e.endTime : '')
+      return e?.time ? e.time + (e.endTime ? '–' + e.endTime : '') : ''
+    }
     const MEETINGS = ['czlonkowskie', 'rada']
     const isMeeting = ev => !!ev && MEETINGS.includes(ev.type)
     const yesterdayStr = computed(() => { const d = new Date(); d.setDate(d.getDate() - 1); return localDate(d) })
@@ -2245,6 +2256,7 @@ export default defineComponent({
     // bez godziny — cały dzień); najpierw spotkania
     const eventEnd = e => {
       const start = new Date(e.date + 'T' + (e.time || '00:00')).getTime()
+      if (lastDay(e)) return new Date(e.endDate + 'T' + (/^\d\d:\d\d$/.test(e.endTime || '') ? e.endTime : '23:59')).getTime()
       if (!e.time) return start + 24 * 3600e3
       if (/^\d\d:\d\d$/.test(e.endTime || '')) { let end = new Date(e.date + 'T' + e.endTime).getTime(); if (end <= start) end += 24 * 3600e3; return end }
       return start + 2 * 3600e3
@@ -2252,7 +2264,7 @@ export default defineComponent({
     const liveEvent = computed(() => {
       now.value
       const t = Date.now()
-      return events.value.filter(e => e.date === todayStr.value || e.date === yesterdayStr.value).filter(e => {
+      return events.value.filter(e => e.date === todayStr.value || e.date === yesterdayStr.value || (lastDay(e) && e.date < todayStr.value && todayStr.value <= e.endDate)).filter(e => {
         const start = new Date(e.date + 'T' + (e.time || '00:00')).getTime()
         return t >= start - 45 * 60e3 && t <= eventEnd(e)
       }).sort((a, b) => Number(isMeeting(b)) - Number(isMeeting(a)) || (a.time || '').localeCompare(b.time || ''))[0] || null
@@ -2461,12 +2473,12 @@ export default defineComponent({
     // Ten tydzień: wszystko z kalendarza na najbliższe 7 dni (także nabożeństwa).
     const weekItems = computed(() => {
       const until = localDate(new Date(Date.now() + 6 * 86400000))
-      return calItems.value.filter(it => it.date >= todayStr.value && it.date <= until)
+      return calItems.value.filter(it => (it.end || it.date) >= todayStr.value && it.date <= until)
     })
     // Szeroki ekran: tydzień w 7 kolumnach.
     const weekDays = computed(() => Array.from({ length: 7 }, (_, i) => {
       const date = localDate(new Date(asDate(todayStr.value).getTime() + i * 86400000))
-      return { date, wd: wd(date), n: day(date), items: calItems.value.filter(it => it.date === date) }
+      return { date, wd: wd(date), n: day(date), items: calItems.value.filter(it => onDay(it, date)) }
     }))
     // Szeroki ekran: kafelki jak w aplikacji na komputer. Rzutnik i Stream działają tylko w aplikacji —
     // dla służby technicznej kafelek pobiera instalator.

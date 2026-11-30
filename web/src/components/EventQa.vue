@@ -38,7 +38,16 @@ export default defineComponent({
     const delMod = id => setup(st.info.open, modIds.value.filter(x => x !== id))
     const loadDir = () => { if (!app.directory.value.length) app.api.call('directory').then(r => { app.directory.value = r.people || [] }, () => {}) }
     async function copy(u) { try { await navigator.clipboard.writeText(typeof u === 'string' ? u : link.value); st.copied = true; setTimeout(() => { st.copied = false }, 1800) } catch { st.error = 'Nie udało się skopiować — zaznacz link ręcznie.' } }
-    return { st, link, canSetup, setup, remove, valid, addMod, delMod, modIds, loadDir, copy, directory: app.directory }
+    // pobranie wszystkich pytań (Word / tekst / CSV) — z podziałem na odpowiedziane i bez odpowiedzi (public/qa-export.js)
+    async function download(kind) {
+      st.error = ''
+      try {
+        const d = await app.api.call('qaExport', { token: st.info.token })
+        const m = await import(/* @vite-ignore */ location.origin + '/qa-export.js')
+        m.qaDownload({ ...d, title: d?.title || props.ev.title }, kind)
+      } catch (e) { st.error = 'Nie udało się pobrać pytań: ' + (e.message || e) }
+    }
+    return { st, link, canSetup, download, setup, remove, valid, addMod, delMod, modIds, loadDir, copy, directory: app.directory }
   },
 })
 </script>
@@ -66,7 +75,7 @@ export default defineComponent({
             <small>Pokaż kod na ekranie albo wydrukuj — działa bez konta i bez aplikacji.</small>
             <code>{{ link }}</code>
             <a v-if="st.qr" class="button" :href="st.qr" download="qr-pytania.png"><svg class="i"><use href="#download"/></svg>Kod QR (PNG)</a>
-            <small><b>Na rzutnik:</b> w rzutniku dodaj „Strona internetowa” z adresem poniżej — pokaże pytanie wybrane przyciskiem „Na ekran” (z kodem QR do zadawania pytań).</small>
+            <small><b>Na rzutnik:</b> na stronie pytań „Poproś o ekran pytań” albo „Na ekran” przy pytaniu — komputer z rzutnikiem dostanie prośbę, a gdy ją przyjmie, kolejne pytania pokazujesz już sam z telefonu. Tło ekranu wybierzesz na stronie pytań. Można też ręcznie dodać w rzutniku „Strona internetowa” z adresem:</small>
             <code>{{ link }}&amp;ekran=1</code>
             <button type="button" class="button" @click="copy(link + '&ekran=1')"><svg class="i"><use href="#link"/></svg>Kopiuj adres ekranu</button>
           </div>
@@ -84,6 +93,10 @@ export default defineComponent({
           <button class="danger" :disabled="st.busy" @click="remove"><svg class="i"><use href="#trash"/></svg>Wyłącz pytania</button>
         </div>
       </template>
+      <div v-if="st.info.manage && st.info.count" class="qa-exp">
+        <small>Pobierz pytania <span class="muted">— odpowiedziane i bez odpowiedzi osobno</span></small>
+        <div><button type="button" @click="download('docx')"><svg class="i"><use href="#download"/></svg>Word</button><button type="button" @click="download('txt')">Tekst</button><button type="button" @click="download('csv')">Excel (CSV)</button></div>
+      </div>
       <div v-if="st.info.manage && st.info.archived" class="qa-foot">
         <button class="danger" :disabled="st.busy" @click="remove"><svg class="i"><use href="#trash"/></svg>Usuń z archiwum teraz</button>
       </div>
@@ -92,6 +105,9 @@ export default defineComponent({
 </template>
 
 <style scoped>
+.qa-exp { display: flex; flex-direction: column; gap: 6px; }
+.qa-exp div { display: flex; flex-wrap: wrap; gap: 6px; }
+.qa-exp button { display: inline-flex; align-items: center; gap: 6px; }
 .qa-card { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); }
 .qa-head { display: flex; gap: 12px; align-items: center; }
 .qa-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

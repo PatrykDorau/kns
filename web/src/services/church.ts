@@ -49,6 +49,7 @@ export const DEFAULT_TYPES = [
   { id: 'towarzyskie', name: 'Spotkanie towarzyskie', color: '#d9a066', time: '18:00', place: '', community: true, program: [] },
   { id: 'wyjazd', name: 'Wyjazd / wycieczka', color: '#5bc0eb', time: '09:00', place: '', community: true, program: [] },
   { id: 'pomoc', name: 'Pomoc / wolontariat', color: '#b3d36f', time: '10:00', place: '', community: true, program: [] },
+  { id: 'konferencja', name: 'Konferencja', color: '#ff8a5b', time: '10:00', place: '', program: [] },
   // „Inne” — zawsze dostępne (nie da się go usunąć w szablonach); nazwę rodzaju wpisuje twórca wydarzenia (typeName)
   { id: 'inne', name: 'Inne', color: '#6ea8ff', time: '18:00', place: '', program: [] },
 ]

@@ -2,7 +2,7 @@
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
 import RichText from '@/components/RichText.vue'
 import RichEditor from '@/components/RichEditor.vue'
-import { defineComponent } from 'vue'
+import { computed, defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 import MinistryPicker from '@/components/MinistryPicker.vue'
 import CheckinBox from '@/components/CheckinBox.vue'
@@ -11,7 +11,14 @@ import EventQa from '@/components/EventQa.vue'
 import EventExtras from '@/components/EventExtras.vue'
 
 // EventView
-export default defineComponent({ components: { RichEditor, RichText, MinistryPicker, CheckinBox, EventPosts, EventQa, EventExtras }, setup: () => useApp() })
+export default defineComponent({ components: { RichEditor, RichText, MinistryPicker, CheckinBox, EventPosts, EventQa, EventExtras }, setup() {
+  const app = useApp()
+  // wydarzenie kilkudniowe: data końca po dacie początku (endDate); ten sam dzień — bez endDate
+  const multiDay = computed(() => { const e = app.currentEvent.value; return !!(e?.endDate && e.date && e.endDate > e.date) })
+  function endDate(v) { const e = app.currentEvent.value; if (!e) return; if (v && e.date && v > e.date) e.endDate = v; else delete e.endDate }
+  function endFix() { const e = app.currentEvent.value; if (e?.endDate && (!e.date || e.endDate <= e.date)) delete e.endDate }
+  return { ...app, multiDay, endDate, endFix }
+} })
 </script>
 
 <template>
@@ -24,7 +31,7 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
     <h2 class="ann-view-title">{{ currentEvent.title || typeOf(currentEvent.type).name }}</h2>
     <p v-if="typeOf(currentEvent.type).community" class="ev-community"><svg class="i"><use href="#users"/></svg>Inicjatywa członków kościoła{{ currentEvent.createdBy ? ' — organizuje: ' + currentEvent.createdBy : '' }}</p>
     <div class="facts">
-      <span class="fact"><svg class="i"><use href="#calendar"/></svg><span><small>Kiedy</small><b>{{ pretty(currentEvent.date).replace(/^./, c => c.toUpperCase()) }}<template v-if="currentEvent.time">, {{ timeRange(currentEvent) }}</template></b></span></span>
+      <span class="fact"><svg class="i"><use href="#calendar"/></svg><span><small>Kiedy</small><b>{{ pretty(currentEvent.date).replace(/^./, c => c.toUpperCase()) }}<template v-if="currentEvent.time || multiDay">, {{ timeRange(currentEvent) }}</template></b></span></span>
       <a v-if="currentEvent.place" class="fact" :href="mapLink(currentEvent.place)" target="_blank" rel="noopener"><svg class="i"><use href="#pin"/></svg><span><small>Gdzie · mapa</small><b>{{ currentEvent.place }}</b></span></a>
     </div>
     <RichText v-if="currentEvent.description" class="ann-view-text" :text="currentEvent.description" />
@@ -130,17 +137,21 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
       <p v-if="!eventSavedOnce && canEdit" class="note" style="margin-top:4px">Nabożeństwo dodajesz w <button type="button" class="linkbtn" @click="newEvent('nabozenstwo')">Nabożeństwa → nowe nabożeństwo</button>.</p>
       <template v-if="currentEvent.type === 'inne'">
         <label for="evTypeName">Jaki to rodzaj? <small class="muted">(opcjonalnie)</small></label>
-        <input id="evTypeName" v-model="currentEvent.typeName" maxlength="40" placeholder="np. Konferencja, Warsztaty, Koncert" autocomplete="off">
+        <input id="evTypeName" v-model="currentEvent.typeName" maxlength="40" placeholder="np. Warsztaty, Koncert, Piknik" autocomplete="off">
       </template>
       <label for="evTitle">Nazwa <span class="req">*</span></label>
       <input id="evTitle" v-model="currentEvent.title" :class="{ invalid: !currentEvent.title.trim() }" autocomplete="off">
-      <label for="evDate">Data <span class="req">*</span></label>
-      <input id="evDate" v-model="currentEvent.date" type="date" :class="{ invalid: !currentEvent.date }">
-      <div class="row">
-        <div><label for="evTime">Początek</label><input id="evTime" v-model="currentEvent.time" type="time"></div>
-        <div><label for="evEnd">Koniec <small class="muted">(ok.)</small></label><input id="evEnd" v-model="currentEvent.endTime" type="time" :disabled="!currentEvent.time"></div>
+      <label for="evDate">Początek <span class="req">*</span></label>
+      <div class="row ev-when">
+        <div><input id="evDate" v-model="currentEvent.date" type="date" aria-label="Data początku" :class="{ invalid: !currentEvent.date }" @change="endFix"></div>
+        <div><input id="evTime" v-model="currentEvent.time" type="time" aria-label="Godzina początku"></div>
       </div>
-      <p v-if="currentEvent.time" class="note" style="margin:4px 0 0">Koniec jest opcjonalny i przybliżony — do tej godziny wydarzenie widać jako „Trwa teraz”. Bez niego przyjmujemy ok. 2 godziny.</p>
+      <label for="evEndDate">Koniec <small class="muted">(ok., opcjonalnie)</small></label>
+      <div class="row ev-when">
+        <div><input id="evEndDate" :value="currentEvent.endDate || currentEvent.date" type="date" aria-label="Data końca" :min="currentEvent.date" @change="endDate($event.target.value)"></div>
+        <div><input id="evEnd" v-model="currentEvent.endTime" type="time" aria-label="Godzina końca" :disabled="!currentEvent.time && !multiDay"></div>
+      </div>
+      <p class="note" style="margin:4px 0 0">{{ multiDay ? 'Wydarzenie kilkudniowe — w kalendarzu widać je każdego dnia, a do końca jako „Trwa teraz”.' : 'Koniec jest opcjonalny i przybliżony — do tej godziny wydarzenie widać jako „Trwa teraz”. Bez niego przyjmujemy ok. 2 godziny. Wydarzenie na kilka dni? Zmień datę końca.' }}</p>
       <label for="evPlace">Miejsce</label>
       <input id="evPlace" v-model="currentEvent.place" autocomplete="off">
       <label for="evDesc">Opis</label>
