@@ -70,7 +70,7 @@ const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.
       <small class="muted">W środku</small>
       <button :class="{ on: cd.show !== 'text' }" title="Ogłoszenia w pętli (które — zakładka „Ogłoszenia” niżej)" @click="cd.show = 'ann'">Ogłoszenia</button>
       <button :class="{ on: cd.show === 'text' }" title="Własny duży napis zamiast ogłoszeń" @click="cd.show = 'text'">Napis</button>
-      <AnnSource v-if="cd.show !== 'text'" scene="countdown" />
+      <AnnSource v-if="cd.show !== 'text'" scene="all" :look="cd" />
       <template v-if="cd.layout === 'split'">
         <small class="muted">Z lewej</small>
         <select v-model="cd.photo" aria-label="Co z lewej">

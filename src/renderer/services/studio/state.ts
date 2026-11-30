@@ -39,6 +39,7 @@ export const frames = { sent: 0, liveAt: 0, dup: 0, owed: 0, gap: 0, due: -1 }
 export const studio = reactive<StudioState>({
   program: look(), // to, co idzie na YouTube
   preview: look(), // to, co przygotowujemy
+  prepOpen: false, // otwarte „Przygotowanie” — podgląd pulpitu rysuje się rzadziej (oszczędność dla laptopa)
   direct: false, // „Od razu na wizję” — zmiany od razu na wizji (bez podglądu)
   lyrics: '',
   slideEvery: 8, // co ile sekund następne ogłoszenie

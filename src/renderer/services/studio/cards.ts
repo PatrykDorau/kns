@@ -2,7 +2,7 @@
 // w stylu grafik ogłoszeń (papier, fala, timer), plansza końcowa z kodami QR.
 import qrcode from 'qrcode-generator'
 import { currentAnnouncements, nearestService, projectorGraphics, servicePlace, serviceTime, sortedServices, today } from '@/stores'
-import type { StudioSlide } from '@/types'
+import type { Look, StudioSlide } from '@/types'
 import { H, W, studio } from './state'
 import { S, background, fit, fitLine, g, img, paintOn, rounded, text, tk, trimmed, withOutline, withTextScale, wrap } from './paint'
 import { drawMedia, drawSlideOf, mediaSlide, mediaUrl } from './media'
@@ -53,12 +53,22 @@ export const hasSermon = () => { const n = nearestService.value; return !!(n?.se
 // Osobno dla każdej sceny z ogłoszeniami: Odliczanie, Życie kościoła i pętla ogłoszeń (scena Materiał / okienko).
 export const ANN_SCENES: [string, string][] = [['countdown', 'Odliczanie'], ['life', 'Życie kościoła'], ['loop', 'Ogłoszenia w pętli']]
 export const annKey = (scene?: string) => (scene === 'countdown' || scene === 'life' ? scene : 'loop')
-export function annSource(scene = S?.scene) {
-  const by = settings.annSourceBy, k = annKey(scene), id = by && k in by ? by[k] : settings.annSource
+// Odliczanie i Życie kościoła: najpierw preset (annSrc: id materiału, „app” — ogłoszenia z aplikacji, puste — jak ogólne),
+// potem ustawienie ogólne (zakładka „Ogłoszenia”). Pętla ogłoszeń: wybór w Bibliotece, potem ogólne.
+// L — wygląd, którego dotyczy (wizja, podgląd, preset w Przygotowaniu); bez niego — bieżące ustawienia planszy.
+export function annSource(scene = S?.scene, L: Look | null = S) {
+  const k = annKey(scene)
+  let id: string
+  if (k === 'loop') { const by = settings.annSourceBy; id = by && 'loop' in by ? by.loop : settings.annSource }
+  else {
+    const st = L?.styles ? (k === 'countdown' ? L.styles.cd : L.styles.life) : null, look = st || (k === 'countdown' ? settings.cdLook : settings.lifeLook)
+    const own = look?.annSrc
+    id = own === 'app' ? '' : own || settings.annSource
+  }
   return id && mediaSlide(id) ? id : ''
 }
 export function slides(life = S?.scene === 'life') {
-  const src = annSource()
+  const src = annSource(S?.scene, S)
   if (src) return [{ id: '@src:' + src, title: '', media: src }]
   return slideCandidates().filter(c => !studio.hidden.includes(c.id) && (!c.sermon || (!life && hasSermon())))
     .map(c => (c.image ? (img(c.image) ? { ...c, im: img(c.image) } : null) : c)).filter(Boolean)
@@ -312,7 +322,7 @@ export const bannerNow = () => {
   return { list: [list[i < 0 ? i + list.length : i]], sec: 10, at: 0 }
 }
 // wizja: kopia z chwili wysłania; podgląd (i miniatury presetów przez S.prayerLook) — jak banery
-export const prayerLook = () => S?.prayerLook || ({ textSize: settings.prayerTextSize, tx: settings.prayerTx, ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
+export const prayerLook = () => S?.prayerLook || ({ textSize: settings.prayerTextSize, tx: settings.prayerTx, texts: settings.prayerTexts, ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
 // banery presetu: edycja i miniatura pokazują jeden, kolejka rusza dopiero na wizji
 export const presetBanners = (d, edit = false) => ((!edit && d.cycle && d.queue?.length) ? d.queue : [d.banner]).map(b => ({ ...BANNER_DEFAULT, ...b }))
 const dimmed = L => { g.fillStyle = 'rgba(0,0,0,' + Math.max(0, Math.min(0.8, (L.dim ?? 45) / 100)) + ')'; g.fillRect(0, 0, W, H) }

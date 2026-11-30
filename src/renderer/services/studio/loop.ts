@@ -91,7 +91,8 @@ function tick() {
   if (due <= lastDue && !wizjaMode) { schedule(); return }
   // bardzo długa przerwa (uśpienie, zawieszenie > 10 s): nie nadrabiamy, liczymy jako zgubione
   if (due - n > studio.fps * 10) { if (studio.live) frames.gap += due - n - 1; n = due - 1; carry = 0 }
-  lastDue = due
+  lastDue = due; lastFrameAt = now
+  if (!guard) guard = window.setInterval(watchdog, 1000)
   try { frame(now, due) } catch (e) { drawError(e, 'klatka') } finally { schedule() }
 }
 function schedule() {
@@ -107,7 +108,9 @@ function frame(t: number, due: number) {
   if (studio.program.scene === 'countdown' || studio.preview.scene === 'countdown') { const l = countdownLeft(); if (l !== studio.left) studio.left = l }
   syncVideos()
   const skipAir = nativeOn && studio.live && thin++ % Math.max(1, Math.round(studio.fps / 15)) !== 0
-  if (!skipAir) draw(main, studio.program, t)
+  // bez transmisji i w Przygotowaniu wizja na pulpicie wystarczy 10 razy na sekundę (nikt jej nie nadaje)
+  const idleAir = studio.prepOpen && !studio.live && !wizjaMode && thin++ % Math.max(1, Math.round(studio.fps / 10)) !== 0
+  if (!skipAir && !idleAir) draw(main, studio.program, t)
   if (skipAir) { /* wizję rysuje okno „wizja” */ } else if (fade.from && t - fade.at < 500) {
     // przenikanie: poprzedni wygląd wizji znika
     const tmp = getScratch()
@@ -116,7 +119,8 @@ function frame(t: number, due: number) {
   } else fade.from = null
   // podgląd w połowie rozdzielczości: taki sam jak wizja — kopia gotowej klatki (bez rysowania sceny drugi raz);
   // inny — rysowany co drugą klatkę, a w trakcie transmisji co trzecią (karta ma pracować dla widzów)
-  if (pvCanvas?.isConnected && !studio.direct && frameNo2++ % (studio.live ? 3 : 2) === 0) {
+  // w Przygotowaniu (tam patrzy się na podgląd presetu) — 5 razy na sekundę
+  if (pvCanvas?.isConnected && !studio.direct && frameNo2++ % (studio.prepOpen ? Math.max(2, Math.round(studio.fps / 5)) : studio.live ? 3 : 2) === 0) {
     if (!fade.from && !differs()) pv.drawImage(canvas, 0, 0, W * PV, H * PV)
     else {
       pv.setTransform(PV, 0, 0, PV, 0, 0)
@@ -170,15 +174,29 @@ export function studioCanvas() {
     canvas.className = 'studio-canvas'
     main = canvas.getContext('2d', { alpha: false })
   }
-  if (!running) { running = true; t0 = 0; n = 0; clockOf = -1; tick() }
+  if (!running) { running = true; restartClock(); tick() }
   return canvas
+}
+// Nowy zegar klatek. lastDue też od zera: dawniej zostawał z poprzedniego biegu pętli (np. 36 000 po 20 min) — po powrocie
+// do Streamu (albo zmianie kl./s) takt czekał, aż minie tyle terminów, czyli tyle, ile pętla wcześniej chodziła:
+// podgląd i wizja stały, a potem „same się odwieszały”.
+function restartClock() { t0 = 0; n = 0; lastDue = 0; carry = 0; clockOf = -1 }
+// Strażnik: gdyby pętla mimo wszystko stanęła (brak klatki > 1,5 s), zapis do telemetrii i start od nowa
+let lastFrameAt = 0, guard = 0
+function watchdog() {
+  if (!running || wizjaMode) return
+  const gap = performance.now() - lastFrameAt
+  if (lastFrameAt && gap > 1500 && document.visibilityState === 'visible') {
+    try { api.telemetry?.(JSON.stringify({ t: 'petla-stoi', at: new Date().toISOString(), ms: Math.round(gap), timer: !!timer, live: studio.live, scene: studio.program.scene })) } catch { /* bez zapisu */ }
+    cancel(); timer = 0; restartClock(); tick()
+  }
 }
 export function pauseIdle() { if (!studio.live && running) { running = false; cancel(); timer = 0 } }
 export function setFps(fps) {
   const f = [25, 30, 50, 60].includes(+fps) ? +fps : 30
   if (f === studio.fps) return
   studio.fps = f
-  if (running && !studio.live) { cancel(); timer = 0; t0 = 0; n = 0; tick() }
+  if (running && !studio.live) { cancel(); timer = 0; restartClock(); tick() }
 }
 // FFmpeg pominął klatki (zatkane wysyłanie) — tyle terminów oddajemy do nadrobienia powtórzeniami, żeby czas obrazu
 // nie rozjechał się z dźwiękiem

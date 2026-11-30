@@ -39,7 +39,7 @@ type RoughOpts = { size?: number, color?: string, align?: 'left' | 'center' | 'r
 export function roughText(str: string, x: number, y: number, { size = 120, color = '#f1e9dc', align = 'left', font = 'poster', weight = 400, spacing = 0, alpha = 1 }: RoughOpts = {}) {
   if (!str) return
   const tkey = textKey(x, color, font, weight, false, align), ed = editOf(tkey)
-  if (ed) { x += ed.dx || 0; y += ed.dy || 0; if (ed.s) { size *= ed.s / 100; spacing *= ed.s / 100 } if (ed.c) color = ed.c }
+  if (ed) { x += ed.dx || 0; y += ed.dy || 0; if (ed.s) { size *= ed.s / 100; spacing *= ed.s / 100 } if (ed.c) color = ed.c; if (ed.ls) spacing += size * ed.ls / 100; if (ed.o != null) alpha *= ed.o / 100; if (ed.u) str = str.toLocaleUpperCase('pl') }
   spacing *= tk()
   const edge = outlineNow(), key = ['t', str, size, color, font, weight, spacing, edge, tk()].join('|')
   const pad = Math.ceil(size * 0.3)

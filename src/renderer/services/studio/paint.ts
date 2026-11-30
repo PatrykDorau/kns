@@ -149,11 +149,15 @@ for (const [family, file, descriptors] of [['DM Serif Display', 'dm-serif-displa
 let tscale = 1
 export const tk = () => tscale
 // Zmiany pojedynczych napisów z Przygotowania (przesunięcie, rozmiar, kolor) — obowiązują razem z rozmiarem napisów presetu.
-export type TextEdit = { dx?: number, dy?: number, s?: number, c?: string }
+// dx/dy — przesunięcie, s — rozmiar %, c — kolor, ls — odstęp liter (% wielkości), f — czcionka, b — pogrubienie,
+// i — kursywa, u — wielkie litery, o — krycie %, sh — cień
+export type TextEdit = { dx?: number, dy?: number, s?: number, c?: string, ls?: number, f?: string, b?: boolean, i?: boolean, u?: boolean, o?: number, sh?: boolean }
+// Własne pola tekstowe dodane w Przygotowaniu (prawy przycisk na podglądzie); wygląd — w zmianach napisów (klucz „u:id”).
+export type UserText = { id: string, str: string, x: number, y: number }
 let edits: Record<string, TextEdit> | null = null
-export function withTextScale<R>(pct: number | undefined, draw: () => R, ed?: Record<string, TextEdit> | null) {
+export function withTextScale<R>(pct: number | undefined, draw: () => R, ed?: Record<string, TextEdit> | null, user?: UserText[] | null) {
   const p = tscale, pe = edits; tscale = Math.max(0.8, Math.min(1.3, (+pct || 100) / 100)); if (ed !== undefined) edits = ed // bez trzeciego argumentu — zmiany zostają (np. zegar w dymku)
-  try { return draw() } finally { tscale = p; edits = pe }
+  try { const r = draw(); if (user?.length) for (const u of user) text(u.str, u.x, u.y, { size: 56, weight: 700, font: 'sans', color: '#ffffff', align: 'center', id: 'u:' + u.id }); return r } finally { tscale = p; edits = pe }
 }
 // Napis rozpoznajemy po wyglądzie i miejscu (czcionka, kolor, wyrównanie, kolumna) — nie po treści, bo ta się zmienia
 // (zegar, wydarzenia, dłuższy tytuł). Linie zawiniętego napisu i cyfry zegara mają ten sam klucz — ruszają się razem.
@@ -215,11 +219,22 @@ function sprite(str: string, o: { size: number, weight: number, color: string, a
   if (sprites.size > 120) sprites.delete(sprites.keys().next().value)
   return sp
 }
-export function text(str, x, y, { size = 48, weight = 600, color = '#fff', align = 'left', alpha = 1, shadow = 0, font = 'ui' as Font, italic = false, spacing = 0 } = {}) {
+export function text(str, x, y, { size = 48, weight = 600, color = '#fff', align = 'left', alpha = 1, shadow = 0, font = 'ui' as Font, italic = false, spacing = 0, id = '' } = {}) {
   str = String(str ?? '')
   if (!str) return
-  const key = edits || textBoxes ? textKey(x, color, font, weight, italic, align) : '', ed = key ? editOf(key) : null
-  if (ed) { x += ed.dx || 0; y += ed.dy || 0; if (ed.s) { size *= ed.s / 100; spacing *= ed.s / 100 } if (ed.c) color = ed.c }
+  const key = id || (edits || textBoxes ? textKey(x, color, font, weight, italic, align) : ''), ed = key ? editOf(key) : null
+  if (ed) {
+    x += ed.dx || 0; y += ed.dy || 0
+    if (ed.s) { size *= ed.s / 100; spacing *= ed.s / 100 }
+    if (ed.c) color = ed.c
+    if (ed.ls) spacing += size * ed.ls / 100
+    if (ed.f && FAMILY[ed.f]) font = ed.f as Font
+    if (ed.b != null) weight = ed.b ? 800 : 400
+    if (ed.i != null) italic = ed.i
+    if (ed.u) str = str.toLocaleUpperCase('pl')
+    if (ed.o != null) alpha *= Math.max(0, Math.min(100, ed.o)) / 100
+    if (ed.sh != null) shadow = ed.sh ? Math.max(shadow, Math.round(size * 0.22)) : 0
+  }
   spacing *= tscale // odstęp między literami rośnie razem z napisem
   if (textBoxes) { g.save(); g.font = fontStr(weight, size, font, italic); if (spacing) g.letterSpacing = spacing + 'px'; const w = g.measureText(str).width; g.restore(); noteText(key, x, y, w, size * tscale, align) }
   const halo1 = !shadow && halo && !outline && darkHex(color)

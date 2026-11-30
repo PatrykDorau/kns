@@ -5,6 +5,7 @@ import { itemById, label, settings, uid } from '@/stores'
 import { showSlide, studio, upcomingService } from '@/services/studio'
 import { ANN_SCENES, annSource, cardPic, currentSpeaker, hasSermon, moveSlide, setCardPic } from '@/services/studio/cards'
 import PhotoPicker from './PhotoPicker.vue'
+import AnnSource from './AnnSource.vue'
 
 // Zakładka „Ogłoszenia”: pętla ogłoszeń w odliczaniu — które są w pętli, co ile sekund, pokaż teraz.
 const props = defineProps<{ slides: { id: string; title: string; image?: string; text?: string; service?: boolean; sermon?: boolean; own?: boolean }[] }>()
@@ -16,7 +17,11 @@ function addText() { extra({ title: newTitle.value.trim(), text: newText.value.t
 function dropExtra(id: string) { settings.studioExtra = (settings.studioExtra || []).filter(x => x.id !== id) }
 // sceny, które zamiast ogłoszeń pokazują materiał z Biblioteki (wybór przy scenie i w Bibliotece)
 const replaced = computed(() => ANN_SCENES.map(([k, name]) => ({ k, name, id: annSource(k) })).filter(r => r.id).map(r => ({ ...r, what: label(itemById(r.id)) })))
-function backToAnn() { settings.annSourceBy = { }; settings.annSource = '' }
+function backToAnn() {
+  settings.annSourceBy = {}; settings.annSource = ''
+  for (const p of settings.studioPresets || []) if (p.data?.annSrc) delete p.data.annSrc
+  for (const k of ['cdLook', 'lifeLook'] as const) if (settings[k]?.annSrc) { const l = { ...settings[k] }; delete l.annSrc; settings[k] = l }
+}
 // przeciąganie kafelków i strzałki
 const dragged = ref(''), over = ref('')
 function drop(to: string) { if (dragged.value) moveSlide(dragged.value, to); dragged.value = ''; over.value = '' }
@@ -26,6 +31,7 @@ function step(id: string, by: number) { const i = props.slides.findIndex(x => x.
 <template>
   <p v-if="replaced.length" class="desk-help" role="status">Z Biblioteki zamiast ogłoszeń: <template v-for="(r, i) in replaced" :key="r.k">{{ i ? ' · ' : '' }}{{ r.name }} — <b>{{ r.what }}</b></template>. <button class="small" @click="backToAnn">Wróć do ogłoszeń wszędzie</button></p>
   <div class="desk-slide-bar">
+    <AnnSource scene="all" text="Zamiast ogłoszeń (wszystkie sceny):" />
     <label>Zmiana co <select v-model.number="settings.studioSlideSec"><option v-for="v in [5, 8, 10, 15, 20]" :key="v" :value="v">{{ v }} s</option></select></label>
     <small class="muted">Kliknij grafikę — pokaże się teraz. Oko — w pętli albo pominięte. Tylko „dla wszystkich” z „Pokaż na nabożeństwie”.</small>
   </div>

@@ -116,7 +116,7 @@ export function drawVerseWindow(v, L, t: number) {
 }
 export function drawLife(t: number, qrs: (L) => { qr?: string, phone?: string }[], tile: (q, x: number, y: number, size: number, label: string) => void, logo: (x: number, y: number, size: number, ring: boolean) => void, sample = false) {
   const L = lifeLook()
-  withOutline(L.outline, () => withTextScale(L.textSize, () => lifeBoard(L, t, qrs, tile, logo, sample), L.tx || null))
+  withOutline(L.outline, () => withTextScale(L.textSize, () => lifeBoard(L, t, qrs, tile, logo, sample), L.tx || null, L.texts))
 }
 function lifeBoard(L, t: number, qrs, tile, logo, sample: boolean) {
   const seen = lastDraw.get(S) ?? -1e9

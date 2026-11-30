@@ -41,7 +41,9 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
       <!-- Podgląd: przed startem obraz z kamer (ATEM po USB), w trakcie — dokładnie to, co widzą widzowie -->
       <section class="desk-stage">
         <div class="desk-stage-head">
-          <slot name="back" />
+          <!-- w Przygotowaniu strzałka wraca do Studia (wyjście ze służby — dopiero w Studiu) -->
+          <button v-if="engine === 'studio' && deskMode === 'prep'" class="small desk-back-studio" title="Wróć do Studia" @click="deskMode = 'live'"><Icon name="left" />Studio</button>
+          <slot v-else name="back" />
           <h2>{{ liveOn ? 'To widzą widzowie' : 'Podgląd' }}</h2>
           <b v-if="liveOn" class="desk-onair" :class="live.running ? 'live' : 'wait'">{{ live.running ? '● NA ŻYWO' : 'Łączę z YouTube…' }}</b>
           <span v-if="liveOn && live.time" class="desk-clock">{{ live.time }}</span>

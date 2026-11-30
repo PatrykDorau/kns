@@ -61,7 +61,7 @@ export function verseOff() { toProgram(l => { l.verse = null }) }
 export function toggleMusicTag() { const on = !studio.program.musicTag; studio.preview.musicTag = on; studio.program.musicTag = on }
 export function toggleLyrics() { const on = !studio.program.lyricsOn; studio.preview.lyricsOn = on; studio.program.lyricsOn = on }
 // modlitwa: wizja dostaje kopię napisów z chwili wysłania
-const prayerSet = () => ({ textSize: settings.prayerTextSize, tx: settings.prayerTx, ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
+const prayerSet = () => ({ textSize: settings.prayerTextSize, tx: settings.prayerTx, texts: settings.prayerTexts, ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
 // który preset poszedł na wizję (kafelek „Na wizji”)
 export const onAirPreset = (...kinds: string[]) => { for (const k of kinds) studio.airPreset[k] = settings.presetOn?.[k] || '' }
 export function setPrayer(v: boolean) {

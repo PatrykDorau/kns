@@ -22,7 +22,9 @@ const tip = computed(() => [
 </script>
 
 <template>
-  <span v-if="sys.at" class="sysu" :title="tip" role="status" aria-label="Zużycie komputera">
+  <!-- własna podpowiedź: systemowa (title) znikała przy każdym odświeżeniu liczb co 2 s -->
+  <span v-if="sys.at" class="sysu" role="status" aria-label="Zużycie komputera" tabindex="0">
     <span v-for="c in cells" :key="c.id" class="sysu-c" :class="lvl(c.v)"><small>{{ c.label }}</small><i :style="{ '--v': c.v + '%' }"></i><b>{{ c.v }}%</b></span>
+    <span class="sysu-tip" role="tooltip">{{ tip }}</span>
   </span>
 </template>

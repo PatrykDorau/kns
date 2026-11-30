@@ -1,6 +1,6 @@
 // Sceny: co rysujemy na płótnie dla każdej sceny, napisy pieśni i pasek z mówcą.
 import { ANN_MEDIA, H, W, studio } from './state'
-import { S, background, fitLine, fontStr, fullImage, g, img, luminance, tk, withTextScale, withKeyShift, type TextEdit, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
+import { S, background, fitLine, fontStr, fullImage, g, img, luminance, tk, withTextScale, withKeyShift, type TextEdit, type UserText, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
 import { CARD, armed, bankQr, bannerNow, fill, lowerLookOf, lowerPic, prayerLook, presetBanners, setDemo, carousel, cdBackground, cdLook, drawCarousel, endLook, paper, qr, setArmed, zeroAt } from './cards'
 import { bottomBand, glassPanel, hairline, roughFit, roughText, shade } from './rough'
 import { cleanInk, pill } from './clean'
@@ -32,7 +32,7 @@ export const SCENE_DRAW = {
   },
   // Koniec: tło (jak w odliczaniu), podziękowanie, najbliższe nabożeństwo i kody QR (wsparcie, YouTube, Spotify)
   // w jednym z układów: karta z kafelkami, napis obok kodów albo duży napis z kodami u dołu.
-  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t), L.tx || null)) }, // układ „karta” stoi na jasnej karcie
+  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t), L.tx || null, L.texts)) }, // układ „karta” stoi na jasnej karcie
   // Życie kościoła: kamera w ramce z ogłoszeniami, wydarzeniami i kodem QR
   life(t) { drawLife(t, L => bannerQrs(L), (q, x, y, size, label) => qrTile(q, x, y, size, label), logo); lowerThird(t); lyrics(t) },
   // Rzutnik — z kamerą w okienku, gdy włączona (wybrany róg, małe albo duże)
@@ -220,10 +220,10 @@ function endSide(L, light) {
 function prayerOverlay() {
   if (!S.prayer) return
   const P = prayerLook()
-  withOutline(P.outline, () => withTextScale(P.textSize, () => (P.style === 'glow' ? prayerGlow(P) : prayerBand(P)), P.tx || null))
+  withOutline(P.outline, () => withTextScale(P.textSize, () => (P.style === 'glow' ? prayerGlow(P) : prayerBand(P)), P.tx || null, P.texts))
 }
 // Werset na dolnym pasie: im dłuższy tekst, tym mniejsze litery, do pięciu linii; niżej odnośnik i przekład.
-const verseOverlay = () => withTextScale(S.verse?.look?.textSize, verseOn, S.verse?.look?.tx || null)
+const verseOverlay = () => withTextScale(S.verse?.look?.textSize, verseOn, S.verse?.look?.tx || null, S.verse?.look?.texts)
 function verseOn() {
   const v = S.verse
   if (!v) return
@@ -294,7 +294,7 @@ function endOverlay() {
   if (k < 1) drawBanner(list[(i - 1 + list.length) % list.length]) // poprzedni stoi pod spodem, nowy wchodzi na niego — pas nie prześwituje
   g.save(); g.globalAlpha = k; drawBanner(list[i]); g.restore()
 }
-const drawBanner = B => { if (B) withOutline(B.outline, () => withTextScale(B.textSize, () => bannerOn(B), B.tx || null)) }
+const drawBanner = B => { if (B) withOutline(B.outline, () => withTextScale(B.textSize, () => bannerOn(B), B.tx || null, B.texts)) }
 // Baner z gotowej grafiki (też PNG z przezroczystością): widać ją w całości, przy wybranym miejscu kadru.
 const PIC_BOX = { bottom: { w: W - 80, h: 420 }, corner: { w: 680, h: 460 }, full: { w: W, h: H } }
 function bannerPic(B) {
@@ -466,7 +466,7 @@ function tagSprite(s: { title: string, artist: string, link: string }) {
 }
 const PHOTO = { x: 30, w: 400, h: { s: 340, m: 440, l: 540 }, bust: 0.78 }
 // Pasek z mówcą i tytułem kazania (wjeżdża z lewej), z logo kościoła w białym kółku.
-const lowerThird = (t: number) => { const L = lowerLookOf() as { textSize?: number, tx?: Record<string, TextEdit> }; withTextScale(L.textSize, () => lowerOn(t), L.tx || null) }
+const lowerThird = (t: number) => { const L = lowerLookOf() as { textSize?: number, tx?: Record<string, TextEdit>, texts?: UserText[] }; withTextScale(L.textSize, () => lowerOn(t), L.tx || null, L.texts) }
 function lowerOn(t: number) {
   const L = lowerLookOf(), who = fill(L.name), what = fill(L.sub)
   if (!who && !what) return

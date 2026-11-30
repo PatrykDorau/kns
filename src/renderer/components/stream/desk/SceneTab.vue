@@ -11,6 +11,16 @@ import { fetchAllProjFiles, projFiles } from '@/services/projectorMirror'
 
 // Ustawienia sceny w podglądzie (stale pod przyciskami scen) (odliczanie, kamera w okienku, okienko z materiałem).
 const { pvFull, deskTab } = useDesk()
+// Biblioteka jest niżej na pulpicie — przewiń do niej i mrugnij ramką, żeby było widać, gdzie wybrać materiał
+function toLibrary() {
+  deskTab.value = 'media'
+  setTimeout(() => {
+    const el = document.querySelector('.desk-sources') as HTMLElement | null
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.classList.remove('desk-flash'); void el.offsetWidth; el.classList.add('desk-flash')
+  }, 30)
+}
 
 const clock = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0') }
 const countdownInfo = computed(() => (studio.left ? 'zostało ' + clock(studio.left) : 'na planszy: „Zaraz zaczynamy”') + (studio.countdownTo ? '' : ' · do nabożeństwa'))
@@ -50,8 +60,8 @@ const projectorNote = computed(() => remoteScreen.state === 'on' ? '● obraz z 
     </template>
   </div>
   <div v-if="studio.preview.scene === 'media'" class="desk-opt-group">
-    <template v-if="studio.preview.media === ANN_MEDIA"><b>Ogłoszenia w pętli</b><button @click="deskTab = 'slides'">Które ogłoszenia…</button><button @click="deskTab = 'media'">Zmień</button></template>
-    <template v-else-if="pvFull"><Thumb :item="pvFull" /><b>{{ label(pvFull) }}</b><button @click="deskTab = 'media'">Zmień</button></template>
-    <button v-else class="primary" @click="deskTab = 'media'">Wybierz materiał</button>
+    <template v-if="studio.preview.media === ANN_MEDIA"><b>Ogłoszenia w pętli</b><button @click="deskTab = 'slides'">Które ogłoszenia…</button><button @click="toLibrary">Zmień</button></template>
+    <template v-else-if="pvFull"><Thumb :item="pvFull" /><b>{{ label(pvFull) }}</b><button @click="toLibrary">Zmień</button></template>
+    <template v-else><small class="muted">Scena „Materiał” pokazuje na cały ekran grafikę, film albo napis z Biblioteki.</small><button class="small" @click="toLibrary">Wybierz w Bibliotece ↓</button></template>
   </div>
 </template>

@@ -147,7 +147,7 @@ function logoAt(x, y, size, ring = true) {
 /* ---------- układy ---------- */
 export function drawCountdown(L, t) {
   const prev = setHalo(LIGHT_BG.includes(L.bg) && L.layout !== 'edit' && L.layout !== 'chat' ? 'rgba(244,237,227,0.92)' : '')
-  try { return withOutline(L.outline, () => withTextScale(L.textSize, () => layout(L, t), L.tx || null)) } finally { setHalo(prev) }
+  try { return withOutline(L.outline, () => withTextScale(L.textSize, () => layout(L, t), L.tx || null, L.texts)) } finally { setHalo(prev) }
 }
 function layout(L, t) {
   const light = LIGHT_BG.includes(L.bg), accent = L.accent || '#f6a836', ink = L.ink || (light ? '#2b2b2b' : '#fff')
@@ -468,13 +468,15 @@ function lineLayout(L, t, foot, subText) {
     const f = fitLine(sentence(L.done), W - 300, 200, 90, 400, 'display'); text(f.str, W / 2, ly(600), { size: f.size, weight: 400, font: 'display', color: ink, align: 'center', shadow: sh })
   }
   // linia: od (start − 15 min) do startu; wcześniej kropka czeka na początku
-  const x0 = 260, x1 = W - 260, y = ly(850), start = Date.now() + left * 1000, from = start - SPAN * 1000, p = Math.max(0, Math.min(1, 1 - left / SPAN)), dx = x0 + (x1 - x0) * p
+  const x0 = 260, x1 = W - 260, y = ly(850), start = Date.now() + left * 1000, p = Math.max(0, Math.min(1, 1 - left / SPAN)), dx = x0 + (x1 - x0) * p
   g.fillStyle = hexA(ink, 0.25); g.fillRect(x0, y - 1, x1 - x0, 2)
   g.fillStyle = accent; rounded(x0, y - 3, Math.max(6, dx - x0), 6, 3); g.fill()
   g.beginPath(); g.arc(dx, y, 13, 0, Math.PI * 2); g.fillStyle = CLEAN[L.bg]?.bg || '#fbf7ee'; g.fill(); g.lineWidth = 5; g.strokeStyle = accent; g.stroke()
   const lab = { size: 26, weight: 700, font: 'sans' as const, color: ink, alpha: 0.8, shadow: sh }
-  text(hm(from), x0, y + 58, lab)
-  text(left ? hm(start) + ' start' : 'start', x1, y + 58, { ...lab, align: 'right' })
+  // lewy koniec: „Teraz”; prawy — godzina startu (z dniem, gdy to nie dziś)
+  const day = new Date(start).toDateString() === new Date().toDateString() ? '' : new Date(start).toLocaleDateString('pl', { weekday: 'short' }).replace('.', '') + ' '
+  text('Teraz', x0, y + 58, lab)
+  text(left ? 'start ' + day + hm(start) : 'start', x1, y + 58, { ...lab, align: 'right' })
   if (subText) { const f = fitLine(subText, x1 - x0 - 500, 26, 20, 700, 'sans'); text(f.str, W / 2, y + 58, { ...lab, size: f.size, align: 'center' }) }
   return left
 }

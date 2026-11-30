@@ -37,7 +37,7 @@ function writeLook(kind: PresetKind, data) {
   else if (kind === 'life') settings.lifeLook = { ...LIFE_DEFAULT, ...d }
   else if (kind === 'lower') settings.lowerLook = { ...LOWER_DEFAULT, ...d }
   else if (kind === 'verse') settings.verseLook = { ...VERSE_DEFAULT, ...d }
-  else if (kind === 'prayer') Object.assign(settings, { prayerInk: d.ink, prayerOutline: d.outline, prayerStyle: d.style, prayerHead: d.head, prayerText: d.text, prayerSub: d.sub, prayerLink: d.link, prayerLinkLabel: d.label, prayerTextSize: d.textSize, prayerTx: d.tx })
+  else if (kind === 'prayer') Object.assign(settings, { prayerInk: d.ink, prayerOutline: d.outline, prayerStyle: d.style, prayerHead: d.head, prayerText: d.text, prayerSub: d.sub, prayerLink: d.link, prayerLinkLabel: d.label, prayerTextSize: d.textSize, prayerTx: d.tx, prayerTexts: d.texts })
   else Object.assign(settings, { banner: { ...BANNER_DEFAULT, ...d.banner }, bannerQueue: d.queue, bannerCycle: d.cycle, bannerSec: d.sec })
 }
 
@@ -132,7 +132,21 @@ export function ensurePresets() {
   }
   // lekkie układy: szeryf, cienkie linie, stonowane kolory (Łuk, Oś czasu, Zaproszenie, Jasny panel, Wstążka, Światło, Podpis, Cytat, Kolumna)
   if ((settings.presetsV || 0) < 10) settings.studioPresets.push(...LIGHT_STARTERS())
-  settings.presetsV = 10
+  if ((settings.presetsV || 0) < 11) {
+    // „Zamiast ogłoszeń” było wspólne dla wszystkich presetów sceny — przenosimy do włączonego presetu (i bieżącej planszy)
+    const by = { ...(settings.annSourceBy || {}) }
+    for (const [k, kind, look] of [['countdown', 'cd', 'cdLook'], ['life', 'life', 'lifeLook']] as const) {
+      if (!(k in by)) continue
+      const v = by[k] || ''
+      delete by[k]
+      if (v === (settings.annSource || '')) continue
+      const val = v || 'app', on = settings.studioPresets.find(p => p.id === settings.presetOn?.[kind])
+      if (on) on.data.annSrc = val
+      settings[look] = { ...(settings[look] || {}), annSrc: val }
+    }
+    settings.annSourceBy = by
+  }
+  settings.presetsV = 11
   // każdy rodzaj ma wybrany preset (np. po usunięciu gotowych) — najlepiej „Krem”, inaczej pierwszy
   for (const [kind] of PRESET_KINDS) if (!settings.presetOn[kind] || !settings.studioPresets.some(p => p.id === settings.presetOn[kind])) {
     const pick = settings.studioPresets.find(p => p.kind === kind && p.name === 'Krem') || settings.studioPresets.find(p => p.kind === kind)

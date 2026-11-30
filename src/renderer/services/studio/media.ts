@@ -94,7 +94,7 @@ export function airMedia(L = studio.program) {
   if (L.ovl !== 'off' && L.omedia && L.scene !== 'media' && !ids.includes(L.omedia)) ids.push(L.omedia)
   // materiał z Biblioteki zamiast ogłoszeń: gra (film, prezentacja sama zmienia slajdy) tam, gdzie scena pokazuje ogłoszenia
   const where = ['countdown', 'life'].includes(L.scene) ? L.scene : (L.scene === 'media' && L.media === ANN_MEDIA) || (L.ovl !== 'off' && L.omedia === ANN_MEDIA && L.scene !== 'media') ? 'loop' : ''
-  const src = where ? annSource(where) : ''
+  const src = where ? annSource(where, L) : ''
   if (src && !ids.includes(src)) ids.push(src)
   return ids
 }
