@@ -1,7 +1,7 @@
 <script lang="ts">
 // @ts-nocheck — przeniesione z index.html
 import { computed, defineComponent, ref } from 'vue'
-import { CATEGORIES, addMinutes, category, categoryName, offsetOf, setCategory } from '@/services/church'
+import { CATEGORIES, PRAYER_TYPES, addMinutes, category, categoryName, offsetOf, setCategory } from '@/services/church'
 import { uid } from '@/services/drive'
 export default defineComponent({
   props: { items: { type: Array, required: true }, start: { type: String, default: '00:00' }, readonly: Boolean, sermon: Object, template: Array },
@@ -39,13 +39,16 @@ export default defineComponent({
         const title = [p.title || props.sermon.title, props.sermon.passage].filter(Boolean).join(', ')
         return [title, p.person || props.sermon.speaker].filter(Boolean).join(' — ')
       }
+      if (p.category === 'modlitwa' && p.prayer) return [p.prayer + (p.title ? ': ' + p.title : ''), p.person].filter(Boolean).join(' — ')
       return [p.title, p.person].filter(Boolean).join(' — ')
     }
+    // rodzaj modlitwy: drugie stuknięcie w ten sam — bez rodzaju
+    const setPrayer = (p, v) => { if (!v || p.prayer === v) delete p.prayer; else p.prayer = v }
     // „Inne” bez własnej nazwy nic nie mówi: główny jest wtedy opis, a osoba idzie pod spód
     const plainOther = p => p.category === 'inne' && !p.categoryName && !!p.title
     const headline = p => (plainOther(p) ? p.title : categoryName(p))
     const subline = p => (plainOther(p) ? p.person : label(p))
-    return { delArmed, askDelete, plainOther, headline, subline, catName: categoryName, setCategory, openKey, initialsOf, duration, categories: CATEGORIES, timeOf, sorted, setTime, add, cat, label }
+    return { prayerTypes: PRAYER_TYPES, setPrayer, delArmed, askDelete, plainOther, headline, subline, catName: categoryName, setCategory, openKey, initialsOf, duration, categories: CATEGORIES, timeOf, sorted, setTime, add, cat, label }
   },
 })
 </script>
@@ -74,6 +77,13 @@ export default defineComponent({
         <div class="pg-top">
           <label>Godzina<input type="time" :value="timeOf(p)" @change="setTime(p, $event.target.value)"></label>
           <label>Rodzaj<input class="pg-cat" :value="catName(p)" list="pg-cats" placeholder="Wybierz albo wpisz" autocomplete="off" @change="setCategory(p, $event.target.value)" @focus="$event.target.select()"></label>
+        </div>
+        <div v-if="p.category === 'modlitwa'" class="pg-prayer">
+          <label :for="'pr-' + p.key">Rodzaj modlitwy</label>
+          <div class="pg-chips" role="group" aria-label="Rodzaj modlitwy">
+            <button v-for="t in prayerTypes" :key="t" type="button" class="pg-chip" :aria-pressed="p.prayer === t" @click="setPrayer(p, t)">{{ t }}</button>
+          </div>
+          <input :id="'pr-' + p.key" :value="prayerTypes.includes(p.prayer) ? '' : p.prayer || ''" placeholder="albo wpisz własny, np. Za Ukrainę" autocomplete="off" @change="setPrayer(p, $event.target.value.trim())">
         </div>
         <div class="pg-fields">
           <label>Opis<input v-model="p.title" :placeholder="p.category === 'kazanie' ? 'Tytuł (gdy inny niż w sekcji Kazanie)' : 'np. Pieśń / kolekta'" autocomplete="off"></label>

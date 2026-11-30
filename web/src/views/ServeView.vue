@@ -69,7 +69,7 @@ export default defineComponent({
     </details>
     <div v-if="!m.leader" class="mn-actions">
       <button v-if="!m.mine" :class="{ primary: m.seeking }" :disabled="busy" @click="joinMinistry(m)">Chcę się zaangażować</button>
-      <template v-else-if="m.mine === 'pending'"><span class="mn-state">Zgłoszono — czeka na lidera</span><button class="ghost" :disabled="busy" @click="leaveMinistry(m)">Wycofaj</button></template>
+      <template v-else-if="m.mine === 'pending'"><span class="mn-state">Zgłoszono — lider dostał powiadomienie</span><button class="ghost" :disabled="busy" @click="leaveMinistry(m)">Wycofaj</button></template>
       <template v-else><span class="mn-state ok"><svg class="i"><use href="#check"/></svg>Służysz tutaj</span><button class="ghost" :disabled="busy" @click="leaveMinistry(m)">Zrezygnuj</button></template>
     </div>
     <div v-if="m.pending.length" class="mn-pending">

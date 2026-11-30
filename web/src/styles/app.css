@@ -305,6 +305,12 @@ select.field { width: 100%; height: 48px; padding: 0 12px; border-radius: 12px; 
 .pg-fields input { padding: 9px 10px; font-size: 15px; }
 .pg-fields input:first-child { flex: 3; }
 .pg-fields input:last-child { flex: 2; }
+.pg-prayer { margin-top: 10px; }
+.pg-prayer > label { display: block; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.pg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pg-chip { min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 13.5px; font-weight: 600; }
+.pg-chip[aria-pressed=true] { background: var(--text) !important; border-color: var(--text) !important; color: var(--bg) !important; }
+.pg-prayer input { padding: 9px 10px; font-size: 15px; }
 .pg-sermon { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .pg-add { display: flex; gap: 8px; }
 .pg-add button { flex: 1; }
@@ -416,6 +422,8 @@ button.ann, .ann { display: flex; flex-direction: column; align-items: stretch; 
 .view-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(242, 165, 60, .35); background: radial-gradient(120% 140% at 0% 0%, rgba(242, 165, 60, .12), transparent 60%), var(--panel); }
 .view-card > small { color: var(--accent-text); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .view-card > b { font-size: 19px; }
+.view-card .svc-rec { align-self: flex-start; margin-top: 8px; }
+.se-rec { margin: 6px 0 0; }
 .view-card > span { color: var(--muted); }
 .view-card .kh-th-list { margin-top: 8px; grid-template-columns: 1fr; }
 .view-songs { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; color: var(--accent-text); font-size: 14px; }
@@ -1002,7 +1010,9 @@ textarea.ann-text { min-height: 160px; }
   header button.ghost { min-height: 38px; padding: 7px 15px; border-radius: 999px; background: var(--accent-soft); font-size: 14px; font-weight: 600; }
   header button.ghost svg.i { width: 18px; height: 18px; }
   /* edytory i listy: wygodna szerokość treści — pasek i nagłówek bez zmian */
-  #app.narrow > :not(.kh-bar):not(header):not(.version):not(.sheet):not(.kh-modal):not(.np-overlay):not(.login-pop):not(.ios-in) { /* tła okien zawsze na cały ekran */ max-width: 760px; margin-left: auto; margin-right: auto; }
+  /* :where — niska waga, żeby szersze układy (ui.css: 860 px z bocznym paskiem, 1240 px list na komputerze) wygrywały */
+  #app.narrow > :where(:not(.kh-bar, header, .version, .sheet, .kh-modal, .np-overlay, .login-pop, .ios-in)) { max-width: 760px; margin-left: auto; margin-right: auto; }
+  #app.narrow > :is(.np-overlay, .login-pop, .ios-in) { max-width: none !important; } /* tła okien zawsze na cały ekran */
   #app.narrow > header { max-width: 760px; margin: 0 auto; }
   #app.narrow > input, #app.narrow > select, #app.narrow > textarea { display: block; }
   #app.narrow > button, #app.narrow > a.button { display: flex; width: 100%; }
@@ -1142,6 +1152,16 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* lista nabożeństw */
 .svc-row.next { border-color: rgba(242, 165, 60, .55); }
 .svc-row.past { opacity: .7; }
+.svc-search { margin-bottom: 10px; }
+.svc-past { position: relative; }
+.svc-past .svc-row:has(+ .svc-yt) .body { padding-right: 104px; }
+.svc-yt { position: absolute; right: 52px; top: calc(50% - 4px); translate: 0 -50%; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px; background: rgba(229, 72, 77, .14); color: var(--bad-text); font-size: 13px; font-weight: 700; text-decoration: none; }
+.svc-yt svg.i { width: 15px; height: 15px; }
+@media (max-width: 600px) {
+  .svc-past .svc-row:has(+ .svc-yt) .body { padding-right: 40px; }
+  .svc-yt { right: 40px; width: 36px; padding: 0; justify-content: center; }
+  .svc-yt span { display: none; }
+}
 .ev.svc-row.lacking { background: color-mix(in srgb, var(--accent) 9%, var(--panel)) !important; box-shadow: inset 4px 0 0 var(--accent) !important; }
 .ev.svc-row .tag.svc-miss { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px; background: var(--accent) !important; color: #1f1405 !important; font-weight: 600; white-space: normal; text-align: left; }
 .svc-miss .i { flex: none; width: 15px; height: 15px; }

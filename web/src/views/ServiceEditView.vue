@@ -3,6 +3,8 @@
 import { computed, defineComponent, nextTick, ref, watch } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { addMinutes, categoryName } from '@/services/church'
+import { channelVideos, matchRecording, sermonRecording, ytSearch } from '@/services/recordings'
+import { videoInfo } from '@/services/church'
 import FormSection from '@/components/FormSection.vue'
 import SermonNotes from '@/components/SermonNotes.vue'
 
@@ -46,7 +48,14 @@ export default defineComponent({
     })
     const bad = computed(() => { const gaps = current.value ? missing(current.value) : []; return { sermon: gaps.filter(g => SERMON_GAPS.includes(g)).length, songs: gaps.includes('pieśni') ? 1 : 0 } })
     const slotName = key => { const p = current.value.program.find(x => x.key === key); return p ? [addMinutes(current.value.time || DEFAULT_TIME, p.offset), p.title || categoryName(p)].join(' · ') : '' }
-    return { ...app, secs, toggle, jump, gapSec, day, summary, bad, slotName, songsIn }
+    // nagranie kazania: wpisany link albo film z kanału dopasowany po tytule (podpowiedź „Użyj”)
+    const vids = ref([])
+    watch(() => app.listen.value?.youtube, async u => { vids.value = await channelVideos(u) }, { immediate: true })
+    const recording = computed(() => (current.value ? sermonRecording(current.value, vids.value) : ''))
+    const suggested = computed(() => (current.value && !current.value.sermonVideo ? matchRecording(current.value, vids.value) : ''))
+    const badVideo = computed(() => { const v = String(current.value?.sermonVideo || '').trim(); return !!v && !videoInfo(v) && !/^https:\/\/\S+$/.test(v) })
+    const searchYt = computed(() => ytSearch(current.value, app.listen.value?.youtube || ''))
+    return { ...app, recording, suggested, badVideo, searchYt, secs, toggle, jump, gapSec, day, summary, bad, slotName, songsIn }
   },
 })
 </script>
@@ -85,6 +94,7 @@ export default defineComponent({
         <small>Kazanie</small>
         <b>{{ current.sermonTitle || 'Bez tytułu' }}</b>
         <span>{{ [current.passage, current.speaker].filter(Boolean).join(' — ') }}</span>
+        <a v-if="recording" class="hm-pill svc-rec" :href="recording" target="_blank" rel="noopener"><svg class="i"><use href="#play"/></svg>Nagranie kazania</a>
         <ul v-if="thoughtList(current).length" class="kh-th-list"><li v-for="(t, i) in thoughtList(current)" :key="i">{{ t }}</li></ul>
       </div>
       <div v-if="current.band" class="dv-card">
@@ -121,6 +131,11 @@ export default defineComponent({
     <input id="title" v-model="current.sermonTitle" :class="{ invalid: !current.sermonTitle.trim() }" autocomplete="off">
     <label for="passage">Fragment <span class="req">*</span></label>
     <input id="passage" v-model="current.passage" :class="{ invalid: !current.passage.trim() }" placeholder="np. J 3,16–21" autocomplete="off">
+    <label for="sermonVideo">Nagranie kazania (YouTube)</label>
+    <input id="sermonVideo" v-model.trim="current.sermonVideo" type="url" inputmode="url" :class="{ invalid: badVideo }" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+    <p v-if="badVideo" class="p-error">To nie wygląda na link — wklej adres filmu z YouTube.</p>
+    <p v-else-if="suggested" class="note se-rec">Na kanale jest pasujące nagranie. <a :href="suggested" target="_blank" rel="noopener">Zobacz</a> · <button type="button" class="linkbtn" @click="current.sermonVideo = suggested">Użyj tego linku</button></p>
+    <p v-else-if="!current.sermonVideo && current.sermonTitle" class="note se-rec">Po nabożeństwie: <a :href="searchYt" target="_blank" rel="noopener">znajdź kazanie na YouTube</a> i wklej link — pokaże się przy nabożeństwie w minionych.</p>
     <details class="se-more">
       <summary>Myśli i pytania do notatek<svg class="i"><use href="#down"/></svg></summary>
       <label>Myśli z kazania</label>

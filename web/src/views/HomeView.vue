@@ -1,6 +1,7 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
 import { computed, defineComponent, onMounted, reactive, ref, watch } from 'vue'
+import { channelVideos, sermonRecording } from '@/services/recordings'
 import { useApp } from '@/composables/useApp'
 import { plainRich } from '@/utils/richText'
 import SermonNotes from '@/components/SermonNotes.vue'
@@ -68,25 +69,12 @@ export default defineComponent({
     // z tamtych dni z nazwiskiem mówcy albo fragmentem. Zaplanowane transmisje (0 wyświetleń) i inne filmy — pomijane.
     // Nic pewnego — bez przycisku (lepiej żaden niż zły film).
     const vids = ref([])
-    watch(() => app.listen.value.youtube, async u => {
-      if (!u || !/youtube\.com\/(@|c\/|user\/|channel\/)/.test(u)) { vids.value = []; return }
-      try { vids.value = (await (await fetch('/api/najnowsze?all=1&yt=' + encodeURIComponent(u))).json()).items || [] } catch { vids.value = [] }
-    }, { immediate: true })
-    const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim()
+    watch(() => app.listen.value.youtube, async u => { vids.value = await channelVideos(u) }, { immediate: true })
     const recording = computed(() => {
       const d = hasThoughts.value ? app.lastSermon.value?.date : app.photos.value?.date
-      if (!d || !vids.value.length) return ''
+      if (!d) return ''
       const svc = app.services.value.find(x => x.date === d) || (app.lastSermon.value?.date === d ? app.lastSermon.value : null)
-      const done = vids.value.filter(v => v.views > 0)
-      const title = norm(svc?.sermonTitle)
-      let hit = title.length >= 4 && done.find(v => norm(v.title).includes(title))
-      if (!hit && svc) {
-        // transmisję zakłada się przed niedzielą (data publikacji w YouTube = założenie): od 7 dni przed do dnia po
-        const day = new Date(d + 'T12:00').getTime(), near = v => { const t = new Date(v.published).getTime(); return t >= day - 7 * 864e5 && t <= day + 1.5 * 864e5 }
-        const keys = [norm(svc.speaker).split(' ').pop(), norm(svc.passage)].filter(k => k && k.length >= 3)
-        hit = done.find(v => near(v) && keys.some(k => norm(v.title).includes(k)))
-      }
-      return hit ? 'https://www.youtube.com/watch?v=' + hit.video : ''
+      return sermonRecording(svc || { date: d }, vids.value)
     })
     const streamLink = computed(() => app.listen.value.youtubeMore || app.listen.value.youtube || '')
     // ogłoszenia: lista albo karty (to samo ustawienie co w zakładce Ogłoszenia)

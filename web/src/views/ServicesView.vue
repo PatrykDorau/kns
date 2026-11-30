@@ -1,6 +1,7 @@
 <script lang="ts">
 // @ts-nocheck — stan i działania wspólne (useApp)
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, ref, watch } from 'vue'
+import { channelVideos, norm, sermonRecording } from '@/services/recordings'
 import { useApp } from '@/composables/useApp'
 import StatsPanel from '@/components/StatsPanel.vue'
 
@@ -12,8 +13,21 @@ export default defineComponent({
     const otherDate = ref('')
     const pastAll = ref(false) // minione widać od razu (ostatnie 8); „Starsze” — do 40
     const upcoming = computed(() => app.services.value.filter(s => s.date >= app.todayStr.value).sort((a, b) => a.date.localeCompare(b.date)))
-    const past = computed(() => app.services.value.filter(s => s.date < app.todayStr.value).sort((a, b) => b.date.localeCompare(a.date)).slice(0, pastAll.value ? 40 : 8))
-    const pastMore = computed(() => !pastAll.value && app.services.value.filter(s => s.date < app.todayStr.value).length > 8)
+    // minione: wyszukiwanie po tytule kazania, mówcy i fragmencie (każde słowo musi pasować)
+    const pastQuery = ref('')
+    const pastHits = computed(() => {
+      const words = norm(pastQuery.value).split(' ').filter(Boolean)
+      return app.services.value.filter(s => s.date < app.todayStr.value)
+        .filter(s => { const hay = norm([s.sermonTitle, s.speaker, s.passage].join(' ')); return words.every(w => hay.includes(w)) })
+        .sort((a, b) => b.date.localeCompare(a.date))
+    })
+    const past = computed(() => (pastQuery.value.trim() ? pastHits.value : pastHits.value.slice(0, pastAll.value ? 40 : 8)))
+    const pastMore = computed(() => !pastAll.value && !pastQuery.value.trim() && pastHits.value.length > 8)
+    const hasPast = computed(() => app.services.value.some(s => s.date < app.todayStr.value))
+    // nagrania kazań: link wpisany w nabożeństwie albo film z kanału dopasowany po tytule
+    const vids = ref([])
+    watch(() => app.listen.value?.youtube, async u => { vids.value = await channelVideos(u) }, { immediate: true })
+    const recording = s => sermonRecording(s, vids.value)
     // najbliższe 4 niedziele bez nabożeństwa (dalsze — „Inny termin”)
     const freeSundays = computed(() => {
       const out = [], d = new Date(app.planSunday.value + 'T12:00')
@@ -24,17 +38,17 @@ export default defineComponent({
       return out
     })
     const svcTab = ref('list') // „Nabożeństwa” / „Statystyki” (pieśni i kazania)
-    return { ...app, otherDate, pastAll, pastMore, upcoming, past, freeSundays, svcTab }
+    return { ...app, otherDate, pastAll, pastMore, pastQuery, hasPast, upcoming, past, freeSundays, svcTab, recording }
   },
 })
 </script>
 
 <template>
-  <div class="serve-tabs" role="tablist">
+  <div v-if="canEdit" class="serve-tabs" role="tablist">
     <button role="tab" :aria-selected="svcTab === 'list'" @click="svcTab = 'list'"><svg class="i"><use href="#book"/></svg>Nabożeństwa</button>
     <button role="tab" :aria-selected="svcTab === 'stats'" @click="svcTab = 'stats'"><svg class="i"><use href="#list"/></svg>Statystyki</button>
   </div>
-  <StatsPanel v-if="svcTab === 'stats'" />
+  <StatsPanel v-if="svcTab === 'stats' && canEdit" />
   <template v-else>
   <div class="section"><h2>Zaplanowane</h2></div>
   <p v-if="!upcoming.length" class="note">Nie ma jeszcze zaplanowanych nabożeństw.</p>
@@ -64,13 +78,22 @@ export default defineComponent({
     </div>
   </template>
 
-  <template v-if="past.length">
+  <template v-if="hasPast">
     <div class="section"><h2>Minione</h2></div>
-    <button v-for="s in past" :key="s.id" class="ev svc-row past" @click="open(s)">
-      <span class="when"><small>{{ wd(s.date) }}</small><b>{{ day(s.date) }}</b><small>{{ month(s.date) }}</small></span>
-      <span class="body"><b>{{ s.sermonTitle || 'Nabożeństwo' }}</b><small>{{ [s.passage, s.speaker].filter(Boolean).join(' · ') }}</small></span>
-      <svg class="i chev"><use href="#chev"/></svg>
-    </button>
+    <div class="searchbox svc-search">
+      <svg class="i"><use href="#search"/></svg>
+      <input v-model="pastQuery" type="search" placeholder="Tytuł kazania, kaznodzieja, fragment" aria-label="Szukaj w minionych nabożeństwach" autocomplete="off">
+    </div>
+    <p v-if="pastQuery.trim() && !past.length" class="note">Nic nie znaleziono dla „{{ pastQuery.trim() }}”.</p>
+    <p v-else-if="pastQuery.trim()" class="note">Znaleziono: {{ past.length }}</p>
+    <div v-for="s in past" :key="s.id" class="svc-past">
+      <button class="ev svc-row past" @click="open(s)">
+        <span class="when"><small>{{ wd(s.date) }}</small><b>{{ day(s.date) }}</b><small>{{ month(s.date) }}</small><small v-if="s.date.slice(0, 4) !== todayStr.slice(0, 4)">{{ s.date.slice(0, 4) }}</small></span>
+        <span class="body"><b>{{ s.sermonTitle || 'Nabożeństwo' }}</b><small>{{ [s.passage, s.speaker].filter(Boolean).join(' · ') }}</small></span>
+        <svg class="i chev"><use href="#chev"/></svg>
+      </button>
+      <a v-if="recording(s)" class="svc-yt" :href="recording(s)" target="_blank" rel="noopener" :aria-label="'Nagranie kazania na YouTube: ' + (s.sermonTitle || 'nabożeństwo')" title="Nagranie kazania na YouTube"><svg class="i"><use href="#play"/></svg><span>Kazanie</span></a>
+    </div>
     <button v-if="pastMore" class="ghost svc-more" @click="pastAll = true">Starsze nabożeństwa<svg class="i"><use href="#down"/></svg></button>
   </template>
   </template>

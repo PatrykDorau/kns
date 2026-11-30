@@ -19,6 +19,8 @@ export const CATEGORIES = [
   { id: 'dzieci', name: 'Dzieci', icon: 'users' },
   { id: 'porzadek', name: 'Punkt obrad', icon: 'list' },
 ]
+// Punkt „Modlitwa”: rodzaj modlitwy (p.prayer) — z podpowiedzi albo wpisany własny
+export const PRAYER_TYPES = ['W grupach', 'Prowadzą starsi zboru', 'Za kościoły prześladowane', 'Wspólna (otwarta)', 'Za chorych', 'Za kraj i władze', 'Za misje i misjonarzy', 'Za rodziny i dzieci', 'Dziękczynna', 'W ciszy']
 export const category = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[0]
 // Rodzaj punktu programu: z listy albo wpisany ręcznie (wtedy category 'inne' i własna nazwa w categoryName).
 export const categoryName = p => p?.categoryName || category(p?.category).name

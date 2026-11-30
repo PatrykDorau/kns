@@ -110,7 +110,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.48 · 30.11.2026'
+const VERSION = '4.49 · 30.11.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -1517,7 +1517,11 @@ export default defineComponent({
     })
     const addPerson = p => guard(async () => { const id = addTo.value.id; await api.call('addToMinistry', { id, who: p.id }); api.call('pushInbox').catch(() => {}); await loadServe(); addTo.value = serve.list.find(x => x.id === id) || null })
     async function removeFromMinistry(m, p) { if ((await ask('Usunąć ' + p.name + ' ze służby „' + m.name + '”?'))) serveCall('decideMinistry', { id: m.id, who: p.id, accept: false }) }
-    const joinMinistry = m => serveCall('joinMinistry', { id: m.id })
+    // zgłoszenie do służby — najpierw potwierdzenie; lider dostaje powiadomienie (w aplikacji i na telefon) i potwierdza
+    async function joinMinistry(m) {
+      const who = m.leaders?.length ? (m.leaders.length > 1 ? 'Liderzy służby (' + m.leaders.map(l => l.name).join(', ') + ') dostaną' : 'Lider służby (' + m.leaders[0].name + ') dostanie') : 'Lider służby dostanie'
+      if (await ask(who + ' powiadomienie o Twoim zgłoszeniu. Do służby dołączysz, gdy lider je potwierdzi.', { title: 'Zgłosić się do służby „' + m.name + '”?', ok: 'Tak, zgłaszam się', cancel: 'Nie teraz' })) serveCall('joinMinistry', { id: m.id })
+    }
     async function leaveMinistry(m) { if ((await ask(m.mine === 'active' ? `Zrezygnować ze służby „${m.name}”?` : 'Wycofać zgłoszenie?'))) serveCall('leaveMinistry', { id: m.id }) }
     const decideMinistry = (m, p, accept) => serveCall('decideMinistry', { id: m.id, who: p.id, accept })
     function editMinistry(m = null) {

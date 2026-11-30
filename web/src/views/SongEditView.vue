@@ -39,7 +39,7 @@ export default defineComponent({
     const hasChords = computed(() => Object.keys(app.song.value?.chords || {}).length > 0)
     let saved = null
     try { saved = localStorage.getItem('kns-chords') } catch { /* tryb prywatny */ }
-    const showChords = ref(saved !== 'off')
+    const showChords = ref(saved === 'on') // domyślnie bez akordów (włączenie zapamiętane na urządzeniu)
     function toggleChords() { showChords.value = !showChords.value; try { localStorage.setItem('kns-chords', showChords.value ? 'on' : 'off') } catch { /* tryb prywatny */ } }
     const words = l => tokens(l, app.song.value?.chords?.[l.trim()] || {})
     return { ...app, sung, editing, parts, tab, facts, layout, hasChords, showChords, toggleChords, words }
@@ -54,7 +54,7 @@ export default defineComponent({
       <div class="sv-head">
         <span v-if="song.number" class="sv-num">{{ song.number }}</span>
         <div class="sv-title"><h2>{{ song.title }}</h2>
-          <small v-if="sung"><svg class="i"><use href="#music"/></svg>{{ sung.count ? 'Śpiewana ' + sung.count + '× · ostatnio ' + sung.last : 'Jeszcze nie śpiewana na nabożeństwie' }}</small>
+          <small v-if="sung && canEdit"><svg class="i"><use href="#music"/></svg>{{ sung.count ? 'Śpiewana ' + sung.count + '× · ostatnio ' + sung.last : 'Jeszcze nie śpiewana na nabożeństwie' }}</small>
         </div>
         <button v-if="canEdit" class="sv-edit" @click="editing = true"><svg class="i"><use href="#pencil"/></svg>Edytuj</button>
       </div>
