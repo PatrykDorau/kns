@@ -275,9 +275,17 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     return uploads ? playlistVideos(uploads) : []
   }
   // Playlisty kanału do wyboru w panelu muzyki.
+  // wszystkie playlisty kanału (po 50 na stronę, najwyżej 10 stron), alfabetycznie
   async function playlists() {
-    const r = await call('GET', '/playlists?part=snippet,contentDetails&mine=true&maxResults=50')
-    return (r.items || []).map(p => ({ id: p.id, title: p.snippet?.title || '', count: p.contentDetails?.itemCount || 0 }))
+    const out: { id: string; title: string; count: number }[] = []
+    let page = ''
+    for (let i = 0; i < 10; i++) {
+      const r = await call('GET', '/playlists?part=snippet,contentDetails&mine=true&maxResults=50' + (page ? '&pageToken=' + encodeURIComponent(page) : ''))
+      for (const p of r.items || []) out.push({ id: p.id, title: p.snippet?.title || '', count: p.contentDetails?.itemCount || 0 })
+      page = r.nextPageToken || ''
+      if (!page) break
+    }
+    return out.sort((a, b) => a.title.localeCompare(b.title, 'pl'))
   }
 
   // Wszystko dla pulpitu naraz: kanał, klucz ze stanem sygnału, transmisje.

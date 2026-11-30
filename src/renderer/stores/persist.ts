@@ -63,6 +63,8 @@ export async function init() {
 
   const saved = await api.loadStore('settings')
   if (saved) Object.assign(settings, saved, { songStyle: { ...settings.songStyle, ...saved.songStyle } })
+  // 1.5.42: „Ściszaj pod mową” domyślnie włączone — raz także przy zapisanych ustawieniach, potem decyduje osoba przy pulpicie
+  if (!settings.musicDuckInit) { settings.musicDuck = true; settings.musicDuckInit = true }
   if (!settings.remoteToken) settings.remoteToken = uid()
   if (!settings.lyricsKey) settings.lyricsKey = uid() + uid() + uid()
   // napisy pieśni dla Streamu zawsze włączone (bez przełącznika — wyłączone po cichu zabierały napisy z transmisji)

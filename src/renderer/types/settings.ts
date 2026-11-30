@@ -123,6 +123,7 @@ export interface Settings {
   chatPos?: { x: number; y: number; w: number; h: number } // okienko czatu na pulpicie streamu
   musicVolume: number // 0–1
   musicDuck?: boolean // ściszanie podkładu pod mową
+  musicDuckInit?: boolean // domyślne włączenie ściszania już zrobione (1.5.42)
   musicDuckDb?: number // próg mikrofonu w dB
   musicLoop: boolean // lista w kółko (po ostatnim utworze znowu pierwszy)
   musicShuffle?: boolean // losowa kolejność

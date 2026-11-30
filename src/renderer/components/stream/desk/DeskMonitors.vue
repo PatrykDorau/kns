@@ -31,6 +31,17 @@ const camName = computed(() => {
   if (inp) return 'ATEM: ' + (inp.long || inp.name || 'wejście ' + inp.id)
   return studio.cameraLabel || ''
 })
+// kliknięcie w „brak obrazu”: zawsze jakaś odpowiedź — łączy od nowa albo mówi, czego brakuje
+const camMsg = ref('')
+let camMsgTimer = 0
+async function camClick() {
+  if (studio.cameraLabel) return
+  camMsg.value = 'Szukam kamery…'
+  const r = await reconnectCamera()
+  camMsg.value = r === 'none' ? 'Nie widzę ATEM ani kamery — podłącz ATEM kablem USB albo wybierz kamerę w Ustawieniach nadawania → Kamera i dźwięk.' : 'Łączę z kamerą od nowa…'
+  clearTimeout(camMsgTimer); camMsgTimer = window.setTimeout(() => { camMsg.value = '' }, 8000)
+}
+onBeforeUnmount(() => clearTimeout(camMsgTimer))
 const camTip = computed(() => studio.cameraLabel ? 'Obraz z: ' + studio.cameraLabel + (atem.value?.connected ? ' — na wyjściu miksera: ' + camName.value.replace('ATEM: ', '') : ' (połącz ATEM w ustawieniach, żeby widzieć, która kamera jest na wyjściu miksera)') : 'Kamera nie daje obrazu — kliknij, żeby połączyć od nowa')
 
 // Rozmiar podglądu i wizji: L — cała szerokość kolumny (kolumna się przewija), M — wszystko (z dźwiękiem) bez przewijania, S — mniejsze.
@@ -93,8 +104,9 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) }
       <div class="mon-scr"><div ref="pvEl" class="studio-host"></div></div>
     </figure>
     <figure class="mon pgm">
-      <figcaption>Na wizji <small>{{ SCENE_NAME[studio.program.scene] }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="!studio.cameraLabel && reconnectCamera()"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
+      <figcaption>Na wizji <small>{{ SCENE_NAME[studio.program.scene] }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="camClick"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
       <div class="mon-scr"><div ref="stageEl" class="studio-host"></div></div>
+      <p v-if="camMsg" class="mon-cam-msg" role="status">{{ camMsg }}</p>
     </figure>
     <!-- przypięte: „Na wizję” pod ręką -->
     <div v-if="docked && !studio.direct" class="mons-dock-bar">
@@ -121,5 +133,6 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) }
 .mons-size button.on { border-color: var(--accent); color: var(--text); }
 .mon-cam { border: 0; cursor: default; display: inline-flex; align-items: center; gap: 4px; max-width: 45%; margin-left: 8px; padding: 1px 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .mon-cam :deep(svg) { width: 13px; height: 13px; flex: none; }
+.mon-cam-msg { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, #e5484d 14%, transparent); color: var(--text); font-size: 12px; }
 .mon-cam.none { cursor: pointer; background: color-mix(in srgb, #e5484d 22%, transparent); color: #ff8a8d; }
 </style>

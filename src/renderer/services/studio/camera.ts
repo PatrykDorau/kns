@@ -100,11 +100,13 @@ export function startCameraHold() {
 }
 // ręcznie: „Połącz kamerę” / „Odśwież kamery” — zamyka i otwiera od nowa (najpierw bez wymagań co do formatu: urządzenie
 // mogło zostać w formacie ustawionym przez inny program); bez wybranej — bierze zapamiętaną albo ATEM
-export async function reconnectCamera() {
-  if (!wanted) { await holdCamera().catch(() => {}); return }
+// wynik: 'none' — nie widać ATEM ani zapamiętanej kamery (nie ma czego łączyć), 'retry' — łączy od nowa
+export async function reconnectCamera(): Promise<'none' | 'retry'> {
+  if (!wanted) { await holdCamera().catch(() => {}); return wanted ? 'retry' : 'none' }
   seq++; release(); tries = 1; retryAt = 0; note = 'Łączę z kamerą…'; studio.error = ''
   await new Promise(r => setTimeout(r, 400)) // Windows potrzebuje chwili na zwolnienie urządzenia
   open()
+  return 'retry'
 }
 export const cameraNote = () => note
 

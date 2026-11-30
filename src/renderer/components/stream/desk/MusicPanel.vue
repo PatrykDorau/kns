@@ -26,15 +26,29 @@ const shown = computed(() => {
 })
 // Podkład muzyczny na transmisji (np. własne nagrania KNS Music — z YouTube Studio: Treści → ⋮ → Pobierz).
 // Gra tylko na transmisji, z własną głośnością; „Wycisz” — płynnie w 3 s.
+// gra i nie jest właśnie wyciszana (pauza) — przycisk zmienia się od razu po kliknięciu
+const playingNow = computed(() => music.playing && !music.stopping)
 const editing = ref('') // utwór z rozwiniętymi polami do plakietki
 const linkNote = ref(''), linkBusy = ref(false)
 // playlista z YouTube: wybrana z kanału albo z wklejonego linku
-const ytOpen = ref(false), ytLists = ref<{ id: string; title: string; count: number }[]>([]), ytPick = ref(''), ytNote = ref(''), ytBusy = ref(false)
+// lista playlist kanału wczytuje się od razu po otwarciu panelu; bez połączenia z YouTube — przycisk „Połącz”
+const ytOpen = ref(false), ytLists = ref<{ id: string; title: string; count: number }[]>([]), ytPick = ref(''), ytNote = ref(''), ytBusy = ref(false), ytLoading = ref(false), ytLogin = ref(false)
+async function loadLists() {
+  ytLoading.value = true; ytNote.value = ''; ytLogin.value = false
+  const r = await api.ytPlaylists().catch(e => ({ error: e?.message || String(e) }))
+  ytLoading.value = false
+  if (r.error) { ytNote.value = r.needLogin ? 'Lista playlist kanału jest widoczna po połączeniu aplikacji z YouTube.' : r.error; ytLogin.value = !!r.needLogin }
+  else { ytLists.value = r.playlists; if (!r.playlists.length) ytNote.value = 'Kanał nie ma jeszcze playlist — możesz wkleić link do dowolnej playlisty.' }
+}
 async function openYt() {
   ytOpen.value = !ytOpen.value; ytNote.value = ''
-  if (!ytOpen.value || ytLists.value.length) return
-  const r = await api.ytPlaylists()
-  if (r.error) ytNote.value = r.error; else ytLists.value = r.playlists
+  if (ytOpen.value && !ytLists.value.length) await loadLists()
+}
+async function connectYt() {
+  ytNote.value = 'Otwieram logowanie Google w przeglądarce…'
+  const r = await api.ytLogin().catch(e => ({ error: e?.message || String(e) }))
+  if (r?.error) { ytNote.value = r.error; return }
+  await loadLists()
 }
 async function addYt() {
   ytBusy.value = true; ytNote.value = ''
@@ -56,27 +70,29 @@ async function findLinks() {
     <div class="desk-music-h">
       <b><MusicEq v-if="music.playing" /><Icon v-else name="music" />Podkład muzyczny</b>
       <button class="small" title="MP3, M4A, WAV albo MP4 (sam dźwięk) — pliki kopiują się do aplikacji" @click="addMusic"><Icon name="plus" />Dodaj muzykę</button>
-      <button class="small" :class="{ on: ytOpen }" :aria-expanded="ytOpen" title="Utwory z playlisty grają wprost z YouTube — potrzebny dobry internet" @click="openYt"><Icon name="video" />Z YouTube</button>
+      <button class="small" :class="{ on: ytOpen }" :aria-expanded="ytOpen" title="Playlista z naszego kanału YouTube (albo z linku) — utwory grają wprost z YouTube, potrzebny dobry internet" @click="openYt"><Icon name="video" />Playlista z YouTube</button>
     </div>
     <div v-if="ytOpen" class="desk-music-yt">
-      <select v-if="ytLists.length" aria-label="Playlista kanału" @change="ytPick = ($event.target as HTMLSelectElement).value">
-        <option value="">Playlista kanału…</option>
+      <select :value="ytLists.some(p => p.id === ytPick) ? ytPick : ''" :disabled="!ytLists.length" aria-label="Playlista kanału" @change="ytPick = ($event.target as HTMLSelectElement).value">
+        <option value="">{{ ytLoading ? 'Wczytuję playlisty kanału…' : ytLists.length ? 'Playlista kanału (' + ytLists.length + ')…' : 'Playlisty kanału — niedostępne' }}</option>
         <option v-for="p in ytLists" :key="p.id" :value="p.id">{{ p.title }} ({{ p.count }})</option>
       </select>
-      <input v-model.trim="ytPick" placeholder="albo wklej link do playlisty" inputmode="url" aria-label="Link do playlisty">
+      <button v-if="ytLogin" class="small" @click="connectYt"><Icon name="video" />Połącz z YouTube</button>
+      <button v-else-if="ytLists.length" class="small" title="Wczytaj listę playlist od nowa" aria-label="Odśwież playlisty" @click="loadLists"><Icon name="refresh" /></button>
+      <input :value="ytLists.some(p => p.id === ytPick) ? '' : ytPick" placeholder="albo wklej link do playlisty" @input="ytPick = ($event.target as HTMLInputElement).value.trim()" inputmode="url" aria-label="Link do playlisty">
       <button class="small primary" :disabled="ytBusy || !ytPick" @click="addYt">{{ ytBusy ? 'Dodaję…' : 'Dodaj' }}</button>
       <p v-if="ytNote" class="desk-help">{{ ytNote }}</p>
     </div>
     <p class="desk-help">Gra na każdej scenie, tylko na transmisji (nie w nagłośnieniu sali) — np. przy odliczaniu albo na planszy końcowej.</p>
-    <p v-if="!settings.musicList.length" class="desk-help"> Własne utwory z kanału YouTube pobierzesz w YouTube Studio (Treści → ⋮ → Pobierz) i dodasz tutaj.</p>
+    <p v-if="!settings.musicList.length" class="desk-help">Utwory z naszego kanału: „Playlista z YouTube” — wybierz playlistę kanału (albo wklej link). Pliki z dysku: „Dodaj muzykę”.</p>
     <template v-else>
       <!-- karta odtwarzacza: co gra, postęp, sterowanie i głośność -->
       <div class="mp-card">
         <MusicNow big />
         <div class="mp-ctl">
-          <button class="mp-play" :class="{ on: music.playing }" :title="music.playing ? 'Pauza (płynnie)' : 'Odtwórz'" :aria-label="music.playing ? 'Pauza' : 'Odtwórz'" @click="toggleMusic"><Icon :name="music.playing ? 'pause' : 'play'" /></button>
+          <button class="mp-play" :class="{ on: playingNow }" :title="playingNow ? 'Pauza' : 'Odtwórz'" :aria-label="playingNow ? 'Pauza' : 'Odtwórz'" @click="toggleMusic"><Icon :name="playingNow ? 'pause' : 'play'" /></button>
           <button class="mp-btn" title="Następny utwór" aria-label="Następny utwór" @click="nextMusic"><Icon name="skip" /></button>
-          <button class="mp-fade" :disabled="!music.playing" title="Płynne wyciszenie (3 s) i zatrzymanie" @click="stopMusic(3)">Wycisz</button>
+          <button class="mp-fade" :disabled="!playingNow" title="Płynne wyciszenie (3 s) i zatrzymanie" @click="stopMusic(3)">Wycisz</button>
           <label class="mp-vol" :title="'Głośność podkładu na transmisji: ' + Math.round(settings.musicVolume * 100) + '%'"><Icon name="volume" /><input type="range" min="0" max="1" step="0.01" :value="settings.musicVolume" :style="{ '--v': settings.musicVolume * 100 + '%' }" aria-label="Głośność podkładu" @input="setMusicVolume(+($event.target as HTMLInputElement).value)"><small>{{ Math.round(settings.musicVolume * 100) }}%</small></label>
         </div>
         <div class="mp-opts">
@@ -133,8 +149,10 @@ async function findLinks() {
 .desk-music-vol input { flex: 1; }
 .desk-music-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .desk-music-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-radius: 10px; }
-.desk-music-yt { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin: 4px 0 8px; }
-.desk-music-yt p { grid-column: 1 / -1; margin: 0; }
+.desk-music-yt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.desk-music-yt select { flex: 1 1 240px; min-width: 0; }
+.desk-music-yt input { flex: 1 1 200px; min-width: 0; }
+.desk-music-yt p { flex-basis: 100%; margin: 0; }
 .desk-music-qr { width: 15px; height: 15px; flex: none; opacity: .7; }
 .desk-music-find { margin-left: auto; }
 .desk-music-duck { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }

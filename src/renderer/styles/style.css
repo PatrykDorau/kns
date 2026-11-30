@@ -1523,7 +1523,10 @@ select { padding-right: 36px !important; }
   .desk.cols { flex: 1; min-height: 0; margin-bottom: 0; }
   .desk.cols .desk-main { flex: 1; min-height: 0; height: 100%; grid-template-columns: minmax(0, 1fr) 58px; }
   .desk.cols .desk-left { height: 100%; min-height: 0; }
-  .desk.cols .desk-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 35%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 20px; padding: 14px 16px; }
+  /* bez ramki w ramce: pulpit wypełnia panel, mniej marginesów wokół (więcej miejsca na podgląd i wizję) */
+  main.stream:has(.desk.cols) { padding: 0 8px 8px; }
+  main.stream > section:first-child:has(.desk.cols) { padding: 8px 6px 8px 10px; }
+  .desk.cols .desk-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 35%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 20px; padding: 2px 0 0; border: 0; border-radius: 0; background: transparent; }
   .desk.cols .desk-stage > * { grid-column: 2; }
   .desk.cols .desk-stage > .desk-stage-head { grid-row: 1; }
   .desk.cols .desk-stage > .dh-alert-solo { grid-row: 2; }

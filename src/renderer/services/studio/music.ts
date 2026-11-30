@@ -6,7 +6,8 @@ import { api, settings, uid } from '@/stores'
 import { musicNode, musicStreamNode, voiceDb } from './audio'
 
 // all — gra cała lista (po utworze następny; na końcu stop, chyba że „W kółko”)
-export const music = reactive({ current: '', playing: false, time: 0, duration: 0, error: '', all: false, ducked: false })
+// stopping — trwa płynne wyciszenie przed pauzą (przycisk od razu pokazuje „Odtwórz”, kolejne kliknięcie wznawia)
+export const music = reactive({ current: '', playing: false, stopping: false, time: 0, duration: 0, error: '', all: false, ducked: false })
 let el: HTMLAudioElement = null
 let gain: GainNode = null // głośność tego, co teraz gra (plik albo YouTube)
 let elGain: GainNode = null, ytGain: GainNode = null
@@ -105,7 +106,7 @@ export async function playMusic(id: string, fadeIn = 2) {
   const t = settings.musicList.find(x => x.id === id)
   if (!t) return
   clearTimeout(stopTimer)
-  fading = false
+  fading = false; music.stopping = false
   startDuck()
   music.error = ''
   const same = music.current === id
@@ -132,17 +133,18 @@ export async function playMusic(id: string, fadeIn = 2) {
 // pauza / wznowienie
 export function toggleMusic() {
   if (!music.current) { if (settings.musicList[0]) playMusic(settings.musicList[0].id); return }
-  if (!music.playing) playMusic(music.current, 1)
-  else stopMusic(1.5, false)
+  if (!music.playing || music.stopping) playMusic(music.current, 0.5)
+  else stopMusic(0.5, false)
 }
 // zatrzymanie z płynnym wyciszeniem (fade — sekundy); rewind: od początku przy następnym odtworzeniu
 export function stopMusic(fade = 3, rewind = true) {
   if (!music.current) return
   if (rewind) music.all = false
-  fading = true
+  fading = true; music.stopping = true
   rampTo(0, fade)
   clearTimeout(stopTimer)
   stopTimer = window.setTimeout(() => {
+    music.stopping = false
     if (onYt) { api.ytpPause(); if (rewind) api.ytpSeek(0); music.playing = false; return }
     el.pause(); if (rewind) el.currentTime = 0
   }, fade * 1000 + 50)
