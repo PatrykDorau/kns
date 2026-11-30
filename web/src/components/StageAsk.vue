@@ -3,12 +3,14 @@
 import { computed, defineComponent, reactive, watch } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { ask } from '@/utils/ask'
+import UiSelect from '@/components/UiSelect.vue'
 
 // „Ogłoszenie na nabożeństwie” — karta na liście ogłoszeń dla członków (#112): krótko, o co chodzi, i prośba do prowadzącego
 // nabożeństwo (wpisana albo na podstawie ogłoszenia z aplikacji). Prośba członka czeka na zatwierdzenie przez prowadzącego
 // albo administratora; prowadzący (moduł „stage”) dodaje od razu. Tu też „Moje prośby” z ich stanem.
 const STATUS = { pending: 'czeka na zatwierdzenie', approved: 'przyjęta — na liście prowadzącego', rejected: 'nieprzyjęta' }
 export default defineComponent({
+  components: { UiSelect },
   setup() {
     const app = useApp()
     const st = reactive({ busy: false, error: '', date: '', text: '', ann: '', list: [], loaded: false, info: false, host: false })
@@ -20,6 +22,8 @@ export default defineComponent({
     const anns = computed(() => app.activeAnns.value.filter(a => a.audience !== 'council'))
     const picked = computed(() => anns.value.find(a => a.id === st.ann) || null)
     const mine = computed(() => st.list.filter(r => r.mine))
+    const dateOpts = computed(() => upcoming.value.map(d => ({ value: d, label: dayName(d) })))
+    const annOpts = computed(() => [{ value: '', label: '— własny tekst —' }, ...anns.value.map(a => ({ value: a.id, label: a.title }))])
     async function load() {
       try { const r = await app.api.call('stageList'); st.list = r?.list || []; st.host = !!r?.host } catch { /* bez sieci — bez listy */ } finally { st.loaded = true }
     }
@@ -46,7 +50,7 @@ export default defineComponent({
       try { await app.api.call('stageDelete', { id: r.id }); await load() } catch (e) { st.error = e.message || String(e) }
     }
     const close = () => { app.stageAsk.open = false; app.stageAsk.ann = ''; st.error = '' }
-    return { ...app, st, upcoming, anns, picked, mine, dayName, send, remove, close, canSend, STATUS }
+    return { ...app, st, dateOpts, annOpts, upcoming, anns, picked, mine, dayName, send, remove, close, canSend, STATUS }
   },
 })
 </script>
@@ -67,15 +71,10 @@ export default defineComponent({
       <li><b>Prowadzący ogłasza</b> na wybranym nabożeństwie.</li>
     </ol>
     <label for="saDate">Na które nabożeństwo</label>
-    <select id="saDate" v-model="st.date">
-      <option v-for="d in upcoming" :key="d" :value="d">{{ dayName(d) }}</option>
-    </select>
+    <UiSelect id="saDate" v-model="st.date" :options="dateOpts" label="Na które nabożeństwo" />
     <p v-if="!upcoming.length" class="note">Nie ma jeszcze zaplanowanych nabożeństw — poproś organizatora o dodanie najbliższego.</p>
     <label for="saAnn">Na podstawie ogłoszenia z aplikacji <small class="muted">opcjonalnie</small></label>
-    <select id="saAnn" v-model="st.ann">
-      <option value="">— własny tekst —</option>
-      <option v-for="a in anns" :key="a.id" :value="a.id">{{ a.title }}</option>
-    </select>
+    <UiSelect id="saAnn" v-model="st.ann" :options="annOpts" label="Na podstawie ogłoszenia z aplikacji" />
     <label for="saText">{{ st.ann ? 'Co dodać od siebie' : 'Co ogłosić' }} <small v-if="st.ann" class="muted">opcjonalnie — bez tego ogłoszony będzie tytuł</small></label>
     <textarea id="saText" v-model="st.text" class="short" maxlength="1000" :placeholder="picked ? picked.title : 'np. Szlachetna Paczka — zbieramy dary do 10 grudnia, szczegóły u Ani po nabożeństwie'"></textarea>
     <p v-if="st.error" class="error">{{ st.error }}</p>

@@ -4,9 +4,10 @@ import { computed, defineComponent, reactive, watch } from 'vue'
 import { useApp } from '@/composables/useApp'
 import PersonSearch from '@/components/PersonSearch.vue'
 import { ask } from '@/utils/ask'
+import { validity } from '@/utils/validity'
 
-// Pytania (Q&A) do dowolnego wydarzenia (dodaje twórca albo osoba z prawem edycji; wygasają same — członek: 3 dni po
-// wydarzeniu, z prawem edycji: 30 dni): włączenie, link i kod QR dla słuchaczy (bez konta), moderatorzy
+// Pytania (Q&A) do dowolnego wydarzenia (dodaje twórca albo osoba z prawem edycji; otwarte do 30 dni po wydarzeniu,
+// potem archiwum — tylko do odczytu, po roku znikają): włączenie, link i kod QR dla słuchaczy (bez konta), moderatorzy
 // wybrani przez twórcę, otwarcie strony pytań (moderacja dla uprawnionych). Baza: supabase/pytania.sql.
 export default defineComponent({
   components: { PersonSearch },
@@ -31,13 +32,13 @@ export default defineComponent({
       st.busy = true; st.error = ''
       try { await app.api.call('qaRemove', { id: props.ev.id }); await load() } catch (e) { st.error = e.message || String(e) } finally { st.busy = false }
     }
-    const until = computed(() => (st.info?.expires ? new Date(st.info.expires).toLocaleDateString('pl', { day: 'numeric', month: 'long' }) : ''))
+    const valid = computed(() => validity(st.info?.expires, st.info?.purge))
     const modIds = computed(() => (st.info?.moderators || []).map(p => p.id))
     const addMod = p => setup(st.info.open, [...modIds.value, p.id])
     const delMod = id => setup(st.info.open, modIds.value.filter(x => x !== id))
     const loadDir = () => { if (!app.directory.value.length) app.api.call('directory').then(r => { app.directory.value = r.people || [] }, () => {}) }
     async function copy(u) { try { await navigator.clipboard.writeText(typeof u === 'string' ? u : link.value); st.copied = true; setTimeout(() => { st.copied = false }, 1800) } catch { st.error = 'Nie udało się skopiować — zaznacz link ręcznie.' } }
-    return { st, link, canSetup, setup, remove, until, addMod, delMod, modIds, loadDir, copy, directory: app.directory }
+    return { st, link, canSetup, setup, remove, valid, addMod, delMod, modIds, loadDir, copy, directory: app.directory }
   },
 })
 </script>
@@ -48,16 +49,17 @@ export default defineComponent({
   <section v-if="st.loaded && st.info" class="qa-card">
     <div class="qa-head">
       <span class="qa-ic"><svg class="i"><use href="#chat"/></svg></span>
-      <div><b>Pytania od słuchaczy</b><small v-if="st.info">{{ st.info.count }} {{ st.info.count === 1 ? 'pytanie' : 'pytań' }}<template v-if="st.info.answered"> · {{ st.info.answered }} z odpowiedzią</template> · {{ st.info.open ? 'można zadawać' : 'zamknięte' }}</small><small v-else>Q&amp;A — każdy z linkiem albo kodem QR zadaje pytanie i daje łapkę w górę innym</small></div>
+      <div><b>Pytania od słuchaczy</b><small v-if="st.info">{{ st.info.count }} {{ st.info.count === 1 ? 'pytanie' : 'pytań' }}<template v-if="st.info.answered"> · {{ st.info.answered }} z odpowiedzią</template> · {{ st.info.archived ? 'archiwum' : st.info.open ? 'można zadawać' : 'zamknięte' }}</small><small v-else>Q&amp;A — każdy z linkiem albo kodem QR zadaje pytanie i daje łapkę w górę innym</small></div>
     </div>
+    <p v-if="valid.text" class="qa-valid" :class="{ arch: valid.archived }"><svg class="i"><use href="#clock"/></svg>{{ valid.text }}</p>
     <p v-if="st.error" class="error">{{ st.error }}</p>
 
     <template v-if="st.info">
       <div class="qa-btns">
-        <a class="button primary" :href="link" target="_blank" rel="noopener"><svg class="i"><use href="#chat"/></svg>{{ st.info.manage ? 'Otwórz i moderuj' : 'Zadaj pytanie' }}</a>
+        <a class="button primary" :href="link" target="_blank" rel="noopener"><svg class="i"><use href="#chat"/></svg>{{ st.info.archived ? 'Zobacz pytania' : st.info.manage ? 'Otwórz i moderuj' : 'Zadaj pytanie' }}</a>
         <button @click="copy"><svg class="i"><use href="#link"/></svg>{{ st.copied ? 'Skopiowano' : 'Kopiuj link' }}</button>
       </div>
-      <template v-if="st.info.manage">
+      <template v-if="st.info.manage && !st.info.archived">
         <div class="qa-share">
           <img v-if="st.qr" :src="st.qr" alt="Kod QR do pytań" class="qa-qr">
           <div>
@@ -81,8 +83,10 @@ export default defineComponent({
           <button :disabled="st.busy" @click="setup(!st.info.open)">{{ st.info.open ? 'Zamknij zadawanie pytań' : 'Otwórz ponownie' }}</button>
           <button class="danger" :disabled="st.busy" @click="remove"><svg class="i"><use href="#trash"/></svg>Wyłącz pytania</button>
         </div>
-        <p v-if="until" class="note">Pytania znikną same {{ until }} — żeby nie zaśmiecać bazy.</p>
       </template>
+      <div v-if="st.info.manage && st.info.archived" class="qa-foot">
+        <button class="danger" :disabled="st.busy" @click="remove"><svg class="i"><use href="#trash"/></svg>Usuń z archiwum teraz</button>
+      </div>
     </template>
   </section>
 </template>
@@ -109,6 +113,9 @@ export default defineComponent({
 .qa-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
 .qa-foot { display: flex; gap: 8px; flex-wrap: wrap; }
 .qa-card .note { margin: 0; }
+.qa-valid { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--panel2); font-size: 13.5px; }
+.qa-valid .i { flex: none; width: 16px; height: 16px; }
+.qa-valid.arch { color: var(--muted); }
 .qa-add { margin: 12px 0; }
 .qa-add span { display: flex; flex-direction: column; gap: 2px; text-align: left; }
 .qa-add small { color: var(--muted); font-size: 12.5px; font-weight: 400; }

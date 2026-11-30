@@ -205,6 +205,9 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (action === 'kidSave') return check(await sb.rpc('kid_save', { k: { id: data.id || '', name: data.name, born: String(data.born || ''), allergies: data.allergies || '', notes: data.notes || '' } }))
       if (action === 'kidDelete') return check(await sb.rpc('kid_delete', { kid_id: data.id }))
       if (action === 'kidCheckin') return check(await sb.rpc('kid_checkin', { kid_ids: data.kids, r: data.room || '' }))
+      if (action === 'kidCalls') return check(await sb.rpc('kid_calls_list')) || []
+      if (action === 'kidCall') { const l = check(await sb.rpc('kid_call', { n: String(data.num), r: data.room || '' })) || []; await pushInbox().catch(() => null); return l }
+      if (action === 'kidCallClear') return check(await sb.rpc('kid_call_clear', { cid: data.id ?? null })) || []
       if (action === 'kidPickup') { const n = check(await sb.rpc('kid_pickup', { c: data.code })); await pushInbox().catch(() => null); return n }
       if (action === 'kidsRooms') return check(await sb.rpc('kids_rooms_set', { r: data.rooms }))
       // tłumaczenie na żywo

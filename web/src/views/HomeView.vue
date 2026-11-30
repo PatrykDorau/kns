@@ -2,6 +2,7 @@
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
 import { computed, defineComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useApp } from '@/composables/useApp'
+import { plainRich } from '@/utils/richText'
 import SermonNotes from '@/components/SermonNotes.vue'
 import CardDeck from '@/components/CardDeck.vue'
 import DutyInvites, { duties, loadDuties } from '@/components/DutyInvites.vue'
@@ -174,7 +175,7 @@ export default defineComponent({
     const toNotes = () => document.querySelector('.kh-web .sermon-notes, .kh-web .hm-last')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     // służby i cele do kolumny „Wspólnota” — gdyby pierwsze wczytanie (zaraz po zalogowaniu) wróciło puste
     onMounted(() => setTimeout(() => { if (app.api.enabled && app.ready.value) { if (!app.serve.list.length && !app.serve.busy) app.loadServe(); if (!app.goals.list.length && !app.goals.busy) app.loadGoals() } }, 2500))
-    return { ...app, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, photosTitle }
+    return { ...app, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, photosTitle }
   },
 })
 </script>
@@ -248,7 +249,7 @@ export default defineComponent({
     <!-- komunikaty rady: baner -->
     <button v-for="a in importantAnns" :key="a.id" class="hw-banner" :class="{ fresh: annIsNew(a) }" @click="openAnn(a)">
       <span class="hw-banner-ic"><svg class="i"><use href="#megaphone"/></svg></span>
-      <span class="hw-banner-text"><small>Komunikat rady zboru<em v-if="annIsNew(a)" class="kh-new">Nowe</em></small><b>{{ a.title }}</b><span>{{ a.text }}</span></span>
+      <span class="hw-banner-text"><small>Komunikat rady zboru<em v-if="annIsNew(a)" class="kh-new">Nowe</em></small><b>{{ a.title }}</b><span>{{ plainRich(a.text) }}</span></span>
       <span class="hw-go">Czytaj<svg class="i"><use href="#chev"/></svg></span>
     </button>
 
@@ -440,7 +441,7 @@ export default defineComponent({
         <img v-if="a.image" class="ann-img" :src="a.image" alt="" loading="lazy">
         <span class="notice-tag"><svg class="i"><use href="#megaphone"/></svg>Komunikat rady zboru<em v-if="annIsNew(a)" class="kh-new">Nowe</em><em v-if="a.video" class="kh-film">▶ Film</em></span>
         <b>{{ a.title }}</b>
-        <span class="notice-text">{{ a.text }}</span>
+        <span class="notice-text">{{ plainRich(a.text) }}</span>
       </button>
     </div>
   </div>
@@ -469,7 +470,7 @@ export default defineComponent({
         <button v-for="a in homeAnns" :key="a.id" class="news-card" @click="openAnn(a)">
           <img v-if="a.image" class="ann-img" :src="a.image" alt="" loading="lazy">
           <b><svg v-if="a.pinned" class="i kh-pin"><use href="#pin"/></svg>{{ a.title }}<em v-if="a.video" class="kh-film">▶ Film</em></b>
-          <span>{{ a.text }}</span>
+          <span>{{ plainRich(a.text) }}</span>
           <small>{{ shortDate(a.date) }}</small>
         </button>
       </div>

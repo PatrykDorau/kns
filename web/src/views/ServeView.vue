@@ -1,5 +1,6 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
+import RichText from '@/components/RichText.vue'
 import { defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 import MyMinistries from '@/components/MyMinistries.vue'
@@ -7,7 +8,7 @@ import { useSwipe } from '@/utils/swipe'
 
 // Więcej: wszystko poza Startem i Kalendarzem (tylko to, do czego dana ranga ma dostęp) Zaangażuj się: służby szukające chętnych, zgłoszenia, akceptacja przez lidera
 export default defineComponent({
-  components: { MyMinistries },
+  components: { RichText, MyMinistries },
   setup() {
     const app = useApp()
     // przesunięcie palcem: w lewo — „Moja służba”, w prawo — „Wszystkie służby” (gdy jest zakładka „Moja służba”)
@@ -51,7 +52,7 @@ export default defineComponent({
       <button class="icon" aria-label="Kopiuj link do służby" title="Kopiuj link do służby" @click="shareLink('sluzba', m.id, m.name)"><svg class="i"><use href="#link"/></svg></button>
       <button v-if="m.lead" class="icon" aria-label="Edytuj służbę" title="Edytuj służbę" @click="editMinistry(m)"><svg class="i"><use href="#pencil"/></svg></button>
     </div>
-    <p v-if="m.description" class="mn-desc">{{ m.description }}</p>
+    <RichText v-if="m.description" class="mn-desc" :text="m.description" />
     <p v-if="m.leaders.length" class="mn-meta">Lider: {{ m.leaders.map(l => l.name).join(', ') }}</p>
     <button v-if="m.id === 'asb'" class="small mn-asb" @click="openAsb"><svg class="i"><use href="#calendar"/></svg>{{ asbMember ? 'Grafik spotkań' : 'Terminarz spotkań' }}<svg class="i chev"><use href="#chev"/></svg></button>
     <!-- kto służy — zwinięte; lider po rozwinięciu dodaje i usuwa osoby -->

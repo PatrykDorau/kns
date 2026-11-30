@@ -618,3 +618,8 @@ html[data-theme="light"] { --km-bg: #efebe5; --km-fill: #fffefc; --km-fill-has: 
 .login-pw label { margin: 0; }
 /* wybrany e-mail: Google/Facebook chowane (powrót linkiem „Inne sposoby logowania”) */
 .login-pop .login-card.pw-open .login-gis, .login-pop .login-card.pw-open .login-google, .login-pop .login-card.pw-open .login-fb, .login-pop .login-card.pw-open .login-or { display: none; }
+
+/* nazwa kościoła pod znakiem w okienku logowania (logo.png ma biały napis — niewidoczny na jasnym tle) */
+#app .login-screen .login-card > img:has(+ .login-brand) { margin-bottom: 8px !important; }
+.login-screen .login-card > img + .login-brand { display: block; margin: 0 0 18px; font: 800 12px/1.2 var(--display, inherit); letter-spacing: .16em; text-transform: uppercase; color: var(--text); }
+.login-pop .login-card.pw-open > .login-brand { margin-bottom: 10px; }

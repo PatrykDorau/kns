@@ -47,6 +47,7 @@ const AsbPublicView = lazy(() => import('@/views/AsbPublicView.vue'))
 const AsbView = lazy(() => import('@/views/AsbView.vue'))
 const VotesView = lazy(() => import('@/views/VotesView.vue'))
 import AskDialog from '@/components/dialogs/AskDialog.vue'
+import { flushEventExtras } from '@/components/EventExtras.vue'
 const MapView = lazy(() => import('@/views/MapView.vue')) // z granicami osiedli (~45 KB) — dopiero przy otwarciu mapy
 import { ask } from '@/utils/ask'
 import { startUpdateCheck, updateReady } from '@/utils/updateCheck'
@@ -109,7 +110,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.46 · 30.11.2026'
+const VERSION = '4.47 · 30.11.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -592,7 +593,7 @@ export default defineComponent({
           { id: 'mapa', icon: 'pin', name: 'Mapa KNS' },
           { id: 'pray', icon: 'heart', name: 'Modlitwa' },
           { id: 'zadania', icon: 'tasks', name: 'Zadania', badge: myTaskCount.value || '' },
-          { id: 'dzieci', icon: 'kid', name: 'Dzieci' },
+          { id: 'dzieci', icon: 'kid', name: 'Kids Club' },
           { id: 'listen', icon: 'music', name: 'Posłuchaj' },
         ] }] : []),
         { title: 'Narzędzia', items: [
@@ -1003,6 +1004,9 @@ export default defineComponent({
         if (added.length) notify.ids = [...new Set([...notify.ids, ...added])]
       }
       place(events, pendingEvents, data)
+      // dodatki dodane przed pierwszym zapisem (pytania Q&A, ankiety) — teraz, gdy wydarzenie jest w bazie
+      const extrasErr = api.enabled ? await flushEventExtras(api, data.id) : ''
+      if (extrasErr) error.value = 'Wydarzenie zapisane, ale nie udało się dodać: ' + extrasErr
       if (submitted && wasNew && api.enabled) api.call('pushInbox').catch(() => {})
       const sent = (submitted ? ' · czeka na zatwierdzenie' : approving ? ' · opublikowane' : '') + await sendNotify({ title: data.title || typeOf(data.type).name, body: [pretty(data.date) + (data.time ? ', ' + data.time : ''), data.place].filter(Boolean).join(' · '), url: './?wydarzenie=' + encodeURIComponent(data.id) })
       openEvent(data)
@@ -1693,11 +1697,16 @@ export default defineComponent({
     // Przycisk Google (Google Identity Services) w okienku logowania: okno Google pokazuje adres strony zamiast adresu bazy.
     // Bilet Google trafia do bazy (jak w aplikacji na komputer); gdy coś nie wyjdzie — zwykłe logowanie przez bazę.
     // gisOn: 'wait' — miejsce na przycisk zarezerwowane (okienko nie skacze), 'on' — przycisk Google, 'off' — zwykły przycisk
-    const gisBtn = ref(null), gisOn = ref(useSupa && !window.knsDesktop && !!clientId ? 'wait' : 'off')
+    // Przy każdym otwarciu okienka przycisk rysuje się od nowa (po wylogowaniu stary element już nie istnieje);
+    // gdy Google nic nie narysuje — zwykły przycisk „Zaloguj przez Google”.
+    const gisAble = useSupa && !window.knsDesktop && !!clientId
+    const gisBtn = ref(null), gisOn = ref(gisAble ? 'wait' : 'off')
     async function renderGis(tries = 0) {
+      if (!gisAble || !drive.signInToken) { gisOn.value = 'off'; return }
+      if (!showLogin.value) return
+      if (tries === 0) gisOn.value = 'wait'
       const g = window.google?.accounts?.id, el = gisBtn.value
-      if (gisOn.value === 'off' || !drive.signInToken || !showLogin.value) { gisOn.value = 'off'; return }
-      if (!g || !el) { if (tries < 20) setTimeout(() => renderGis(tries + 1), 250); else gisOn.value = 'off'; return }
+      if (!g || !el) { if (tries < 12) setTimeout(() => renderGis(tries + 1), 250); else gisOn.value = 'off'; return }
       // kod jednorazowy: Google wpisuje do biletu jego skrót, baza dostaje surowy (bez tego bywa błąd „nonce”)
       const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
       const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)).then(h => Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join(''))
@@ -1712,6 +1721,7 @@ export default defineComponent({
       el.innerHTML = ''
       g.renderButton(el, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', locale: 'pl', width: Math.min(Math.max((el.parentElement?.clientWidth || 0) - 56, 240), 400) })
       gisOn.value = 'on'
+      setTimeout(() => { if (showLogin.value && gisBtn.value === el && !el.querySelector('iframe, div[role=button]')) gisOn.value = 'off' }, 3000)
     }
     watch(showLogin, v => { if (v) nextTick(() => renderGis()) }, { immediate: true })
     const guestCats = computed(() => {
@@ -2060,7 +2070,7 @@ export default defineComponent({
     /* ---------- Wybory i głosowania (wybory.sql) ---------- */
     const votesView = ref(false), bugsView = ref(false), prayView = ref(false) // prayView — Modlitwa (osobna strona)
     // Nowe strony (wzór: Avenit) — jeden przełącznik zamiast osobnego dla każdej: zadania, finanse służb, dzieci, tłumaczenie.
-    const PAGES = { zadania: 'Zadania', finanse: 'Finanse służb', dzieci: 'Dzieci', tlumaczenie: 'Tłumaczenie na żywo', moduly: 'Administracja', mapa: 'Mapa KNS' }
+    const PAGES = { zadania: 'Zadania', finanse: 'Finanse służb', dzieci: 'Kids Club', tlumaczenie: 'Tłumaczenie na żywo', moduly: 'Administracja', mapa: 'Mapa KNS' }
     // Moduły (wzór: Avenit): administrator wyłącza części aplikacji dla całego kościoła (site_settings „moduly”: { off: [...] }).
     // Wyłączone znikają z menu, Startu i adresów; nowe moduły są domyślnie włączone. „Grafik” działa tylko przy włączonych służbach.
     const MODULES = [
@@ -2075,7 +2085,7 @@ export default defineComponent({
       { id: 'serve', group: 'Wspólnota', icon: 'serve', name: 'Służby', desc: 'Zaangażuj się, Moja służba, dyspozycyjność, członkowie i pliki służb' },
       { id: 'grafik', group: 'Wspólnota', icon: 'calendar', name: 'Grafik i potwierdzenia', desc: 'Zaproszenia „Przyjmuję / Nie mogę”, skład na niedzielę, przypomnienia' },
       { id: 'zadania', group: 'Wspólnota', icon: 'tasks', name: 'Zadania', desc: 'Tablice zadań kościoła i służb' },
-      { id: 'dzieci', group: 'Wspólnota', icon: 'kid', name: 'Dzieci', desc: 'Meldowanie dzieci z kodem odbioru' },
+      { id: 'dzieci', group: 'Wspólnota', icon: 'kid', name: 'Kids Club', desc: 'Meldowanie dzieci, kod odbioru, wezwanie rodzica na rzutniku' },
       { id: 'mapa', group: 'Wspólnota', icon: 'pin', name: 'Mapa KNS', desc: 'Kto z kościoła mieszka na którym osiedlu i w okolicy (bez adresów)' },
       { id: 'pray', group: 'Wspólnota', icon: 'heart', name: 'Modlitwa', desc: 'Ściana modlitwy i modlitwa dnia' },
       { id: 'goals', group: 'Wspólnota', icon: 'money', name: 'Cele wsparcia', desc: 'Deklaracje z dziesięciny i cele' },
@@ -2883,7 +2893,7 @@ export default defineComponent({
       prayView, openPray, page, PAGES, openPage, MODULES, modOn, setModule, setModuleMute, setModuleNav, modules, setModuleOnly, setModuleAccess, modLimited, saveRank, deleteRank, myTaskCount, loadMyTasks, bugsView, bugs, BUG_STATUS, reportBug, sendBug, loadBugs, openBugs, bugsShown, bugCounts, updateBug, liveEvent, liveVotes, attendance, checkinBusy, canCheckIn, checkIn, checkinCode, checkinMsg, needsCode, codeReset, isMeeting, votesView, votes, votesOpen, openVotes, VOTE_STATUS, eventOf, voteEvents, eventVotes, goToVote, newVoteFor, loadElectionPeople, optionsOf, addOption, addPersonOption, addYesNo, moveOption, voteSchedule, voteFormProblem, voteEv, VOTE_EV_TYPES, voteEventsShown, newElection, editElection, saveElection, removeElection, nominate, reviewCand, setElectionStatus, toggleBallot, castVote,
       sideNav, navOn, navTo, inApp, mapLink, theme, toggleTheme, HERO_ART, heroArt, heroStep, heroIsPhoto, photos, asDate, boardAll,
       events, types, typeOf, evTypeName, eventTypes, eventTypesFor, fillProgram, calSel, calQuery, CAL_PRESETS, calPreset, setCalPreset, toggleType, calView, month0, selDay, pickType, WEEK, todayStr, monthLabel, shiftMonth, calDays, agenda,
-      openCalendar, openItem, currentEvent, eventDirty, eventSavedOnce, openEvent, newEvent, typeChanged, closeEvent, saveEvent, removeEvent,
+      openCalendar, openItem, currentEvent, pendingEvents, eventDirty, eventSavedOnce, openEvent, newEvent, typeChanged, closeEvent, saveEvent, removeEvent,
       tplView, tplType, tplDirty, openTemplates, openType, newType, closeType, saveTemplate, removeType, COLORS, cameFromCal: () => fromCal,
       AUDIENCE, announcements, canAnnounce, shortDate, activeAnns, oldAnns, importantAnns, homeAnns, annView, currentAnn, annDirty, annSavedOnce, annEditable,
       asb, asbView, asbForm, asbPreview, canAsb, asbMember, asbSeasons, asbList, asbGroups, asbNext, asbAvg, asbPlaces, openAsb, asbEdit, asbAutoMonth, asbSave, asbDelete, asbIdeaAdd, asbIdeaDelete, asbIdeaVote, asbIdeasSorted,
@@ -3039,7 +3049,8 @@ export default defineComponent({
   <div v-if="showLogin" class="login-screen login-pop" role="dialog" aria-modal="true" aria-label="Logowanie" @click.self="loginView = false">
     <div class="login-card" :class="{ 'pw-open': pw.open }">
     <button v-if="api.enabled" class="ghost icon login-x" title="Zamknij" aria-label="Zamknij" @click="loginView = false"><svg class="i"><use href="#x"/></svg></button>
-    <img src="logo.png" alt="Kościół Na Skale">
+    <img src="znak.png" alt="">
+    <span class="login-brand">Kościół Na Skale</span>
     <h1 class="login-title">{{ drive.account() ? 'Witaj ponownie' : 'Zaloguj się' }}</h1>
     <p class="login-lead">{{ api.enabled ? 'Ogłoszenia, kalendarz, służby i nabożeństwa — w jednym miejscu dla członków kościoła.' : 'Nabożeństwa i pieśni kościoła.' }}</p>
     <p v-if="pendingLink && pendingLink.kind" class="pending-note"><svg class="i"><use href="#link"/></svg>{{ LINK_LABEL[pendingLink.kind] ? 'Ktoś udostępnił Ci ' + LINK_LABEL[pendingLink.kind] : 'Otwierasz link do aplikacji' }} — po zalogowaniu od razu się otworzy.</p>

@@ -2,8 +2,8 @@
 -- pytanie, widzi wszystkie pytania i daje „łapkę w górę” innym (jedna od urządzenia). Moderują: twórca wydarzenia,
 -- osoby z prawem edycji i moderatorzy wybrani przy włączaniu — ukrywanie, usuwanie, „teraz odpowiadamy”, odpowiedziane,
 -- zamknięcie pytań. Tabele tylko przez funkcje (bez polityk RLS).
--- Czas życia: włączone przez członka (bez prawa edycji) znikają 3 dni po wydarzeniu, pozostałe po 30 dniach; członek
--- może mieć naraz najwyżej 3. Czyszczenie przy włączaniu i zadawaniu pytań (bez harmonogramu); wygasłe od razu niewidoczne.
+-- Czas życia: otwarte do 30 dni po wydarzeniu, potem archiwum (tylko do odczytu), po roku w archiwum znikają; członek
+-- (bez prawa edycji) może mieć naraz najwyżej 3 aktywne. Czyszczenie przy włączaniu i zadawaniu pytań (bez harmonogramu).
 
 create table if not exists public.qa_boards (
   event_id text primary key references public.events(id) on delete cascade,
@@ -52,10 +52,13 @@ begin
 end $$;
 create or replace function public.qa_cleanup() returns void
 language sql security definer set search_path = public as $$
-  delete from qa_boards where expires < now()
+  delete from qa_boards where expires < now() - interval '365 days'
 $$;
+-- 30 dni po wydarzeniu pytania przechodzą do archiwum (tylko do odczytu), po roku w archiwum znikają
 create or replace function public.qa_live(b qa_boards) returns boolean
-language sql stable as $$ select b.event_id is not null and (b.expires is null or b.expires >= now()) $$;
+language sql stable as $$ select b.event_id is not null and (b.expires is null or b.expires >= now() - interval '365 days') $$;
+create or replace function public.qa_archived(b qa_boards) returns boolean
+language sql stable as $$ select b.expires is not null and b.expires < now() $$;
 
 -- w aplikacji: stan pytań wydarzenia (link, moderatorzy, liczby) — dla członków
 create or replace function public.qa_info(eid text) returns jsonb
@@ -65,7 +68,8 @@ begin
   if not is_active() then raise exception 'Tylko dla członków.'; end if;
   select * into b from qa_boards where event_id = eid;
   if not qa_live(b) then return null; end if;
-  return jsonb_build_object('token', b.token, 'open', b.open, 'manage', qa_mod_of(eid), 'expires', b.expires,
+  return jsonb_build_object('token', b.token, 'open', b.open and not qa_archived(b), 'manage', qa_mod_of(eid), 'expires', b.expires,
+    'archived', qa_archived(b), 'purge', b.expires + interval '365 days',
     'count', (select count(*) from qa_questions where event_id = eid and status <> 'hidden'),
     'answered', (select count(*) from qa_questions where event_id = eid and status = 'answered'),
     'moderators', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', coalesce(nullif(p.name, ''), split_part(p.email, '@', 1))) order by p.name)
@@ -75,7 +79,7 @@ end $$;
 -- włączenie (albo zmiana moderatorów / otwarcia): twórca wydarzenia, prawo edycji albo moderator
 create or replace function public.qa_setup(eid text, on_ boolean default true, mods uuid[] default null) returns text
 language plpgsql security definer set search_path = public as $$
-declare b qa_boards; d date; staff boolean := has_flag('edit');
+declare b qa_boards; d date; staff boolean := has_flag('edit'); exp timestamptz;
 begin
   perform qa_cleanup();
   select date into d from events where id = eid;
@@ -83,10 +87,12 @@ begin
   if not qa_mod_of(eid) then raise exception 'Pytania włącza twórca wydarzenia albo osoba z prawem edycji.'; end if;
   if mods is not null and cardinality(mods) > 20 then raise exception 'Najwyżej 20 moderatorów.'; end if;
   if not staff and not exists (select 1 from qa_boards where event_id = eid)
-     and (select count(*) from qa_boards where created_by = auth.uid()) >= 3 then raise exception 'Masz już 3 aktywne pytania do wydarzeń — poczekaj, aż wygasną.'; end if;
+     and (select count(*) from qa_boards where created_by = auth.uid() and expires >= now()) >= 3 then raise exception 'Masz już 3 aktywne pytania do wydarzeń — poczekaj, aż przejdą do archiwum.'; end if;
+  exp := (coalesce(d, current_date) + 30)::timestamptz; -- otwarte do 30 dni po wydarzeniu (dla wszystkich)
   insert into qa_boards (event_id, created_by, moderators, open, expires)
-  values (eid, auth.uid(), coalesce(mods, '{}'), on_, (coalesce(d, current_date) + case when staff then 30 else 3 end)::timestamptz)
-  on conflict (event_id) do update set open = on_, moderators = coalesce(mods, qa_boards.moderators)
+  values (eid, auth.uid(), coalesce(mods, '{}'), on_, exp)
+  on conflict (event_id) do update set open = on_ and not qa_archived(qa_boards), moderators = coalesce(mods, qa_boards.moderators),
+    expires = greatest(qa_boards.expires, exp) -- zmiana daty wydarzenia na późniejszą przesuwa termin
   returning * into b;
   return b.token;
 end $$;
@@ -110,7 +116,7 @@ begin
   me := case when auth.uid() is not null then 'u:' || auth.uid() when v ~ '^[A-Za-z0-9_-]{12,64}$' then 'a:' || v else '' end;
   m := qa_mod_of(b.event_id);
   return jsonb_build_object('title', coalesce(nullif(e.data ->> 'title', ''), 'Pytania'), 'date', e.date, 'place', coalesce(e.data ->> 'place', ''),
-    'open', b.open, 'mod', m, 'signed', auth.uid() is not null,
+    'open', b.open and not qa_archived(b), 'archived', qa_archived(b), 'expires', b.expires, 'mod', m, 'signed', auth.uid() is not null,
     'questions', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'body', q.body, 'name', q.name, 'status', q.status, 'votes', q.votes,
         'created', q.created, 'mine', q.voter = me, 'voted', exists (select 1 from qa_votes x where x.question = q.id and x.voter = me))
         order by q.created)
@@ -125,7 +131,7 @@ begin
   perform qa_cleanup();
   select * into b from qa_boards where token = t;
   if not qa_live(b) then raise exception 'Nie ma takich pytań — zeskanuj kod jeszcze raz.'; end if;
-  if not b.open then raise exception 'Zadawanie pytań jest już zamknięte.'; end if;
+  if not b.open or qa_archived(b) then raise exception 'Zadawanie pytań jest już zamknięte.'; end if;
   if length(txt) < 3 then raise exception 'Wpisz pytanie.'; end if;
   if length(txt) > 500 then raise exception 'Pytanie może mieć najwyżej 500 znaków.'; end if;
   if (select count(*) from qa_questions where voter = me and created > now() - interval '10 minutes') >= 5 then raise exception 'Za dużo pytań naraz — spróbuj za kilka minut.'; end if;
@@ -143,6 +149,7 @@ declare b qa_boards; me text := qa_voter(v); n int;
 begin
   select * into b from qa_boards where token = t;
   if not qa_live(b) or not exists (select 1 from qa_questions where id = qid and event_id = b.event_id and status <> 'hidden') then raise exception 'Nie ma takiego pytania.'; end if;
+  if qa_archived(b) then raise exception 'Pytania są już w archiwum.'; end if;
   if up then insert into qa_votes (question, voter) values (qid, me) on conflict do nothing;
   else delete from qa_votes where question = qid and voter = me; end if;
   update qa_questions set votes = (select count(*) from qa_votes where question = qid) where id = qid returning votes into n;
@@ -159,6 +166,7 @@ begin
   if q.id is null then raise exception 'Nie ma takiego pytania.'; end if;
   if act = 'delete' and not qa_mod_of(b.event_id) and q.voter = qa_voter(v) then delete from qa_questions where id = qid; return; end if;
   if not qa_mod_of(b.event_id) then raise exception 'Pytania moderuje prowadzący.'; end if;
+  if qa_archived(b) and act <> 'delete' then raise exception 'Pytania są już w archiwum (tylko do odczytu).'; end if;
   if act = 'delete' then delete from qa_questions where id = qid;
   elsif act in ('now', 'answered', 'open', 'hidden') then
     if act = 'now' then update qa_questions set status = 'open' where event_id = b.event_id and status = 'now'; end if;
@@ -173,10 +181,11 @@ declare b qa_boards;
 begin
   select * into b from qa_boards where token = t;
   if b.event_id is null or not qa_mod_of(b.event_id) then raise exception 'Pytania moderuje prowadzący.'; end if;
+  if qa_archived(b) and on_ then raise exception 'Pytania są już w archiwum.'; end if;
   update qa_boards set open = on_ where event_id = b.event_id;
 end $$;
 
-revoke all on function public.qa_mod_of(text), public.qa_voter(text), public.qa_cleanup(), public.qa_live(qa_boards) from public, anon, authenticated;
+revoke all on function public.qa_mod_of(text), public.qa_voter(text), public.qa_cleanup(), public.qa_live(qa_boards), public.qa_archived(qa_boards) from public, anon, authenticated;
 revoke all on function public.qa_info(text), public.qa_setup(text, boolean, uuid[]), public.qa_remove(text) from public, anon;
 grant execute on function public.qa_info(text), public.qa_setup(text, boolean, uuid[]), public.qa_remove(text) to authenticated;
 revoke all on function public.qa_public(text, text), public.qa_ask(text, text, text, text), public.qa_vote(text, text, bigint, boolean), public.qa_mod(text, bigint, text, text), public.qa_open(text, boolean) from public;

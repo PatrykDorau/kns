@@ -1,14 +1,17 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
+import RichText from '@/components/RichText.vue'
+import RichEditor from '@/components/RichEditor.vue'
 import { defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 import MinistryPicker from '@/components/MinistryPicker.vue'
 import CheckinBox from '@/components/CheckinBox.vue'
 import EventPosts from '@/components/EventPosts.vue'
 import EventQa from '@/components/EventQa.vue'
+import EventExtras from '@/components/EventExtras.vue'
 
 // EventView
-export default defineComponent({ components: { MinistryPicker, CheckinBox, EventPosts, EventQa }, setup: () => useApp() })
+export default defineComponent({ components: { RichEditor, RichText, MinistryPicker, CheckinBox, EventPosts, EventQa, EventExtras }, setup: () => useApp() })
 </script>
 
 <template>
@@ -24,7 +27,7 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
       <span class="fact"><svg class="i"><use href="#calendar"/></svg><span><small>Kiedy</small><b>{{ pretty(currentEvent.date).replace(/^./, c => c.toUpperCase()) }}<template v-if="currentEvent.time">, {{ timeRange(currentEvent) }}</template></b></span></span>
       <a v-if="currentEvent.place" class="fact" :href="mapLink(currentEvent.place)" target="_blank" rel="noopener"><svg class="i"><use href="#pin"/></svg><span><small>Gdzie · mapa</small><b>{{ currentEvent.place }}</b></span></a>
     </div>
-    <div v-if="currentEvent.description" class="ann-view-text">{{ currentEvent.description }}</div>
+    <RichText v-if="currentEvent.description" class="ann-view-text" :text="currentEvent.description" />
     <template v-if="(currentEvent.people || []).length">
       <h3 class="view-h">Biorą udział</h3>
       <div class="ev-people"><span v-for="p in currentEvent.people" :key="p.id" class="ev-person"><svg class="i"><use href="#user"/></svg>{{ p.name }}</span></div>
@@ -36,6 +39,7 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
     <!-- wpisy pod wydarzeniem (tylko zapisane wydarzenia w bazie) -->
     <!-- pytania od słuchaczy (Q&A) — konferencje albo gdy włączone -->
     <EventQa v-if="api.enabled && me?.status === 'active' && events.some(e => e.id === currentEvent.id)" :ev="currentEvent" />
+    <EventExtras v-if="api.enabled && me?.status === 'active' && events.some(e => e.id === currentEvent.id)" :ev="currentEvent" mode="view" />
     <EventPosts v-if="api.enabled && events.some(e => e.id === currentEvent.id)" :ev="currentEvent" />
     <template v-if="isMeeting(currentEvent) && api.enabled && (attendance[currentEvent.id] || canCheckIn(currentEvent))">
       <h3 class="view-h">Obecność</h3>
@@ -140,7 +144,7 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
       <label for="evPlace">Miejsce</label>
       <input id="evPlace" v-model="currentEvent.place" autocomplete="off">
       <label for="evDesc">Opis</label>
-      <textarea id="evDesc" v-model="currentEvent.description" placeholder="Co, dla kogo, co przygotować…"></textarea>
+      <RichEditor id="evDesc" v-model="currentEvent.description" placeholder="Co, dla kogo, co przygotować… (pasek wyżej: nagłówki, listy, pogrubienie, linki)" />
     </section>
 
     <section v-if="drive.uploadImage || currentEvent.image || eventEditable" class="form-sec">
@@ -202,6 +206,7 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
       <button v-if="canWriteProto(currentEvent.type === 'rada' ? 'rada' : 'czlonkowskie')" class="songsbtn" @click="protoForEvent(currentEvent)"><svg class="i"><use href="#plus"/></svg>Dołącz protokół<svg class="i chev"><use href="#chev"/></svg></button>
     </template>
   </section>
+  <EventExtras v-if="api.enabled && me?.status === 'active' && eventEditable" :ev="currentEvent" mode="form" />
   <p v-if="currentEvent.createdBy || currentEvent.updatedBy" class="note who">
     <template v-if="currentEvent.createdBy">Utworzył(a): {{ currentEvent.createdBy }}</template>
     <template v-if="currentEvent.updatedBy"><br>Ostatnia zmiana: {{ currentEvent.updatedBy }}<template v-if="currentEvent.updated">, {{ new Date(currentEvent.updated).toLocaleString('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) }}</template></template>

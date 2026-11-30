@@ -15,6 +15,8 @@ export interface Settings {
   lyricsSize: number
   lyricsBar: boolean
   lyricsOnline: boolean
+  kidsCalls?: boolean // wezwania z Kids Club (moduł Kids Club) na rzutniku — domyślnie tak
+  kidsPos?: string // miejsce nakładki: top | bottom | top-left | top-right | bottom-left | bottom-right
   mirrorStream?: boolean
   mirrorDirect?: boolean // pliki rzutnika do Streamu bezpośrednio między komputerami (pierwszeństwo przed Dyskiem)
   mirrorDrive?: boolean // pliki rzutnika do Streamu przez Dysk Google

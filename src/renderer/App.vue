@@ -5,6 +5,7 @@ import Brand from '@/components/common/Brand.vue'
 import AskDialog from '@/components/common/AskDialog.vue'
 import GoogleRelogin from '@/components/common/GoogleRelogin.vue'
 import Control from '@/components/display/Control.vue'
+import KidsCallBanner from '@/components/display/KidsCallBanner.vue'
 import PlannerPanel from '@/components/planner/PlannerPanel.vue'
 import StreamPanel from '@/components/stream/StreamPanel.vue'
 import CalendarView from '@/components/planner/CalendarView.vue'
@@ -182,6 +183,8 @@ const TILES = [
 
   <!-- Komunikat o trwającej pracy (np. import prezentacji) — widoczny w każdej służbie. -->
   <div v-if="busy" class="toast" role="status"><span class="spinner" aria-hidden="true"></span>{{ busy }}</div>
+  <!-- wezwania z Kids Club czekające na decyzję osoby przy rzutniku -->
+  <KidsCallBanner />
   <AskDialog />
   <GoogleRelogin />
 </template>

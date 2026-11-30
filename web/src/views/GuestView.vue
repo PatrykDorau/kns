@@ -2,6 +2,7 @@
 // @ts-nocheck — stan i działania wspólne (useApp)
 import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useApp } from '@/composables/useApp'
+import { plainRich } from '@/utils/richText'
 import { continueBackdrop } from '@/utils/backdrop'
 
 // Strona dla gości (bez logowania). Najpierw rysuje się góra z krzyżem (ta sama co w tle aplikacji) — ekran wczytywania;
@@ -111,7 +112,7 @@ export default defineComponent({
       timer = window.setTimeout(show, continueBackdrop(0.42) + 150)
     })
     onBeforeUnmount(() => { clearTimeout(timer); body.remove('guest-page', 'guest-ready', 'guest-open', 'guest-opening') })
-    return { ...app, trail, trailDrawn, svc, svcDate, svcTime, svcPlace, when, cdText, events, anns, calLink, ready, open, page, show, discover, back, wheel, touchStart, touchMove, key }
+    return { ...app, plainRich, trail, trailDrawn, svc, svcDate, svcTime, svcPlace, when, cdText, events, anns, calLink, ready, open, page, show, discover, back, wheel, touchStart, touchMove, key }
   },
 })
 </script>
@@ -205,7 +206,7 @@ export default defineComponent({
             <div class="gx-anns">
               <article v-for="a in anns" :key="a.id" class="gx-ann gx-panel">
                 <img v-if="a.image" :src="a.image" :alt="a.title" loading="lazy">
-                <div><h4>{{ a.title }}</h4><p>{{ a.text }}</p></div>
+                <div><h4>{{ a.title }}</h4><p>{{ plainRich(a.text) }}</p></div>
               </article>
             </div>
           </div>

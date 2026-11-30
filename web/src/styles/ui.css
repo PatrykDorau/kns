@@ -123,6 +123,8 @@ button.card, button.ann, button.song, .more-list button, button.ev { transition:
 .np-overlay { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: ui-fade .2s ease; }
 /* okna i arkusze zawsze na cały ekran (nie dziedziczą szerokości kolumny treści) */
 .np-overlay, #app > .sheet, .camera, #app > .toast { max-width: none !important; margin: 0 !important; }
+/* podwójne #app wygrywa z regułami kolumny treści (np. tryb edycji na komputerze dawał tłu okna margines z lewej) */
+#app#app > :is(.np-overlay, .sheet, .camera, .kh-modal, .login-pop, .ios-in, .toast) { max-width: none !important; margin: 0 !important; }
 .np-overlay { z-index: 70 !important; }
 .np-panel { animation: ui-sheet .32s var(--ease); }
 @keyframes ui-fade { from { opacity: 0; } }
@@ -644,3 +646,17 @@ html[data-theme="light"] .ann-tag.imp { color: #a3402a; }
   #app.has-side.editing > header:has(.back) h1::before { content: '/'; margin: 0 8px 0 2px; opacity: .5; }
   #app.has-side.editing:not(:has(.svc-view, .ann-view)) > :not(.kh-bar):not(header):not(.version):not(.sheet):not(.kh-modal):not(.side) { margin-left: max(0px, calc((100% - 1120px) / 2)) !important; margin-right: auto !important; }
 }
+
+/* ---------- opisy z formatowaniem (RichEditor / RichText) ---------- */
+.rich { white-space: normal !important; overflow-wrap: anywhere; }
+.rich > :first-child { margin-top: 0; }
+.rich > :last-child { margin-bottom: 0; }
+.rich p { margin: 0 0 .7em; }
+.rich h4 { margin: 1.1em 0 .35em; font: 700 1.12em/1.25 var(--display); letter-spacing: -.01em; }
+.rich h5 { margin: 1em 0 .3em; font-size: .82em; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rich ul, .rich ol { margin: 0 0 .8em; padding-left: 1.3em; }
+.rich li { margin: .2em 0; padding-left: .15em; }
+.rich li::marker { color: var(--accent); font-weight: 700; }
+.rich blockquote { margin: .4em 0 .9em; padding: .55em .9em; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--panel2); }
+.rich a { color: inherit; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.rich strong { font-weight: 700; }

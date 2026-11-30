@@ -1,11 +1,11 @@
-// Test: meldowanie dzieci (dzieci.sql). node supabase/test-dzieci.mjs
+// Test: meldowanie dzieci (dzieci.sql) i wezwania na rzutnik (dzieci-wezwania.sql). node supabase/test-dzieci.mjs
 import { PGlite } from '@electric-sql/pglite'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { setupDb, addUser, createFakeClient } from './fake-client.mjs'
 
 const db = new PGlite()
-const files = ['schema.sql', 'kalendarz.sql', 'powiadomienia.sql', 'zatwierdzanie.sql', 'profil.sql', 'sluzby.sql', 'skrzynka.sql', 'materialy.sql', 'dyspozycyjnosc.sql', 'widocznosc.sql', 'sluzby2.sql', 'lider-w-sluzbie.sql', 'dzieci.sql', 'dzieci.sql']
+const files = ['schema.sql', 'kalendarz.sql', 'powiadomienia.sql', 'zatwierdzanie.sql', 'profil.sql', 'sluzby.sql', 'skrzynka.sql', 'materialy.sql', 'dyspozycyjnosc.sql', 'widocznosc.sql', 'sluzby2.sql', 'lider-w-sluzbie.sql', 'dzieci.sql', 'dzieci.sql', 'dzieci-wezwania.sql', 'dzieci-wezwania.sql']
 await setupDb(db, files.map(n => fs.readFileSync(new URL('./' + n, import.meta.url), 'utf8')).join('\n'), ['admin@kns.pl'])
 const user = async (email, name, roles) => {
   const u = await addUser(db, email, name)

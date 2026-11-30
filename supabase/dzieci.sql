@@ -1,6 +1,6 @@
 -- Meldowanie dzieci (wzór: Avenit, bez drukarki): rodzic dodaje swoje dzieci (imię, rok urodzenia, alergie),
 -- w niedzielę melduje je do sali i dostaje 4-cyfrowy kod odbioru (ten sam dla rodzeństwa tego dnia).
--- Nauczyciele (członkowie służby oznaczonej jako szkółka) widzą listę dzisiejszych sal z alergiami i wydają dziecko
+-- Nauczyciele (członkowie służby oznaczonej jako Kids Club) widzą listę dzisiejszych sal z alergiami i wydają dziecko
 -- po kodzie. Dane dzieci widzi tylko rodzic; nauczyciele — tylko dzieci zameldowane dziś. Tabele zamknięte.
 -- Uruchamiać po sluzby.sql, sluzby2.sql, skrzynka.sql. Można wielokrotnie.
 alter table public.ministries add column if not exists kids boolean not null default false;
@@ -94,7 +94,7 @@ end $$;
 create or replace function public.kids_board() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if not kids_teacher() then raise exception 'Listę sal widzą nauczyciele szkółki.'; end if;
+  if not kids_teacher() then raise exception 'Listę sal widzą nauczyciele Kids Club.'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('kid', k.id, 'name', k.name, 'born', k.born, 'allergies', k.allergies, 'notes', k.notes, 'room', c.room,
       'parent', coalesce(nullif(p.name, ''), split_part(p.email, '@', 1)), 'in', c.in_at, 'out', c.out_at) order by c.room, c.out_at is not null, k.name)
     from kid_checkins c join kids k on k.id = c.kid join people p on p.id = k.parent where c.day = kids_today()), '[]'::jsonb);
@@ -105,23 +105,23 @@ create or replace function public.kid_pickup(c text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare names text; par uuid;
 begin
-  if not kids_teacher() then raise exception 'Dzieci wydają nauczyciele szkółki.'; end if;
+  if not kids_teacher() then raise exception 'Dzieci wydają nauczyciele Kids Club.'; end if;
   select string_agg(k.name, ', ' order by k.name), min(k.parent::text)::uuid into names, par from kid_checkins ch join kids k on k.id = ch.kid
   where ch.day = kids_today() and ch.code = btrim(c) and ch.out_at is null;
   if names is null then raise exception 'Nie ma dziecka z takim kodem (albo już odebrane).'; end if;
   update kid_checkins set out_at = now(), out_by = auth.uid() where day = kids_today() and code = btrim(c) and out_at is null;
-  perform inbox_add(array[par], 'Odebrano: ' || names, 'Dziecko wydane ze szkółki o ' || to_char(now() at time zone 'Europe/Warsaw', 'HH24:MI') || '.', './dzieci');
+  perform inbox_add(array[par], 'Odebrano: ' || names, 'Dziecko wydane z Kids Club o ' || to_char(now() at time zone 'Europe/Warsaw', 'HH24:MI') || '.', './dzieci');
   return to_jsonb(names);
 end $$;
 
 create or replace function public.kids_rooms_set(r text[]) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if not kids_teacher() then raise exception 'Sale ustawiają nauczyciele szkółki.'; end if;
+  if not kids_teacher() then raise exception 'Sale ustawiają nauczyciele Kids Club.'; end if;
   update kids_settings set rooms = (select coalesce(array_agg(left(btrim(x), 40)), '{}') from unnest(coalesce(r, '{}')) x where btrim(x) <> '') where id = 1;
 end $$;
 
--- administrator: która służba to szkółka (jej członkowie są nauczycielami)
+-- administrator: która służba to Kids Club (jej członkowie są nauczycielami)
 create or replace function public.kids_ministry_set(mid text, on_ boolean) returns void
 language plpgsql security definer set search_path = public as $$
 begin

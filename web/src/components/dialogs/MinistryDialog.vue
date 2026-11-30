@@ -1,10 +1,11 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
+import RichEditor from '@/components/RichEditor.vue'
 import { defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 
 // Służba: edycja (administrator — wszystko; lider — opis i „szukamy chętnych”)
-export default defineComponent({ setup: () => useApp() })
+export default defineComponent({ components: { RichEditor }, setup: () => useApp() })
 </script>
 
 <template>
@@ -17,7 +18,7 @@ export default defineComponent({ setup: () => useApp() })
         <input id="mnName" v-model="mEdit.name" placeholder="np. Zespół uwielbienia" autocomplete="off">
       </template>
       <label for="mnDesc">Opis</label>
-      <textarea id="mnDesc" v-model="mEdit.description" placeholder="Czym się zajmujecie, kogo szukacie, ile czasu to zajmuje"></textarea>
+      <RichEditor id="mnDesc" v-model="mEdit.description" short placeholder="Czym się zajmujecie, kogo szukacie, ile czasu to zajmuje" />
       <label class="check"><input v-model="mEdit.seeking" type="checkbox">Szukamy nowych chętnych</label>
       <template v-if="mEdit.full">
         <label>Liderzy (akceptują zgłoszenia) — osoby z rangą Lider</label>

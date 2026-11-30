@@ -1,5 +1,7 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
+import RichText from '@/components/RichText.vue'
+import RichEditor from '@/components/RichEditor.vue'
 import { computed, defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { focusEl } from '@/utils/dom'
@@ -8,6 +10,7 @@ import { focusEl } from '@/utils/dom'
 // rozdzielasz na cele. Do końca miesiąca można zmieniać — potem miesiąc zamyka się sam (bez potwierdzania).
 const IN_MONTH = ['styczniu', 'lutym', 'marcu', 'kwietniu', 'maju', 'czerwcu', 'lipcu', 'sierpniu', 'wrześniu', 'październiku', 'listopadzie', 'grudniu']
 export default defineComponent({
+  components: { RichEditor, RichText },
   setup() {
     const app = useApp()
     const cur = computed(() => app.goals.list.find(g => g.id === app.goals.open))
@@ -73,7 +76,7 @@ export default defineComponent({
     <label for="gTitle">Nazwa celu</label>
     <input id="gTitle" v-model="goals.edit.title" maxlength="120" :class="{ invalid: !goals.edit.title.trim() }" placeholder="np. Remont sali, Wyjazd młodzieży, Misja w …" autocomplete="off">
     <label for="gDesc">Opis (na co, dlaczego)</label>
-    <textarea id="gDesc" v-model="goals.edit.description" class="ann-text"></textarea>
+    <RichEditor id="gDesc" v-model="goals.edit.description" />
     <div class="goal-form-row">
       <span><label for="gTarget">Kwota łącznie (zł)</label><input id="gTarget" v-model.number="goals.edit.target" type="number" min="1" step="100" inputmode="numeric" :class="{ invalid: !(goals.edit.target > 0) }"></span>
       <span><label for="gEnds">Termin</label><input id="gEnds" v-model="goals.edit.ends" type="date" :min="todayStr" :disabled="goals.edit.open" :class="{ invalid: !goals.edit.open && !goals.edit.ends }"></span>
@@ -104,7 +107,7 @@ export default defineComponent({
       <article class="goal goal-detail" :class="{ closed: g.closed }">
         <img v-if="g.image" class="goal-img" :src="g.image" alt="" loading="lazy">
         <div class="goal-h"><b>{{ g.title }}</b><span class="ann-tag">{{ g.closed ? 'zakończony' : g.ends ? 'do ' + shortDate(g.ends) : 'bez terminu' }}</span></div>
-        <p v-if="g.description" class="goal-desc">{{ g.description }}</p>
+        <RichText v-if="g.description" class="goal-desc" :text="g.description" />
         <div class="goal-bar" role="progressbar" :aria-valuenow="goalPct(g)" aria-valuemin="0" aria-valuemax="100" :title="'Zebrano ' + goalPct(g) + '% · z tym miesiącem ' + goalProj(g) + '%'">
           <i class="proj" :style="{ width: goalProj(g) + '%' }"></i><i class="done" :style="{ width: goalPct(g) + '%' }"></i>
         </div>

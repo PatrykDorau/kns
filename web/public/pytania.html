@@ -35,6 +35,7 @@
   .count { float: right; color: var(--muted); font-size: 13px; margin-top: 4px; }
   .msg-err { margin: 10px 0 0; color: var(--bad); font-size: 15px; }
   .msg-ok { margin: 10px 0 0; color: var(--ok); font-size: 15px; }
+  .valid { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
   .closed { margin: 20px 0; padding: 14px 16px; border-radius: 16px; background: var(--panel); color: var(--muted); }
   .bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 10px; flex-wrap: wrap; }
   .bar h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
@@ -174,13 +175,13 @@
 
   function item(q) {
     const tag = q.status === 'now' ? '<span class="tag">Na ekranie</span>' : q.status === 'answered' ? '<span class="tag done">Z odpowiedzią</span>' : q.status === 'hidden' ? '<span class="tag hid">Ukryte</span>' : ''
-    const mod = data.mod ? '<div class="mod">'
+    const mod = data.mod && !data.archived ? '<div class="mod">'
       + (q.status === 'now' ? '<button data-act="open" data-id="' + q.id + '">Zdejmij z ekranu</button>' : q.status === 'open' ? '<button class="show" data-act="now" data-id="' + q.id + '">Na ekran</button>' : '')
       + (q.status !== 'answered' ? '<button data-act="answered" data-id="' + q.id + '">Odpowiedziane</button>' : '<button data-act="open" data-id="' + q.id + '">Przywróć</button>')
       + (q.status === 'hidden' ? '<button data-act="open" data-id="' + q.id + '">Pokaż</button>' : '<button data-act="hidden" data-id="' + q.id + '">Ukryj</button>')
       + '<button class="danger" data-act="delete" data-id="' + q.id + '">Usuń</button></div>' : ''
     return '<li class="q ' + q.status + '"><p>' + tag + esc(q.body) + '</p><small>' + (q.name ? esc(q.name) : 'anonimowo') + (q.mine ? ' · Twoje' : '') + '</small>'
-      + '<button class="vote' + (q.voted ? ' on' : '') + '" data-vote="' + q.id + '" aria-pressed="' + !!q.voted + '" aria-label="Łapka w górę — ' + q.votes + '"' + (q.status === 'hidden' ? ' disabled' : '') + '>' + UP + '<span>' + q.votes + '</span></button>'
+      + '<button class="vote' + (q.voted ? ' on' : '') + '" data-vote="' + q.id + '" aria-pressed="' + !!q.voted + '" aria-label="Łapka w górę — ' + q.votes + '"' + (q.status === 'hidden' || data.archived ? ' disabled' : '') + '>' + UP + '<span>' + q.votes + '</span></button>'
       + (q.mine && !data.mod ? '<button class="own" data-act="delete" data-id="' + q.id + '">Usuń moje pytanie</button>' : '') + mod + '</li>'
   }
   const askUrl = () => location.origin + '/pytania?t=' + encodeURIComponent(token)
@@ -217,12 +218,16 @@
     const done = qs.filter(q => q.status === 'answered').sort(byTop)
     const focused = document.activeElement?.id
     let html = '<h1>' + esc(data.title) + '</h1><p class="meta">' + [when(data.date), data.place].filter(Boolean).map(esc).join(' · ') + '</p>'
-    if (data.mod) html += '<div class="modbar"><b>Moderujesz pytania<br><a href="' + esc(screenUrl()) + '" target="_blank" rel="noopener">Ekran na rzutnik</a> — w rzutniku dodaj „Strona internetowa” z tym adresem; „Na ekran” przy pytaniu pokazuje je tam</b><button id="cpy">Kopiuj adres ekranu</button><button id="tog">' + (data.open ? 'Zamknij zadawanie' : 'Otwórz zadawanie') + '</button></div>'
+    const exp = data.expires ? new Date(data.expires) : null, left = exp ? Math.ceil((exp - Date.now()) / 86400000) : 0
+    const dd = d => d.toLocaleDateString('pl', { day: 'numeric', month: 'long' })
+    if (data.archived) html += '<p class="closed">Pytania są w archiwum — tylko do odczytu. Dziękujemy za wszystkie pytania!</p>'
+    if (data.mod && !data.archived) html += '<div class="modbar"><b>Moderujesz pytania<br><a href="' + esc(screenUrl()) + '" target="_blank" rel="noopener">Ekran na rzutnik</a> — w rzutniku dodaj „Strona internetowa” z tym adresem; „Na ekran” przy pytaniu pokazuje je tam</b><button id="cpy">Kopiuj adres ekranu</button><button id="tog">' + (data.open ? 'Zamknij zadawanie' : 'Otwórz zadawanie') + '</button></div>'
     if (data.open) html += '<form class="ask" id="f" novalidate><label for="qt" style="display:block;font-weight:700;margin-bottom:8px">Twoje pytanie <span class="count" id="cnt">' + draft.length + '/500</span></label>'
       + '<textarea id="qt" maxlength="500" placeholder="Napisz pytanie…">' + esc(draft) + '</textarea>'
       + '<div class="ask-row"><input id="qn" maxlength="60" autocomplete="given-name" placeholder="Imię (opcjonalnie)" value="' + esc(store.get('kns-qa-name') || '') + '"><button class="send" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Wysyłam…' : 'Wyślij pytanie') + '</button></div>'
-      + (err ? '<p class="msg-err" role="alert">' + esc(err) + '</p>' : '') + (note ? '<p class="msg-ok" role="status">' + esc(note) + '</p>' : '') + '</form>'
-    else html += '<p class="closed">Zadawanie pytań jest zamknięte — możesz przeglądać pytania' + (live.length ? ' i dawać łapki w górę' : '') + '.</p>'
+      + (err ? '<p class="msg-err" role="alert">' + esc(err) + '</p>' : '') + (note ? '<p class="msg-ok" role="status">' + esc(note) + '</p>' : '')
+      + (exp && left > 0 && left <= 30 ? '<p class="valid">Pytania można zadawać do ' + dd(exp) + (left <= 7 ? ' (jeszcze ' + (left === 1 ? '1 dzień' : left + ' dni') + ')' : '') + '.</p>' : '') + '</form>'
+    else if (!data.archived) html += '<p class="closed">Zadawanie pytań jest zamknięte — możesz przeglądać pytania' + (live.length ? ' i dawać łapki w górę' : '') + '.</p>'
     const nLive = live.filter(q => q.status !== 'hidden').length
     html += '<div class="tabs" role="tablist"><button role="tab" data-tab="live" aria-selected="' + (tab === 'live') + '" class="' + (tab === 'live' ? 'on' : '') + '">Pytania <b>' + nLive + '</b></button><button role="tab" data-tab="done" aria-selected="' + (tab === 'done') + '" class="' + (tab === 'done' ? 'on' : '') + '">Odpowiedziane <b>' + done.length + '</b></button></div>'
     if (tab === 'done') html += done.length ? '<ol>' + done.map(item).join('') + '</ol>' : '<div class="empty">Tu trafią pytania, na które już odpowiedzieliśmy.</div>'

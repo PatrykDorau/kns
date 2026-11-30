@@ -1,5 +1,7 @@
 <script lang="ts">
 // @ts-nocheck — stan i działania wspólne (useApp)
+import RichText from '@/components/RichText.vue'
+import RichEditor from '@/components/RichEditor.vue'
 import { computed, defineComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { ask } from '@/utils/ask'
@@ -15,7 +17,7 @@ const own = u => /\/ogloszenia\//.test(u || '') // zdjęcie wgrane do nas (z lin
 const giftMode = ref((() => { try { return localStorage.getItem('kns-gift-mode') === 'cards' ? 'cards' : 'list' } catch { return 'list' } })())
 watch(giftMode, v => { try { localStorage.setItem('kns-gift-mode', v) } catch { /* bez zapamiętania */ } })
 export default defineComponent({
-  components: { CardDeck },
+  components: { RichEditor, RichText, CardDeck },
   setup() {
     const app = useApp()
     const cur = computed(() => gv.list.find(g => g.id === app.giftOpen.value))
@@ -123,7 +125,7 @@ export default defineComponent({
       <label for="gfTitle">Tytuł <span class="req">*</span></label>
       <input id="gfTitle" v-model="gv.edit.title" maxlength="120" placeholder="np. Rzeczy po przeprowadzce, Ubranka dla dzieci" autocomplete="off" :class="{ invalid: !gv.edit.title.trim() }">
       <label for="gfDesc">Opis (opcjonalnie)</label>
-      <textarea id="gfDesc" v-model="gv.edit.description" maxlength="2000" class="short" placeholder="stan, skąd, co jeszcze warto wiedzieć"></textarea>
+      <RichEditor id="gfDesc" v-model="gv.edit.description" :maxlength="2000" short placeholder="stan, skąd, co jeszcze warto wiedzieć" />
       <label for="gfPlace">Gdzie i kiedy odebrać</label>
       <input id="gfPlace" v-model="gv.edit.place" maxlength="200" placeholder="np. Wrzeszcz, po nabożeństwie" autocomplete="off">
     </div>
@@ -172,7 +174,7 @@ export default defineComponent({
         <h2 class="ann-view-title">{{ cur.title }}</h2>
         <p class="ann-view-meta">Oddaje {{ cur.mine ? 'Ty' : cur.owner }}</p>
         <p v-if="cur.place" class="gift-place"><svg class="i"><use href="#pin"/></svg>{{ cur.place }}</p>
-        <div v-if="cur.description" class="ann-view-text">{{ cur.description }}</div>
+        <RichText v-if="cur.description" class="ann-view-text" :text="cur.description" />
         <template v-if="!cur.mine && !cur.closed">
           <label for="gfNote">Wiadomość do oddającego (opcjonalnie)</label>
           <input id="gfNote" v-model="gv.note" maxlength="300" placeholder="np. mogę odebrać w niedzielę" autocomplete="off">

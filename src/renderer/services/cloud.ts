@@ -189,6 +189,9 @@ export function createCloud(api, sb = createClient(CLOUD.url, CLOUD.key, {
     removeEvent: id => safe(async () => { await active(); check(await sb.from('events').delete().eq('id', id)); return { ok: true } }),
     // Podgląd dla gości (bez logowania): to, co baza pokazuje publicznie.
     publicPreview: () => safe(async () => check(await sb.rpc('public_preview'))),
+    // wezwania z Kids Club do nakładki na rzutniku (moduł Kids Club w telefonie)
+    kidCalls: () => safe(async () => { await active(); return { calls: check(await sb.rpc('kid_calls_list')) || [] } }),
+    kidCallShown: (id, on) => safe(async () => { await active(); check(await sb.rpc('kid_call_shown', { cid: id, on_: on })); return { ok: true } }),
     // „Posłuchaj”: linki YouTube i Spotify (czyta też gość).
     // Rzutniki dla Streamu: ten komputer ogłasza swój klucz; Stream wybiera z listy (tylko zatwierdzeni członkowie).
     publishProjector: row => safe(async () => { await active(); check(await sb.from('projector_links').upsert({ ...row, updated: new Date().toISOString() })); return { ok: true } }),

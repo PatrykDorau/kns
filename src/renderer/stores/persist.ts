@@ -8,6 +8,7 @@ import { computerUser, mergeSameDay, now, nowCoarse } from './services'
 import { BAZA, api, appUpdate, busy, cloud, confirmId, frozen, frozenAt, hidden, items, liveId, liveNonce, liveStart, liveStep, loaded, notice, output, previewIndex, remoteUrl, selectedId, services, settings, songIndex, songs, uid, video, volume } from './state'
 import { SYNC_EVERY, markSynced, mergeTwinSongs, pushSoon, sharedAccount, songsChanged, syncIfStale, syncShared } from './sync'
 import { projectorGraphics, purgeOldTrash, syncAnnouncements } from './library'
+import { startKidsCalls } from './kidsCalls'
 
 /* ---------- zapis ---------- */
 // Przez IPC przechodzą tylko zwykłe obiekty, nie reaktywne — stąd kopia przez JSON.
@@ -68,6 +69,7 @@ export async function init() {
   // koder „Natywny (jak OBS)” domyślny od 1.5.38 — raz przestawiamy także dotychczasową „Kartę graficzną” (FFmpeg zostaje, jeśli wybrany)
   if (!settings.encNative) { if (!settings.streamEncoder || settings.streamEncoder === 'gpu') settings.streamEncoder = 'native'; settings.encNative = true }
   if (!settings.deviceId) settings.deviceId = uid() + uid() // ten komputer na liście rzutników
+  startKidsCalls() // wezwania z Kids Club na rzutniku
   items.value = ((await api.loadStore('library')) || []).map(migrate)
   // Rzutnik i Stream mają od teraz osobne biblioteki: napisy dodane w Stream (wygląd napisu z paska Streamu) przechodzą do Streamu,
   // reszta zostaje w Rzutniku.

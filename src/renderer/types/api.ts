@@ -30,6 +30,7 @@ export interface KnsApi {
   show: (payload: unknown) => void
   videoCmd: (cmd: unknown) => void
   onVideoState: Listen
+  kidsOverlay: (state: { calls: { id: number, num: string, room?: string }[], pos: string }) => void // wezwania z Kids Club nad rzutnikiem
   // pliki i dane
   pickFiles: Invoke
   importFiles: Invoke

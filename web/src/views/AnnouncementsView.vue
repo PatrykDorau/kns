@@ -1,6 +1,7 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
 import { computed, defineComponent, ref, watch } from 'vue'
+import { plainRich } from '@/utils/richText'
 import { useApp } from '@/composables/useApp'
 import Giveaways from '@/components/Giveaways.vue'
 import CardDeck from '@/components/CardDeck.vue'
@@ -28,7 +29,7 @@ export default defineComponent({
     // pole koloru (Monolit): komunikat rady albo przypięte ogłoszenie na górze listy; lista pod nim bez niego
     const fieldAnn = computed(() => (app.annQuery.value.trim() ? null : app.shownActiveAnns.value.find(a => a.important) || app.shownActiveAnns.value.find(a => a.pinned) || null))
     const listAnns = computed(() => app.shownActiveAnns.value.filter(a => a !== fieldAnn.value))
-    return { ...app, annMode, deckAud, deckAuds, deckCards, openCard, fieldAnn, listAnns }
+    return { ...app, plainRich, annMode, deckAud, deckAuds, deckCards, openCard, fieldAnn, listAnns }
   },
 })
 </script>
@@ -81,7 +82,7 @@ export default defineComponent({
     <img v-if="a.image" class="ann-img" :src="a.image" alt="" loading="lazy">
     <span class="ann-tags"><span v-if="annIsNew(a)" class="ann-tag kh-new">Nowe</span><span v-if="a.pinned" class="ann-tag pin"><svg class="i"><use href="#pin"/></svg>Przypięte</span><span v-if="a.video" class="ann-tag vid">▶ Film</span><span v-if="a.important" class="ann-tag imp"><svg class="i"><use href="#alert"/></svg>Komunikat rady</span><span class="ann-tag">{{ AUDIENCE[a.audience] }}</span><span v-if="a.until" class="ann-tag">do {{ shortDate(a.until) }}</span></span>
     <b>{{ a.title }}</b>
-    <span class="ann-body">{{ a.text }}</span>
+    <span class="ann-body">{{ plainRich(a.text) }}</span>
   </button>
   </div>
   <template v-if="shownOldAnns.length">

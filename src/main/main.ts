@@ -10,6 +10,7 @@ import createGoogleDrive from './gdrive'
 import { Atem } from './atem'
 import createYouTube from './youtube'
 import createYtPlayer from './ytPlayer'
+import { createKidsOverlay } from './kidsOverlay'
 import { Streamer, listDevices } from './streamer'
 import { stopSysmon, sysUsage } from './sysmon'
 import { recClose, recCloseAll, recDrives, recLocalDir, recOpen, recWrite } from './recorder'
@@ -36,6 +37,7 @@ const REMOTE_PORT = 8765
 let control = null
 let output = null
 let live = null // to, co aktualnie ma być na rzutniku
+let kidsOverlay: ReturnType<typeof createKidsOverlay> | null = null // wezwania z Kids Club nad obrazem rzutnika (nie na streamie)
 let waiting = false // rzutnik został odłączony — czekamy, aż wróci
 let sleepBlock = null
 
@@ -981,6 +983,7 @@ function openOutput(displayId) {
   })
   toControl('output:state', { open: true, fullscreen, waiting: false })
   if (control) control.focus()
+  win.webContents.once('did-finish-load', () => kidsOverlay?.sync())
 }
 
 function closeOutput() {
@@ -1031,6 +1034,8 @@ app.whenReady().then(() => {
   ipcMain.handle('app:restart', () => { app.relaunch(); app.exit(0) })
   ipcMain.handle('capture:target', (e, id) => { captureDisplay = id == null ? null : String(id); return true })
   const ytPlayer = createYtPlayer(() => control)
+  kidsOverlay = createKidsOverlay(() => output)
+  ipcMain.on('kids:overlay', (e, s) => kidsOverlay?.set(s))
   session.defaultSession.setDisplayMediaRequestHandler(async (req, done) => {
     // podkład z YouTube: dźwięk ukrytego odtwarzacza (obraz rzutnika niżej zostaje bez zmian)
     const frame = ytPlayer.frame()

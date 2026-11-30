@@ -24,7 +24,7 @@ const NOTIFY = {
   serve: 'zgłoszenia do służb, przyjęcia, rezygnacje, dyspozycyjność',
   grafik: 'zaproszenia na niedziele, przypomnienia, odpowiedzi „Nie mogę”',
   zadania: 'przydzielone zadania',
-  dzieci: 'odbiór dziecka ze szkółki',
+  dzieci: 'odbiór dziecka z Kids Club',
   pray: 'nowe prośby o modlitwę',
   goals: 'comiesięczne przypomnienie o deklaracji',
   votes: 'wybory, otwarte głosowania i wyniki',

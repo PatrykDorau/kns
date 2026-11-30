@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('api', {
   show: payload => ipcRenderer.send('output:show', payload),
   videoCmd: cmd => ipcRenderer.send('output:video', cmd),
   onVideoState: on('video:state'),
+  // wezwania z Kids Club (moduł Kids Club) — nakładka nad obrazem rzutnika
+  kidsOverlay: state => ipcRenderer.send('kids:overlay', state),
 
   // pliki i dane
   pickFiles: invoke('files:pick'),

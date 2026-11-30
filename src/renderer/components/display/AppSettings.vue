@@ -9,6 +9,7 @@ import { mirrorOut } from '@/services/projectorMirror'
 const togglePeer = (id: string, on: boolean) => { const l = settings.mirrorBlock || []; settings.mirrorBlock = on ? l.filter(x => x !== id) : [...l.filter(x => x !== id), id] }
 import { focusOnce } from '@/utils/dom'
 import ProjectorLink from './ProjectorLink.vue'
+import { kidsOnScreen, kidsTest, testKidsCalls } from '@/stores/kidsCalls'
 
 const emit = defineEmits(['close'])
 const message = ref('')
@@ -129,6 +130,18 @@ async function importBackup() {
                 <span class="st-txt"><b>Kopiuj pliki do aplikacji</b><small>Pliki w Bibliotece nie znikną po wyjęciu pendrive’a. Dotyczy plików dodawanych od teraz.</small></span>
                 <input v-model="settings.copyFiles" class="sw" type="checkbox" aria-label="Kopiuj dodawane pliki">
               </div>
+            </div>
+            <!-- wezwania z Kids Club (moduł Kids Club w telefonie) -->
+            <div class="st-card">
+              <div class="st-row">
+                <span class="st-txt"><b>Wezwania z Kids Club</b><small>Nauczyciel w module Kids Club (telefon) wzywa rodzica numerem. Tu pojawia się wyraźne powiadomienie z dźwiękiem, a Ty decydujesz, czy i gdzie pokazać na rzutniku nakładkę „Prosimy o odbiór dziecka”. Na stream nie trafia.</small></span>
+                <input class="sw" type="checkbox" :checked="settings.kidsCalls !== false" aria-label="Wezwania z Kids Club na rzutniku" @change="settings.kidsCalls = ($event.target as HTMLInputElement).checked">
+              </div>
+              <div v-if="settings.kidsCalls !== false" class="st-grid2">
+                <label>Miejsce domyślne<select v-model="settings.kidsPos"><option value="top">u góry, na środku</option><option value="top-left">u góry, z lewej</option><option value="top-right">u góry, z prawej</option><option value="bottom">na dole, na środku</option><option value="bottom-left">na dole, z lewej</option><option value="bottom-right">na dole, z prawej</option></select></label>
+                <label>Sprawdzenie<button type="button" class="st-kids-test" @click="testKidsCalls">{{ kidsTest ? 'Próbne wezwanie czeka…' : 'Próbne wezwanie' }}</button></label>
+              </div>
+              <p v-if="settings.kidsCalls !== false && kidsOnScreen.length" class="st-hint" style="padding:0 14px 12px">Teraz na rzutniku: {{ kidsOnScreen.map(c => c.num).join(', ') }}</p>
             </div>
           </template>
 

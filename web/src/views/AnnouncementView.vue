@@ -1,11 +1,13 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
+import RichText from '@/components/RichText.vue'
+import RichEditor from '@/components/RichEditor.vue'
 import { defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 import MinistryPicker from '@/components/MinistryPicker.vue'
 
 // ogłoszenie
-export default defineComponent({ components: { MinistryPicker }, setup: () => useApp() })
+export default defineComponent({ components: { RichEditor, RichText, MinistryPicker }, setup: () => useApp() })
 </script>
 
 <template>
@@ -26,7 +28,7 @@ export default defineComponent({ components: { MinistryPicker }, setup: () => us
     </div>
     <h2 class="ann-view-title">{{ currentAnn.title }}</h2>
     <p class="ann-view-meta"><template v-if="currentAnn.author">{{ currentAnn.author }} · </template>{{ shortDate(currentAnn.date || currentAnn.updated) }}</p>
-    <div v-if="currentAnn.text" class="ann-view-text">{{ currentAnn.text }}</div>
+    <RichText v-if="currentAnn.text" class="ann-view-text" :text="currentAnn.text" />
     <div v-if="videoInfo(currentAnn.video)" class="ann-video">
       <video v-if="videoInfo(currentAnn.video).kind === 'file'" :src="videoInfo(currentAnn.video).src" controls playsinline preload="metadata"></video>
       <iframe v-else :src="videoInfo(currentAnn.video).embed" title="Film" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
@@ -45,7 +47,7 @@ export default defineComponent({ components: { MinistryPicker }, setup: () => us
       <label for="anTitle">Tytuł <span class="req">*</span></label>
       <input id="anTitle" v-model="currentAnn.title" :class="{ invalid: !currentAnn.title.trim() }" placeholder="np. Chrzest wodny — zapisy do 1 listopada" autocomplete="off">
       <label for="anText">Treść</label>
-      <textarea id="anText" v-model="currentAnn.text" class="ann-text" placeholder="Co, kiedy, gdzie, dla kogo"></textarea>
+      <RichEditor id="anText" v-model="currentAnn.text" placeholder="Co, kiedy, gdzie, dla kogo" />
     </section>
 
     <section v-if="drive.uploadImage || currentAnn.image || annEditable" class="form-sec">
