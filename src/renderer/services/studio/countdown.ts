@@ -147,7 +147,7 @@ function logoAt(x, y, size, ring = true) {
 /* ---------- układy ---------- */
 export function drawCountdown(L, t) {
   const prev = setHalo(LIGHT_BG.includes(L.bg) && L.layout !== 'edit' && L.layout !== 'chat' ? 'rgba(244,237,227,0.92)' : '')
-  try { return withOutline(L.outline, () => withTextScale(L.textSize, () => layout(L, t))) } finally { setHalo(prev) }
+  try { return withOutline(L.outline, () => withTextScale(L.textSize, () => layout(L, t), L.tx || null)) } finally { setHalo(prev) }
 }
 function layout(L, t) {
   const light = LIGHT_BG.includes(L.bg), accent = L.accent || '#f6a836', ink = L.ink || (light ? '#2b2b2b' : '#fff')
@@ -445,7 +445,7 @@ function archLayout(L, t, foot, subText) {
   }
   g.fillStyle = accent; g.fillRect(tx + 4, vy(742), 120, 4)
   if (subText) { const f = fitLine(subText, tw, 34, 24, 700, 'sans'); text(f.str, tx + 4, vy(816), { size: f.size, weight: 700, font: 'sans', color: ink, alpha: 0.85, shadow: sh }) }
-  if (L.brand) caps(L.brand, W - 186, 118, 700, 20, ink, 'right')
+  if (L.brand) caps(L.brand, W - 186, 118, 700, 24, ink, 'right')
   logoAt(W - 158, 72, 70)
   return left
 }
@@ -457,8 +457,8 @@ function lineLayout(L, t, foot, subText) {
   const onLight = LIGHT_BG.includes(L.bg), ink = L.ink || cleanInk(L.bg).ink, accent = L.accent || ink, left = countdownLeft(), sh = onLight ? 0 : 20
   const ly = (y: number) => 560 + (y - 560) * tk() // odstępy rosną razem z napisami
   logoAt(90, 80, 70)
-  if (L.brand) caps(L.brand, 190, 126, 800, 20, ink)
-  if (foot) caps(foot, W - 90, 126, 820, 20, ink, 'right', 0.25)
+  if (L.brand) caps(L.brand, 190, 126, 800, 24, ink)
+  if (foot) caps(foot, W - 90, 126, 820, 24, ink, 'right', 0.25)
   if (left) {
     const title = sentence(L.title)
     if (title) { const f = fitLine(title, W - 400, 70, 44, 400, 'display', true); text(f.str, W / 2, ly(340), { size: f.size, weight: 400, font: 'display', italic: true, color: ink, align: 'center', shadow: sh }) }

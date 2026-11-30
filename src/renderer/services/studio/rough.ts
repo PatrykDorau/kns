@@ -1,7 +1,7 @@
 // Grafika plakatowa plansz: chropowate napisy i panele z poszarpaną krawędzią, kurz i rysowanie gór (to samo co w tle
 // aplikacji). Gotowe elementy trzymane w pamięci — rysowane raz, potem tylko wstawiane do klatki.
 import { H, W } from './state'
-import { fontStr, g, outlineNow, outlineWidth, type Font } from './paint'
+import { editOf, fontStr, g, keyAnchor, noteText, outlineNow, outlineWidth, textKey, tk, type Font } from './paint'
 import { SKETCH_PATHS } from './sketchPaths'
 
 const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647
@@ -38,7 +38,10 @@ type RoughOpts = { size?: number, color?: string, align?: 'left' | 'center' | 'r
 // Napis plakatowy z wytartą fakturą; y — linia bazowa, jak w text().
 export function roughText(str: string, x: number, y: number, { size = 120, color = '#f1e9dc', align = 'left', font = 'poster', weight = 400, spacing = 0, alpha = 1 }: RoughOpts = {}) {
   if (!str) return
-  const edge = outlineNow(), key = ['t', str, size, color, font, weight, spacing, edge].join('|')
+  const tkey = textKey(x, color, font, weight, false, align), ed = editOf(tkey)
+  if (ed) { x += ed.dx || 0; y += ed.dy || 0; if (ed.s) { size *= ed.s / 100; spacing *= ed.s / 100 } if (ed.c) color = ed.c }
+  spacing *= tk()
+  const edge = outlineNow(), key = ['t', str, size, color, font, weight, spacing, edge, tk()].join('|')
   const pad = Math.ceil(size * 0.3)
   const c = kept(key, () => {
     const probe = canvas(4, 4).getContext('2d')
@@ -54,6 +57,7 @@ export function roughText(str: string, x: number, y: number, { size = 120, color
   g.save(); g.globalAlpha *= alpha; g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = size * 0.1; g.shadowOffsetY = size * 0.03
   g.drawImage(c, left, y - size * 1.2)
   g.restore()
+  noteText(tkey, left + pad, y, c.width - pad * 2, size * tk(), 'left')
 }
 // Zegar: każda cyfra w komórce tej samej szerokości — liczby nie skaczą przy zmianie sekund.
 export function clockWidth(str: string, size: number, font: Font, weight: number, italic = false) {
@@ -72,7 +76,7 @@ export function steady(draw: (ch: string, x: number) => void, str: string, x: nu
   const first = g.measureText(chars[0] || '0'), lead = (cell - first.actualBoundingBoxLeft - first.actualBoundingBoxRight) / 2
   g.restore()
   let at = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x - Math.max(0, lead)
-  for (const c of chars) { const w = c === ':' ? colon : cell; draw(c, at + w / 2); at += w }
+  keyAnchor(x, () => { for (const c of chars) { const w = c === ':' ? colon : cell; draw(c, at + w / 2); at += w } })
   return width
 }
 export const roughClock = (str: string, x: number, y: number, o: RoughOpts & { align?: 'left' | 'center' | 'right' }) => steady((c, cx) => roughText(c, cx, y, { ...o, align: 'center' }), str, x, o.size, o.font || 'poster', 400, o.align)
@@ -173,18 +177,23 @@ const CYCLE = 60000, FADE = 2500 // rysunek powstaje przez ok. 7 s, stoi, a pod 
 // osobna warstwa dla każdego tła — podgląd i wizja mogą mieć różne i obie rysują się dalej
 const layers = new Map<string, { c: HTMLCanvasElement, drawn: number, lastT: number }>()
 const whole = new Map<string, HTMLCanvasElement>()
+// każdy kolor i miejsce rysunku to płótno 1920×1080 (~8 MB) — przy zmianie kolorów w edytorze trzymamy tylko kilka ostatnich
+const keep = <V>(m: Map<string, V>, key: string, v: V) => { m.delete(key); m.set(key, v); while (m.size > 10) m.delete(m.keys().next().value); return v }
 const sketchLayer = (at: Place) => { const c = canvas(W, H), p = c.getContext('2d'); p.lineCap = 'round'; p.lineJoin = 'round'; place(p, at); return c }
 // Góry rysujące się kreską na tle planszy; t — od wejścia planszy na ekran; full — od razu cały rysunek (miniatury).
 export function drawSketch(t: number, full = false, color = '#f3e3c8', at: Place = PEAK_AT, cross = '#f6a836', layer = '') {
   const list = sketchStrokes(), key = layer + color + cross + at.join()
   if (full) {
-    if (!whole.has(key)) { const c = sketchLayer(at), p = c.getContext('2d'); for (const s of list) stroke(p, s, color, 1, 1, cross); whole.set(key, c) }
-    g.drawImage(whole.get(key), 0, 0, W, H); return
+    let c = whole.get(key)
+    if (!c) { c = sketchLayer(at); const p = c.getContext('2d'); for (const s of list) stroke(p, s, color, 1, 1, cross) }
+    keep(whole, key, c)
+    g.drawImage(c, 0, 0, W, H); return
   }
   const T = t % CYCLE
   let L = layers.get(key)
   // nowy obieg rysowania; drobne różnice czasu między płótnami (podgląd, wizja) go nie zaczynają
-  if (!L || T < L.lastT - 2000) { L = { c: sketchLayer(at), drawn: 0, lastT: T }; layers.set(key, L) }
+  if (!L || T < L.lastT - 2000) L = { c: sketchLayer(at), drawn: 0, lastT: T }
+  keep(layers, key, L)
   L.lastT = Math.max(L.lastT, T)
   const p = L.c.getContext('2d')
   while (L.drawn < list.length && list[L.drawn].at + list[L.drawn].dur <= T) stroke(p, list[L.drawn++], color, 1, 1, cross)

@@ -92,7 +92,7 @@ export function textSlide(sl, x, y, w, h) {
   bl.forEach(l => { text(l, x + w / 2, cy + 20 * k, { size: Math.round(42 * k), weight: 500, color: '#2a1a10', align: 'center' }); cy += 56 * k })
 }
 // ogłoszenia mają swoje grafiki — obwódka napisów planszy ich nie dotyczy
-export const drawSlide = (sl, x, y, w, h) => withOutline('', () => withTextScale(100, () => slideOn(sl, x, y, w, h)))
+export const drawSlide = (sl, x, y, w, h) => withOutline('', () => withTextScale(100, () => slideOn(sl, x, y, w, h), null))
 function slideOn(sl, x, y, w, h) {
   if (sl.media) { g.save(); g.fillStyle = '#000'; g.fillRect(x, y, w, h); g.translate(x, y); g.scale(w / W, h / H); drawSlideOf(sl.media, it => drawMedia(it, true)); g.restore(); return }
   if (sl.im) fit(sl.im, sl.im.naturalWidth, sl.im.naturalHeight, x, y, w, h, 'cover')
@@ -191,7 +191,7 @@ function sermonCard(x, y, w, h) {
   g.restore()
 }
 // ogłoszenia mają własne grafiki i karty — rozmiar napisów planszy ich nie dotyczy
-export const drawCarousel = (c, x, y, w, h) => withOutline('', () => withTextScale(100, () => carouselOn(c, x, y, w, h)))
+export const drawCarousel = (c, x, y, w, h) => withOutline('', () => withTextScale(100, () => carouselOn(c, x, y, w, h), null))
 function carouselOn(c, x, y, w, h) {
   if (c.cur === c.prev) { drawSlide(c.cur, x, y, w, h); return } // jedno (np. materiał z Biblioteki) — raz, nie dwa razy
   drawSlide(c.prev, x, y, w, h)
@@ -312,7 +312,7 @@ export const bannerNow = () => {
   return { list: [list[i < 0 ? i + list.length : i]], sec: 10, at: 0 }
 }
 // wizja: kopia z chwili wysłania; podgląd (i miniatury presetów przez S.prayerLook) — jak banery
-export const prayerLook = () => S?.prayerLook || ({ textSize: settings.prayerTextSize, ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
+export const prayerLook = () => S?.prayerLook || ({ textSize: settings.prayerTextSize, tx: settings.prayerTx, ink: settings.prayerInk, outline: settings.prayerOutline, style: settings.prayerStyle, head: settings.prayerHead, text: settings.prayerText, sub: settings.prayerSub, link: settings.prayerLink, label: settings.prayerLinkLabel })
 // banery presetu: edycja i miniatura pokazują jeden, kolejka rusza dopiero na wizji
 export const presetBanners = (d, edit = false) => ((!edit && d.cycle && d.queue?.length) ? d.queue : [d.banner]).map(b => ({ ...BANNER_DEFAULT, ...b }))
 const dimmed = L => { g.fillStyle = 'rgba(0,0,0,' + Math.max(0, Math.min(0.8, (L.dim ?? 45) / 100)) + ')'; g.fillRect(0, 0, W, H) }

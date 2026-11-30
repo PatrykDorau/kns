@@ -148,7 +148,32 @@ for (const [family, file, descriptors] of [['DM Serif Display', 'dm-serif-displa
 // (zawijanie, dopasowanie do szerokości) liczą się w tym samym rozmiarze, więc dłuższe napisy same się zawijają albo zmniejszają.
 let tscale = 1
 export const tk = () => tscale
-export function withTextScale<R>(pct: number | undefined, draw: () => R) { const p = tscale; tscale = Math.max(0.8, Math.min(1.3, (+pct || 100) / 100)); try { return draw() } finally { tscale = p } }
+// Zmiany pojedynczych napisów z Przygotowania (przesunięcie, rozmiar, kolor) — obowiązują razem z rozmiarem napisów presetu.
+export type TextEdit = { dx?: number, dy?: number, s?: number, c?: string }
+let edits: Record<string, TextEdit> | null = null
+export function withTextScale<R>(pct: number | undefined, draw: () => R, ed?: Record<string, TextEdit> | null) {
+  const p = tscale, pe = edits; tscale = Math.max(0.8, Math.min(1.3, (+pct || 100) / 100)); if (ed !== undefined) edits = ed // bez trzeciego argumentu — zmiany zostają (np. zegar w dymku)
+  try { return draw() } finally { tscale = p; edits = pe }
+}
+// Napis rozpoznajemy po wyglądzie i miejscu (czcionka, kolor, wyrównanie, kolumna) — nie po treści, bo ta się zmienia
+// (zegar, wydarzenia, dłuższy tytuł). Linie zawiniętego napisu i cyfry zegara mają ten sam klucz — ruszają się razem.
+let keyX: number | null = null, keyShift = 0
+export function textKey(x: number, color: string, font: string, weight: number, italic: boolean, align: string) {
+  return [font, weight, italic ? 'i' : '', align, String(color).toLowerCase(), Math.round(((keyX ?? x) - keyShift) / 20)].join('|')
+}
+export function keyAnchor<R>(x: number, draw: () => R) { const p = keyX; keyX = x; try { return draw() } finally { keyX = p } }
+// wjeżdżający pasek: klucz liczony od miejsca, w którym pasek stanie
+export function withKeyShift<R>(v: number, draw: () => R) { const p = keyShift; keyShift = v; try { return draw() } finally { keyShift = p } }
+export const editOf = (key: string) => edits?.[key]
+// Przygotowanie: gdzie stoją napisy (w pikselach płótna) — do klikania i przeciągania
+export let textBoxes: { key: string, x: number, y: number, w: number, h: number }[] | null = null
+export const recordText = (on: boolean) => { const b = textBoxes; textBoxes = on ? [] : null; return b }
+export function noteText(key: string, x: number, y: number, w: number, size: number, align: string) {
+  if (!textBoxes) return
+  const left = align === 'center' ? x - w / 2 : align === 'right' || align === 'end' ? x - w : x, m = g.getTransform()
+  const a = m.transformPoint(new DOMPoint(left, y - size * 0.82)), b = m.transformPoint(new DOMPoint(left + w, y + size * 0.22))
+  textBoxes.push({ key, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) })
+}
 export const fontStr = (weight, size, font: Font = 'ui', italic = false) => `${italic ? 'italic ' : ''}${weight} ${Math.round(size * tscale * 10) / 10}px ${FAMILY[font] || FAMILY.ui}`
 // Obwódka ciemnych napisów na jasnych planszach (ustawiana na czas rysowania planszy).
 let halo = ''
@@ -193,6 +218,10 @@ function sprite(str: string, o: { size: number, weight: number, color: string, a
 export function text(str, x, y, { size = 48, weight = 600, color = '#fff', align = 'left', alpha = 1, shadow = 0, font = 'ui' as Font, italic = false, spacing = 0 } = {}) {
   str = String(str ?? '')
   if (!str) return
+  const key = edits || textBoxes ? textKey(x, color, font, weight, italic, align) : '', ed = key ? editOf(key) : null
+  if (ed) { x += ed.dx || 0; y += ed.dy || 0; if (ed.s) { size *= ed.s / 100; spacing *= ed.s / 100 } if (ed.c) color = ed.c }
+  spacing *= tscale // odstęp między literami rośnie razem z napisem
+  if (textBoxes) { g.save(); g.font = fontStr(weight, size, font, italic); if (spacing) g.letterSpacing = spacing + 'px'; const w = g.measureText(str).width; g.restore(); noteText(key, x, y, w, size * tscale, align) }
   const halo1 = !shadow && halo && !outline && darkHex(color)
   if ((shadow || outline || halo1) && typeof color === 'string') {
     const stroke = outline || (halo1 ? halo : ''), strokeW = outline ? outlineWidth(size) : halo1 ? Math.min(16, Math.max(5, size * 0.16)) : 0

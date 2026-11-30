@@ -1,6 +1,6 @@
 // Sceny: co rysujemy na płótnie dla każdej sceny, napisy pieśni i pasek z mówcą.
 import { ANN_MEDIA, H, W, studio } from './state'
-import { S, background, fitLine, fontStr, fullImage, g, img, luminance, tk, withTextScale, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
+import { S, background, fitLine, fontStr, fullImage, g, img, luminance, tk, withTextScale, withKeyShift, type TextEdit, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
 import { CARD, armed, bankQr, bannerNow, fill, lowerLookOf, lowerPic, prayerLook, presetBanners, setDemo, carousel, cdBackground, cdLook, drawCarousel, endLook, paper, qr, setArmed, zeroAt } from './cards'
 import { bottomBand, glassPanel, hairline, roughFit, roughText, shade } from './rough'
 import { cleanInk, pill } from './clean'
@@ -32,7 +32,7 @@ export const SCENE_DRAW = {
   },
   // Koniec: tło (jak w odliczaniu), podziękowanie, najbliższe nabożeństwo i kody QR (wsparcie, YouTube, Spotify)
   // w jednym z układów: karta z kafelkami, napis obok kodów albo duży napis z kodami u dołu.
-  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t))) }, // układ „karta” stoi na jasnej karcie
+  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t), L.tx || null)) }, // układ „karta” stoi na jasnej karcie
   // Życie kościoła: kamera w ramce z ogłoszeniami, wydarzeniami i kodem QR
   life(t) { drawLife(t, L => bannerQrs(L), (q, x, y, size, label) => qrTile(q, x, y, size, label), logo); lowerThird(t); lyrics(t) },
   // Rzutnik — z kamerą w okienku, gdy włączona (wybrany róg, małe albo duże)
@@ -220,10 +220,10 @@ function endSide(L, light) {
 function prayerOverlay() {
   if (!S.prayer) return
   const P = prayerLook()
-  withOutline(P.outline, () => withTextScale(P.textSize, () => (P.style === 'glow' ? prayerGlow(P) : prayerBand(P))))
+  withOutline(P.outline, () => withTextScale(P.textSize, () => (P.style === 'glow' ? prayerGlow(P) : prayerBand(P)), P.tx || null))
 }
 // Werset na dolnym pasie: im dłuższy tekst, tym mniejsze litery, do pięciu linii; niżej odnośnik i przekład.
-const verseOverlay = () => withTextScale(S.verse?.look?.textSize, verseOn)
+const verseOverlay = () => withTextScale(S.verse?.look?.textSize, verseOn, S.verse?.look?.tx || null)
 function verseOn() {
   const v = S.verse
   if (!v) return
@@ -294,7 +294,7 @@ function endOverlay() {
   if (k < 1) drawBanner(list[(i - 1 + list.length) % list.length]) // poprzedni stoi pod spodem, nowy wchodzi na niego — pas nie prześwituje
   g.save(); g.globalAlpha = k; drawBanner(list[i]); g.restore()
 }
-const drawBanner = B => { if (B) withOutline(B.outline, () => withTextScale(B.textSize, () => bannerOn(B))) }
+const drawBanner = B => { if (B) withOutline(B.outline, () => withTextScale(B.textSize, () => bannerOn(B), B.tx || null)) }
 // Baner z gotowej grafiki (też PNG z przezroczystością): widać ją w całości, przy wybranym miejscu kadru.
 const PIC_BOX = { bottom: { w: W - 80, h: 420 }, corner: { w: 680, h: 460 }, full: { w: W, h: H } }
 function bannerPic(B) {
@@ -466,7 +466,7 @@ function tagSprite(s: { title: string, artist: string, link: string }) {
 }
 const PHOTO = { x: 30, w: 400, h: { s: 340, m: 440, l: 540 }, bust: 0.78 }
 // Pasek z mówcą i tytułem kazania (wjeżdża z lewej), z logo kościoła w białym kółku.
-const lowerThird = (t: number) => withTextScale((lowerLookOf() as { textSize?: number }).textSize, () => lowerOn(t))
+const lowerThird = (t: number) => { const L = lowerLookOf() as { textSize?: number, tx?: Record<string, TextEdit> }; withTextScale(L.textSize, () => lowerOn(t), L.tx || null) }
 function lowerOn(t: number) {
   const L = lowerLookOf(), who = fill(L.name), what = fill(L.sub)
   if (!who && !what) return
@@ -506,10 +506,10 @@ function lowerOn(t: number) {
     if (lg) g.drawImage(lg, cx - 72, cy - 72, 144, 144)
   }
   g.restore()
-  withOutline(L.outline, () => {
+  withKeyShift(x - 60, () => withOutline(L.outline, () => {
     text(name.str, x + tx, y + (what ? 66 : 88), { size: name.size, weight: clean ? 400 : 800, font: clean ? 'display' : 'ui', color: L.ink || (clean ? '#1a2a9a' : '#fff'), alpha: e })
     if (what) text(sub.str, x + tx, y + 116, { size: sub.size, weight: clean ? 700 : 500, font: clean ? 'sans' : 'ui', color: L.ink || (clean ? '#1a2a9a' : '#d6d8e0'), alpha: e })
-  })
+  }))
 }
 /* ---------- nowe, lekkie układy: szeryf DM Serif, małe rozstrzelone napisy, cienkie linie ---------- */
 // na jasnej karcie napis zawsze ciemny — kolor wybrany pod ciemne tło (biały, żółty) by zniknął
@@ -539,7 +539,7 @@ function endInvite(L) {
       g.save(); g.strokeStyle = '#e4d9c8'; g.lineWidth = 2; g.strokeRect(qx - 1, qy - 1, q + 2, q + 2); g.restore()
       if (tl.qr) qr(tl.qr, qx, qy, q)
       else { g.fillStyle = '#fff'; g.fillRect(qx, qy, q, q); caps('BLIK', qx + q / 2, qy + 66, q - 20, 22, accent, 'center', 0.2); const p = fitLine(tl.phone, q - 16, 38, 22, 400, 'display'); text(p.str, qx + q / 2, qy + 122, { size: p.size, weight: 400, font: 'display', color: ink, align: 'center' }) }
-      caps(tileName(tl.head), qx + q / 2, qy + q + 38, q + 60, 17, ink, 'center', 0.22)
+      caps(tileName(tl.head), qx + q / 2, qy + q + 38, q + 60, 21, ink, 'center', 0.2)
     })
   }
   setOutline(prev)
@@ -549,7 +549,7 @@ function endPanel(L) {
   const onLight = LIGHT_BG.includes(L.bg), ink = L.ink || cleanInk(L.bg).ink, accent = L.accent || (onLight ? '#b5653a' : '#e3b26b'), sh = onLight ? 0 : 20, tiles = endTiles()
   if (!onLight) shade(0.6, 0.8)
   logo(130, 110, 72, !onLight)
-  if (L.brand) caps(L.brand, 226, 156, 700, 20, ink)
+  if (L.brand) caps(L.brand, 226, 156, 700, 24, ink)
   const lw = tiles.length ? 980 : 1600
   let size = 150, lines = wrap(String(L.title || ''), lw, size, 400, 3, 'display')
   while (lines.length > 2 && size > 100) { size -= 10; lines = wrap(String(L.title || ''), lw, size, 400, 3, 'display') }
@@ -571,9 +571,9 @@ function endPanel(L) {
       qr(tl.qr, px + 52, ry, row)
       const hd = fitLine(tl.head, tw, 46, 30, 400, 'display'); text(hd.str, tx, ry + 76, { size: hd.size, weight: 400, font: 'display', color: pink })
       let ly = ry + 116
-      for (const l of tl.lines) for (const s of wrap(l, tw, 22, 700, 2, 'sans')) { text(s, tx, ly, { size: 22, weight: 700, font: 'sans', color: soft }); ly += 30 }
+      for (const l of tl.lines) for (const s of wrap(l, tw, 26, 700, 2, 'sans')) { text(s, tx, ly, { size: 26, weight: 700, font: 'sans', color: soft }); ly += 34 * tk() }
     } else {
-      caps(tl.head + ' · BLIK', tx, ry + 64, tw, 20, pacc, 'left', 0.25)
+      caps(tl.head + ' · BLIK', tx, ry + 62, tw, 26, pacc, 'left', 0.16)
       const p = fitLine(tl.phone, tw, 76, 40, 700, 'sans'); text(p.str, tx, ry + 150, { size: p.size, weight: 700, font: 'sans', color: pink })
     }
     ry += row + gap
@@ -642,12 +642,12 @@ function lowerSign(L, who: string, what: string, e: number, pic, box) {
   }
   g.restore()
   const name = fitLine(who, 1300, 80, 48, 400, 'display')
-  withOutline(L.outline, () => {
+  withKeyShift(dx, () => withOutline(L.outline, () => {
     text(name.str, tx, what ? cy - 4 : cy + 28, { size: name.size, weight: 400, font: 'display', color: L.ink || '#fff', alpha: e, shadow: 22 })
     if (what) {
       g.save(); g.globalAlpha *= e; g.fillStyle = color; g.fillRect(tx + 2, cy + 22, 90, 4); g.restore()
       const f = fitLine(what.toUpperCase(), 1300, 26, 18, 700, 'sans')
       text(f.str, tx + 2, cy + 74, { size: f.size, weight: 700, font: 'sans', color: L.ink || '#f4ecdf', alpha: e, shadow: 14, spacing: f.size * 0.24 })
     }
-  })
+  }))
 }

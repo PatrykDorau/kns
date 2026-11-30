@@ -116,7 +116,7 @@ export function drawVerseWindow(v, L, t: number) {
 }
 export function drawLife(t: number, qrs: (L) => { qr?: string, phone?: string }[], tile: (q, x: number, y: number, size: number, label: string) => void, logo: (x: number, y: number, size: number, ring: boolean) => void, sample = false) {
   const L = lifeLook()
-  withOutline(L.outline, () => withTextScale(L.textSize, () => lifeBoard(L, t, qrs, tile, logo, sample)))
+  withOutline(L.outline, () => withTextScale(L.textSize, () => lifeBoard(L, t, qrs, tile, logo, sample), L.tx || null))
 }
 function lifeBoard(L, t: number, qrs, tile, logo, sample: boolean) {
   const seen = lastDraw.get(S) ?? -1e9
@@ -186,11 +186,11 @@ function drawColumn(L, t: number, k: number, qrs, tile, logo, sample: boolean) {
     g.fillStyle = onLight ? 'rgba(31,43,58,0.14)' : 'rgba(244,236,223,0.2)'; g.fillRect(x0, y, cw, 1)
     text(String(d.getDate()), x0 + 40, y + 74, { size: 58, weight: 400, font: 'display', color: accent, align: 'center' })
     const mon = d.toLocaleDateString('pl', { month: 'short' }).replace('.', '').toUpperCase()
-    text(mon, x0 + 40, y + 102, { size: 15, weight: 700, font: 'sans', color: ink, align: 'center', spacing: 3 })
+    text(mon, x0 + 40, y + 102, { size: 19, weight: 700, font: 'sans', color: ink, align: 'center', spacing: 3 })
     const tl = wrap(String(e.title || ''), cw - 110, 28, 700, 2, 'sans')
     tl.forEach((l, n) => text(l, x0 + 104, y + 50 + n * 34 * tk(), { size: 28, weight: 700, font: 'sans', color: ink }))
     const when = d.toLocaleDateString('pl', { weekday: 'long' }) + (e.time ? ' · ' + e.time : '')
-    text(when, x0 + 104, y + 50 + tl.length * 34 + 4, { size: 21, weight: 700, font: 'sans', color: soft })
+    text(when, x0 + 104, y + 50 + tl.length * 34 + 4, { size: 24, weight: 700, font: 'sans', color: soft })
     y += Math.max(124, 70 + tl.length * 34 + 20)
   }
   const q = qrs(L)[0], qs = 120, qy = H - 80 - qs

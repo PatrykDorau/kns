@@ -9,6 +9,7 @@ import { syncVideos } from './media'
 import { differs, fade } from './look'
 import { SCENE_DRAW, musicTag } from './scenes'
 import { encodeSlots } from './encoder'
+import { api } from '@/stores'
 
 let canvas: HTMLCanvasElement = null, main: CanvasRenderingContext2D = null, timer = 0, running = false
 let pvCanvas: HTMLCanvasElement = null, pv: CanvasRenderingContext2D = null, frameNo2 = 0
@@ -53,10 +54,21 @@ function warmStep(t: number) {
 }
 function getScratch() { if (!scratch) { scratch = document.createElement('canvas'); scratch.width = W; scratch.height = H } return scratch }
 
+// Błąd rysowania nie może zatrzymać pętli: dawniej jeden wyjątek w klatce kończył takt bez zaplanowania kolejnego —
+// podgląd i wizja stawały, aż pulpit uruchomił pętlę od nowa (np. po wyjściu z Przygotowania). Teraz klatka z błędem
+// zostaje niedorysowana, pętla idzie dalej, a błąd trafia do konsoli i do pliku stream-telemetria.txt (raz na 10 s).
+let errAt = -1e9
+function drawError(e: any, where: string) {
+  const now = performance.now()
+  if (now - errAt < 10000) return
+  errAt = now
+  console.error('Rysowanie (' + where + '):', e)
+  try { api.telemetry?.(JSON.stringify({ t: 'blad-rysowania', at: new Date().toISOString(), where, msg: String(e?.message || e).slice(0, 300), stack: String(e?.stack || '').slice(0, 1500) })) } catch { /* bez zapisu */ }
+}
 // Rysuje wygląd L na płótnie ctx (scena; nieznana — jak Kamera), potem wraca do wizji na głównym płótnie.
 function draw(ctx: CanvasRenderingContext2D, L: Look, t: number) {
   paintOn(ctx, L)
-  try { (SCENE_DRAW[L.scene] || SCENE_DRAW.camera)(t); musicTag(t) } finally { paintOn(main, studio.program) }
+  try { (SCENE_DRAW[L.scene] || SCENE_DRAW.camera)(t); musicTag(t) } catch (e) { drawError(e, L.scene); (ctx as any).reset?.() } // reset: niedomknięte save()/clip z przerwanej klatki nie zostają na następne finally { paintOn(main, studio.program) }
 }
 
 // Takt według stałych terminów (nie setInterval): klatka nr i ma termin t0 + i/kl./s. Zegar Windows bywa zgrubny
@@ -80,8 +92,7 @@ function tick() {
   // bardzo długa przerwa (uśpienie, zawieszenie > 10 s): nie nadrabiamy, liczymy jako zgubione
   if (due - n > studio.fps * 10) { if (studio.live) frames.gap += due - n - 1; n = due - 1; carry = 0 }
   lastDue = due
-  frame(now, due)
-  schedule()
+  try { frame(now, due) } catch (e) { drawError(e, 'klatka') } finally { schedule() }
 }
 function schedule() {
   if (!running || timer) return
