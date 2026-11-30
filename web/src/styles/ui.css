@@ -525,9 +525,16 @@ html[data-theme="light"] ::selection { background: rgba(212, 133, 28, .25); }
 .uisel.open .uisel-chev { transform: rotate(180deg); }
 .uisel.open .uisel-btn, .uisel-btn:focus-visible { border-color: rgba(242, 165, 60, .75); box-shadow: var(--ring); outline: none; }
 @media (hover: hover) { .uisel-btn:hover { border-color: var(--edge-hi); } }
-.uisel-list { position: absolute; z-index: 80; left: 0; right: 0; top: calc(100% + 4px); max-height: 280px; overflow: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--edge-hi, var(--line)); border-radius: 12px; background: var(--panel); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .6); }
-.uisel.compact .uisel-list { min-width: 180px; right: auto; }
-.uisel-list.up { top: auto; bottom: calc(100% + 4px); }
+.uisel-pop { position: absolute; z-index: 80; left: 0; right: 0; top: calc(100% + 4px); display: flex; flex-direction: column; border: 1px solid var(--edge-hi, var(--line)); border-radius: 12px; background: var(--panel); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .6); overflow: hidden; }
+.uisel.compact .uisel-pop { min-width: 220px; right: auto; }
+.uisel-pop.up { top: auto; bottom: calc(100% + 4px); flex-direction: column-reverse; }
+.uisel-list { max-height: 280px; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 4px; list-style: none; }
+.uisel-q { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.uisel-pop.up .uisel-q { border-bottom: 0; border-top: 1px solid var(--line); }
+.uisel-q .i { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.uisel-q input { flex: 1; min-width: 0; min-height: 36px; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--text); font-size: 16px; outline: none; }
+.uisel-list li.uisel-grp { min-height: 0; padding: 10px 10px 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); cursor: default; }
+.uisel-list li.uisel-none { color: var(--muted); cursor: default; }
 .uisel-list li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
 .uisel-list li span { flex: 1; }
 .uisel-list li .i { width: 16px; height: 16px; color: var(--accent-text); }

@@ -60,7 +60,7 @@ export default defineComponent({
   <div class="cal-list">
   <button v-if="nextEv" class="mo-next" :style="{ '--c': typeOf(nextEv.type).color }" @click="openItem(nextEv)">
     <span class="mo-next-d"><small>{{ wd(nextEv.date) }}</small><b>{{ day(nextEv.date) }}</b><small>{{ month(nextEv.date) }}</small></span>
-    <span class="mo-next-b"><small>Najbliższe · {{ typeOf(nextEv.type).name }}</small><b>{{ nextEv.title }}</b><span>{{ nextEv.time || 'cały dzień' }}<template v-if="nextEv.place"> · {{ nextEv.place }}</template></span></span>
+    <span class="mo-next-b"><small>Najbliższe · {{ evTypeName(nextEv) }}</small><b>{{ nextEv.title }}</b><span>{{ nextEv.time || 'cały dzień' }}<template v-if="nextEv.place"> · {{ nextEv.place }}</template></span></span>
     <svg class="i"><use href="#chev"/></svg>
   </button>
   <div class="section"><h2>{{ selDay ? pretty(selDay) : nextEv ? 'Później' : 'Najbliższe' }}</h2><button v-if="selDay" class="ghost" @click="selDay = ''">Wszystkie</button></div>

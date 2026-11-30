@@ -16,7 +16,9 @@ export default defineComponent({
     const dayName = d => day(d).toLocaleDateString('pl', { weekday: 'long', day: 'numeric', month: 'long' })
     const short = d => day(d).toLocaleDateString('pl', { weekday: 'short', day: 'numeric', month: 'short' })
     const iso = d => String(d).slice(0, 10)
-    const upcoming = computed(() => [...new Set(app.services.value.filter(s => s.date && s.date >= app.todayStr.value).map(s => s.date))].sort().slice(0, 6))
+    // najbliższe nabożeństwa z planu; gdy nic nie zaplanowano — najbliższe niedziele (zawsze można coś dopisać)
+    const sundays = () => { const d = new Date(app.todayStr.value + 'T12:00:00'); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return [0, 1, 2, 3].map(i => { const x = new Date(d); x.setDate(d.getDate() + i * 7); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0') }) }
+    const upcoming = computed(() => { const l = [...new Set(app.services.value.filter(s => s.date && s.date >= app.todayStr.value).map(s => s.date))].sort().slice(0, 6); return l.length ? l : sundays() })
     const days = computed(() => [...new Set([...upcoming.value.slice(0, 3), ...st.list.filter(r => r.status !== 'rejected').map(r => iso(r.date))])].sort())
     const shown = computed(() => (days.value.includes(st.day) ? st.day : days.value[0] || ''))
     const pending = computed(() => st.list.filter(r => r.status === 'pending'))

@@ -13,6 +13,13 @@ export default defineComponent({ setup: () => useApp() })
     <div class="ann-search"><svg class="i"><use href="#search"/></svg><input v-model="peopleUi.query" type="search" placeholder="Szukaj osoby: imię, nazwisko, e-mail…" aria-label="Szukaj osoby" autocomplete="off"></div>
     <UiSelect v-model="peopleUi.rank" compact label="Filtr rangi" :options="[{ value: '', label: 'Wszystkie rangi' }, ...ranks.map(r => ({ value: r.id, label: r.name }))]" />
   </div>
+  <div v-if="people.length" class="chips p-status" role="group" aria-label="Stan konta">
+    <button type="button" class="chipbtn" :class="{ on: !peopleUi.status }" :aria-pressed="!peopleUi.status" @click="peopleUi.status = ''">Wszyscy · {{ people.length }}</button>
+    <button v-if="statusCount('pending')" type="button" class="chipbtn" :class="{ on: peopleUi.status === 'pending' }" :aria-pressed="peopleUi.status === 'pending'" @click="peopleUi.status = 'pending'">Czekają · {{ statusCount('pending') }}</button>
+    <button type="button" class="chipbtn" :class="{ on: peopleUi.status === 'active' }" :aria-pressed="peopleUi.status === 'active'" @click="peopleUi.status = 'active'">Członkowie · {{ statusCount('active') }}</button>
+    <button type="button" class="chipbtn" :class="{ on: peopleUi.status === 'rejected' }" :aria-pressed="peopleUi.status === 'rejected'" @click="peopleUi.status = 'rejected'">Bez dostępu · {{ statusCount('rejected') }}</button>
+  </div>
+  <div v-if="peopleUi.undo" class="p-undo" role="status"><span>{{ peopleUi.undo.text }}</span><button type="button" @click="undoPerson">Cofnij</button></div>
   <div v-if="peopleBusy && !people.length" class="skel-list" aria-busy="true" aria-label="Wczytywanie"><div v-for="n in 6" :key="n" class="skel skel-row"></div></div>
   <p v-else-if="people.length && !peopleGroups.length" class="note">Nikt nie pasuje do wyszukiwania.</p>
   <template v-for="group in peopleGroups" :key="group.id">
@@ -44,7 +51,10 @@ export default defineComponent({ setup: () => useApp() })
           <button :disabled="p.busy" @click="setPerson(p, 'rejected')">Odrzuć</button>
           <button class="primary" :disabled="p.busy" @click="setPerson(p, 'active')">{{ p.busy ? 'Zapisuję…' : 'Zatwierdź' }}</button>
         </template>
-        <button v-else-if="p.status === 'rejected'" :disabled="p.busy" @click="setPerson(p, 'active')">{{ p.busy ? 'Zapisuję…' : 'Przywróć dostęp' }}</button>
+        <template v-else-if="p.status === 'rejected'">
+          <button :disabled="p.busy" title="Wróci na listę „Czekają na zatwierdzenie”" @click="setPerson(p, 'pending')">Do oczekujących</button>
+          <button class="primary" :disabled="p.busy" @click="setPerson(p, 'active')">{{ p.busy ? 'Zapisuję…' : 'Zatwierdź' }}</button>
+        </template>
         <template v-else>
           <button v-if="p.email !== me?.email" class="ghost" :disabled="p.busy" @click="setPerson(p, 'rejected')">Odbierz dostęp</button>
           <button v-if="rolesChanged(p)" :disabled="p.busy" @click="cancelRanks(p)">Anuluj</button>
@@ -62,3 +72,10 @@ export default defineComponent({ setup: () => useApp() })
   <p v-if="drive.backend !== 'supabase'" class="note" style="margin-top:18px">Zatwierdzenie od razu udostępnia foldery na Dysku Google: wszyscy widzą folder aplikacji i protokoły ze spotkań członkowskich;
     lider, organizator, technika, rada i pastor mogą zmieniać nabożeństwa i pieśni; protokolant pisze protokoły; rada i pastor mają folder rady.</p>
 </template>
+
+<style scoped>
+.p-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.p-undo { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 10px 14px; border-radius: 14px; background: var(--text); color: var(--bg); font-size: 14px; }
+.p-undo span { flex: 1; }
+.p-undo button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bg); color: var(--text); font-weight: 700; }
+</style>

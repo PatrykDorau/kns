@@ -49,6 +49,7 @@ export const DEFAULT_TYPES = [
   { id: 'towarzyskie', name: 'Spotkanie towarzyskie', color: '#d9a066', time: '18:00', place: '', community: true, program: [] },
   { id: 'wyjazd', name: 'Wyjazd / wycieczka', color: '#5bc0eb', time: '09:00', place: '', community: true, program: [] },
   { id: 'pomoc', name: 'Pomoc / wolontariat', color: '#b3d36f', time: '10:00', place: '', community: true, program: [] },
+  // „Inne” — zawsze dostępne (nie da się go usunąć w szablonach); nazwę rodzaju wpisuje twórca wydarzenia (typeName)
   { id: 'inne', name: 'Inne', color: '#6ea8ff', time: '18:00', place: '', program: [] },
 ]
 // Rodzaj „inicjatywa członków” (także rodzaje dodane z community: true w szablonach).
@@ -120,7 +121,9 @@ export function mergeTypes(saved) {
   const list = Array.isArray(saved) && saved.length ? saved : []
   const out = list.map(t => ({ program: [], place: '', time: '18:00', color: '#8f98a8', ...t }))
   for (const t of DEFAULT_TYPES) if (!out.some(x => x.id === t.id) && !(saved || []).some(x => x.id === t.id && x.removed)) out.push(JSON.parse(JSON.stringify(t)))
-  return out.filter(t => !t.removed)
+  const res = out.filter(t => !t.removed)
+  if (!res.some(t => t.id === 'inne')) res.push(JSON.parse(JSON.stringify(DEFAULT_TYPES.find(t => t.id === 'inne'))))
+  return res
 }
 
 // Program wydarzenia z szablonu typu (nowe klucze, żeby punkty dało się przestawiać).

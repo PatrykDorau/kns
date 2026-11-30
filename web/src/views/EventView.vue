@@ -5,9 +5,10 @@ import { useApp } from '@/composables/useApp'
 import MinistryPicker from '@/components/MinistryPicker.vue'
 import CheckinBox from '@/components/CheckinBox.vue'
 import EventPosts from '@/components/EventPosts.vue'
+import EventQa from '@/components/EventQa.vue'
 
 // EventView
-export default defineComponent({ components: { MinistryPicker, CheckinBox, EventPosts }, setup: () => useApp() })
+export default defineComponent({ components: { MinistryPicker, CheckinBox, EventPosts, EventQa }, setup: () => useApp() })
 </script>
 
 <template>
@@ -16,7 +17,7 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
   <!-- podgląd wydarzenia (zawsze najpierw; edycja po „Edytuj”) -->
   <article v-if="!eventEditable || !eventEditing" class="ann-view ev-view">
     <img v-if="currentEvent.image" class="ann-hero" :src="currentEvent.image" alt="">
-    <div class="ann-tags"><span class="ann-tag" :style="{ background: 'color-mix(in srgb, ' + typeOf(currentEvent.type).color + ' 22%, transparent)', color: typeOf(currentEvent.type).color }">{{ typeOf(currentEvent.type).name }}</span><span v-if="(currentEvent.ministries || []).length" class="ann-tag"><svg class="i"><use href="#users"/></svg>Tylko: {{ ministryNames(currentEvent.ministries) }}</span></div>
+    <div class="ann-tags"><span class="ann-tag" :style="{ background: 'color-mix(in srgb, ' + typeOf(currentEvent.type).color + ' 22%, transparent)', color: typeOf(currentEvent.type).color }">{{ evTypeName(currentEvent) }}</span><span v-if="(currentEvent.ministries || []).length" class="ann-tag"><svg class="i"><use href="#users"/></svg>Tylko: {{ ministryNames(currentEvent.ministries) }}</span></div>
     <h2 class="ann-view-title">{{ currentEvent.title || typeOf(currentEvent.type).name }}</h2>
     <p v-if="typeOf(currentEvent.type).community" class="ev-community"><svg class="i"><use href="#users"/></svg>Inicjatywa członków kościoła{{ currentEvent.createdBy ? ' — organizuje: ' + currentEvent.createdBy : '' }}</p>
     <div class="facts">
@@ -33,6 +34,8 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
       <program-editor :items="currentEvent.program" :start="currentEvent.time || '00:00'" readonly></program-editor>
     </template>
     <!-- wpisy pod wydarzeniem (tylko zapisane wydarzenia w bazie) -->
+    <!-- pytania od słuchaczy (Q&A) — konferencje albo gdy włączone -->
+    <EventQa v-if="api.enabled && me?.status === 'active' && events.some(e => e.id === currentEvent.id)" :ev="currentEvent" />
     <EventPosts v-if="api.enabled && events.some(e => e.id === currentEvent.id)" :ev="currentEvent" />
     <template v-if="isMeeting(currentEvent) && api.enabled && (attendance[currentEvent.id] || canCheckIn(currentEvent))">
       <h3 class="view-h">Obecność</h3>
@@ -121,6 +124,10 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
       <label for="evType">Rodzaj</label>
       <UiSelect id="evType" v-model="currentEvent.type" label="Rodzaj" :options="eventTypesFor.map(t => ({ value: t.id, label: t.name }))" @change="typeChanged" />
       <p v-if="!eventSavedOnce && canEdit" class="note" style="margin-top:4px">Nabożeństwo dodajesz w <button type="button" class="linkbtn" @click="newEvent('nabozenstwo')">Nabożeństwa → nowe nabożeństwo</button>.</p>
+      <template v-if="currentEvent.type === 'inne'">
+        <label for="evTypeName">Jaki to rodzaj? <small class="muted">(opcjonalnie)</small></label>
+        <input id="evTypeName" v-model="currentEvent.typeName" maxlength="40" placeholder="np. Konferencja, Warsztaty, Koncert" autocomplete="off">
+      </template>
       <label for="evTitle">Nazwa <span class="req">*</span></label>
       <input id="evTitle" v-model="currentEvent.title" :class="{ invalid: !currentEvent.title.trim() }" autocomplete="off">
       <label for="evDate">Data <span class="req">*</span></label>
@@ -151,8 +158,8 @@ export default defineComponent({ components: { MinistryPicker, CheckinBox, Event
 
     <section v-if="api.enabled" class="form-sec">
       <h3><svg class="i fs-ic"><use href="#eye"/></svg>Kto widzi</h3>
-      <MinistryPicker v-if="api.enabled" :model-value="currentEvent.ministries || []" @update:model-value="v => { currentEvent.ministries = v; if (v.length) currentEvent.public = false }" />
-      <label v-if="api.enabled && !(currentEvent.ministries || []).length" class="check"><input type="checkbox" :checked="eventIsPublic(currentEvent)" @change="currentEvent.public = $event.target.checked">Widoczne dla gości (bez konta)</label>
+      <label for="evAud">Kto widzi</label>
+      <MinistryPicker id="evAud" :audience="eventIsPublic(currentEvent) ? 'public' : 'members'" :model-value="currentEvent.ministries || []" @update:audience="v => currentEvent.public = v === 'public'" @update:model-value="v => { currentEvent.ministries = v; if (v.length) currentEvent.public = false }" />
     </section>
 
     <section v-if="canNotify || api.enabled" class="form-sec">

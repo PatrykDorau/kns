@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3f1ec">
+<title>Pytania — Kościół Na Skale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<!-- Pytania (Q&A) do wydarzenia z kodu QR (bez konta): /pytania?t=<token>. Funkcje bazy z supabase/pytania.sql.
+     Gość: losowy identyfikator urządzenia (łapka w górę raz, swoje pytania do usunięcia). Zalogowany w aplikacji na tym
+     urządzeniu (ta sama domena — sesja Supabase z localStorage): moderator widzi ukryte i przyciski moderacji.
+     Odświeżanie co 5 s. Test z udawanymi danymi: ?t=test (moderacja włączona, bez bazy). -->
+<style>
+  :root { --bg: #f3f1ec; --panel: #e9e6de; --panel2: #e0ddd4; --line: #d6cdbb; --text: #141612; --muted: #5b5d52; --accent: #f2a53c; --accent-ink: #2a1906; --ok: #2f8a57; --bad: #c8423b; --now: #f2c94c; color-scheme: light; }
+  :root[data-theme="dark"] { --bg: #0b0b0a; --panel: #171615; --panel2: #1f1e1c; --line: #34322e; --text: #f4f2ec; --muted: #aca89f; --ok: #8fd19e; --bad: #ff8a8d; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.45 "Bricolage Grotesque", "Inter", system-ui, "Segoe UI", sans-serif; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  main { max-width: 680px; margin: 0 auto; padding: max(22px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom)); }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .top img { width: 40px; height: 40px; }
+  .top div { flex: 1; min-width: 0; }
+  .top b { display: block; font-size: 14px; color: var(--muted); font-weight: 600; }
+  h1 { margin: 2px 0 0; font-size: clamp(26px, 6vw, 36px); line-height: 1.05; font-weight: 800; letter-spacing: -.04em; text-wrap: balance; }
+  .meta { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+  .ask { margin: 20px 0 22px; padding: 16px; border-radius: 22px; background: var(--panel); }
+  .ask textarea { display: block; width: 100%; min-height: 92px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); resize: vertical; }
+  .ask-row { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; flex-wrap: wrap; }
+  .ask-row input { flex: 1 1 180px; min-width: 0; min-height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+  .ask textarea:focus, .ask-row input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .send { flex: 1 1 160px; min-height: 50px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 17px; }
+  .send:disabled { opacity: .6; }
+  .count { float: right; color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .msg-err { margin: 10px 0 0; color: var(--bad); font-size: 15px; }
+  .msg-ok { margin: 10px 0 0; color: var(--ok); font-size: 15px; }
+  .closed { margin: 20px 0; padding: 14px 16px; border-radius: 16px; background: var(--panel); color: var(--muted); }
+  .bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 10px; flex-wrap: wrap; }
+  .bar h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); }
+  .seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .seg button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .q { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: start; padding: 14px 14px 14px 16px; border-radius: 18px; background: var(--panel); }
+  .q p { margin: 0; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .q small { grid-column: 1; color: var(--muted); font-size: 13px; }
+  .q.now { background: color-mix(in srgb, var(--now) 30%, var(--panel)); box-shadow: inset 0 0 0 2px var(--now); }
+  .q.answered { opacity: .62; }
+  .q.hidden { opacity: .5; background: repeating-linear-gradient(135deg, var(--panel) 0 10px, var(--panel2) 10px 20px); }
+  .tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--now); color: #2a2006; vertical-align: 1px; }
+  .tag.done { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
+  .tag.hid { background: var(--panel2); color: var(--muted); }
+  .vote { grid-row: 1 / 3; grid-column: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 58px; min-height: 58px; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .vote svg { width: 22px; height: 22px; }
+  .vote.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .vote:disabled { cursor: default; }
+  .mod { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+  .mod button, .own { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 13.5px; font-weight: 600; }
+  .mod button.danger, .own { color: var(--bad); }
+  .own { justify-self: start; min-height: 30px; font-size: 12.5px; }
+  .modbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 16px; padding: 10px 12px; border-radius: 16px; border: 1px dashed var(--line); font-size: 14px; }
+  .modbar b { flex: 1 1 160px; }
+  .modbar button { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-weight: 600; font-size: 14px; }
+  .empty { padding: 28px 16px; border-radius: 18px; background: var(--panel); color: var(--muted); text-align: center; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 6px 0; }
+  details ol { margin-top: 8px; }
+  .msg { padding: 24px 18px; border-radius: 20px; background: var(--panel); text-align: center; }
+  .msg b { display: block; font-size: 22px; margin-bottom: 6px; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 13px; text-align: center; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 0 0 12px; border-radius: 999px; background: var(--panel); }
+  .tabs button { min-height: 42px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-weight: 700; font-size: 15px; }
+  .tabs button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .tabs b { display: inline-block; min-width: 22px; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--panel2); font-size: 12.5px; }
+  .mod button.show { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .modbar a { color: inherit; font-weight: 400; font-size: 13px; }
+  /* ekran na rzutnik (?ekran=1 — w rzutniku jako strona internetowa): pytanie „na ekranie” w dużych literach na tle KNS,
+     kod QR do zadawania pytań; moderator wybiera pytanie z telefonu (strona pytań działa jak pilot) */
+  body.screen { overflow: hidden; background: #160f0b; }
+  body.screen main { display: none; }
+  #scr { display: none; }
+  body.screen #scr { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; padding: 4.5vh 5vw; color: #fff8ee; font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    background: linear-gradient(180deg, rgba(14, 9, 6, .9) 0%, rgba(14, 9, 6, .6) 45%, rgba(14, 9, 6, .9) 100%), url("swit.svg") center / cover no-repeat, #160f0b; }
+  #scr .s-top { display: flex; align-items: center; gap: 1.6vw; }
+  #scr .s-top img { width: 4.4vw; min-width: 44px; }
+  #scr .s-top div { flex: 1; min-width: 0; }
+  #scr .s-top small { display: block; font-size: max(14px, 1.3vw); letter-spacing: .14em; text-transform: uppercase; color: #f6a836; font-weight: 700; }
+  #scr .s-top b { display: block; font-size: max(20px, 2.2vw); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #scr .s-mid { display: flex; flex-direction: column; justify-content: center; max-width: 82vw; }
+  #scr .s-label { display: inline-flex; align-self: flex-start; margin-bottom: 2.4vh; padding: .5vh 1.2vw; border-radius: 999px; background: #f6a836; color: #241505; font-size: max(14px, 1.35vw); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  #scr .s-q { margin: 0; font-size: clamp(28px, 4.6vw, 96px); line-height: 1.12; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; text-shadow: 0 2px 30px rgba(0, 0, 0, .45); animation: s-in .6s cubic-bezier(.2, .8, .2, 1); }
+  #scr .s-q.long { font-size: clamp(24px, 3.4vw, 72px); }
+  #scr .s-who { margin-top: 2.4vh; font-size: max(16px, 1.7vw); color: #f3d7ae; }
+  #scr .s-idle { font-size: clamp(30px, 5vw, 100px); font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
+  #scr .s-idle span { display: block; margin-top: 2vh; max-width: 60vw; font-size: max(18px, 2vw); font-weight: 500; letter-spacing: 0; color: #f3d7ae; }
+  #scr .s-bot { display: flex; align-items: flex-end; justify-content: space-between; gap: 3vw; }
+  #scr .s-next { font-size: max(14px, 1.3vw); color: #e9cfa8; max-width: 60vw; }
+  #scr .s-next b { color: #fff8ee; }
+  #scr .s-qr { display: flex; align-items: center; gap: 1.4vw; padding: 1vw; border-radius: 1.2vw; background: rgba(255, 248, 238, .1); backdrop-filter: blur(6px); }
+  #scr .s-qr img { width: 9vw; min-width: 90px; border-radius: .6vw; background: #fff; padding: .4vw; }
+  #scr .s-qr span { font-size: max(14px, 1.25vw); line-height: 1.3; }
+  #scr .s-qr b { display: block; font-size: max(16px, 1.6vw); color: #f6a836; }
+  #scr.idle .s-qr img { width: 13vw; }
+  @keyframes s-in { from { opacity: 0; transform: translateY(2vh); } }
+  @media (prefers-reduced-motion: reduce) { #scr .s-q { animation: none; } }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 420px) { .q p { font-size: 16px; } .vote { min-width: 52px; min-height: 52px; } }
+</style>
+<script>try { if (localStorage.getItem('kns-theme') === 'dark') document.documentElement.dataset.theme = 'dark' } catch {}</script>
+</head>
+<body>
+<div id="scr" aria-live="polite"></div>
+<main>
+  <div class="top"><img src="logo.png" alt=""><div><b>Kościół Na Skale · pytania</b></div></div>
+  <div id="app"><p class="meta">Wczytuję pytania…</p></div>
+  <footer>Pytanie może być anonimowe — imię jest opcjonalne. Łapka w górę pomaga wybrać pytania, na które odpowiemy najpierw.</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(() => {
+  const SB = { url: 'https://igkjlgdpvgdeqfqctnnf.supabase.co', key: 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI' }
+  const AUTH_KEY = 'sb-igkjlgdpvgdeqfqctnnf-auth-token'
+  const params = new URLSearchParams(location.search)
+  const token = params.get('t') || ''
+  const app = document.getElementById('app')
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const store = { get: k => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} } }
+  // identyfikator urządzenia (gość): łapka raz, swoje pytania
+  let voter = store.get('kns-qa-voter')
+  if (!voter) { voter = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); store.set('kns-qa-voter', voter) }
+
+  // sesja z aplikacji (ta sama domena): odświeżona, gdy wygasła — moderator nie musi się logować drugi raz
+  async function access() {
+    let s; try { s = JSON.parse(store.get(AUTH_KEY) || 'null') } catch { s = null }
+    if (!s?.access_token) return null
+    if ((s.expires_at || 0) * 1000 > Date.now() + 30000) return s.access_token
+    if (!s.refresh_token) return null
+    try {
+      const r = await fetch(SB.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) })
+      if (!r.ok) return null
+      const n = await r.json()
+      store.set(AUTH_KEY, JSON.stringify({ ...s, ...n, expires_at: n.expires_at || Math.floor(Date.now() / 1000) + (n.expires_in || 3600) }))
+      return n.access_token
+    } catch { return null }
+  }
+  async function rpc(name, body) {
+    if (token === 'test') return fake(name, body)
+    const jwt = await access()
+    const res = await fetch(SB.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + (jwt || SB.key), 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) throw new Error((data && (data.message || data.error)) || 'Nie udało się połączyć.')
+    return data
+  }
+  // tryb testowy bez bazy
+  const T = { title: 'Konferencja testowa', date: new Date().toISOString().slice(0, 10), place: 'Hotel Forza', open: true, mod: true, signed: true, questions: [
+    { id: 1, body: 'Jak czytać Biblię codziennie, kiedy brakuje czasu?', name: 'Ania', status: 'now', votes: 7, mine: false, voted: true },
+    { id: 2, body: 'Co z dziećmi w trakcie konferencji?', name: '', status: 'open', votes: 3, mine: true, voted: false },
+    { id: 3, body: 'Czy nagrania będą dostępne?', name: 'Tomek', status: 'answered', votes: 5, mine: false, voted: false },
+    { id: 4, body: 'Spam', name: '', status: 'hidden', votes: 0, mine: false, voted: false }] }
+  function fake(name, b) {
+    const q = T.questions.find(x => x.id === b.qid)
+    if (name === 'qa_public') return JSON.parse(JSON.stringify(T))
+    if (name === 'qa_ask') { T.questions.push({ id: Date.now(), body: b.body.trim(), name: b.name, status: 'open', votes: 0, mine: true, voted: false }); return 1 }
+    if (name === 'qa_vote') { q.voted = b.up; q.votes += b.up ? 1 : -1; return q.votes }
+    if (name === 'qa_mod') { if (b.act === 'delete') T.questions = T.questions.filter(x => x !== q); else { if (b.act === 'now') T.questions.forEach(x => { if (x.status === 'now') x.status = 'open' }); q.status = b.act } return null }
+    if (name === 'qa_open') { T.open = b.on_; return null }
+  }
+
+  let data = null, sort = store.get('kns-qa-sort') || 'top', busy = false, note = '', err = '', draft = '', screen = params.has('ekran'), tab = 'live'
+  if (screen) document.body.classList.add('screen')
+  const when = d => { try { return new Date(d + 'T12:00').toLocaleDateString('pl', { weekday: 'long', day: 'numeric', month: 'long' }) } catch { return '' } }
+  const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4V10zM7 10l4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.1 21H7"/></svg>'
+
+  function item(q) {
+    const tag = q.status === 'now' ? '<span class="tag">Na ekranie</span>' : q.status === 'answered' ? '<span class="tag done">Z odpowiedzią</span>' : q.status === 'hidden' ? '<span class="tag hid">Ukryte</span>' : ''
+    const mod = data.mod ? '<div class="mod">'
+      + (q.status === 'now' ? '<button data-act="open" data-id="' + q.id + '">Zdejmij z ekranu</button>' : q.status === 'open' ? '<button class="show" data-act="now" data-id="' + q.id + '">Na ekran</button>' : '')
+      + (q.status !== 'answered' ? '<button data-act="answered" data-id="' + q.id + '">Odpowiedziane</button>' : '<button data-act="open" data-id="' + q.id + '">Przywróć</button>')
+      + (q.status === 'hidden' ? '<button data-act="open" data-id="' + q.id + '">Pokaż</button>' : '<button data-act="hidden" data-id="' + q.id + '">Ukryj</button>')
+      + '<button class="danger" data-act="delete" data-id="' + q.id + '">Usuń</button></div>' : ''
+    return '<li class="q ' + q.status + '"><p>' + tag + esc(q.body) + '</p><small>' + (q.name ? esc(q.name) : 'anonimowo') + (q.mine ? ' · Twoje' : '') + '</small>'
+      + '<button class="vote' + (q.voted ? ' on' : '') + '" data-vote="' + q.id + '" aria-pressed="' + !!q.voted + '" aria-label="Łapka w górę — ' + q.votes + '"' + (q.status === 'hidden' ? ' disabled' : '') + '>' + UP + '<span>' + q.votes + '</span></button>'
+      + (q.mine && !data.mod ? '<button class="own" data-act="delete" data-id="' + q.id + '">Usuń moje pytanie</button>' : '') + mod + '</li>'
+  }
+  const askUrl = () => location.origin + '/pytania?t=' + encodeURIComponent(token)
+  const screenUrl = () => askUrl() + '&ekran=1'
+  let qrSrc = ''
+  function qrImg() {
+    if (qrSrc || !window.qrcode) return qrSrc
+    try { const c = window.qrcode(0, 'M'); c.addData(askUrl()); c.make(); qrSrc = c.createDataURL(8, 2) } catch {}
+    return qrSrc
+  }
+  let shownKey = ''
+  function renderScreen() {
+    const el = document.getElementById('scr')
+    const now = data.questions.find(q => q.status === 'now')
+    const next = data.questions.filter(q => q.status === 'open').sort((a, b) => b.votes - a.votes)[0]
+    const key = JSON.stringify([now?.id, now?.body, now?.votes, data.title, next?.id, !!qrImg(), data.open])
+    if (key === shownKey) return // bez migania przy każdym odświeżeniu
+    shownKey = key
+    el.className = now ? '' : 'idle'
+    const qr = qrImg() ? '<div class="s-qr"><img src="' + qrImg() + '" alt=""><span><b>Zadaj pytanie</b>zeskanuj kod telefonem<br>bez logowania</span></div>' : ''
+    el.innerHTML = '<div class="s-top"><img src="znak.png" alt=""><div><small>Pytania · Q&amp;A</small><b>' + esc(data.title) + '</b></div></div>'
+      + '<div class="s-mid">' + (now
+        ? '<span class="s-label">Pytanie</span><p class="s-q' + (now.body.length > 160 ? ' long' : '') + '">' + esc(now.body) + '</p><div class="s-who">' + (now.name ? '— ' + esc(now.name) : '') + '</div>'
+        : '<div class="s-idle">' + (data.open ? 'Masz pytanie?' : 'Dziękujemy za pytania') + '<span>' + (data.open ? 'Zeskanuj kod i napisz — prowadzący wybierze pytania do odpowiedzi.' : 'Zadawanie pytań jest zamknięte.') + '</span></div>') + '</div>'
+      + '<div class="s-bot"><div class="s-next">' + (now && next ? 'Następne z największą liczbą łapek: <b>' + esc(next.body.length > 90 ? next.body.slice(0, 88) + '…' : next.body) + '</b>' : '') + '</div>' + (data.open ? qr : '') + '</div>'
+  }
+  function render() {
+    if (!data) return
+    if (screen) { renderScreen(); return }
+    document.title = data.title + ' — pytania'
+    const qs = data.questions.slice()
+    const byTop = (a, b) => (b.votes - a.votes) || (new Date(a.created || 0) - new Date(b.created || 0))
+    const live = qs.filter(q => q.status === 'open' || q.status === 'now' || q.status === 'hidden').sort((a, b) => ((b.status === 'now') - (a.status === 'now')) || ((a.status === 'hidden') - (b.status === 'hidden')) || (sort === 'top' ? byTop(a, b) : (new Date(b.created || 0) - new Date(a.created || 0)) || (b.id - a.id)))
+    const done = qs.filter(q => q.status === 'answered').sort(byTop)
+    const focused = document.activeElement?.id
+    let html = '<h1>' + esc(data.title) + '</h1><p class="meta">' + [when(data.date), data.place].filter(Boolean).map(esc).join(' · ') + '</p>'
+    if (data.mod) html += '<div class="modbar"><b>Moderujesz pytania<br><a href="' + esc(screenUrl()) + '" target="_blank" rel="noopener">Ekran na rzutnik</a> — w rzutniku dodaj „Strona internetowa” z tym adresem; „Na ekran” przy pytaniu pokazuje je tam</b><button id="cpy">Kopiuj adres ekranu</button><button id="tog">' + (data.open ? 'Zamknij zadawanie' : 'Otwórz zadawanie') + '</button></div>'
+    if (data.open) html += '<form class="ask" id="f" novalidate><label for="qt" style="display:block;font-weight:700;margin-bottom:8px">Twoje pytanie <span class="count" id="cnt">' + draft.length + '/500</span></label>'
+      + '<textarea id="qt" maxlength="500" placeholder="Napisz pytanie…">' + esc(draft) + '</textarea>'
+      + '<div class="ask-row"><input id="qn" maxlength="60" autocomplete="given-name" placeholder="Imię (opcjonalnie)" value="' + esc(store.get('kns-qa-name') || '') + '"><button class="send" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Wysyłam…' : 'Wyślij pytanie') + '</button></div>'
+      + (err ? '<p class="msg-err" role="alert">' + esc(err) + '</p>' : '') + (note ? '<p class="msg-ok" role="status">' + esc(note) + '</p>' : '') + '</form>'
+    else html += '<p class="closed">Zadawanie pytań jest zamknięte — możesz przeglądać pytania' + (live.length ? ' i dawać łapki w górę' : '') + '.</p>'
+    const nLive = live.filter(q => q.status !== 'hidden').length
+    html += '<div class="tabs" role="tablist"><button role="tab" data-tab="live" aria-selected="' + (tab === 'live') + '" class="' + (tab === 'live' ? 'on' : '') + '">Pytania <b>' + nLive + '</b></button><button role="tab" data-tab="done" aria-selected="' + (tab === 'done') + '" class="' + (tab === 'done' ? 'on' : '') + '">Odpowiedziane <b>' + done.length + '</b></button></div>'
+    if (tab === 'done') html += done.length ? '<ol>' + done.map(item).join('') + '</ol>' : '<div class="empty">Tu trafią pytania, na które już odpowiedzieliśmy.</div>'
+    else html += '<div class="bar"><div class="seg" role="group" aria-label="Kolejność"><button data-sort="top" class="' + (sort === 'top' ? 'on' : '') + '" aria-pressed="' + (sort === 'top') + '">Najpopularniejsze</button><button data-sort="new" class="' + (sort === 'new' ? 'on' : '') + '" aria-pressed="' + (sort === 'new') + '">Najnowsze</button></div></div>'
+    if (tab === 'live') html += live.length ? '<ol>' + live.map(item).join('') + '</ol>' : '<div class="empty">Nie ma jeszcze pytań.' + (data.open ? ' Zadaj pierwsze!' : '') + '</div>'
+    // nie przerywaj pisania: przy odświeżeniu zachowaj kursor w polu
+    const sel = focused ? [document.getElementById(focused)?.selectionStart, document.getElementById(focused)?.selectionEnd] : null
+    app.innerHTML = html
+    if (focused && document.getElementById(focused)) { const el = document.getElementById(focused); el.focus(); try { el.setSelectionRange(sel[0], sel[1]) } catch {} }
+  }
+  async function load() {
+    try {
+      const d = await rpc('qa_public', { t: token, v: voter })
+      if (!d) { app.innerHTML = '<div class="msg"><b>Nie ma takich pytań</b>Zeskanuj kod QR jeszcze raz.</div>'; data = null; return }
+      data = d; render()
+    } catch (e) { if (!data) app.innerHTML = '<div class="msg"><b>Nie udało się wczytać pytań</b>' + esc(e.message) + '</div>' }
+  }
+
+  app.addEventListener('input', e => {
+    if (e.target.id === 'qt') { draft = e.target.value; const c = document.getElementById('cnt'); if (c) c.textContent = draft.length + '/500' }
+    if (e.target.id === 'qn') store.set('kns-qa-name', e.target.value.trim())
+  })
+  app.addEventListener('submit', async e => {
+    e.preventDefault()
+    if (busy) return
+    const text = draft.trim()
+    if (text.length < 3) { err = 'Wpisz pytanie.'; note = ''; render(); return }
+    busy = true; err = ''; note = ''; render()
+    try { await rpc('qa_ask', { t: token, v: voter, body: text, name: store.get('kns-qa-name') || '' }); draft = ''; note = 'Dziękujemy — pytanie jest na liście.'; setTimeout(() => { note = ''; render() }, 4000) }
+    catch (x) { err = x.message }
+    busy = false; await load(); render()
+  })
+  app.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return
+    if (b.dataset.sort) { sort = b.dataset.sort; store.set('kns-qa-sort', sort); render(); return }
+    if (b.dataset.tab) { tab = b.dataset.tab; render(); return }
+    if (b.id === 'cpy') { try { await navigator.clipboard.writeText(screenUrl()); b.textContent = 'Skopiowano' } catch { prompt('Adres ekranu:', screenUrl()) } return }
+    try {
+      if (b.id === 'tog') { await rpc('qa_open', { t: token, on_: !data.open }) }
+      else if (b.dataset.vote) {
+        const q = data.questions.find(x => String(x.id) === b.dataset.vote); if (!q) return
+        q.voted = !q.voted; q.votes += q.voted ? 1 : -1; render() // od razu, potem z bazy
+        await rpc('qa_vote', { t: token, v: voter, qid: q.id, up: q.voted })
+      } else if (b.dataset.act) {
+        if (b.dataset.act === 'delete' && !confirm('Usunąć to pytanie?')) return
+        await rpc('qa_mod', { t: token, qid: +b.dataset.id, act: b.dataset.act, v: voter })
+      } else return
+      await load()
+    } catch (x) { err = x.message; render(); await load() }
+  })
+
+  if (!token) { app.innerHTML = '<div class="msg"><b>Brak pytań</b>Zeskanuj kod QR jeszcze raz.</div>'; return }
+  load()
+  setInterval(() => { if ((screen || !document.hidden) && !busy) load() }, screen ? 2000 : 5000)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })
+})()
+</script>
+</body>
+</html>

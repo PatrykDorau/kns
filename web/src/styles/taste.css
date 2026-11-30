@@ -602,3 +602,19 @@ html[data-theme="light"] { --km-bg: #efebe5; --km-fill: #fffefc; --km-fill-has: 
 .login-pw-ok { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; color: var(--text); background: color-mix(in srgb, #2f9e6b 14%, transparent); }
 .login-card.login-pw { align-items: stretch; }
 .login-card.login-pw img { align-self: center; }
+/* okienko logowania na telefonie: przewija się zamiast wyjeżdżać poza ekran; z formularzem e-mail — zwięźlej */
+.login-screen.login-pop { justify-content: flex-start; align-items: stretch; overflow-y: auto; overscroll-behavior: contain; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+.login-pop .login-card { margin: auto !important; flex: none; }
+.login-pop .login-card.pw-open .login-lead { display: none; }
+.login-pop .login-card.pw-open > img { width: 40px !important; margin-bottom: 12px !important; }
+.login-pop .login-card.pw-open .login-title { font-size: 24px; margin-bottom: 14px; }
+@media (max-height: 760px) {
+  .login-pop .login-card { padding: 22px 18px 18px !important; }
+  .login-pop .login-card > img { width: 44px !important; margin-bottom: 14px !important; }
+  .login-pop .login-lead { margin: 6px auto 16px; font-size: 14px; }
+  .login-pop .login-note { margin-top: 12px !important; padding-top: 10px; }
+  .login-pop .login-pw input { min-height: 44px; }
+}
+.login-pw label { margin: 0; }
+/* wybrany e-mail: Google/Facebook chowane (powrót linkiem „Inne sposoby logowania”) */
+.login-pop .login-card.pw-open .login-gis, .login-pop .login-card.pw-open .login-google, .login-pop .login-card.pw-open .login-fb, .login-pop .login-card.pw-open .login-or { display: none; }

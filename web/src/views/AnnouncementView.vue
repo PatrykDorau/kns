@@ -92,8 +92,8 @@ export default defineComponent({ components: { MinistryPicker }, setup: () => us
     <section class="form-sec">
       <h3><svg class="i fs-ic"><use href="#eye"/></svg>Kto widzi i jak długo</h3>
       <label for="anAud">Kto widzi</label>
-      <UiSelect id="anAud" v-model="currentAnn.audience" label="Kto widzi" :options="[{ value: 'public', label: 'Wszyscy — także goście bez konta', disabled: (currentAnn.ministries || []).length > 0 }, { value: 'members', label: 'Członkowie (zatwierdzeni)' }, ...(hasCouncil || currentAnn.audience === 'council' ? [{ value: 'council', label: 'Tylko rada zboru' }] : [])]" />
-      <MinistryPicker v-if="api.enabled && currentAnn.audience !== 'council'" :model-value="currentAnn.ministries || []" @update:model-value="v => { currentAnn.ministries = v; if (v.length && currentAnn.audience === 'public') currentAnn.audience = 'members' }" />
+      <MinistryPicker v-if="api.enabled" id="anAud" v-model:audience="currentAnn.audience" :council="hasCouncil" :model-value="currentAnn.ministries || []" @update:model-value="v => currentAnn.ministries = v" />
+      <UiSelect v-else id="anAud" v-model="currentAnn.audience" label="Kto widzi" :options="[{ value: 'public', label: 'Wszyscy — także goście bez konta' }, { value: 'members', label: 'Członkowie (zatwierdzeni)' }]" />
       <label for="anUntil">Ważne do <small class="muted">(opcjonalnie — potem znika ze strony głównej, zostaje w archiwum)</small></label>
       <input id="anUntil" v-model="currentAnn.until" type="date">
       <label v-if="hasCouncil && currentAnn.audience !== 'council'" class="check"><input v-model="currentAnn.important" type="checkbox">Komunikat rady zboru — na górze strony głównej</label>

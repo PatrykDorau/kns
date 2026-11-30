@@ -14,7 +14,9 @@ export default defineComponent({
     const st = reactive({ busy: false, error: '', date: '', text: '', ann: '', list: [], loaded: false, info: false, host: false })
     const day = d => new Date(String(d).slice(0, 10) + 'T12:00')
     const dayName = d => day(d).toLocaleDateString('pl', { weekday: 'long', day: 'numeric', month: 'long' })
-    const upcoming = computed(() => [...new Set(app.services.value.filter(s => s.date && s.date >= app.todayStr.value).map(s => s.date))].sort().slice(0, 6))
+    // najbliższe nabożeństwa z planu; gdy nic nie zaplanowano — najbliższe niedziele (zawsze można coś dopisać)
+    const sundays = () => { const d = new Date(app.todayStr.value + 'T12:00:00'); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return [0, 1, 2, 3].map(i => { const x = new Date(d); x.setDate(d.getDate() + i * 7); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0') }) }
+    const upcoming = computed(() => { const l = [...new Set(app.services.value.filter(s => s.date && s.date >= app.todayStr.value).map(s => s.date))].sort().slice(0, 6); return l.length ? l : sundays() })
     const anns = computed(() => app.activeAnns.value.filter(a => a.audience !== 'council'))
     const picked = computed(() => anns.value.find(a => a.id === st.ann) || null)
     const mine = computed(() => st.list.filter(r => r.mine))

@@ -48,8 +48,7 @@ export default defineComponent({ components: { MinistryPicker }, setup: () => us
     <label v-if="currentProto.type === 'protokol'" for="prDate">Data spotkania</label>
     <input v-if="currentProto.type === 'protokol'" id="prDate" v-model="currentProto.date" type="date">
     <label for="prKind">Kto widzi</label>
-    <UiSelect id="prKind" :model-value="currentProto.kind === 'rada' ? 'rada' : 'all'" label="Kto widzi" :options="[{ value: 'all', label: (currentProto.ministries || []).length ? 'Wybrane służby (poniżej)' : 'Wszyscy członkowie' }, ...(hasCouncil ? [{ value: 'rada', label: 'Tylko rada zboru' }] : [])]" @update:model-value="v => { protoAudience(v); if (v === 'rada') currentProto.ministries = [] }" />
-    <MinistryPicker v-if="currentProto.kind !== 'rada'" :model-value="currentProto.ministries || []" @update:model-value="v => currentProto.ministries = v" />
+    <MinistryPicker id="prKind" :guests="false" :council="hasCouncil" :audience="currentProto.kind === 'rada' ? 'council' : 'members'" :model-value="currentProto.ministries || []" @update:audience="v => protoAudience(v === 'council' ? 'rada' : 'all')" @update:model-value="v => { currentProto.ministries = v; if (v.length && currentProto.kind === 'rada') protoAudience('all') }" />
     <label v-if="currentProto.type === 'protokol'" for="prEvent">Spotkanie (opcjonalnie)</label>
     <UiSelect v-if="currentProto.type === 'protokol'" id="prEvent" v-model="currentProto.eventId" label="Spotkanie" :options="[{ value: '', label: '— bez spotkania (tylko biblioteka) —' }, ...meetingEvents.filter(e => currentProto.kind === 'rada' || e.type !== 'rada').map(e => ({ value: e.id, label: (e.title || typeOf(e.type).name) + ' · ' + shortDate(e.date) }))]" />
     <label for="prNote">Notatka (opcjonalnie)</label>

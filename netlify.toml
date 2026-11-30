@@ -129,6 +129,12 @@
   to = "/napisy.html"
   status = 200
 
+# pytania (Q&A) do wydarzenia z kodu QR (bez konta)
+[[redirects]]
+  from = "/pytania"
+  to = "/pytania.html"
+  status = 200
+
 # ankieta ASB z kodu QR (bez konta)
 [[redirects]]
   from = "/ankieta"

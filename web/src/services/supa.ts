@@ -129,6 +129,7 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
         const [rows, ranks] = await Promise.all([sb.from('people').select('*').order('requested'), sb.from('ranks').select('*').order('sort')].map(q => q.then(check)))
         return { people: rows.map(view), ranks: ranks.map(rank) }
       }
+      if (action === 'askAgain') return check(await sb.rpc('person_ask_again'))
       if (action === 'setPerson') {
         const p = check(await sb.rpc('set_person', { person_email: data.email, new_status: data.status ?? null, new_roles: Array.isArray(data.roles) ? data.roles : null }))
         return { person: view(p) }
@@ -315,6 +316,10 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (action === 'electionNominate') return check(await sb.rpc('election_nominate', { e: data.e, who: data.who || null, withdraw: !!data.withdraw, label: data.label || null }))
       if (action === 'electionReview') return check(await sb.rpc('election_review', { c: data.c, ok: data.ok }))
       if (action === 'electionStatus') return check(await sb.rpc('election_status', { e: data.e, s: data.s }))
+      // pytania (Q&A) do wydarzenia (supabase/pytania.sql)
+      if (action === 'qaInfo') return check(await sb.rpc('qa_info', { eid: data.id }))
+      if (action === 'qaRemove') return check(await sb.rpc('qa_remove', { eid: data.id }))
+      if (action === 'qaSetup') return check(await sb.rpc('qa_setup', { eid: data.id, on_: data.open !== false, mods: data.mods || null }))
       // prośby o ogłoszenie na nabożeństwie (supabase/prosby-ogloszen.sql)
       if (action === 'stageList') { const r = check(await sb.rpc('stage_req_list', { since: data?.since || null })) || {}; return { list: r.list || [], host: !!r.host } }
       if (action === 'stageAdd') { const id = check(await sb.rpc('stage_req_add', { d: data.date, t: data.text || '', ann: data.ann || null })); pushInbox(); return { id } }

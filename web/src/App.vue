@@ -109,7 +109,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.45 · 30.11.2026'
+const VERSION = '4.46 · 30.11.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -433,10 +433,10 @@ export default defineComponent({
     const peopleView = ref(false), people = ref([]), peopleBusy = ref(false)
     const withDraft = p => ({ ...p, draft: p.status === 'pending' && !p.roles.length ? ['czlonek'] : [...p.roles], busy: false, error: '' })
     // wyszukiwanie osób (imię, e-mail), filtr rangi; edycja rang jednej osoby naraz (lista z wyszukiwaniem)
-    const peopleUi = reactive({ query: '', rank: '', open: '', rankQuery: '' })
+    const peopleUi = reactive({ query: '', rank: '', open: '', rankQuery: '', status: '', undo: null })
     const peopleMatch = p => {
       const q = plain(peopleUi.query.trim())
-      return (!q || plain((p.name || '') + ' ' + p.email).includes(q)) && (!peopleUi.rank || p.roles.includes(peopleUi.rank))
+      return (!q || plain((p.name || '') + ' ' + p.email).includes(q)) && (!peopleUi.rank || p.roles.includes(peopleUi.rank)) && (!peopleUi.status || p.status === peopleUi.status)
     }
     const rankName = id => ranks.value.find(r => r.id === id)?.name || id
     const ranksShown = computed(() => { const q = plain(peopleUi.rankQuery.trim()); return ranks.value.filter(r => !q || plain(r.name).includes(q)) })
@@ -448,6 +448,7 @@ export default defineComponent({
       { id: 'rejected', title: 'Bez dostępu', list: people.value.filter(p => p.status === 'rejected' && peopleMatch(p)) },
     ].filter(g => g.list.length))
     const pendingCount = computed(() => people.value.filter(p => p.status === 'pending').length)
+    const statusCount = s => people.value.filter(p => p.status === s).length
     const initials = p => (p.name || p.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')
     const ago = t => { const h = Math.round((Date.now() - t) / 3600e3); return h < 1 ? 'przed chwilą' : h < 24 ? h + ' godz. temu' : Math.round(h / 24) + ' dni temu' }
     const rolesChanged = p => [...p.draft].sort().join() !== [...p.roles].sort().join()
@@ -456,13 +457,26 @@ export default defineComponent({
       peopleBusy.value = true
       try { const res = await api.call('people'); people.value = res.people.map(withDraft); ranks.value = res.ranks || ranks.value } catch (e) { error.value = e.message } finally { peopleBusy.value = false }
     }
+    const askAgainState = reactive({ busy: false, msg: '' })
+    async function askAgain() {
+      askAgainState.busy = true; askAgainState.msg = ''
+      try { await api.call('askAgain'); gate.value = 'pending'; if (me.value) me.value.status = 'pending' } catch (e) { askAgainState.msg = e.message || String(e) } finally { askAgainState.busy = false }
+    }
     function openPeople() { songView.value = false; calView.value = false; peopleView.value = true; scrollTo(0, 0); loadPeople() }
+    let undoTimer
+    function undoPerson() { const u = peopleUi.undo; if (!u) return; peopleUi.undo = null; clearTimeout(undoTimer); setPerson(u.p, u.prev) }
     async function setPerson(p, status) {
       if (status === 'rejected' && p.status === 'active' && !(await ask(`Odebrać dostęp osobie ${p.name || p.email}? Straci dostęp do folderów aplikacji na Dysku.`))) return
       p.busy = true; p.error = ''
       try {
+        const prev = p.status
         const res = await api.call('setPerson', { email: p.email, ...(status ? { status } : {}), roles: status === 'rejected' ? p.roles : p.draft })
         Object.assign(p, withDraft(res.person))
+        if (status === 'rejected' && prev !== 'rejected') {
+          clearTimeout(undoTimer)
+          peopleUi.undo = { p, prev, text: (p.name || p.email) + (prev === 'active' ? ' — odebrano dostęp.' : ' — odrzucono.') }
+          undoTimer = setTimeout(() => { peopleUi.undo = null }, 8000)
+        } else if (peopleUi.undo?.p === p) peopleUi.undo = null
         if (p.email === me.value?.email) me.value = res.person
       } catch (e) { p.error = e.message } finally { p.busy = false }
     }
@@ -797,6 +811,8 @@ export default defineComponent({
     const pendingEvents = ref([]), pendingAnns = ref([]) // zgłoszenia czekające na zatwierdzenie (moje albo do zatwierdzenia)
     let typesBase = 0
     const typeOf = id => types.value.find(t => t.id === id) || { id, name: 'Inne', color: '#8f98a8', time: '', place: '', program: [] }
+    // nazwa rodzaju wydarzenia: przy „Inne” — to, co wpisał twórca (np. Konferencja, Warsztaty)
+    const evTypeName = ev => (ev?.type === 'inne' && String(ev.typeName || '').trim()) || typeOf(ev?.type).name
     const eventTypes = computed(() => types.value.filter(t => t.id !== 'nabozenstwo'))
     const clockNow = () => new Date().toLocaleTimeString('pl', { hour: '2-digit', minute: '2-digit' })
     async function fillProgram(target, typeId) {
@@ -2745,6 +2761,7 @@ export default defineComponent({
       if (q.get('sluzba')) return '/zaangazuj-sie?sluzba=' + encodeURIComponent(q.get('sluzba'))
       if (q.get('sluzby') === 'moja') return '/zaangazuj-sie?sluzby=moja'
       if (q.get('sluzby')) return '/zaangazuj-sie'
+      if (q.get('osoby')) return '/osoby'
       if (q.get('wydawka')) return '/wydawka/' + encodeURIComponent(q.get('wydawka'))
       if (q.get('asb')) return '/asb/' + encodeURIComponent(q.get('asb'))
       return loc.pathname.replace(/\/+$/, '') || '/'
@@ -2865,7 +2882,7 @@ export default defineComponent({
     return provideApp({
       prayView, openPray, page, PAGES, openPage, MODULES, modOn, setModule, setModuleMute, setModuleNav, modules, setModuleOnly, setModuleAccess, modLimited, saveRank, deleteRank, myTaskCount, loadMyTasks, bugsView, bugs, BUG_STATUS, reportBug, sendBug, loadBugs, openBugs, bugsShown, bugCounts, updateBug, liveEvent, liveVotes, attendance, checkinBusy, canCheckIn, checkIn, checkinCode, checkinMsg, needsCode, codeReset, isMeeting, votesView, votes, votesOpen, openVotes, VOTE_STATUS, eventOf, voteEvents, eventVotes, goToVote, newVoteFor, loadElectionPeople, optionsOf, addOption, addPersonOption, addYesNo, moveOption, voteSchedule, voteFormProblem, voteEv, VOTE_EV_TYPES, voteEventsShown, newElection, editElection, saveElection, removeElection, nominate, reviewCand, setElectionStatus, toggleBallot, castVote,
       sideNav, navOn, navTo, inApp, mapLink, theme, toggleTheme, HERO_ART, heroArt, heroStep, heroIsPhoto, photos, asDate, boardAll,
-      events, types, typeOf, eventTypes, eventTypesFor, fillProgram, calSel, calQuery, CAL_PRESETS, calPreset, setCalPreset, toggleType, calView, month0, selDay, pickType, WEEK, todayStr, monthLabel, shiftMonth, calDays, agenda,
+      events, types, typeOf, evTypeName, eventTypes, eventTypesFor, fillProgram, calSel, calQuery, CAL_PRESETS, calPreset, setCalPreset, toggleType, calView, month0, selDay, pickType, WEEK, todayStr, monthLabel, shiftMonth, calDays, agenda,
       openCalendar, openItem, currentEvent, eventDirty, eventSavedOnce, openEvent, newEvent, typeChanged, closeEvent, saveEvent, removeEvent,
       tplView, tplType, tplDirty, openTemplates, openType, newType, closeType, saveTemplate, removeType, COLORS, cameFromCal: () => fromCal,
       AUDIENCE, announcements, canAnnounce, shortDate, activeAnns, oldAnns, importantAnns, homeAnns, annView, currentAnn, annDirty, annSavedOnce, annEditable,
@@ -2890,7 +2907,7 @@ export default defineComponent({
       weekDays, greeting, firstName, webTiles, chooseTile, boardNews, boardMore, weekRange,
       inviteEvent, moreView, openMore, fromMore, navFromMore, backOut, nextService, startsAt, now, nextSundayDate, planSunday, untilText, weekItems, dayLabel, desktopMode,
       api, me, gate, viewAs, setViewAs, realManage, canEdit, canManage, canCamera, myRanks, recheck, continueToDrive,
-      peopleView, people, peopleBusy, peopleGroups, peopleUi, rankName, ranksShown, openRanks, cancelRanks, pendingCount, ranks, initials, ago, rolesChanged, toggleRank, loadPeople, openPeople, setPerson,
+      peopleView, people, peopleBusy, peopleGroups, peopleUi, rankName, ranksShown, openRanks, cancelRanks, pendingCount, statusCount, undoPerson, askAgain, askAgainState, ranks, initials, ago, rolesChanged, toggleRank, loadPeople, openPeople, setPerson,
       showTabs, countdown, wd, relDay, DEFAULT_TIME, DEFAULT_PLACE, push, enablePush, disablePush, pushAsk, pushAskMode, pushLater, testPush, mailTest, testNewsletter, saveSchedule, DAYS, HOURS,
       camera, cue: cam.cue, cueText: CUE_TEXT, cueTopic, cueSay: cam.say, cueNotify, toggleCueNotify, pushSupported: push.supported, openCamera, closeCamera, enableSound: cam.enableSound,
       embedded, chromeLink,
@@ -2988,7 +3005,9 @@ export default defineComponent({
     </template>
     <template v-else-if="gate === 'rejected'">
       <h2>Brak dostępu</h2>
-      <p class="note">To konto nie ma dostępu do aplikacji. Jeśli to pomyłka, porozmawiaj z pastorem albo kimś z rady zboru.</p>
+      <p class="note">To konto nie ma teraz dostępu do aplikacji. Jeśli to pomyłka, poproś jeszcze raz — administrator dostanie powiadomienie (najwyżej raz na dobę).</p>
+      <button class="primary" :disabled="askAgainState.busy" @click="askAgain">{{ askAgainState.busy ? 'Wysyłam…' : 'Poproś ponownie o dostęp' }}</button>
+      <p v-if="askAgainState.msg" class="note" role="alert">{{ askAgainState.msg }}</p>
     </template>
     <template v-else>
       <h2>Dostęp zatwierdzony</h2>
@@ -3018,7 +3037,7 @@ export default defineComponent({
   <GuestView />
   <!-- logowanie: okienko nad stroną dla gości (zamykane, chyba że otwarto udostępniony link albo ktoś był już zalogowany) -->
   <div v-if="showLogin" class="login-screen login-pop" role="dialog" aria-modal="true" aria-label="Logowanie" @click.self="loginView = false">
-    <div class="login-card">
+    <div class="login-card" :class="{ 'pw-open': pw.open }">
     <button v-if="api.enabled" class="ghost icon login-x" title="Zamknij" aria-label="Zamknij" @click="loginView = false"><svg class="i"><use href="#x"/></svg></button>
     <img src="logo.png" alt="Kościół Na Skale">
     <h1 class="login-title">{{ drive.account() ? 'Witaj ponownie' : 'Zaloguj się' }}</h1>
@@ -3053,6 +3072,7 @@ export default defineComponent({
         <button class="primary" type="submit" :disabled="pw.busy">{{ pw.busy ? 'Chwileczkę…' : pw.mode === 'up' ? 'Załóż konto' : pw.mode === 'reset' ? 'Wyślij link' : 'Zaloguj się' }}</button>
         <button v-if="pw.mode === 'in'" type="button" class="ghost link" @click="pwSet('reset')">Nie pamiętam hasła</button>
         <button v-else-if="pw.mode === 'reset'" type="button" class="ghost link" @click="pwSet('in')">Wróć do logowania</button>
+        <button type="button" class="ghost link" @click="pw.open = false">Inne sposoby logowania</button>
       </form>
     </template>
     <p v-if="drive.account()" class="note">jako {{ drive.account() }} · <button class="ghost link" :disabled="busy" @click="otherAccount">inne konto</button></p>
