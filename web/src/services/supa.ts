@@ -19,7 +19,19 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
   let session = null
   // Aplikacja na komputer (strona wbudowana): logowanie tym samym kontem Google co aplikacja — bez drugiego logowania.
   const desk = typeof window !== 'undefined' ? window.knsDesktop : null
-  const ready = sb.auth.getSession().then(async ({ data }) => {
+  // Link z maila (potwierdzenie konta, nowe hasło, zmiana adresu): ?token_hash=…&type=… — logowanie od razu, w dowolnej
+  // przeglądarce (np. w aplikacji Gmail), bez kodu zapisanego tam, gdzie zakładano konto. Szablony maili w Supabase
+  // kierują na {{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=email | recovery | email_change.
+  let link = null
+  const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null
+  const th = params?.get('token_hash'), ty = params?.get('type')
+  const fromLink = th && ty ? Promise.resolve().then(() => sb.auth.verifyOtp({ token_hash: th, type: ty })).then(r => {
+    link = { type: ty, error: r.error ? (/expired|invalid|not found/i.test(r.error.message || '') ? 'Ten link wygasł albo był już użyty — zaloguj się e-mailem i hasłem.' : passError(r.error).message) : '' }
+  }, e => { link = { type: ty, error: String(e?.message || e) } }).finally(() => {
+    params.delete('token_hash'); params.delete('type')
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash)
+  }) : Promise.resolve()
+  const ready = fromLink.then(() => sb.auth.getSession()).then(async ({ data }) => {
     session = data?.session || null
     if (session || !desk) return
     const token = await desk.idToken().catch(() => null)
@@ -463,7 +475,9 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (error) throw passError(error)
     },
     // link „ustaw nowe hasło” z maila: sesja odzyskiwania — strona pokazuje pole na nowe hasło
-    onRecovery(cb) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') cb() }) },
+    onRecovery(cb) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') cb() }); fromLink.then(() => { if (link?.type === 'recovery' && !link.error) cb() }) },
+    // wynik linku z maila (po wczytaniu strony): { type, error } albo null
+    linkResult: () => fromLink.then(() => link),
     forget() { session = null; sb.auth.signOut({ scope: 'local' }).catch(() => {}) },
     signOut() { session = null; sb.auth.signOut({ scope: 'local' }).catch(() => {}); files?.signOut(); desk?.logout() },
 

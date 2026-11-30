@@ -109,7 +109,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.44 · 30.11.2026'
+const VERSION = '4.45 · 30.11.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -1619,7 +1619,23 @@ export default defineComponent({
     // E-mail i hasło (obok Google): logowanie, nowe konto (link potwierdzający na maila), „Nie pamiętam hasła” (link na maila)
     // i nowe hasło po kliknięciu tego linku. pw.mode: 'in' | 'up' | 'reset'; pw.open — formularz rozwinięty w okienku.
     const pwOn = useSupa && !!drive.signInPassword && !window.knsDesktop
-    const pw = reactive({ open: false, mode: 'in', email: '', pass: '', name: '', busy: false, err: '', note: '', recovery: false, pass2: '' })
+    const lastEmail = (() => { try { return localStorage.getItem('kns-login-email') || '' } catch { return '' } })()
+    const pw = reactive({ open: false, mode: 'in', email: lastEmail, pass: '', name: '', busy: false, err: '', note: '', recovery: false, pass2: '' })
+    // Zapamiętanie logowania: menedżer haseł przeglądarki (Chrome/Android — Credential Management: zapis po udanym
+    // logowaniu, przy następnym otwarciu formularza wypełnia i loguje sam; Safari/iPhone — pęk kluczy przez autocomplete)
+    // i ostatni adres na tym urządzeniu. Sama sesja i tak zostaje — wylogowuje dopiero „Wyloguj”.
+    async function saveCred(email, pass, name = '') {
+      try { localStorage.setItem('kns-login-email', email) } catch { /* tryb prywatny */ }
+      try { if (window.PasswordCredential && navigator.credentials?.store) await navigator.credentials.store(new window.PasswordCredential({ id: email, password: pass, name: name || email })) } catch { /* bez menedżera haseł */ }
+    }
+    async function openPw() {
+      pw.open = true; pwSet('in')
+      try {
+        if (!window.PasswordCredential || !navigator.credentials?.get) return
+        const c = await navigator.credentials.get({ password: true, mediation: 'optional' })
+        if (c?.type === 'password' && c.password && pw.mode === 'in' && !pw.busy) { pw.email = c.id; pw.pass = c.password; await pwSubmit() }
+      } catch { /* bez zapisanych danych */ }
+    }
     const pwSet = (mode) => { pw.mode = mode; pw.err = ''; pw.note = '' }
     async function pwSubmit() {
       pw.err = ''; pw.note = ''
@@ -1633,8 +1649,9 @@ export default defineComponent({
         if (pw.mode === 'up') {
           const r = await drive.signUpPassword(email, pw.pass, pw.name)
           if (r.exists) { pw.mode = 'reset'; pw.note = 'Ten adres ma już konto (np. przez Google). Wyślij link i ustaw do niego hasło.'; return }
-          if (!r.done) { pw.note = 'Prawie gotowe — kliknij link, który wysłaliśmy na ' + email + ' (sprawdź też Spam). Potem administrator zatwierdzi konto.'; pw.pass = ''; return }
-        } else await drive.signInPassword(email, pw.pass)
+          await saveCred(email, pw.pass, pw.name.trim())
+          if (!r.done) { pw.note = 'Prawie gotowe — kliknij link, który wysłaliśmy na ' + email + ' (sprawdź też Spam). Link od razu Cię zaloguje; potem administrator zatwierdzi konto.'; pw.pass = ''; return }
+        } else { await drive.signInPassword(email, pw.pass); await saveCred(email, pw.pass) }
         pw.pass = ''
         await guard(enter)
       } catch (e) { pw.err = e.message || String(e) } finally { pw.busy = false }
@@ -1642,6 +1659,7 @@ export default defineComponent({
     // link „ustaw nowe hasło” z maila
     if (pwOn) {
       drive.onRecovery?.(() => { pw.recovery = true })
+      drive.linkResult?.().then(r => { if (!r) return; if (r.error) showToast(r.error); else if (r.type === 'email' || r.type === 'signup') showToast('Adres potwierdzony — jesteś zalogowany.'); else if (r.type === 'email_change') showToast('Nowy adres e-mail potwierdzony.') })
       if (new URLSearchParams(location.search).get('haslo') === 'nowe') { pw.recovery = true; history.replaceState(null, '', location.pathname) }
     }
     async function pwNew() {
@@ -2863,7 +2881,7 @@ export default defineComponent({
       shareLink, shareTarget, qr, openQr, loadQrLib, qrPng, loadAsb, toast, showToast, updateReady, timeRange, annTab, giftOpen, surveyOpen, stageAsk, stageHost, stageOn, askStage, shrinkImage, newMinistryFile, ministryFiles, saveMinistryInternal, myLeadIds, loadProtocols, reloadPage, ministryNames, svcListView, openServices, serveTab, seekingAll, openMinistry, loadServe, loadGoals, pendingLink, LINK_KIND, LINK_LABEL, linkedMinistry,
       serveSections, canCreateMinistry, addTo, addQuery, addPeople, openAddPerson, addCandidates, addPerson, removeFromMinistry,
       inbox, inboxOpen, unread, openInbox, agoText, readAll, openNotice, noticeTarget,
-      openAnns, openAnn, newAnn, closeAnn, saveAnn, removeAnn, serveView, serve, openServe, joinMinistry, leaveMinistry, decideMinistry, editMinistry, mEdit, memberNames, toggleLeader, saveMinistry, deleteMinistry, needsName, profileView, profile, profileDirty, openProfile, saveProfile, groupNames, directoryShown, notifyGroupsShown, sermonSlot, songSlots, songsIn, songSheet, songSheetSlot, pickSongsFor, removeSong, moveIn, canReview, canSubmit, reviewItems, approveEvent, approveAnn, rejectEvent, rejectAnn, eventEditable, eventEditing, svcEditing, signup, signupGroups, seatsText, SIGNUP_STATUS, toggleSignup, signupJoin, signupLeave, signupDecide, signupPaid, zlg, closeAll, lastSermon, thoughtList, annEditing, canNotify, notify, directory, openNotify, closeNotify, notifyGroups, toggleGroup, notifySummary, pubWeek, guestCat, guestCats, guestDeck, loginView, showLogin, gisBtn, gisOn, facebook, startFb, pwOn, pw, pwSet, pwSubmit, pwNew, imgBusy, pickAnnImage, pickEventImage, vidBusy, pickAnnVideo, videoInfo, newsBusy, toggleNewsletter, pub, pubItems, eventIsPublic,
+      openAnns, openAnn, newAnn, closeAnn, saveAnn, removeAnn, serveView, serve, openServe, joinMinistry, leaveMinistry, decideMinistry, editMinistry, mEdit, memberNames, toggleLeader, saveMinistry, deleteMinistry, needsName, profileView, profile, profileDirty, openProfile, saveProfile, groupNames, directoryShown, notifyGroupsShown, sermonSlot, songSlots, songsIn, songSheet, songSheetSlot, pickSongsFor, removeSong, moveIn, canReview, canSubmit, reviewItems, approveEvent, approveAnn, rejectEvent, rejectAnn, eventEditable, eventEditing, svcEditing, signup, signupGroups, seatsText, SIGNUP_STATUS, toggleSignup, signupJoin, signupLeave, signupDecide, signupPaid, zlg, closeAll, lastSermon, thoughtList, annEditing, canNotify, notify, directory, openNotify, closeNotify, notifyGroups, toggleGroup, notifySummary, pubWeek, guestCat, guestCats, guestDeck, loginView, showLogin, gisBtn, gisOn, facebook, startFb, pwOn, pw, pwSet, pwSubmit, pwNew, openPw, imgBusy, pickAnnImage, pickEventImage, vidBusy, pickAnnVideo, videoInfo, newsBusy, toggleNewsletter, pub, pubItems, eventIsPublic,
       hasCouncil, canApprove, canWriteProto, dateTime, protoView, protoKind, protocols, protoBusy, protoError, loadProtoKind, openProtocols,
       currentProto, protoDirty, protoSavedOnce, protoEditable, openProto, newProto, protoForEvent, closeProto, saveProto, removeProto,
       VISIBILITY, canAddProto, meetingEvents, eventTitle, eventProtocols, protoEditing, protoFile, pickProtoFile, protoUrl,
@@ -3020,15 +3038,15 @@ export default defineComponent({
     <!-- e-mail i hasło: zwinięte pod przyciskiem, żeby Google zostało pierwszym wyborem -->
     <template v-if="pwOn && !busy">
       <div class="login-or"><span>albo</span></div>
-      <button v-if="!pw.open" class="login-mail" @click="pw.open = true; pwSet('in')"><svg class="i"><use href="#mail"/></svg>E-mail i hasło</button>
+      <button v-if="!pw.open" class="login-mail" @click="openPw"><svg class="i"><use href="#mail"/></svg>E-mail i hasło</button>
       <form v-else class="login-pw" novalidate @submit.prevent="pwSubmit">
         <div class="login-pw-tabs" role="tablist">
           <button type="button" role="tab" :aria-selected="pw.mode === 'in'" :class="{ on: pw.mode === 'in' }" @click="pwSet('in')">Zaloguj</button>
           <button type="button" role="tab" :aria-selected="pw.mode === 'up'" :class="{ on: pw.mode === 'up' }" @click="pwSet('up')">Nowe konto</button>
         </div>
         <label v-if="pw.mode === 'up'">Imię i nazwisko<input v-model="pw.name" autocomplete="name" placeholder="np. Anna Kowalska"></label>
-        <label>E-mail<input v-model="pw.email" type="email" autocomplete="email" inputmode="email" placeholder="twoj@adres.pl"></label>
-        <label v-if="pw.mode !== 'reset'">Hasło<input v-model="pw.pass" type="password" :autocomplete="pw.mode === 'up' ? 'new-password' : 'current-password'" :placeholder="pw.mode === 'up' ? 'co najmniej 8 znaków' : ''"></label>
+        <label>E-mail<input v-model="pw.email" type="email" name="email" :autocomplete="pw.mode === 'up' ? 'email' : 'username'" inputmode="email" placeholder="twoj@adres.pl"></label>
+        <label v-if="pw.mode !== 'reset'">Hasło<input v-model="pw.pass" type="password" name="password" :autocomplete="pw.mode === 'up' ? 'new-password' : 'current-password'" :placeholder="pw.mode === 'up' ? 'co najmniej 8 znaków' : ''"></label>
         <p v-if="pw.mode === 'reset'" class="login-pw-hint">Wyślemy link do ustawienia nowego hasła. Działa też dla konta zakładanego przez Google.</p>
         <p v-if="pw.err" class="login-pw-err" role="alert">{{ pw.err }}</p>
         <p v-if="pw.note" class="login-pw-ok" role="status">{{ pw.note }}</p>
