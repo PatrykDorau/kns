@@ -151,7 +151,7 @@ export interface KnsApi {
   onStudioOwe?: Listen<number>
   telemetry?: (line: string) => void
   // zużycie komputera (Stream): % procesora (całość i ta aplikacja), RAM (%, MB), karta: 3D i koder wideo (%), pamięć karty (MB); null — brak liczników
-  sysUsage?: () => Promise<{ cpu: number, appCpu: number, ram: number, ramUsed: number, ramTotal: number, appMem: number, gpu: number | null, gpuEnc: number | null, gpuMem: number | null }>
+  sysUsage?: () => Promise<{ cpu: number, appCpu: number, ram: number, ramUsed: number, ramTotal: number, appMem: number, gpu: number | null, gpuEnc: number | null, gpuMem: number | null, top?: { n: string, v: number }[] }>
   // nagrywanie samej kamery: pendrive'y (dyski wymienne), pliki nagrania, kawałki
   recDrives?: () => Promise<{ drives: { root: string, label: string, free: number, size: number, fs: string }[], local: string }>
   recOpen?: (dir: string, name: string, ext: string) => Promise<{ id?: number, file?: string, error?: string }>

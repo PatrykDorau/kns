@@ -3,7 +3,7 @@
 import { reactive } from 'vue'
 import { api } from '@/stores'
 
-export const sys = reactive({ cpu: 0, appCpu: 0, ram: 0, ramUsed: 0, ramTotal: 0, appMem: 0, gpu: null as number | null, gpuEnc: null as number | null, gpuMem: null as number | null, at: 0 })
+export const sys = reactive({ cpu: 0, appCpu: 0, ram: 0, ramUsed: 0, ramTotal: 0, appMem: 0, gpu: null as number | null, gpuEnc: null as number | null, gpuMem: null as number | null, top: [] as { n: string, v: number }[], at: 0 })
 let users = 0, timer = 0
 async function poll() {
   try { const u = await api.sysUsage?.(); if (u) Object.assign(sys, u, { at: Date.now() }) } catch { /* starsza wersja procesu głównego */ }

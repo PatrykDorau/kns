@@ -13,8 +13,11 @@ const cells = computed(() => [
   { id: 'gpu', label: 'GPU', v: sys.gpu },
   { id: 'ram', label: 'RAM', v: sys.ram },
 ].filter(c => c.v != null))
+// programy poza aplikacją, które zajmują procesor (np. przeglądarka z podglądem transmisji) — co zamknąć
+const others = computed(() => (sys.top || []).filter(p => p.v >= 2).map(p => p.n + ' ' + p.v + '%').join(', '))
 const tip = computed(() => [
-  'Procesor: ' + sys.cpu + '% (ta aplikacja: ' + sys.appCpu + '%)',
+  'Procesor: ' + sys.cpu + '% (ta aplikacja z wysyłką: ' + sys.appCpu + '%)',
+  ...(others.value ? ['Inne programy: ' + others.value] : []),
   sys.gpu != null ? 'Karta graficzna: ' + sys.gpu + '% (najbardziej zajęty silnik 3D), koder wideo: ' + (sys.gpuEnc ?? 0) + '%' + (sys.gpuMem ? ', pamięć karty: ' + gb(sys.gpuMem) + ' GB' : '') : 'Karta graficzna: brak liczników Windows',
   'Pamięć: ' + gb(sys.ramUsed) + ' z ' + gb(sys.ramTotal) + ' GB (ta aplikacja: ' + gb(sys.appMem) + ' GB)',
   'Powyżej 90% komputer nie ma zapasu — zamknij inne programy.',

@@ -64,7 +64,7 @@ function fit() {
 let ro: ResizeObserver | null = null
 onMounted(() => { ro = new ResizeObserver(() => requestAnimationFrame(fit)); if (col.value) ro.observe(col.value); setTimeout(fit, 200) })
 onBeforeUnmount(() => ro?.disconnect())
-watch(() => [studio.direct, settings.monSize], () => requestAnimationFrame(fit))
+watch(() => [studio.direct, settings.monSize, settings.audioFolded], () => requestAnimationFrame(fit))
 const monW = computed(() => { const k = SIZES.find(s => s[0] === (settings.monSize || 'l'))?.[2] ?? 0; return !k ? '100%' : fitW.value ? Math.max(160, Math.round(fitW.value * k)) + 'px' : '' })
 const musicName = computed(() => settings.musicList.find(x => x.id === music.current)?.name || '')
 

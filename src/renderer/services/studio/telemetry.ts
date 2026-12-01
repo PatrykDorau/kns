@@ -32,6 +32,8 @@ async function sample() {
     vis: document.visibilityState, focus: document.hasFocus(),
     view: view(), scene: studio.program.scene,
     cpu: sys.cpu, appCpu: sys.appCpu, gpu: sys.gpu, gpuEnc: sys.gpuEnc, ram: sys.ram, // zużycie komputera (%) — co 2 s
+    other: sys.top?.filter(p => p.v >= 3).map(p => p.n + ' ' + p.v).join(', ') || undefined, // inne programy zajmujące procesor
+    prep: studio.prepOpen || undefined,
   }
   last = { sent: frames.sent, dup: frames.dup, skipped: studio.skipped, at: now }
   lt = { n: 0, max: 0 }

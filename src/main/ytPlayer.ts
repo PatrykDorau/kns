@@ -12,8 +12,10 @@ export default function createYtPlayer(parent: () => BrowserWindow) {
   async function open() {
     if (win && !win.isDestroyed()) return win
     // potrzebny jest tylko dźwięk: małe okno, a niżej najniższa jakość obrazu — film w HD w ukrytym oknie
-    // zajmował kartę graficzną, której potrzebuje obraz transmisji
-    win = new BrowserWindow({ show: false, parent: parent(), width: 256, height: 144, webPreferences: { partition: 'ytplayer', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
+    // zajmował kartę graficzną, której potrzebuje obraz transmisji. Okno ukryte i „w tle” (backgroundThrottling): nie rysuje
+    // strony 60 razy na sekundę, a przeglądarka wyłącza dekodowanie obrazu filmu w tle — gra sam dźwięk (dawniej ukryte okno
+    // YouTube rysowało się i dekodowało film bez przerwy — procesor i pamięć przez całą muzykę).
+    win = new BrowserWindow({ show: false, parent: parent(), width: 256, height: 144, webPreferences: { partition: 'ytplayer', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: true } })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', e => e.preventDefault())
     win.on('closed', () => { win = null })
@@ -40,6 +42,7 @@ export default function createYtPlayer(parent: () => BrowserWindow) {
         if (v && ${want} && v.paused && !v.ended) v.play().catch(() => {})
         const p = document.getElementById('movie_player')
         if (p && !window.__low) { try { p.setPlaybackQualityRange?.('tiny', 'tiny'); p.setPlaybackQuality?.('tiny'); window.__low = 1 } catch {} }
+        if (v && v.style.display !== 'none') v.style.display = 'none' // obrazu nikt nie ogląda — bez rysowania klatek
         return v ? { ready: true, time: v.currentTime, duration: v.duration || 0, playing: !v.paused && !v.ended, ended: v.ended, ad } : { ready: false, blocked: !!document.querySelector('.ytp-error') } })()`)
       const ready = !!s?.ready
       if (ready && s.playing) since = 0

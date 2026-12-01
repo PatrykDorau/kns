@@ -37,7 +37,9 @@ const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
 </script>
 
 <template>
-  <div class="am" :class="'am-' + level" role="group" aria-label="Dźwięk transmisji">
+  <div class="am" :class="['am-' + level, { 'am-fold': settings.audioFolded }]" role="group" aria-label="Dźwięk transmisji">
+    <!-- zwinięty: sam wskaźnik, stan i odsłuch w jednym wierszu — więcej miejsca na podgląd i wizję -->
+    <button type="button" class="am-tog" :aria-expanded="!settings.audioFolded" :title="settings.audioFolded ? 'Rozwiń dźwięk (mikrofon, wzmocnienie, słuchawki)' : 'Zwiń dźwięk do jednego wiersza — więcej miejsca na podgląd i wizję'" @click="settings.audioFolded = !settings.audioFolded"><Icon :name="settings.audioFolded ? 'down' : 'up'" /></button>
     <label class="am-src" title="Źródło dźwięku — zmiana także w trakcie transmisji, bez przerwy"><Icon name="volume" />
       <select :value="settings.studioAudio" aria-label="Źródło dźwięku (mikrofon)" @change="chooseAudio(($event.target as HTMLSelectElement).value)">
         <option value="">bez mikrofonu (tylko muzyka)</option>
@@ -62,7 +64,7 @@ const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
       <input type="range" min="-24" max="24" step="1" :value="gain" aria-label="Wzmocnienie dźwięku w dB" @input="setGain(+($event.target as HTMLInputElement).value)" @dblclick="setGain(0)">
     </label>
     <div class="am-mon" :class="{ on: studio.monitor }" role="group" aria-label="Odsłuch">
-      <button type="button" class="am-mon-btn" :aria-pressed="studio.monitor" title="Odsłuch — słyszysz w słuchawkach dokładnie to, co idzie na stream (mikser, muzyka, filmy). Nie zmienia dźwięku transmisji." @click="setMonitor(!studio.monitor)"><Icon name="headphones" />{{ studio.monitor ? 'Odsłuch włączony' : 'Odsłuch' }}</button>
+      <button type="button" class="am-mon-btn" :aria-pressed="studio.monitor" title="Odsłuch — słyszysz w słuchawkach dokładnie to, co idzie na stream (mikser, muzyka, filmy). Nie zmienia dźwięku transmisji." @click="setMonitor(!studio.monitor)"><Icon name="headphones" /><span class="am-mon-t">{{ studio.monitor ? 'Odsłuch włączony' : 'Odsłuch' }}</span></button>
       <select :value="settings.monitorOut || ''" aria-label="Wyjście odsłuchu (słuchawki)" title="Gdzie grać odsłuch — wybierz słuchawki" @change="setMonitorOut(($event.target as HTMLSelectElement).value)">
         <option value="">domyślne wyjście</option>
         <option v-if="outMissing" :value="settings.monitorOut">{{ settings.monitorOut }} (niepodłączone)</option>
@@ -74,7 +76,7 @@ const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
 </template>
 
 <style scoped>
-.am { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'src state' 'bar bar' 'gain gain' 'mon mon'; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.am { display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: 'src state tog' 'bar bar bar' 'gain gain gain' 'mon mon mon'; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
 .am-src { grid-area: src; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--muted); }
 .am-src select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; }
 .am-bar { grid-area: bar; min-width: 0; display: grid; gap: 4px; padding-top: 2px; }
@@ -111,4 +113,15 @@ const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
 .am-mon.on .am-mon-btn { background: #2f9e6b; border-color: #2f9e6b; color: #fff; }
 .am-mon select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; }
 .am-mon input { width: 90px; flex: none; accent-color: #2f9e6b; }
+.am-tog { grid-area: tog; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--muted); cursor: pointer; }
+.am-tog :deep(svg) { width: 15px; height: 15px; }
+.am-tog:hover { color: var(--text); }
+.am-fold { grid-template-columns: 1fr auto auto auto; grid-template-areas: 'bar state mon tog'; padding: 5px 8px; margin-top: 6px; }
+.am-fold .am-src, .am-fold .am-scale, .am-fold .am-gain, .am-fold .am-mon select, .am-fold .am-mon input, .am-fold .am-mon-t { display: none; }
+.am-fold .am-bar { gap: 2px; padding: 0; }
+.am-fold .am-track { height: 7px; }
+.am-fold .am-ch { grid-template-columns: 10px 1fr 24px; gap: 5px; }
+.am-fold .am-state { min-width: 0; padding: 3px 8px; }
+.am-fold .am-mon { padding: 0; margin: 0; border: 0; }
+.am-fold .am-mon-btn { padding: 4px 7px; }
 </style>

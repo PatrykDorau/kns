@@ -8,7 +8,7 @@ import { countdownLeft, slideCandidates } from './cards'
 import { syncVideos } from './media'
 import { differs, fade } from './look'
 import { SCENE_DRAW, musicTag } from './scenes'
-import { encodeSlots } from './encoder'
+import { bench, encodeSlots } from './encoder'
 import { api } from '@/stores'
 
 let canvas: HTMLCanvasElement = null, main: CanvasRenderingContext2D = null, timer = 0, running = false
@@ -24,6 +24,11 @@ let scratch: HTMLCanvasElement = null
 let wizjaMode = false, nativeOn = false, thin = 0
 export const setWizjaMode = (v: boolean) => { wizjaMode = v }
 export const setNativeOn = (v: boolean) => { nativeOn = v }
+// Pulpit „na luzie”: gdy jego płótno 1080p nie idzie do kodera (koder natywny — wizję rysuje okno „wizja”; albo bez transmisji),
+// pętla chodzi 20 razy na sekundę zamiast 50–60: podgląd, okno „Na wizji” i wizja pulpitu po 20 kl./s. Dawniej takt był
+// pełny (60/s) i co klatkę synchronizował filmy, liczył odliczanie itd. — procesor laptopa pracował dla obrazu, którego nikt nie nadaje.
+const SLOW_HZ = 20
+const slow = () => !wizjaMode && !bench.running && (!studio.live || nativeOn)
 const cancel = () => { if (wizjaMode) cancelAnimationFrame(timer); else clearTimeout(timer) }
 // Rozgrzewanie (okno wizji): pierwsze narysowanie sceny kosztuje — karta wgrywa jej grafiki, czcionki w nowych rozmiarach
 // i efekty — i okno raz zwalniało na 30–40 ms (2–5 powtórzonych klatek przy każdej pierwszej zmianie sceny). Okno rysuje więc
@@ -99,28 +104,30 @@ function schedule() {
   if (!running || timer) return
   const per = 1000 / studio.fps
   if (wizjaMode) { timer = requestAnimationFrame(tick); return }
+  if (slow()) { timer = window.setTimeout(tick, Math.max(0, 1000 / SLOW_HZ - (performance.now() - lastFrameAt))); return }
   timer = window.setTimeout(tick, Math.max(0, t0 + lastDue * per - performance.now()))
 }
-let paintAvg = 0, warmAt = -1e9
+let paintAvg = 0, warmAt = -1e9, snapAt = -1
 function frame(t: number, due: number) {
   // grafiki ogłoszeń dekodowane z wyprzedzeniem (co 2 s sprawdzamy nowe) — wjeżdżają bez zacięcia
   if (t - warmAt > 2000) { warmAt = t; try { preload(slideCandidates().map(c => c.image)) } catch { /* stan jeszcze się wczytuje */ } }
   if (studio.program.scene === 'countdown' || studio.preview.scene === 'countdown') { const l = countdownLeft(); if (l !== studio.left) studio.left = l }
   syncVideos()
-  const skipAir = nativeOn && studio.live && thin++ % Math.max(1, Math.round(studio.fps / 15)) !== 0
+  const lazy = slow(), hz = lazy ? SLOW_HZ : studio.fps
   // bez transmisji i w Przygotowaniu wizja na pulpicie wystarczy 10 razy na sekundę (nikt jej nie nadaje)
-  const idleAir = studio.prepOpen && !studio.live && !wizjaMode && thin++ % Math.max(1, Math.round(studio.fps / 10)) !== 0
-  if (!skipAir && !idleAir) draw(main, studio.program, t)
-  if (skipAir) { /* wizję rysuje okno „wizja” */ } else if (fade.from && t - fade.at < 500) {
-    // przenikanie: poprzedni wygląd wizji znika
-    const tmp = getScratch()
-    draw(tmp.getContext('2d'), fade.from, t)
-    main.save(); main.globalAlpha = 1 - (t - fade.at) / 500; main.drawImage(tmp, 0, 0); main.restore()
-  } else fade.from = null
+  const idleAir = studio.prepOpen && !studio.live && !wizjaMode && thin++ % Math.max(1, Math.round(hz / 10)) !== 0
+  // przenikanie po „Na wizję”: ostatni obraz poprzedniej wizji — raz skopiowany (płótno ma go jeszcze z poprzedniej klatki) —
+  // znika nad nową. Dawniej co klatkę przez pół sekundy rysowała się cała poprzednia scena drugi raz (podwójna praca
+  // dokładnie przy zmianie sceny — wtedy gubiły się klatki).
+  const fading = fade.from && t - fade.at < 500
+  if (fading && snapAt !== fade.at) { snapAt = fade.at; const c = getScratch().getContext('2d'); c.globalAlpha = 1; c.drawImage(canvas, 0, 0) }
+  if (!idleAir) draw(main, studio.program, t)
+  if (fading && !idleAir) { main.save(); main.globalAlpha = 1 - (t - fade.at) / 500; main.drawImage(getScratch(), 0, 0); main.restore() }
+  else if (!fading) fade.from = null
   // podgląd w połowie rozdzielczości: taki sam jak wizja — kopia gotowej klatki (bez rysowania sceny drugi raz);
   // inny — rysowany co drugą klatkę, a w trakcie transmisji co trzecią (karta ma pracować dla widzów)
   // w Przygotowaniu (tam patrzy się na podgląd presetu) — 5 razy na sekundę
-  if (pvCanvas?.isConnected && !studio.direct && frameNo2++ % (studio.prepOpen ? Math.max(2, Math.round(studio.fps / 5)) : studio.live ? 3 : 2) === 0) {
+  if (pvCanvas?.isConnected && !studio.direct && frameNo2++ % (studio.prepOpen ? Math.max(2, Math.round(hz / 5)) : lazy ? 1 : studio.live ? 3 : 2) === 0) {
     if (!fade.from && !differs()) pv.drawImage(canvas, 0, 0, W * PV, H * PV)
     else {
       pv.setTransform(PV, 0, 0, PV, 0, 0)
@@ -139,7 +146,7 @@ function frame(t: number, due: number) {
     carry = due - n; frames.owed = carry
   } else n = due
   if (wizjaMode) warmStep(t)
-  if (monCanvas?.isConnected && monNo++ % Math.max(1, Math.round(studio.fps / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
+  if (monCanvas?.isConnected && monNo++ % Math.max(1, Math.round(hz / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
   // ile trwa jedna klatka (rysowanie + oddanie do kodera), średnio — widać w stanie transmisji
   paintAvg = paintAvg ? paintAvg * 0.95 + (performance.now() - t) * 0.05 : performance.now() - t
   if (frameNo2 % 15 === 0) studio.paintMs = Math.round(paintAvg * 10) / 10

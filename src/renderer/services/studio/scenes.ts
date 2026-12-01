@@ -425,13 +425,14 @@ function lyrics(t) {
 }
 // Wycięte zdjęcie: widać popiersie (dół zdjęcia ucina dolna krawędź paska), głowa duża nad paskiem.
 // „Teraz gra”: plakietka w prawym górnym rogu na każdej scenie: tytuł, wykonawca i kod QR do utworu na YouTube (gdy jest link);
-// widać ją tylko, gdy muzyka naprawdę gra.
+// widać ją tylko, gdy muzyka naprawdę gra. Stan wejścia — na płótno (nie na wygląd): po „Na wizję” wizja dostaje nowy obiekt
+// wyglądu i plakietka, która już była na wizji, odgrywała od nowa animację wejścia.
 const tagState = new WeakMap<object, { k: number, at: number, title: string, artist: string, link: string }>()
 export function musicTag(t: number) {
-  const s = tagState.get(S) || { k: 0, at: t, title: '', artist: '', link: '' }, track = settings.musicList?.find(x => x.id === music.current), on = !!S.musicTag && music.playing && !!track
+  const s = tagState.get(g) || { k: 0, at: t, title: '', artist: '', link: '' }, track = settings.musicList?.find(x => x.id === music.current), on = !!S.musicTag && music.playing && !!track
   s.k = Math.max(0, Math.min(1, s.k + ((on ? 1 : -1) * (t - s.at)) / 350)); s.at = t
   if (on) Object.assign(s, trackInfo(track))
-  tagState.set(S, s)
+  tagState.set(g, s)
   if (!s.k) return
   // tło z cieniem, tytuł, wykonawca i QR — raz do obrazka (cień i QR co klatkę obciążały kartę); co klatkę tylko słupki
   const e = 1 - Math.pow(1 - s.k, 3), sp = tagSprite(s)

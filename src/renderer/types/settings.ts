@@ -69,6 +69,7 @@ export interface Settings {
   ytFolded: boolean
   cfgFolded: boolean
   monSize?: string // rozmiar podglądu i wizji w lewej kolumnie: s | m | l
+  audioFolded?: boolean // panel dźwięku pod wizją zwinięty do jednego wiersza
   chatDock?: boolean // czat przypięty obok pulpitu (zamiast pływającego okienka)
   launchMode?: string // jak uruchamiać aplikację: 'stream' | 'display' | 'full'; puste — pytaj przy starcie
   projectorIp?: string // adres IP rzutnika Epson (połączenie ręczne w iProjection)
