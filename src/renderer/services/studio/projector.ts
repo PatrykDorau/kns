@@ -73,5 +73,5 @@ export function projectorFrame(t) {
     return
   }
   background(t)
-  text('Rzutnik nic teraz nie pokazuje', W / 2, H / 2, { size: 40, color: '#8f98a8', align: 'center' })
+  text(p.rejected ? 'Materiał z rzutnika odrzucony — na rzutniku „Do Streamu”, żeby go jednak wysłać' : 'Rzutnik nic teraz nie pokazuje', W / 2, H / 2, { size: p.rejected ? 34 : 40, color: '#8f98a8', align: 'center' })
 }

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import Thumb from '@/components/common/Thumb.vue'
 import { label, settings } from '@/stores'
-import { ANN_MEDIA, OVERLAYS, PROJ_MEDIA, mediaPipToProgram, pipToProgram, previewOverlay, setEndOverlay, toggleMusicTag, setLowerThird, setMediaPos, setOverlayMode, setPrayer, showMediaOverlay, studio, toggleLyrics } from '@/services/studio'
+import { OVERLAYS, addPip, pipsPending, pipsToProgram, previewOverlay, removePip, setEndOverlay, toggleMusicTag, setLowerThird, setOverlayMode, setPipBox, setPrayer, studio, toggleLyrics } from '@/services/studio'
 import { answerLive, confirmLive, ovlAsk } from '@/composables/stream/ovlAsk'
 import { CORNERS, useDesk } from '@/composables/stream/useStreamDesk'
 import { mediaKind } from '@/composables/stream/useStudioMedia'
@@ -15,13 +15,11 @@ import VersePanel from './VersePanel.vue'
 // Pasek mówcy, modlitwa i baner — pod przyciskiem wybór presetu i własne „Na wizję”; wyłączenie — od razu.
 // PIP (kamera, materiał) — najpierw na podgląd (zielony), na wizję przyciskiem „Na wizję” przy PIP (z potwierdzeniem).
 // Na wizji — czerwone z kropką. Napisy pieśni — od razu, bez pytania.
-const { pvOver, pgOver, mediaList, deskTab, pip } = useDesk()
+const { pvOver, pgOver, mediaList, deskTab, pipSources } = useDesk()
 // każda nakładka tylko na scenach, na których ją widać (PIP z kamerą — na każdej poza Kamerą)
 const on = (k: keyof typeof OVERLAYS) => OVERLAYS[k].includes(studio.preview.scene)
 const air = (k: keyof typeof OVERLAYS) => OVERLAYS[k].includes(studio.program.scene)
 const anyOverlay = computed(() => Object.keys(OVERLAYS).some(k => on(k as keyof typeof OVERLAYS)))
-const pvCorner = computed(() => studio.preview.ovl === 'corner' ? pvOver.value : null)
-const pgCorner = computed(() => studio.program.ovl === 'corner' && air('media') ? pgOver.value : null)
 const pvFullOvl = computed(() => studio.preview.ovl === 'full' ? pvOver.value : null)
 const pgFullOvl = computed(() => studio.program.ovl === 'full' && air('media') ? pgOver.value : null)
 // włącz (z pytaniem) / wyłącz (od razu)
@@ -37,24 +35,12 @@ const verseOpen = ref(false)
 const ltOn = computed(() => studio.program.lowerThird || studio.preview.lowerThird)
 const prOn = computed(() => !!(studio.program.prayer || studio.preview.prayer))
 const bnOn = computed(() => !!(studio.program.endOvl || studio.preview.endOvl))
-// PIP na podglądzie inny niż na wizji — można wysłać
-const pipPending = computed(() => !!studio.preview.pip.on && (!studio.program.pip.on || studio.program.pip.corner !== studio.preview.pip.corner || studio.program.pip.size !== studio.preview.pip.size))
-const mpipPending = computed(() => !!pvCorner.value && (studio.program.ovl !== 'corner' || studio.program.omedia !== studio.preview.omedia || studio.program.mpos.corner !== studio.preview.mpos.corner || studio.program.mpos.size !== studio.preview.mpos.size))
-// Dwa niezależne okienka PIP: kamera (ATEM) i materiał z Biblioteki — mogą być naraz, każde w swoim rogu.
-const camOn = computed(() => !!studio.preview.pip.on && on('pip'))
-const free = (taken: string, want: string) => (want !== taken ? want : ['tr', 'br', 'tl', 'bl'].find(c => c !== taken) || want)
-function cornerMedia(id: string) {
-  if (!id) { setOverlayMode('off'); return }
-  if (camOn.value && !pvCorner.value) setMediaPos({ corner: free(studio.preview.pip.corner, studio.preview.mpos.corner) })
-  showMediaOverlay(id); setOverlayMode('corner')
-}
-function camPip(v: boolean) {
-  if (v && pvCorner.value) pip({ on: true, corner: free(studio.preview.mpos.corner, studio.preview.pip.corner) })
-  else pip({ on: v })
-}
-// ten sam róg co drugie okienko — zamieniają się miejscami
-function camCorner(c: string) { if (pvCorner.value && studio.preview.mpos.corner === c) setMediaPos({ corner: studio.preview.pip.corner }); pip({ corner: c }) }
-function mediaCorner(c: string) { if (camOn.value && studio.preview.pip.corner === c) pip({ corner: studio.preview.mpos.corner }); setMediaPos({ corner: c }) }
+// Okienka PIP (lista): dodawanie z jednego wyboru, każde ze swoim źródłem, rogiem i wielkością
+const pvPips = computed(() => studio.preview.pips || [])
+const pgPips = computed(() => (studio.program.pips || []))
+const SIZES = ['small', 'medium', 'large'], SIZE_NAME: Record<string, string> = { small: 'małe', medium: 'średnie', large: 'duże' }
+const nextSize = (v: string) => SIZES[(SIZES.indexOf(v || 'small') + 1) % SIZES.length]
+function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.value; el.value = ''; if (v) addPip(v) }
 </script>
 
 <template>
@@ -71,31 +57,22 @@ function mediaCorner(c: string) { if (camOn.value && studio.preview.pip.corner =
             title="Czas modlitwy: napis u dołu obrazu — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(prOn, setPrayer, 'prayer')"><Icon name="heart" />Modlitwa</button>
     <button v-if="on('verse')" class="ovl-btn" :class="{ on: verseOpen, live: studio.program.verse && air('verse') }" :aria-pressed="verseOpen"
             title="Fragment Biblii na dolnym pasie obrazu — wybierz odnośnik i wyślij na wizję" @click="verseOpen = !verseOpen"><Icon name="book" />Werset</button>
-    <!-- PIP z kamerą -->
-    <span v-if="on('pip')" class="desk-ovl-media" :class="{ on: camOn, live: studio.program.pip.on && air('pip') }">
-      <button class="desk-pip-tog" :aria-pressed="camOn" :title="camOn ? 'Zdejmij kamerę z okienka' : 'Kamera (ATEM) w okienku w rogu'" @click="camPip(!camOn)"><Icon name="layers" /><b class="desk-ovl-tag">PIP</b> Kamera</button>
-      <template v-if="camOn">
-        <button v-for="[id, arrow, lbl] in CORNERS" :key="id" class="desk-corner" :class="{ on: studio.preview.pip.corner === id }" :title="lbl" :aria-label="lbl" @click="camCorner(id)">{{ arrow }}</button>
-        <button class="desk-corner" :title="studio.preview.pip.size === 'large' ? 'Mniejsze okienko' : 'Większe okienko'" @click="pip({ size: studio.preview.pip.size === 'large' ? 'small' : 'large' })">{{ studio.preview.pip.size === 'large' ? 'L' : 'S' }}</button>
-        <button class="desk-send" :class="{ ready: pipPending }" :disabled="!pipPending" :title="pipPending ? 'PIP z kamerą na wizję (reszta wizji bez zmian)' : 'Ten PIP jest już na wizji'" @click="confirmLive('PIP kamera', pipToProgram)"><Icon name="play" />Na wizję</button>
-        <button class="desk-x" title="Zdejmij PIP z kamerą" aria-label="Zdejmij PIP z kamerą" @click="camPip(false)"><Icon name="x" /></button>
-      </template>
-    </span>
-    <!-- PIP z materiałem z Biblioteki (rzutnik, ogłoszenia, film, zdjęcie, prezentacja) -->
-    <span v-if="on('media')" class="desk-ovl-media" :class="{ on: pvCorner, live: pgCorner }">
+    <!-- Okienka PIP: kamera, rzutnik, ogłoszenia albo materiał — kilka naraz, każde w swoim rogu; „Na wizję” — wszystkie razem -->
+    <span v-if="on('pips')" class="desk-ovl-media desk-pips" :class="{ on: pvPips.length, live: pgPips.length }">
       <Icon name="layers" /><b class="desk-ovl-tag">PIP</b>
-      <select :value="pvCorner ? studio.preview.omedia : ''" aria-label="Okienko PIP z materiałem" @change="cornerMedia(($event.target as HTMLSelectElement).value)">
-        <option value="">— materiał —</option>
-        <option v-if="studio.preview.scene !== 'projector'" :value="PROJ_MEDIA">Rzutnik (to, co teraz pokazuje)</option>
-        <option :value="ANN_MEDIA">Ogłoszenia w pętli</option>
-        <option v-for="it in mediaList" :key="it.id" :value="it.id">{{ label(it) }} ({{ mediaKind(it).toLowerCase() }})</option>
+      <span v-for="p in pvPips" :key="p.id" class="desk-pip-row">
+        <select :value="p.src" aria-label="Źródło okienka" @change="setPipBox(p.id, { src: ($event.target as HTMLSelectElement).value })">
+          <option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option>
+        </select>
+        <button v-for="[id, arrow, lbl] in CORNERS" :key="id" class="desk-corner" :class="{ on: p.corner === id }" :title="lbl" :aria-label="lbl" @click="setPipBox(p.id, { corner: id })">{{ arrow }}</button>
+        <button class="desk-corner" :title="'Wielkość okienka: ' + SIZE_NAME[p.size] + ' (klik: następna)'" @click="setPipBox(p.id, { size: nextSize(p.size) })">{{ (p.size || 'small')[0].toUpperCase() }}</button>
+        <button class="desk-x" title="Zdejmij to okienko (od razu, także z wizji)" aria-label="Zdejmij okienko" @click="removePip(p.id)"><Icon name="x" /></button>
+      </span>
+      <select class="desk-pip-add" value="" aria-label="Dodaj okienko PIP" @change="addPick($event)">
+        <option value="">+ Dodaj PIP…</option>
+        <option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option>
       </select>
-      <template v-if="pvCorner">
-        <button v-for="[id, arrow, lbl] in CORNERS" :key="id" class="desk-corner" :class="{ on: studio.preview.mpos.corner === id }" :title="lbl" :aria-label="lbl" @click="mediaCorner(id)">{{ arrow }}</button>
-        <button class="desk-corner" :title="studio.preview.mpos.size === 'large' ? 'Mniejsze okienko' : 'Większe okienko'" @click="setMediaPos({ size: studio.preview.mpos.size === 'large' ? 'small' : 'large' })">{{ studio.preview.mpos.size === 'large' ? 'L' : 'S' }}</button>
-        <button class="desk-send" :class="{ ready: mpipPending }" :disabled="!mpipPending" :title="mpipPending ? 'Ten PIP na wizję (reszta wizji bez zmian)' : 'Ten PIP jest już na wizji'" @click="confirmLive('PIP: ' + (pvCorner ? label(pvCorner) : ''), mediaPipToProgram)"><Icon name="play" />Na wizję</button>
-        <button class="desk-x" title="Zdejmij PIP" aria-label="Zdejmij PIP" @click="setOverlayMode('off')"><Icon name="x" /></button>
-      </template>
+      <button v-if="pvPips.length || pgPips.length" class="desk-send" :class="{ ready: pipsPending() }" :disabled="!pipsPending()" :title="pipsPending() ? 'Okienka z podglądu na wizję (reszta wizji bez zmian)' : 'Te okienka są już na wizji'" @click="confirmLive('PIP', pipsToProgram)"><Icon name="play" />Na wizję</button>
       <button v-if="!mediaList.length" class="desk-ovl-add" @click="deskTab = 'media'">Biblioteka…</button>
     </span>
     <!-- grafika albo napis na całym kadrze -->
@@ -103,7 +80,7 @@ function mediaCorner(c: string) { if (camOn.value && studio.preview.pip.corner =
       <template v-if="pvFullOvl">
         <Thumb :item="pvFullOvl" />
         <span class="desk-ovl-name" :title="label(pvFullOvl)">{{ label(pvFullOvl) }}</span>
-        <button class="desk-corner" title="Do okienka PIP w rogu" @click="setOverlayMode('corner')">PIP</button>
+        <button class="desk-corner" title="Do okienka PIP w rogu" @click="addPip(pvFullOvl.id); setOverlayMode('off')">PIP</button>
         <button class="desk-x" title="Zdejmij nakładkę" aria-label="Zdejmij nakładkę" @click="setOverlayMode('off')"><Icon name="x" /></button>
       </template>
     </span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LayoutPick from './LayoutPick.vue'
 import { computed } from 'vue'
 import { label } from '@/stores'
 import { END_DEFAULT } from '@/services/studio/cards'
@@ -19,10 +20,7 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
 <template>
   <div class="desk-cd" role="group" aria-label="Wygląd końca">
     <h4 class="prep-h">Układ</h4>
-    <div class="desk-opt-group">
-      <small class="muted">Układ</small>
-      <button v-for="[id, name, tip] in END_LAYOUTS" :key="id" :class="{ on: en.layout === id }" :aria-pressed="en.layout === id" :title="tip" @click="en.layout = id">{{ name }}</button>
-    </div>
+    <LayoutPick kind="end" :look="en" field="layout" :options="END_LAYOUTS" />
     <div v-if="en.layout === 'image'" class="desk-opt-group">
       <small class="muted">Grafika</small>
       <select v-model="en.pic" aria-label="Grafika na Koniec">

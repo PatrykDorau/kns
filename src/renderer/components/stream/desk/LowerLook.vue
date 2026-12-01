@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LayoutPick from './LayoutPick.vue'
 import { LOWER_DEFAULT } from '@/services/studio/cards'
 import PhotoPicker from './PhotoPicker.vue'
 import SpeakerPhotos from './SpeakerPhotos.vue'
@@ -12,12 +13,7 @@ if (props.look.photo === undefined) props.look.photo = LOWER_DEFAULT.photo // no
 <template>
   <div class="desk-cd desk-banner" role="group" aria-label="Pasek mówcy">
     <h4 class="prep-h">Wygląd</h4>
-    <div class="desk-opt-group">
-      <small class="muted">Styl</small>
-      <button :class="{ on: look.style !== 'edit' && look.style !== 'sign' }" @click="look.style = 'rock'">Ciemny</button>
-      <button :class="{ on: look.style === 'edit' }" @click="look.style = 'edit'">Jasny</button>
-      <button :class="{ on: look.style === 'sign' }" title="Bez prostokąta: zdjęcie w kółku, imię w szeryfie, kreska w wybranym kolorze" @click="look.style = 'sign'">Podpis</button>
-    </div>
+    <LayoutPick kind="lower" :look="look" field="style" label="Styl" fallback="rock" :options="[['rock', 'Ciemny', 'Ciemny pasek'], ['edit', 'Jasny', 'Jasny pasek'], ['sign', 'Podpis', 'Bez prostokąta: zdjęcie w kółku, imię w szeryfie, kreska w wybranym kolorze']]" />
     <TextColor :look="look" />
     <div class="desk-opt-group desk-cd-text">
       <label>Imię i nazwisko <input v-model="look.name" maxlength="60"></label>

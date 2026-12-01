@@ -10,7 +10,7 @@ import { music, trackInfo } from './music'
 import { caps, drawCountdown } from './countdown'
 import { LIGHT_BG } from './backgrounds'
 import { drawCamera } from './camera'
-import { drawMedia, drawSlideOf, mediaOverlay, mediaSlide, mediaUrl } from './media'
+import { drawMedia, drawSlideOf, drawSplit, mediaOverlay, mediaSlide, mediaUrl } from './media'
 import { projectorFrame } from './projector'
 import { toProgram } from './look'
 import type { Look } from '@/types'
@@ -41,6 +41,8 @@ export const SCENE_DRAW = {
     cameraPip()
     mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); lowerThird(t); lyrics(t)
   },
+  // Dwa okna tej samej wielkości obok siebie (np. kamera i rzutnik) na spokojnym tle
+  split(t) { background(t); drawSplit(); mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); lowerThird(t); lyrics(t) },
   media(t) {
     if (S.media === ANN_MEDIA) {
       const c = carousel(t)

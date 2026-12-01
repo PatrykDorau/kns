@@ -222,9 +222,12 @@
     const el = document.getElementById('scr')
     const now = data.questions.find(q => q.status === 'now')
     const bg = BGS.some(b => b[0] === data.bg) ? data.bg : 'minimal'
-    const key = JSON.stringify([now?.id, now?.body, now?.name, data.title, !!qrImg(), data.open, bg])
+    const key = JSON.stringify([now?.id, now?.body, now?.name, data.title, !!qrImg(), data.open, bg, data.idle, data.off])
     if (key === shownKey) return // bez migania przy każdym odświeżeniu
     shownKey = key
+    // ekran ukryty przez moderatora — czerń; bez pytania z wyborem „Nic” — samo tło
+    if (data.off) { el.className = 'bg-brak idle'; el.innerHTML = ''; return }
+    if (!now && data.idle === 'empty') { el.className = 'bg-' + bg + ' idle'; el.innerHTML = ''; return }
     el.className = 'bg-' + bg + (now ? '' : ' idle')
     const qr = qrImg() ? '<div class="s-qr"><img src="' + qrImg() + '" alt=""><span><b>Zadaj pytanie</b>zeskanuj kod telefonem<br>bez logowania</span></div>' : ''
     const top = bg === 'brak' ? '' : '<div class="s-top"><img src="znak.png" alt=""><div><small>Pytania · Q&amp;A</small><b>' + esc(data.title) + '</b></div></div>'
@@ -242,6 +245,8 @@
       + '<div class="row"><span>Rzutnik:</span>' + (st ? '<span class="scr-st ' + st[0] + '">' + st[1] + '</span>' : '<button id="req" class="show">Poproś o ekran pytań</button>')
       + '<a href="' + esc(screenUrl()) + '" target="_blank" rel="noopener">podgląd ekranu</a></div>'
       + '<div class="row" role="group" aria-label="Tło ekranu na rzutniku"><span>Tło ekranu:</span>' + BGS.map(([id, n]) => '<button data-bg="' + id + '" class="' + ((data.bg || 'minimal') === id ? 'on' : '') + '" aria-pressed="' + ((data.bg || 'minimal') === id) + '">' + n + '</button>').join('') + '</div>'
+      + '<div class="row" role="group" aria-label="Ekran bez pytania"><span>Bez pytania na ekranie:</span><button data-idle="ask" class="' + (data.idle !== 'empty' ? 'on' : '') + '" aria-pressed="' + (data.idle !== 'empty') + '">„Masz pytanie?” i kod</button><button data-idle="empty" class="' + (data.idle === 'empty' ? 'on' : '') + '" aria-pressed="' + (data.idle === 'empty') + '">Nic</button></div>'
+      + '<div class="row"><span>Ekran pytań:</span><button id="off" class="' + (data.off ? 'on' : '') + '" aria-pressed="' + !!data.off + '">' + (data.off ? 'Ukryty — pokaż' : 'Ukryj (czarny ekran)') + '</button></div>'
       + '<div class="row"><span>Pobierz pytania:</span><button data-exp="docx">Word</button><button data-exp="txt">Tekst</button><button data-exp="csv">Excel (CSV)</button></div></div>'
   }
   function render() {
@@ -305,6 +310,8 @@
     try {
       if (b.id === 'tog') { await rpc('qa_open', { t: token, on_: !data.open }) }
       else if (b.id === 'req') { data.screen = 'wait'; render(); data.screen = await rpc('qa_screen_request', { t: token }) }
+      else if (b.dataset.idle) { data.idle = b.dataset.idle; render(); await rpc('qa_screen_mode', { t: token, idle: b.dataset.idle }) }
+      else if (b.id === 'off') { data.off = !data.off; render(); await rpc('qa_screen_mode', { t: token, off_: data.off }) }
       else if (b.dataset.bg) { data.bg = b.dataset.bg; render(); await rpc('qa_screen_bg', { t: token, bg: b.dataset.bg }) }
       else if (b.dataset.vote) {
         const q = data.questions.find(x => String(x.id) === b.dataset.vote); if (!q) return

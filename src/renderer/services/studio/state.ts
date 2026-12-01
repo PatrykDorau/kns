@@ -15,6 +15,8 @@ export const W = 1920, H = 1080
 export const ANN_MEDIA = '@ann'
 // „Materiał” specjalny: to, co pokazuje rzutnik (scena Rzutnik) — w okienku na innej scenie albo na cały kadr
 export const PROJ_MEDIA = '@rzutnik'
+// źródło okienka: kamera (ATEM)
+export const CAM_SRC = '@kamera'
 
 export const SCENES = [
   ['camera', 'Kamera'],
@@ -23,13 +25,14 @@ export const SCENES = [
   ['media', 'Materiał'],
   ['life', 'Życie kościoła'],
   ['end', 'Koniec'],
+  ['split', 'Dwa okna'],
 ]
 // Na których scenach są nakładki (napisów i paska mówcy na planszach — odliczanie, koniec — nie ma celowo);
 // kamera w okienku — na każdej scenie poza Kamerą.
-export const OVERLAYS = { verse: ['camera', 'projector', 'media'], musicTag: ['camera', 'projector', 'media', 'life', 'countdown', 'end'], lyrics: ['camera', 'projector', 'media', 'life'], lowerThird: ['camera', 'projector', 'media', 'life'], media: ['camera', 'projector', 'countdown', 'end', 'life', 'media'], end: ['camera', 'projector'], prayer: ['camera', 'projector', 'media'], pip: ['projector', 'countdown', 'media', 'end'] }
+export const OVERLAYS = { verse: ['camera', 'split', 'projector', 'media'], musicTag: ['camera', 'split', 'projector', 'media', 'life', 'countdown', 'end'], lyrics: ['camera', 'split', 'projector', 'media', 'life'], lowerThird: ['camera', 'split', 'projector', 'media', 'life'], media: ['camera', 'split', 'projector', 'countdown', 'end', 'life', 'media'], end: ['camera', 'split', 'projector'], prayer: ['camera', 'split', 'projector', 'media'], pip: ['projector', 'countdown', 'media', 'end'], pips: ['camera', 'projector', 'countdown', 'media', 'life', 'end', 'split'] }
 // media — materiał na cały ekran (scena „Media”); omedia — materiał jako nakładka na kamerze/rzutniku,
 // ovl: 'off', 'full' (cały kadr — PNG z przezroczystym tłem, napis bez tła), 'corner' (okienko w rogu, mpos)
-const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, verse: null, lowerThird: false, pip: { corner: 'br', size: 'small', on: false }, lowerAt: 0, lowerOff: 0, media: '', omedia: '', ovl: 'off', endOvl: false, prayer: false, mpos: { corner: 'tr', size: 'small' } })
+const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, verse: null, lowerThird: false, pip: { corner: 'br', size: 'small', on: false }, lowerAt: 0, lowerOff: 0, media: '', omedia: '', ovl: 'off', endOvl: false, prayer: false, mpos: { corner: 'tr', size: 'small' }, pips: [], split: { a: CAM_SRC, b: PROJ_MEDIA } })
 // Klatki, które naprawdę wyszły z kodera (WebCodecs) albo poszły do FFmpeg, i chwila startu kodowania —
 // niezależna miara strat (oczekiwane = czas × kl./s). Zwykły obiekt: zmienia się co klatkę, nie ma budzić widoku.
 // dup — powtórzone, bo takt rysowania się spóźnił; owed — do nadrobienia po pominięciu (koder/FFmpeg zajęty);

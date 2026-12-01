@@ -27,7 +27,8 @@ export interface LibraryItem extends Partial<TextStyle> {
   type: ItemType
   name: string
   hidden?: boolean // slajd prezentacji — nie pokazuje się osobno na liście
-  noStream?: boolean // „do Streamu” wyłączone: nie wysyłamy w tle (pójdzie dopiero, gdy będzie na rzutniku)
+  noStream?: boolean // (dawne) „do Streamu” wyłączone — już nieużywane: w tle idzie tylko to, co ma toStream
+  toStream?: boolean // „Do Streamu” (przycisk na liście materiałów): wysłane na żądanie — Stream przyjmuje bez pytania
   lib?: 'stream' // biblioteka Streamu (osobna od Rzutnika); bez pola — Rzutnik
   builtin?: 'ann' // stała pozycja Biblioteki Rzutnika (pętla ogłoszeń) — sama się odświeża, nie da się jej usunąć
   missing?: boolean // pliku nie ma na dysku (ustawiane po wczytaniu, nie zapisywane)

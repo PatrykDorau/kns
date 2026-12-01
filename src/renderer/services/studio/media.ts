@@ -2,7 +2,8 @@
 // filmy grają tylko na wizji (dźwięk w transmisji), prezentacje mogą same zmieniać slajdy.
 import { itemById } from '@/stores'
 import type { MediaSlide } from '@/types'
-import { ANN_MEDIA, H, PROJ_MEDIA, W, studio } from './state'
+import { ANN_MEDIA, CAM_SRC, H, PROJ_MEDIA, W, studio } from './state'
+import { drawCamera } from './camera'
 import { projectorFrame } from './projector'
 import { annSource, carousel, drawCarousel, paper } from './cards'
 import { S, fit, fullImage, g, img, rounded, text, shadowBox } from './paint'
@@ -66,21 +67,39 @@ export function drawSlideOf(id: string, draw: (it) => void) {
   g.save(); g.globalAlpha *= 1 - Math.pow(1 - k, 2); draw(it); g.restore()
   return true
 }
-// Okienko w rogu (jak kamera w „Rzutnik + kamera”): materiał przeskalowany do okienka.
-export function mediaBox(id, pos) {
-  const w = pos.size === 'large' ? 800 : 512, h = w * 9 / 16, m = 48
-  const x = pos.corner.includes('l') ? m : W - w - m, y = pos.corner.includes('t') ? m : H - h - m
-  shadowBox(x, y, w, h, 22, '#000', 40, 0, 'rgba(0,0,0,0.7)')
-  g.save(); rounded(x, y, w, h, 22); g.clip(); g.translate(x, y); g.scale(w / W, h / H)
-  if (id === PROJ_MEDIA) projectorFrame(performance.now())
-  else if (id === ANN_MEDIA) { const c = carousel(performance.now()); if (c) drawCarousel(c, 0, 0, W, H); else paper() }
-  else drawSlideOf(id, it => drawMedia(it, true))
+// Źródło w okienku (PIP, „Dwa okna”): kamera, rzutnik, ogłoszenia w pętli albo materiał z Biblioteki — w ramce x, y, w, h.
+export function sourceBox(src: string, x: number, y: number, w: number, h: number, r = 22) {
+  shadowBox(x, y, w, h, r, '#000', 40, 0, 'rgba(0,0,0,0.7)')
+  g.save(); rounded(x, y, w, h, r); g.clip()
+  if (src === CAM_SRC) drawCamera(x, y, w, h)
+  else {
+    g.translate(x, y); g.scale(w / W, h / H)
+    if (src === PROJ_MEDIA) projectorFrame(performance.now())
+    else if (src === ANN_MEDIA) { const c = carousel(performance.now()); if (c) drawCarousel(c, 0, 0, W, H); else paper() }
+    else if (!drawSlideOf(src, it => drawMedia(it, true))) { g.fillStyle = '#11151c'; g.fillRect(0, 0, W, H) }
+  }
   g.restore()
-  g.save(); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; rounded(x, y, w, h, 22); g.stroke(); g.restore()
+  g.save(); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; rounded(x, y, w, h, r); g.stroke(); g.restore()
+}
+// Okienko w rogu: wybrany róg, małe / średnie / duże.
+const boxAt = (pos) => {
+  const w = pos.size === 'large' ? 800 : pos.size === 'medium' ? 640 : 512, h = w * 9 / 16, m = 48
+  return { x: pos.corner.includes('l') ? m : W - w - m, y: pos.corner.includes('t') ? m : H - h - m, w, h }
+}
+export function mediaBox(id, pos) { const b = boxAt(pos); sourceBox(id, b.x, b.y, b.w, b.h) }
+// okienko pokazuje to samo co scena — pomijamy (kamera na Kamerze, rzutnik na Rzutniku, ten sam materiał na Materiale)
+const sameAsScene = (src: string, L) => (src === CAM_SRC && L.scene === 'camera') || (src === PROJ_MEDIA && L.scene === 'projector') || (L.scene === 'media' && L.media === src)
+// Okienka PIP (kilka naraz) — nad sceną, pod napisami
+export function drawPips() { for (const p of S.pips || []) if (p.src && !sameAsScene(p.src, S)) mediaBox(p.src, p) }
+// Scena „Dwa okna”: dwa źródła tej samej wielkości obok siebie
+export function drawSplit() {
+  const sp = S.split || { a: CAM_SRC, b: PROJ_MEDIA }, m = 64, gap = 40, w = (W - 2 * m - gap) / 2, h = w * 9 / 16, y = (H - h) / 2
+  sourceBox(sp.a || CAM_SRC, m, y, w, h, 18); sourceBox(sp.b || PROJ_MEDIA, m + w + gap, y, w, h, 18)
 }
 // nakładka z materiałem widoczna: włączona i nie ten sam materiał co scena „Media”
 export const ovlShown = (L): boolean => L.ovl !== 'off' && !!L.omedia && !(L.scene === 'media' && L.media === L.omedia)
 export function mediaOverlay() {
+  drawPips()
   if (!ovlShown(S)) return
   // rzutnik w okienku (albo na cały kadr) na innej scenie
   if (S.omedia === PROJ_MEDIA) { if (S.scene === 'projector') return; if (S.ovl === 'corner') mediaBox(PROJ_MEDIA, S.mpos); else projectorFrame(performance.now()); return }
@@ -98,6 +117,9 @@ export function airMedia(L = studio.program) {
   const where = ['countdown', 'life'].includes(L.scene) ? L.scene : (L.scene === 'media' && L.media === ANN_MEDIA) || (ovlShown(L) && L.omedia === ANN_MEDIA) ? 'loop' : ''
   const src = where ? annSource(where, L) : ''
   if (src && !ids.includes(src)) ids.push(src)
+  // okienka PIP i „Dwa okna”: materiały z Biblioteki (filmy grają, prezentacje same zmieniają slajdy)
+  const boxes = [...(L.pips || []).filter(p => !sameAsScene(p.src, L)).map(p => p.src), ...(L.scene === 'split' ? [L.split?.a, L.split?.b] : [])]
+  for (const id of boxes) if (id && id !== CAM_SRC && id !== PROJ_MEDIA && id !== ANN_MEDIA && !ids.includes(id)) ids.push(id)
   return ids
 }
 // Filmy: grają tylko te na wizji (dźwięk w transmisji); film, który właśnie wszedł na wizję — od początku.

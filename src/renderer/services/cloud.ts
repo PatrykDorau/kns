@@ -195,6 +195,8 @@ export function createCloud(api, sb = createClient(CLOUD.url, CLOUD.key, {
     qaScreens: () => safe(async () => { await active(); return { list: check(await sb.rpc('qa_screen_list')) || [] } }),
     // ekran pytań na Streamie: pytanie „na ekranie”, tytuł, tło (jak strona ekranu pytań; działa bez logowania)
     qaPublic: (t: string) => safe(async () => check(await sb.rpc('qa_public', { t, v: 'stream' }))),
+    // lista ekranów pytań (wydarzenia z włączonymi pytaniami) — ręczne pokazanie na rzutniku
+    qaBoards: () => safe(async () => { await active(); return { list: check(await sb.rpc('qa_screen_boards')) || [] } }),
     qaScreenAck: (id, on) => safe(async () => { await active(); check(await sb.rpc('qa_screen_ack', { eid: id, on_: on })); return { ok: true } }),
     // „Posłuchaj”: linki YouTube i Spotify (czyta też gość).
     // Rzutniki dla Streamu: ten komputer ogłasza swój klucz; Stream wybiera z listy (tylko zatwierdzeni członkowie).

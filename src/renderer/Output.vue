@@ -28,9 +28,12 @@ function onStep(n) {
 onMounted(() => {
   document.title = 'Kościół Na Skale — obraz na rzutnik'
   document.body.classList.add('output')
+  let painted = false
   window.api.onShow(payload => {
     if (payload?.volume != null) volume = payload.volume
     item.value = payload
+    // pierwszy obraz gotowy — dopiero wtedy okno rzutnika się pokazuje
+    if (!painted) { painted = true; setTimeout(() => window.api.outputPainted?.(), 90) } // ukryte okno nie dostaje klatek (requestAnimationFrame) — zwykły czas
   })
   window.api.onVideoCmd(cmd => {
     if (cmd.type === 'volume') volume = cmd.value

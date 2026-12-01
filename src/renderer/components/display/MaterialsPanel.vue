@@ -6,8 +6,11 @@ import Thumb from '@/components/common/Thumb.vue'
 import LibraryTrash from '@/components/common/LibraryTrash.vue'
 import {
   bibleOpen, addLoop, addCountdown, addText, addWeb, commitRename, confirmId, frozenAt, goLive, hidden, kindLabel, label, liveId, moveItem, pickDeck, pickFiles, remove,
-  renameValue, renamingId, search, selectedId, startRename, trashFor, visibleItems,
+  renameValue, renamingId, search, selectedId, settings, startRename, trashFor, visibleItems,
 } from '@/stores'
+import { pushToStream } from '@/services/projectorMirror'
+// „Do Streamu”: materiał idzie do komputera ze Streamem teraz, na żądanie (zdjęcia, filmy, prezentacje); reszta — tylko gdy na rzutniku
+const streamable = it => !!settings.mirrorStream && !!settings.lyricsKey && !it.missing && ['image', 'video', 'scene'].includes(it.type)
 
 // Tryb zaznaczania: pola wyboru przy wierszach i jedno usunięcie dla wielu naraz.
 const picking = ref(false)
@@ -101,6 +104,7 @@ function drop(it) {
       <span v-else class="actions">
         <button class="iconbtn" :class="{ on: renamingId === it.id }" :title="renamingId === it.id ? 'Zapisz nazwę' : 'Zmień nazwę (F2)'" :aria-label="'Zmień nazwę: ' + label(it)" :aria-pressed="renamingId === it.id"
                 @mousedown.prevent @click="renamingId === it.id ? commitRename(it) : startRename(it)"><Icon name="pencil" /></button>
+        <button v-if="streamable(it)" class="iconbtn" :class="{ on: it.toStream }" :aria-pressed="!!it.toStream" :title="it.toStream ? 'Wysłane do Streamu — kliknij, żeby już nie wysyłać w tle' : 'Wyślij do Streamu teraz (Stream przyjmie bez pytania)'" :aria-label="'Do Streamu: ' + label(it)" @click="pushToStream(it)"><Icon name="export" /></button>
         <button v-if="!it.builtin" class="iconbtn danger" title="Usuń" :aria-label="'Usuń: ' + label(it)" @click="confirmId = it.id"><Icon name="trash" /></button>
       </span>
     </li>

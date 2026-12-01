@@ -159,6 +159,7 @@ contextBridge.exposeInMainWorld('api', {
 
   // okno rzutnika
   outputReady: () => ipcRenderer.send('output:ready'),
+  outputPainted: () => ipcRenderer.send('output:painted'),
   onShow: on('show'),
   onVideoCmd: on('video:cmd'),
   onKids: on('kids'),

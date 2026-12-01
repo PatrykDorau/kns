@@ -110,7 +110,8 @@ function webFill() {
   if (!el || !webReady.value || c?.type !== 'web') return
   if (cssOn !== el) { cssOn = el; el.insertCSS(FILL_CSS).catch(() => {}) }
   // poza YouTube: sam element <video> największy na stronie
-  el.executeJavaScript(`(() => { const on = ${!!c.fill}; document.documentElement.classList.toggle('kns-fill', on); if (!document.querySelector('#movie_player')) { const v = [...document.querySelectorAll('video')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; document.querySelectorAll('video.kns-solo').forEach(x => x.classList.remove('kns-solo')); if (v && on) v.classList.add('kns-solo') } if (on) window.scrollTo(0, 0); window.dispatchEvent(new Event('resize')) })()`).catch(() => {})
+  // pełny ekran włącza teraz przycisk odtwarzacza na stronie (NO_FS) — tu tylko oznaczenie filmu poza YouTube
+  el.executeJavaScript(`(() => { if (!document.querySelector('#movie_player')) { const v = [...document.querySelectorAll('video')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; document.querySelectorAll('video.kns-solo').forEach(x => x.classList.remove('kns-solo')); if (v) v.classList.add('kns-solo') } })()`).catch(() => {})
 }
 function webCmd() {
   const el = webEl.value, c = current.value, cmd = c?.webCmd
@@ -141,7 +142,13 @@ function webKey(e, down) {
   if (down && e.key.length === 1 && !e.ctrlKey && !e.altKey) webSend({ type: 'char', keyCode: e.key, modifiers })
 }
 function webRef(el) { if (el !== webEl.value) { webEl.value = el; webReady.value = false } }
-function onWebReady() { webReady.value = true; cssOn = null; webApply(); webFill(); setTimeout(() => { webApply(); webFill() }, 1500) } // drugi raz — po doczytaniu obrazków
+// „Pełny ekran” na stronie (np. przycisk w YouTube): prawdziwy pełny ekran przejąłby całe okno aplikacji (panel z podglądem
+// albo rzutnik) i nie dałoby się z niego wyjść — zamiast tego film wypełnia okienko strony (jak „na cały ekran” w Rzutniku).
+const NO_FS = `(() => { if (window.__knsFs) return; window.__knsFs = 1; const root = document.documentElement, D = document, P = Element.prototype
+  let el = null; const set = on => { root.classList.toggle('kns-fill', on); el = on ? el : null; try { Object.defineProperty(D, 'fullscreenElement', { configurable: true, get: () => el }); Object.defineProperty(D, 'webkitFullscreenElement', { configurable: true, get: () => el }) } catch {} D.dispatchEvent(new Event('fullscreenchange')); D.dispatchEvent(new Event('webkitfullscreenchange')); window.dispatchEvent(new Event('resize')) }
+  P.requestFullscreen = P.webkitRequestFullscreen = P.webkitRequestFullScreen = function () { el = this; set(true); return Promise.resolve() }
+  D.exitFullscreen = D.webkitExitFullscreen = D.webkitCancelFullScreen = function () { set(false); return Promise.resolve() } })()`
+function onWebReady() { webReady.value = true; cssOn = null; try { webEl.value?.executeJavaScript(NO_FS).catch(() => {}) } catch { /* strona się ładuje */ } webApply(); webFill(); setTimeout(() => { webApply(); webFill() }, 1500) } // drugi raz — po doczytaniu obrazków
 watch(() => [current.value?.scroll, current.value?.zoom, props.live], webApply)
 const resize = new ResizeObserver(() => { fit(); if (root.value) webScale.value = root.value.clientWidth / WEB_W })
 onMounted(() => { resize.observe(root.value); fit(); webScale.value = root.value.clientWidth / WEB_W })

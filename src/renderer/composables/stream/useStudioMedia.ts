@@ -1,8 +1,8 @@
 // Media na transmisji: materiały z Biblioteki Streamu (osobnej od Rzutnika) — na cały ekran (scena „Media”)
 // albo jako nakładka na kamerze/rzutniku; co jest w podglądzie i na wizji.
 import { computed, ref } from 'vue'
-import { TEXT_STYLE, items, pickFiles, uid } from '@/stores'
-import { ANN_MEDIA, PROJ_MEDIA, airMedia, mediaSlide, ovlShown, showMediaFull, studio } from '@/services/studio'
+import { TEXT_STYLE, items, label, pickFiles, uid } from '@/stores'
+import { ANN_MEDIA, CAM_SRC, PROJ_MEDIA, airMedia, mediaSlide, ovlShown, showMediaFull, studio } from '@/services/studio'
 import { overlayItem } from './ovlAsk'
 import type { LibraryItem } from '@/types'
 
@@ -37,5 +37,7 @@ export function useStudioMedia() {
     overlayItem(it)
   }
 
-  return { mediaList, pvFull, pvOver, pgOver, onAirIds, airCtl, pickMedia, addMediaFiles, newText, addMediaText }
+  // źródła okienek (PIP, „Dwa okna”): kamera, rzutnik, ogłoszenia w pętli i materiały z Biblioteki
+  const pipSources = computed<[string, string][]>(() => [[CAM_SRC, 'Kamera (ATEM)'], [PROJ_MEDIA, 'Rzutnik (to, co teraz pokazuje)'], [ANN_MEDIA, 'Ogłoszenia w pętli'], ...mediaList.value.map(it => [it.id, label(it) + ' (' + mediaKind(it).toLowerCase() + ')'] as [string, string])])
+  return { pipSources, mediaList, pvFull, pvOver, pgOver, onAirIds, airCtl, pickMedia, addMediaFiles, newText, addMediaText }
 }

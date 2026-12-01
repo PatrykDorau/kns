@@ -23,9 +23,9 @@ watch(() => kidsPending.value.length, (n, was) => { if (n && !was) pos.value = s
       <button v-for="[id, name] in POS" :key="id" type="button" role="radio" :aria-checked="pos === id" :class="['p-' + id, { on: pos === id }]" :title="name" :aria-label="name" @click="pos = id"><i></i></button>
     </div></div>
     <div class="kcb-act">
-      <button class="primary" :disabled="!output.open" :title="output.open ? '' : 'Najpierw rozpocznij wyświetlanie na rzutniku'" @click="showKids(kidsPending, pos)"><Icon name="monitor" />Pokaż na rzutniku</button>
+      <button class="primary" @click="showKids(kidsPending, pos)"><Icon name="monitor" />Pokaż na rzutniku</button>
       <button @click="laterKids()">Nie teraz</button>
-      <small v-if="!output.open">Rzutnik jest wyłączony</small>
+      <small v-if="!output.open">Rzutnik włączy się sam</small>
     </div>
   </div>
   <div v-if="kidsActive && kidsOnScreen.length" class="kcb-on" role="status">

@@ -174,6 +174,7 @@ export interface KnsApi {
   onRemoteCmd: Listen
   // okno rzutnika
   outputReady: () => void
+  outputPainted?: () => void
   onShow: Listen
   onVideoCmd: Listen
   onKids: Listen

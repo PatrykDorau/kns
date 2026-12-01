@@ -20,7 +20,7 @@ const size = (f: ProjFile) => f.total || f.size
 const pct = (f: ProjFile) => (size(f) ? Math.min(100, Math.round((f.got / size(f)) * 100)) : 0)
 const STATE = { new: 'czeka na Twoją decyzję', queued: 'w kolejce', done: 'gotowy' }
 const why = (f: ProjFile) => f.upError || f.error || 'nie udało się'
-const status = (f: ProjFile) => (f.state === 'loading' ? 'pobieram ' + pct(f) + '%' + (f.via === 'direct' ? ' (bezpośrednio)' : f.via === 'drive' ? ' (z Dysku)' : '') : f.state === 'error' ? why(f) : f.state === 'new' && f.upError ? 'rzutnik nie może wysłać: ' + f.upError : STATE[f.state])
+const status = (f: ProjFile) => (f.own ? 'mamy już u siebie (Biblioteka Streamu)' : f.state === 'loading' ? 'pobieram ' + pct(f) + '%' + (f.via === 'direct' ? ' (bezpośrednio)' : f.via === 'drive' ? ' (z Dysku)' : '') : f.state === 'error' ? why(f) : f.state === 'new' && f.upError ? 'rzutnik nie może wysłać: ' + f.upError : STATE[f.state])
 
 // grupa (prezentacja albo pojedynczy plik): stan zbiorczy
 const sum = (g: ProjGroup) => g.files.reduce((a, f) => a + (size(f) || 0), 0)
@@ -37,7 +37,7 @@ const gStatus = (g: ProjGroup) => {
   if (!g.deck) return status(g.files[0])
   const n = g.files.length, ok = g.files.filter(f => f.state === 'done').length, bad = g.files.filter(f => f.state === 'error')
   const st = gState(g)
-  if (st === 'done') return 'gotowa'
+  if (st === 'done') return g.files.every(f => f.own) ? 'mamy już u siebie' : 'gotowa'
   if (st === 'loading') return 'pobieram ' + ok + ' z ' + n + ' slajdów'
   if (bad.length) return 'nie pobrano ' + bad.length + ' z ' + n + ': ' + why(bad[0])
   if (st === 'queued') return 'w kolejce (' + ok + ' z ' + n + ' gotowe)'

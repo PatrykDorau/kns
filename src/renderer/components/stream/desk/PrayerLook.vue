@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LayoutPick from './LayoutPick.vue'
 import TextColor from './TextColor.vue'
 // Nakładka „Modlitwa” w presecie: napis, podpis i kod QR do próśb modlitewnych.
 defineProps<{ look: { ink?: string, style?: string, head: string, text: string, sub: string, link: string, label: string } }>()
@@ -7,12 +8,7 @@ defineProps<{ look: { ink?: string, style?: string, head: string, text: string, 
 <template>
   <div class="desk-cd desk-banner" role="group" aria-label="Modlitwa">
     <h4 class="prep-h">Wygląd</h4>
-    <div class="desk-opt-group">
-      <small class="muted">Styl</small>
-      <button :class="{ on: look.style !== 'edit' && look.style !== 'glow' }" @click="look.style = 'rock'">Ciemny</button>
-      <button :class="{ on: look.style === 'edit' }" @click="look.style = 'edit'">Jasny</button>
-      <button :class="{ on: look.style === 'glow' }" title="Obraz przygaszony z ciepłą poświatą, napis na środku" @click="look.style = 'glow'">Światło</button>
-    </div>
+    <LayoutPick kind="prayer" :look="look" field="style" label="Styl" fallback="rock" :options="[['rock', 'Ciemny', 'Ciemny pas u dołu'], ['edit', 'Jasny', 'Jasny pas u dołu'], ['glow', 'Światło', 'Obraz przygaszony z ciepłą poświatą, napis na środku']]" />
     <TextColor :look="look" />
     <div class="desk-opt-group desk-cd-text">
       <label>Nagłówek <input v-model="look.head" maxlength="40"></label>

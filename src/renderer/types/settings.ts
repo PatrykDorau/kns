@@ -23,6 +23,7 @@ export interface Settings {
   mirrorBlock?: string[] // komputery ze Streamem (id), którym rzutnik nie wysyła bezpośrednio
   mirrorLive?: boolean
   mirrorAsk?: boolean // Stream: nowe pliki z rzutnika czekają na „Przyjmij” (domyślnie tak); false — przyjmowane same
+  streamAutoFiles?: boolean // Stream: po wejściu załączniki najbliższego nabożeństwa same do Biblioteki Streamu (domyślnie tak)
   mirrorAutoWipe?: boolean // Stream: lista „Z rzutnika” i pliki czyszczone same 15 min po końcu transmisji (domyślnie tak)
   mirrorLiveOn?: boolean // jednorazowe włączenie mirrorLive po zmianie domyślnej
   checkItems?: { id: string, text: string }[] // własne punkty listy przed transmisją

@@ -1675,3 +1675,12 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .desk-pfiles li.ask { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .pf-acts { display: inline-flex; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .desk-tabs button.tab-ask, .pf-ask-dot { animation: none; } }
+/* Rzutnik: „Powiadomienia” (wezwania, ekran pytań) — okienko pod dzwonkiem w nagłówku */
+.np-wrap { position: relative; display: inline-flex; }
+.np-wrap > .iconbtn.on { color: var(--accent); }
+
+/* Studio: lista okienek PIP — każde w osobnym wierszu, „+ Dodaj PIP” na końcu */
+.desk-pips { row-gap: 6px; }
+.desk-pip-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 10px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.desk-pip-row select { max-width: 220px; }
+.desk-pip-add { max-width: 170px; }

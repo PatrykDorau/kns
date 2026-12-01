@@ -874,6 +874,12 @@ app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() !== 'webview') return
   if (contents.session === session.fromPartition(PAGE_PARTITION)) {
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    // strona nie może przełączyć okna aplikacji na pełny ekran (zasłoniłaby panel i nie dałoby się wyjść) — od razu z powrotem
+    contents.on('enter-html-full-screen', () => {
+      contents.executeJavaScript('document.exitFullscreen && document.exitFullscreen().catch(() => {})', true).catch(() => {})
+      const host = contents.hostWebContents && BrowserWindow.fromWebContents(contents.hostWebContents)
+      setTimeout(() => { if (host && !host.isDestroyed() && host.isFullScreen()) host.setFullScreen(false) }, 50)
+    })
     contents.on('will-navigate', (e, url) => { if (!/^https?:\/\//i.test(url)) e.preventDefault() })
     return
   }
@@ -966,7 +972,8 @@ function openOutput(displayId) {
       ? { ...target.bounds, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, hasShadow: false }
       : { width: 960, height: 540, backgroundColor: '#000000' }),
     title: 'Kościół Na Skale — obraz na rzutnik', autoHideMenuBar: true, ...icon,
-    webPreferences: hidden ? { ...webPreferences, offscreen: true } : webPreferences, show: !hidden,
+    // pokazane dopiero po pierwszym narysowanym obrazie (output:painted) — bez mignięcia pustego/przezroczystego okna
+    webPreferences: hidden ? { ...webPreferences, offscreen: true } : webPreferences, show: false,
   })
   output = win
   ;(win as any).displayId = fullscreen ? displayId : null
@@ -992,6 +999,8 @@ function openOutput(displayId) {
   toControl('output:state', { open: true, fullscreen, waiting: false })
   if (control) control.focus()
   win.webContents.once('did-finish-load', () => kidsOverlay?.sync())
+  // zapas: gdyby okno nie dało znać (np. błąd strony) — pokaż po 2 s
+  if (!hidden) setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) { win.showInactive(); control?.focus() } }, 2000)
 }
 
 function closeOutput() {
@@ -1389,6 +1398,7 @@ app.whenReady().then(() => {
   ipcMain.on('output:show', (e, payload) => { live = payload; toOutput('show', live); lyricsPush() })
   ipcMain.on('output:video', (e, cmd) => { toOutput('video:cmd', cmd); if (cmd?.type === 'blank') { lyricsBlank = !!cmd.value; lyricsPush() } })
   ipcMain.on('output:ready', () => toOutput('show', live))
+  ipcMain.on('output:painted', () => { if (output && !output.isDestroyed() && !output.isVisible() && !process.env.RZUTNIK_HIDDEN) { output.showInactive(); control?.focus() } })
   ipcMain.on('output:video-state', (e, state) => toControl('video:state', state))
 
   screen.on('display-added', onDisplayAdded)

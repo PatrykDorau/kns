@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LayoutPick from './LayoutPick.vue'
 import { VERSE_DEFAULT } from '@/services/studio/cards'
 import LookBg from './LookBg.vue'
 
@@ -11,10 +12,7 @@ const PLACES = [['bottom', 'Na dole', 'Pas u dołu obrazu, na 1–2 wersety'], [
 <template>
   <div class="desk-cd">
     <h4 class="prep-h">Wygląd</h4>
-    <div class="desk-opt-group">
-      <small class="muted">Miejsce</small>
-      <button v-for="[id, name, tip] in PLACES" :key="id" :class="{ on: look.place === id }" :aria-pressed="look.place === id" :title="tip" @click="look.place = id">{{ name }}</button>
-    </div>
+    <LayoutPick kind="verse" :look="look" field="place" label="Miejsce" :options="PLACES" />
     <div class="desk-opt-group">
       <small class="muted">Rozmiar napisów</small>
       <input type="range" min="80" max="130" step="5" style="width: 160px" :value="look.textSize || 100" aria-label="Rozmiar napisów" @input="look.textSize = +($event.target as HTMLInputElement).value">

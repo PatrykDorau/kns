@@ -45,10 +45,6 @@ function setUrl(e: Event) {
   selected.value.url = u; selected.value.scroll = 0; selected.value.webMax = undefined
   if (!selected.value.name) try { selected.value.name = new URL(u).hostname.replace(/^www\./, '') } catch { /* zły adres */ }
 }
-function scrollWeb(d: number) {
-  const it = selected.value, max = it.webMax ?? Infinity
-  it.scroll = Math.max(0, Math.min(max, (it.scroll || 0) + d))
-}
 // Układanie slajdów przeciąganiem.
 const dragFrom = ref(null)
 const dragTo = ref(null)
@@ -157,9 +153,6 @@ watch(selectedIndex, i => nextTick(() => {
     <label for="lSec">Czas slajdu: {{ selected.seconds }} s</label>
     <input id="lSec" v-model.number="selected.seconds" type="range" min="1" max="60" step="1">
     <p class="note">Inny czas dla pojedynczego slajdu wpisz w polu przy nim. Filmy grają do końca.</p>
-    <label v-if="settings.mirrorStream" class="check" title="Wyłączone — ten materiał nie idzie do Streamu w tle (oszczędza czas i miejsce). Gdy pokażesz go na rzutniku, i tak pójdzie.">
-      <input type="checkbox" :checked="!selected.noStream" @change="selected.noStream = !($event.target as HTMLInputElement).checked || undefined"> Do Streamu (wysyłaj w tle)
-    </label>
 
     <label class="check"><input type="checkbox" :checked="selected.auto !== false" @change="selected.auto = ($event.target as HTMLInputElement).checked"> Przełączaj slajdy automatycznie</label>
     <p class="note">Prezentacje importują się z wyłączonym automatem. Po wyłączeniu pętla czeka — slajdy zmieniasz strzałkami pod podglądem, klawiszami <kbd>↓</kbd> <kbd>↑</kbd> albo klikając slajd na liście.</p>
@@ -190,21 +183,7 @@ watch(selectedIndex, i => nextTick(() => {
   <template v-else-if="selected.type === 'web'">
     <label for="wUrl">Adres strony</label>
     <input id="wUrl" style="width:100%" :value="selected.url" type="text" inputmode="url" placeholder="np. https://www.biblia.info.pl" spellcheck="false" @change="setUrl($event)" @keydown.enter="setUrl($event)">
-    <p class="note">Strona otwiera się w osobnym, zamkniętym oknie (bez dostępu do komputera). W podglądzie da się klikać, przewijać kółkiem i pisać jak w przeglądarce — to samo dzieje się na rzutniku (np. zgoda na pliki cookie, odtworzenie filmu).</p>
-    <label>Film na stronie</label>
-    <div class="row2 web-scroll">
-      <button title="Odtwórz film na stronie (podgląd bez dźwięku, dźwięk z rzutnika)" @click="selected.webCmd = { c: 'play', at: Date.now() }"><Icon name="play" />Odtwórz</button>
-      <button title="Zatrzymaj film" @click="selected.webCmd = { c: 'pause', at: Date.now() }"><Icon name="pause" />Pauza</button>
-      <button title="Film od początku" @click="selected.webCmd = { c: 'restart', at: Date.now() }">Od początku</button>
-    </div>
-    <label class="check" title="Odtwarzacz (np. YouTube) wypełnia cały ekran rzutnika — bez reszty strony"><input v-model="selected.fill" type="checkbox"> Film na cały ekran</label>
-    <label>Przewijanie</label>
-    <div class="row2 web-scroll">
-      <button title="Na samą górę" @click="scrollWeb(-Infinity)">Na górę</button>
-      <button title="Ekran w górę" @click="scrollWeb(-800)"><Icon name="up" />Wyżej</button>
-      <button title="Ekran w dół" @click="scrollWeb(800)"><Icon name="down" />Niżej</button>
-    </div>
-    <input type="range" min="0" :max="Math.max(selected.webMax || 0, selected.scroll || 0)" step="10" :value="selected.scroll || 0" aria-label="Przewinięcie strony" @input="selected.scroll = +($event.target as HTMLInputElement).value">
+    <p class="note">Strona otwiera się w osobnym, zamkniętym oknie (bez dostępu do komputera). W podglądzie da się klikać, przewijać kółkiem i pisać jak w przeglądarce — to samo dzieje się na rzutniku (np. zgoda na pliki cookie, odtworzenie filmu, przycisk pełnego ekranu w odtwarzaczu — film wypełnia wtedy ekran rzutnika).</p>
     <label for="wZoom">Powiększenie</label>
     <select id="wZoom" v-model.number="selected.zoom">
       <option v-for="z in [0.75, 1, 1.25, 1.5, 1.75, 2]" :key="z" :value="z">{{ Math.round(z * 100) }}%</option>
@@ -222,9 +201,6 @@ watch(selectedIndex, i => nextTick(() => {
     <p v-if="selected.fit !== 'cover'" class="note">Czarny = rzutnik w tym miejscu nie świeci — na ścianie widać tylko obraz. Przezroczyste (0%) pokaże pulpit Windows z ekranu rzutnika.</p>
     <label v-if="selected.type === 'video'" class="check">
       <input v-model="selected.loop" type="checkbox"> Odtwarzaj w kółko
-    </label>
-    <label v-if="settings.mirrorStream" class="check" title="Wyłączone — ten plik nie idzie do Streamu w tle (oszczędza czas i miejsce). Gdy pokażesz go na rzutniku, i tak pójdzie.">
-      <input type="checkbox" :checked="!selected.noStream" @change="selected.noStream = !($event.target as HTMLInputElement).checked || undefined"> Do Streamu (wysyłaj w tle)
     </label>
   </template>
 </template>

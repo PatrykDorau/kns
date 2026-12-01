@@ -251,3 +251,55 @@ revoke all on function public.qa_info(text), public.qa_setup(text, boolean, uuid
 grant execute on function public.qa_info(text), public.qa_setup(text, boolean, uuid[]), public.qa_remove(text) to authenticated;
 revoke all on function public.qa_public(text, text), public.qa_ask(text, text, text, text), public.qa_vote(text, text, bigint, boolean), public.qa_mod(text, bigint, text, text), public.qa_open(text, boolean) from public;
 grant execute on function public.qa_public(text, text), public.qa_ask(text, text, text, text), public.qa_vote(text, text, bigint, boolean), public.qa_mod(text, bigint, text, text), public.qa_open(text, boolean) to anon, authenticated;
+
+-- ekran pytań: co pokazać, gdy żadne pytanie nie jest „na ekranie” (ask — „Masz pytanie?” z kodem QR, empty — nic),
+-- i ukrycie całego ekranu pytań (screen_off — rzutnik pokazuje czerń; moderator steruje z telefonu)
+alter table public.qa_boards add column if not exists screen_idle text not null default 'ask';
+alter table public.qa_boards add column if not exists screen_off boolean not null default false;
+
+create or replace function public.qa_public(t text, v text default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare b qa_boards; e events; me text; m boolean;
+begin
+  select * into b from qa_boards where token = t;
+  if not qa_live(b) then return null; end if;
+  select * into e from events where id = b.event_id;
+  me := case when auth.uid() is not null then 'u:' || auth.uid() when v ~ '^[A-Za-z0-9_-]{12,64}$' then 'a:' || v else '' end;
+  m := qa_mod_of(b.event_id);
+  return jsonb_build_object('title', coalesce(nullif(e.data ->> 'title', ''), 'Pytania'), 'date', e.date, 'place', coalesce(e.data ->> 'place', ''),
+    'open', b.open and not qa_archived(b), 'archived', qa_archived(b), 'expires', b.expires, 'mod', m, 'signed', auth.uid() is not null,
+    'endDate', coalesce(e.data ->> 'endDate', ''), 'bg', b.screen_bg, 'screen', qa_screen_state(b), 'idle', b.screen_idle, 'off', b.screen_off,
+    'questions', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'body', q.body, 'name', q.name, 'status', q.status, 'votes', q.votes,
+        'created', q.created, 'mine', q.voter = me, 'voted', exists (select 1 from qa_votes x where x.question = q.id and x.voter = me))
+        order by q.created)
+      from qa_questions q where q.event_id = b.event_id and (m or q.status <> 'hidden')), '[]'::jsonb));
+end $$;
+
+-- moderator: bez pytania na ekranie — „Masz pytanie?” albo nic; ukrycie / pokazanie całego ekranu pytań
+create or replace function public.qa_screen_mode(t text, idle text default null, off_ boolean default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare b qa_boards;
+begin
+  select * into b from qa_boards where token = t;
+  if b.event_id is null or not qa_mod_of(b.event_id) then raise exception 'Pytania moderuje prowadzący.'; end if;
+  if idle is not null and idle not in ('ask', 'empty') then raise exception 'Nieznany wybór.'; end if;
+  update qa_boards set screen_idle = coalesce(idle, screen_idle), screen_off = coalesce(off_, screen_off) where event_id = b.event_id;
+end $$;
+
+-- komputer z rzutnikiem: wydarzenia z włączonymi pytaniami (ręczne pokazanie ekranu pytań), najbliższe dacie dzisiejszej
+create or replace function public.qa_screen_boards() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_active() then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(x.o order by x.d) from (
+      select jsonb_build_object('id', b.event_id, 'token', b.token, 'title', coalesce(nullif(e.data ->> 'title', ''), 'Pytania'), 'date', e.date, 'screen', qa_screen_state(b)) o,
+             abs(e.date::date - current_date) d
+        from qa_boards b join events e on e.id = b.event_id
+       where qa_live(b) and not qa_archived(b)
+       order by abs(e.date::date - current_date) limit 20) x), '[]'::jsonb);
+end $$;
+
+revoke all on function public.qa_screen_mode(text, text, boolean), public.qa_screen_boards() from public, anon;
+grant execute on function public.qa_screen_mode(text, text, boolean), public.qa_screen_boards() to authenticated;
+revoke all on function public.qa_public(text, text) from public;
+grant execute on function public.qa_public(text, text) to anon, authenticated;

@@ -1,7 +1,9 @@
 // Studio streamu: wygląd obrazu (podgląd i wizja) i odtwarzanie materiałów.
 import type { TextStyle } from './library'
 
-export type SceneId = 'camera' | 'projector' | 'countdown' | 'media' | 'life' | 'end'
+export type SceneId = 'camera' | 'projector' | 'countdown' | 'media' | 'life' | 'end' | 'split'
+// Okienko PIP: źródło (CAM_SRC — kamera, PROJ_MEDIA — rzutnik, ANN_MEDIA — ogłoszenia, id materiału z Biblioteki), róg, wielkość
+export interface PipBox { id: string, src: string, corner: Corner | string, size: BoxSize }
 export type Corner = 'tl' | 'tr' | 'bl' | 'br'
 export type BoxSize = 'small' | 'medium' | 'large' | string
 
@@ -37,6 +39,8 @@ export interface Look {
   prayerLook?: { textSize?: number, tx?: Record<string, { dx?: number, dy?: number, s?: number, c?: string, ls?: number, f?: string, b?: boolean, i?: boolean, u?: boolean, o?: number, sh?: boolean }>, texts?: { id: string, str: string, x: number, y: number }[], ink?: string, outline?: string, style?: string, head?: string, text?: string, sub?: string, link?: string, label?: string } | null // wizja: napisy z chwili wysłania
   styles?: LookStyles | null // wizja: wygląd plansz z chwili „Na wizję” (null — bieżące ustawienia)
   mpos: { corner: Corner | string; size: BoxSize }
+  pips?: PipBox[] // okienka PIP (kilka naraz, na każdej scenie)
+  split?: { a: string, b: string } // scena „Dwa okna”: lewe i prawe źródło (jak w PIP)
 }
 
 // Odtwarzanie materiałów (wspólne dla podglądu i wizji).
@@ -73,6 +77,7 @@ export interface ProjectorShown {
   ask?: boolean // materiału nie ma na tym komputerze, a pobranie czeka na decyzję (w trakcie transmisji)
   fit?: string
   remote?: boolean // materiał z rzutnika na innym komputerze (własna kopia Streamu)
+  rejected?: boolean // ten materiał odrzucono na Streamie — nie pobiera się (na rzutniku „Do Streamu” wysyła go jednak)
   missing?: boolean // pliku nie ma jeszcze na Dysku
 }
 

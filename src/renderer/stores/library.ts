@@ -6,7 +6,6 @@ import { hide } from './display'
 import { visibleItems, visibleSongs } from './lists'
 import { itemById, label, verses } from './live'
 import { today } from './services'
-import { ask } from '@/utils/ask'
 import { TEXT_STYLE, api, busy, churchAnnouncements, churchEvents, confirmId, hidden, items, liveId, notice, renameValue, renamingId, selectedId, services, settings, songs, tab, uid } from './state'
 
 /* ---------- pliki ---------- */
@@ -22,7 +21,6 @@ export async function addFiles(paths, intoLoop = null, lib: Lib = '') {
   if (!paths.length) return
   busy.value = 'Dodawanie plików…'
   // materiały Rzutnika przy włączonym „Materiały dla Streamu”: najpierw nie idą w tle — po imporcie pytamy, czy wysłać
-  const hold = !lib && !!settings.mirrorStream
   const fresh: LibraryItem[] = []
   try {
     const parts = [] // { name, files, deck } — deck: slajdy jednej prezentacji
@@ -54,7 +52,7 @@ export async function addFiles(paths, intoLoop = null, lib: Lib = '') {
     }
 
     const mark = lib ? { lib } : {}
-    const item = (f, hidden): LibraryItem => { const it: LibraryItem = { id: uid(), type: f.type, name: f.name, path: f.path, fit: 'contain', loop: false, ...(hidden ? { hidden: true } : {}), ...mark, ...(hold ? { noStream: true } : {}) }; fresh.push(it); return it }
+    const item = (f, hidden): LibraryItem => { const it: LibraryItem = { id: uid(), type: f.type, name: f.name, path: f.path, fit: 'contain', loop: false, ...(hidden ? { hidden: true } : {}), ...mark }; fresh.push(it); return it }
     const entry = it => ({ key: uid(), ref: it.id, seconds: null })
     let last = null
     for (const part of parts) {
@@ -66,7 +64,7 @@ export async function addFiles(paths, intoLoop = null, lib: Lib = '') {
         last = added.at(-1) || last
       } else if (part.deck && part.files.length > 1) {
         const slides = part.files.map(f => item(f, true))
-        const deck: LibraryItem = { id: uid(), type: 'scene', name: part.name, seconds: 5, volume: 0.25, transition: 'fade', fadeMs: 350, auto: false, entries: slides.map(entry), ...mark, ...(hold ? { noStream: true } : {}) }
+        const deck: LibraryItem = { id: uid(), type: 'scene', name: part.name, seconds: 5, volume: 0.25, transition: 'fade', fadeMs: 350, auto: false, entries: slides.map(entry), ...mark }
         fresh.push(deck)
         items.value.push(...slides, deck)
         last = deck
@@ -82,13 +80,6 @@ export async function addFiles(paths, intoLoop = null, lib: Lib = '') {
     notice.value = 'Nie udało się dodać plików: ' + e.message
   } finally {
     busy.value = ''
-  }
-  const media = fresh.filter(i => i.type === 'image' || i.type === 'video')
-  if (hold && media.length) {
-    const named = fresh.filter(i => !i.hidden).map(i => '„' + label(i) + '”')
-    const what = named.length === 1 ? named[0] : named.length ? named.length + ' materiałów' : media.length === 1 ? 'ten plik' : media.length + ' plików'
-    const yes = await ask('Wysłać ' + what + ' do Streamu w tle? Stream dostanie plik zawczasu (pokaże go od razu). Gdy tego nie zrobisz, materiał pójdzie dopiero wtedy, gdy pokażesz go na rzutniku. Zmienisz to też później: „Do Streamu” po prawej.', { title: 'Do Streamu?', ok: 'Wyślij do Streamu', cancel: 'Nie wysyłaj' })
-    if (yes) for (const it of fresh) { const x = itemById(it.id); if (x) delete x.noStream } // przez listę — zmiana widoczna (reaktywna)
   }
 }
 export const pickFiles = async (intoLoop, lib: Lib = '') => addFiles(await api.pickFiles(), intoLoop, lib)

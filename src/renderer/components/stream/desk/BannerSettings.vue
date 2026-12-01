@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LayoutPick from './LayoutPick.vue'
 import { computed, ref, watch } from 'vue'
 import { label, uid } from '@/stores'
 import { BANNER_DEFAULT } from '@/services/studio/cards'
@@ -40,10 +41,7 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
       <small class="muted">Wzór</small>
       <button v-for="[name, p] in PRESETS" :key="name" class="small" @click="Object.assign(b, p)">{{ name }}</button>
     </div>
-    <div class="desk-opt-group">
-      <small class="muted">Styl</small>
-      <button v-for="[id, name, tip] in STYLES" :key="id" :class="{ on: b.style === id }" :aria-pressed="b.style === id" :title="tip" @click="b.style = id">{{ name }}</button>
-    </div>
+    <LayoutPick kind="banner" :look="b" field="style" label="Styl" fallback="rock" :root="props.preset" nest="banner" :options="STYLES" />
     <div v-if="b.style !== 'image'" class="desk-opt-group">
       <small class="muted">Kolor banera</small>
       <label v-if="b.style !== 'image'" class="desk-color" title="Kolor banera"><input v-model="b.color" type="color" aria-label="Kolor banera"></label>

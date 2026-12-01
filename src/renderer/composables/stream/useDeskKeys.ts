@@ -7,8 +7,8 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { SCENES, setScene, toggleLyrics } from '@/services/studio'
 
-export const SCENE_KEYS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6']
-export const KEY_HELP: [string, string][] = [['F1–F6', 'sceny na podgląd'], ['N', 'napisy pieśni'], ['1 2 3', 'sygnały dla kamerzysty']]
+export const SCENE_KEYS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7']
+export const KEY_HELP: [string, string][] = [['F1–F7', 'sceny na podgląd'], ['N', 'napisy pieśni'], ['1 2 3', 'sygnały dla kamerzysty']]
 
 export function useDeskKeys(enabled: () => boolean) {
   function onKey(e: KeyboardEvent) {

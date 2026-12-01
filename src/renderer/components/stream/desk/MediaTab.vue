@@ -7,7 +7,7 @@ import LibraryTrash from '@/components/common/LibraryTrash.vue'
 import { ref } from 'vue'
 import { busy, itemById, items, label, loadServiceFiles, nearestService, prettyDate, settings, trashFor, trashItem } from '@/stores'
 import { computed } from 'vue'
-import { ANN_MEDIA, PROJ_MEDIA, setOverlayMode, setScene, showMediaFull, showMediaOverlay, slideCandidates, studio } from '@/services/studio'
+import { ANN_MEDIA, PROJ_MEDIA, addPip, removePip, setOverlayMode, setScene, showMediaFull, slideCandidates, studio } from '@/services/studio'
 import { annSource } from '@/services/studio/cards'
 import { overlayItem } from '@/composables/stream/ovlAsk'
 import { useDesk } from '@/composables/stream/useStreamDesk'
@@ -27,8 +27,11 @@ const annAir = computed(() => studio.program.scene === 'media' && studio.program
 // rzutnik w okienku na innej scenie (np. kamera z rzutnikiem w rogu)
 const projFull = computed(() => studio.preview.scene === 'projector')
 const projFullAir = computed(() => studio.program.scene === 'projector')
-const projPv = computed(() => studio.preview.omedia === PROJ_MEDIA && studio.preview.ovl !== 'off')
-const projAir = computed(() => studio.program.omedia === PROJ_MEDIA && studio.program.ovl !== 'off' && studio.program.scene !== 'projector')
+// „Nakładka” = okienko PIP z tym materiałem (na podglądzie; drugi klik — zdejmuje)
+const pipOf = (id: string, L = studio.preview) => (L.pips || []).find(p => p.src === id)
+const togglePip = (id: string) => { const p = pipOf(id); if (p) removePip(p.id); else addPip(id) }
+const projPv = computed(() => !!pipOf(PROJ_MEDIA))
+const projAir = computed(() => !!pipOf(PROJ_MEDIA, studio.program) && studio.program.scene !== 'projector')
 const projWhat = computed(() => { const p = studio.projector; return p.kind === 'image' ? 'zdjęcie' : p.kind === 'video' ? 'film' : p.kind === 'text' ? 'tekst' : p.kind === 'loading' ? 'wczytuję…' : studio.remoteScreen ? 'obraz ekranu' : 'nic nie pokazuje' })
 const inUse = id => onAirIds.value.includes(id) || pvFull.value?.id === id || pvOver.value?.id === id
 async function addFiles() { if (await addMediaFiles()) deskTab.value = 'media' }
@@ -72,24 +75,24 @@ async function fromService() {
       <span class="desk-media-meta"><b>Rzutnik</b><small>teraz: {{ projWhat }}</small></span>
       <span class="desk-media-act">
         <button :class="{ on: projFull }" title="Rzutnik na cały ekran (scena Rzutnik)" @click="setScene('projector')"><Icon name="monitor" />Na ekran</button>
-        <button :class="{ on: projPv }" :aria-pressed="projPv" :title="projPv ? 'Zdejmij rzutnik z okienka' : 'PIP: rzutnik w okienku w rogu — najpierw na podglądzie'" @click="projPv ? setOverlayMode('off') : showMediaOverlay(PROJ_MEDIA)"><Icon name="layers" />Nakładka</button>
+        <button :class="{ on: projPv }" :aria-pressed="projPv" :title="projPv ? 'Zdejmij rzutnik z okienka' : 'PIP: rzutnik w okienku w rogu — najpierw na podglądzie'" @click="togglePip(PROJ_MEDIA)"><Icon name="layers" />Nakładka</button>
       </span>
       <em v-if="projAir || projFullAir">NA WIZJI</em><em v-else-if="projPv || projFull" class="pv">PODGLĄD</em>
     </div>
-    <div v-for="it in mediaList" :key="it.id" class="desk-media-it" :class="{ on: pvFull?.id === it.id || pvOver?.id === it.id, live: onAirIds.includes(it.id) }">
+    <div v-for="it in mediaList" :key="it.id" class="desk-media-it" :class="{ on: pvFull?.id === it.id || pvOver?.id === it.id || !!pipOf(it.id), live: onAirIds.includes(it.id) }">
       <button class="desk-media-pic" :title="'Podgląd: ' + label(it)" @click="pickMedia(it)"><Thumb :item="it" /></button>
       <span v-if="confirmDel === it.id" class="desk-media-confirm" role="group" :aria-label="'Usunąć ' + label(it) + '?'"><b>Usunąć?</b><button class="del-yes" @click="trashItem(it); confirmDel = ''">Tak, do kosza</button><button @click="confirmDel = ''">Nie</button></span>
       <button v-else-if="!inUse(it.id)" class="desk-media-del" title="Usuń (do kosza — można przywrócić)" :aria-label="'Usuń: ' + label(it)" @click="confirmDel = it.id"><Icon name="trash" /></button>
       <span class="desk-media-meta"><b :title="label(it)">{{ label(it) }}</b><small>{{ mediaKind(it) }}<template v-if="it.type === 'scene'"> · {{ (it.entries || []).length }} slajdów</template></small></span>
       <span class="desk-media-act">
         <button :class="{ on: pvFull?.id === it.id }" title="Na cały ekran (scena Media)" @click="showMediaFull(it.id)"><Icon name="monitor" />Na ekran</button>
-        <button :class="{ on: pvOver?.id === it.id }" :title="it.type === 'text' ? 'Napis na całym kadrze — od razu na wizję (po potwierdzeniu)' : 'PIP: w okienku w rogu — najpierw na podglądzie'" @click="pvOver?.id === it.id ? setOverlayMode('off') : overlayItem(it)"><Icon name="layers" />Nakładka</button>
+        <button :class="{ on: pvOver?.id === it.id || !!pipOf(it.id) }" :title="it.type === 'text' ? 'Napis na całym kadrze — od razu na wizję (po potwierdzeniu)' : 'PIP: w okienku w rogu — najpierw na podglądzie (kilka naraz — w „Nakładkach”)'" @click="it.type === 'text' ? (pvOver?.id === it.id ? setOverlayMode('off') : overlayItem(it)) : togglePip(it.id)"><Icon name="layers" />Nakładka</button>
       </span>
       <label v-if="it.type === 'scene'" class="desk-media-auto" title="Slajdy zmieniają się same, gdy prezentacja jest na wizji">
         <input type="checkbox" :checked="!!it.mAuto" @change="it.mAuto = ($event.target as HTMLInputElement).checked"> same co
         <select :value="it.mSec || 8" @change="it.mSec = +($event.target as HTMLSelectElement).value"><option v-for="v in [4, 6, 8, 10, 15, 20, 30]" :key="v" :value="v">{{ v }} s</option></select>
       </label>
-      <em v-if="onAirIds.includes(it.id)">NA WIZJI</em><em v-else-if="pvFull?.id === it.id || pvOver?.id === it.id" class="pv">PODGLĄD</em>
+      <em v-if="onAirIds.includes(it.id)">NA WIZJI</em><em v-else-if="pvFull?.id === it.id || pvOver?.id === it.id || pipOf(it.id)" class="pv">PODGLĄD</em>
     </div>
   </div>
   <p v-if="!mediaList.length" class="note">Biblioteka jest pusta — dodaj pliki albo napis. To ta sama Biblioteka, co w Rzutniku.</p>

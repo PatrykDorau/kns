@@ -18,9 +18,10 @@ export const fade: { from: Look | null; at: number } = { from: null, at: 0 }
 // koder natywny: okno „wizja” musi przeniknąć razem z pulpitem (wizjaLink.ts)
 let fadeHook: (() => void) | null = null
 export const setFadeHook = (f: (() => void) | null) => { fadeHook = f }
-const snap = l => ({ ...l, pip: { ...l.pip }, mpos: { ...l.mpos }, styles: l.styles ? copy(l.styles) : l.styles })
+const snap = l => ({ ...l, pip: { ...l.pip }, mpos: { ...l.mpos }, pips: copy(l.pips || []), split: { ...(l.split || {}) }, styles: l.styles ? copy(l.styles) : l.styles })
 const same = (a, b) => a.scene === b.scene && a.lowerThird === b.lowerThird && a.pip.corner === b.pip.corner && a.pip.size === b.pip.size && !!a.pip.on === !!b.pip.on
   && !!a.endOvl === !!b.endOvl && !!a.prayer === !!b.prayer && sameStyles(a, b) && a.media === b.media && a.omedia === b.omedia && a.ovl === b.ovl && a.mpos.corner === b.mpos.corner && a.mpos.size === b.mpos.size
+  && JSON.stringify(a.pips || []) === JSON.stringify(b.pips || []) && (a.scene !== 'split' || JSON.stringify(a.split || null) === JSON.stringify(b.split || null))
 export const differs = () => !same(studio.preview, studio.program) || bannerPending() || prayerPending() || lowerPending()
 export function toProgram(fn) {
   const before = snap(studio.program)
@@ -77,13 +78,36 @@ export function setEndOverlay(v: boolean) { studio.preview.endOvl = v; toProgram
 export function bannerToProgram() { if (studio.program.endOvl) studio.program.banner = bannerCopy() }
 // czy baner na wizji różni się od ustawień (zmiany czekają na podglądzie)
 export const bannerPending = () => { const b = studio.program.banner; return !!studio.program.endOvl && JSON.stringify(b ? { list: b.list, sec: b.sec } : null) !== JSON.stringify(bannerSet()) }
+// Okienka PIP (kilka naraz, na każdej scenie): dodanie i zmiany — na podgląd; „Na wizję” przy PIP-ach; usunięcie — od razu wszędzie
+const CORNER_ORDER = ['br', 'tr', 'bl', 'tl']
+export function addPip(src: string) {
+  change(l => {
+    const taken = new Set((l.pips || []).map(p => p.corner))
+    l.pips = [...(l.pips || []), { id: Math.random().toString(36).slice(2, 9), src, corner: CORNER_ORDER.find(c => !taken.has(c)) || 'br', size: 'small' }]
+  })
+}
+export function setPipBox(id: string, patch: Partial<{ src: string, corner: string, size: string }>) {
+  change(l => {
+    const list = (l.pips || []).map(p => ({ ...p })), me = list.find(p => p.id === id)
+    if (!me) return
+    // ten sam róg co inne okienko — zamieniają się miejscami
+    if (patch.corner) { const other = list.find(p => p.id !== id && p.corner === patch.corner); if (other) other.corner = me.corner }
+    Object.assign(me, patch)
+    l.pips = list
+  })
+}
+export function removePip(id: string) { both(l => { l.pips = (l.pips || []).filter(p => p.id !== id) }) }
+export function pipsToProgram() { const p = copy(studio.preview.pips || []); toProgram(l => { l.pips = p }) }
+export const pipsPending = () => JSON.stringify(studio.preview.pips || []) !== JSON.stringify(studio.program.pips || [])
+// scena „Dwa okna”: lewe (a) i prawe (b) źródło
+export function setSplit(patch: Partial<{ a: string, b: string }>) { change(l => { l.split = { ...(l.split || { a: '', b: '' }), ...patch } }) }
 export function setPip(p) { if (p.on === false) both(l => { l.pip = { ...l.pip, on: false } }); else change(l => { l.pip = { ...l.pip, ...p } }) }
 // PIP z podglądu na wizję (tylko PIP — reszta wizji bez zmian)
 export function pipToProgram() { const p = { ...studio.preview.pip }; toProgram(l => { l.pip = p }) }
 export function mediaPipToProgram() { const { omedia, ovl } = studio.preview, mpos = { ...studio.preview.mpos }; toProgram(l => { l.omedia = omedia; l.ovl = ovl; l.mpos = mpos }) }
 // „Na wizję”: podgląd przechodzi na wizję (przenikanie), podgląd zostaje bez zmian.
 // (napisy mają jeden przełącznik dla podglądu i wizji — „Na wizję” ich nie zmienia)
-export function take() { const p = snap(studio.preview); toProgram(l => { Object.assign(l, { scene: p.scene, lowerThird: p.lowerThird, lowerLook: p.lowerThird ? lowerSet() : l.lowerLook, endOvl: p.endOvl, banner: p.endOvl ? bannerCopy() : null, prayer: p.prayer, prayerLook: p.prayer ? prayerSet() : null, styles: studio.direct ? null : liveStyles(), pip: p.pip, media: p.media, omedia: p.omedia, ovl: p.ovl, mpos: p.mpos }) }); onAirPreset('cd', 'end', 'life', 'banner', 'prayer', 'lower') }
+export function take() { const p = snap(studio.preview); toProgram(l => { Object.assign(l, { scene: p.scene, lowerThird: p.lowerThird, lowerLook: p.lowerThird ? lowerSet() : l.lowerLook, endOvl: p.endOvl, banner: p.endOvl ? bannerCopy() : null, prayer: p.prayer, prayerLook: p.prayer ? prayerSet() : null, styles: studio.direct ? null : liveStyles(), pip: p.pip, media: p.media, omedia: p.omedia, ovl: p.ovl, mpos: p.mpos, pips: p.pips, split: p.split }) }); onAirPreset('cd', 'end', 'life', 'banner', 'prayer', 'lower') }
 export function setDirect(v) { studio.direct = !!v; if (v) take(); else studio.program.styles = liveStyles() }
 // Wygląd na start (zapamiętane okienko): ten sam na podglądzie i wizji.
 export function initLook(pip) { for (const l of [studio.preview, studio.program]) l.pip = { ...l.pip, ...pip }; studio.program.styles = studio.direct ? null : liveStyles() }

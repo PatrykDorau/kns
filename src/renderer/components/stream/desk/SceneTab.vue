@@ -3,14 +3,14 @@ import { computed } from 'vue'
 import Thumb from '@/components/common/Thumb.vue'
 import { label, settings } from '@/stores'
 import { remote as remoteScreen } from '@/services/screenShare'
-import { ANN_MEDIA, addCountdown, setCountdown, studio } from '@/services/studio'
+import { ANN_MEDIA, addCountdown, setCountdown, setSplit, studio } from '@/services/studio'
 import PresetPicker from './PresetPicker.vue'
 import ProjLinkStatus from './ProjLinkStatus.vue'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { fetchAllProjFiles, projFiles } from '@/services/projectorMirror'
 
 // Ustawienia sceny w podglądzie (stale pod przyciskami scen) (odliczanie, kamera w okienku, okienko z materiałem).
-const { pvFull, deskTab } = useDesk()
+const { pvFull, deskTab, pipSources } = useDesk()
 // Biblioteka jest niżej na pulpicie — przewiń do niej i mrugnij ramką, żeby było widać, gdzie wybrać materiał
 function toLibrary() {
   deskTab.value = 'media'
@@ -58,6 +58,12 @@ const projectorNote = computed(() => remoteScreen.state === 'on' ? '● obraz z 
       <button @click="fetchAllProjFiles">Pobierz</button>
       <button @click="deskTab = 'proj'">Zobacz listę</button>
     </template>
+  </div>
+  <div v-if="studio.preview.scene === 'split'" class="desk-opt-group" role="group" aria-label="Dwa okna">
+    <small class="muted">Lewe okno</small>
+    <select :value="studio.preview.split?.a" aria-label="Lewe okno" @change="setSplit({ a: ($event.target as HTMLSelectElement).value })"><option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option></select>
+    <small class="muted">Prawe okno</small>
+    <select :value="studio.preview.split?.b" aria-label="Prawe okno" @change="setSplit({ b: ($event.target as HTMLSelectElement).value })"><option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option></select>
   </div>
   <div v-if="studio.preview.scene === 'media'" class="desk-opt-group">
     <template v-if="studio.preview.media === ANN_MEDIA"><b>Ogłoszenia w pętli</b><button @click="deskTab = 'slides'">Które ogłoszenia…</button><button @click="toLibrary">Zmień</button></template>

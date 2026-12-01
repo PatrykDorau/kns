@@ -12,7 +12,7 @@ export function qaToken(url: string | undefined): string {
   const m = /\/pytania(?:\.html)?\?(?:[^#]*&)?t=([^&#]+)/.exec(String(url || ''))
   return m ? decodeURIComponent(m[1]) : ''
 }
-type QaData = { title: string, open: boolean, bg: string, now: { body: string, name: string } | null }
+type QaData = { title: string, open: boolean, bg: string, idle: string, off: boolean, now: { body: string, name: string } | null }
 const cache = new Map<string, { data: QaData | null, at: number, busy: boolean }>()
 async function load(token: string) {
   const c = cache.get(token)!
@@ -21,7 +21,7 @@ async function load(token: string) {
     const r: any = await (cloud as any)?.qaPublic?.(token)
     if (r && !r.error) {
       const now = (r.questions || []).find(q => q.status === 'now')
-      c.data = { title: r.title || 'Pytania', open: !!r.open, bg: r.bg || 'minimal', now: now ? { body: String(now.body || ''), name: String(now.name || '') } : null }
+      c.data = { title: r.title || 'Pytania', open: !!r.open, bg: r.bg || 'minimal', idle: r.idle || 'ask', off: !!r.off, now: now ? { body: String(now.body || ''), name: String(now.name || '') } : null }
     }
   } catch { /* zostaje poprzednie */ } finally { c.at = Date.now(); c.busy = false }
 }
@@ -38,10 +38,14 @@ const PAL = {
 }
 let lay: { key: string, size: number, lines: string[] } | null = null
 export function drawQa(token: string) {
-  const d = qaData(token), bg = d && PAL[d.bg] ? d.bg : 'minimal', P = PAL[bg]
+  const d = qaData(token)
+  // ekran ukryty przez moderatora — czerń
+  if (d?.off) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); return }
+  const bg = d && PAL[d.bg] ? d.bg : 'minimal', P = PAL[bg]
   g.fillStyle = P.bg; g.fillRect(0, 0, W, H)
   if (P.line) { g.save(); g.strokeStyle = P.line; g.lineWidth = 3; g.strokeRect(W * 0.026, H * 0.032, W * 0.948, H * 0.936); g.restore() }
   if (!d) { text('Wczytuję pytania…', W / 2, H / 2, { size: 44, color: P.muted, align: 'center' }); return }
+  if (!d.now && d.idle === 'empty') return // bez pytania, wybrane „Nic” — samo tło
   if (bg !== 'brak') text(d.title.toLocaleUpperCase('pl'), W / 2, 150, { size: 30, weight: 700, color: P.muted, align: 'center', spacing: 9 })
   if (d.now) {
     const key = d.now.body

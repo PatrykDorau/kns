@@ -3,7 +3,7 @@
 // Pytanie o nakładkę czeka, aż odpowiesz (można ją w tym czasie dopasować); „Nie” zdejmuje ją z podglądu.
 // Pytanie o PIP znika samo po 8 s.
 import { ref } from 'vue'
-import { clearPreviewMedia, showMediaOverlay } from '@/services/studio'
+import { addPip, clearPreviewMedia, showMediaOverlay } from '@/services/studio'
 import { label } from '@/stores'
 import type { LibraryItem } from '@/types'
 
@@ -23,5 +23,5 @@ export function answerLive(yes: boolean) {
 // materiał jako nakładka: napis — na cały kadr, od razu na wizję (po potwierdzeniu); reszta — PIP na podgląd
 export function overlayItem(it: LibraryItem) {
   if (it.type === 'text') { showMediaOverlay(it.id); confirmLive('napis „' + label(it) + '” na całym kadrze', () => showMediaOverlay(it.id, true), clearPreviewMedia) }
-  else showMediaOverlay(it.id)
+  else addPip(it.id)
 }

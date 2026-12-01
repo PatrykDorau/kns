@@ -10,7 +10,7 @@
 //   • W trakcie transmisji nowe pliki czekają na decyzję (zakładka „Z rzutnika”), a pobieranie jest przycięte — internet
 //     ma zostać dla streamu. Przed transmisją i po niej pobierają się same.
 import { computed, reactive, ref, watch } from 'vue'
-import { api, googleExpired, hidden, items, label, liveChannel, liveSlide, liveView, settings, video } from '@/stores'
+import { api, googleExpired, hidden, items, label, liveChannel, liveSlide, liveView, loadServiceFiles, nearestService, role, settings, video } from '@/stores'
 import { studio } from '@/services/studio'
 import { lyricsKey } from '@/services/lyricsFeed'
 import { clientDirect, serveDirect, type DirectPeer } from '@/services/mirrorDirect'
@@ -34,17 +34,30 @@ async function nameOf(paths: string[]) {
     about.set(n.name, { label: (it ? label(it) : p.split(/[\\/]/).pop()).slice(0, 60), size: n.size, kind: it?.type || '', ...(deck ? { group: label(deck).slice(0, 60), no: deck.entries.findIndex(e => e.ref === it.id) + 1 } : {}) })
   }
 }
-// Znaczek „do Streamu” (Inspektor materiału): wyłączony — materiał nie idzie w tle; to, co jest na rzutniku, idzie zawsze.
-const offStream = () => {
-  const off = new Set<string>()
+// „Do Streamu” (przycisk na liście materiałów): w tle idzie tylko to, co wysłano na żądanie; to, co jest na rzutniku — zawsze.
+const onStream = () => {
+  const on = new Set<string>()
   for (const i of items.value) {
-    if (i.lib || !i.noStream) continue
-    if (i.type === 'scene') for (const e of i.entries || []) off.add(e.ref)
-    else off.add(i.id)
+    if (i.lib || !i.toStream) continue
+    if (i.type === 'scene') for (const e of i.entries || []) on.add(e.ref)
+    else on.add(i.id)
   }
-  return off
+  return on
 }
-const libFiles = () => { const off = offStream(); return items.value.filter(i => !i.lib && !i.missing && !off.has(i.id) && (i.type === 'image' || i.type === 'video') && local(i.path)).map(i => i.path) }
+const libFiles = () => { const on = onStream(); return items.value.filter(i => !i.lib && !i.missing && on.has(i.id) && (i.type === 'image' || i.type === 'video') && local(i.path)).map(i => i.path) }
+// pliki materiału (prezentacja — wszystkie slajdy)
+const filesOf = (it): string[] => (it?.type === 'scene' ? (it.entries || []).map(e => items.value.find(x => x.id === e.ref)?.path) : [it?.path]).filter(p => local(p))
+// Rzutnik: „Do Streamu” — od razu (Stream pobiera bez pytania, także wcześniej odrzucone); ponowne kliknięcie — już nie w tle
+export async function pushToStream(it, on = !it.toStream) {
+  if (on) it.toStream = true; else delete it.toStream
+  if (!on) { sendFiles(); return }
+  liveOnly = false
+  const paths = filesOf(it)
+  await nameOf(paths)
+  for (const p of paths) if (driveOn() && !uploaded.has(names.get(p))) needed.add(p)
+  out?.send({ t: 'push', names: paths.map(p => names.get(p)).filter(Boolean) })
+  sendFiles(); pump()
+}
 const sending = () => !!settings.lyricsKey && !!settings.mirrorStream
 // Dwie drogi do Streamu: bezpośrednio (pierwszeństwo) i Dysk Google. Gdy obie włączone, Dysk pracuje tylko wtedy, gdy żaden
 // komputer ze Streamem nie ma połączenia bezpośredniego — albo gdy Stream o plik poprosi (bezpośrednio nie przeszło).
@@ -149,6 +162,7 @@ async function showMsg() {
 }
 async function sendShow() { if (out) out.send(await showMsg()) }
 let filesTimer = 0
+const pushedNames = () => new Set(libFiles().map(p => names.get(p)).filter(Boolean))
 function sendFiles() {
   if (!out || filesTimer) return
   // najwyżej ~3 razy na sekundę (postęp wysyłania przychodzi często)
@@ -157,7 +171,7 @@ function sendFiles() {
     const up = [...inFlight].map(n => ({ name: n, label: about.get(n)?.label || '', pct: upPct.get(n) || 0 }))
     // avail — pliki do wzięcia bezpośrednio (to, co na rzutniku, potem biblioteka)
     const avail = directOn() ? [...nowFiles(), ...(liveOnly ? [] : libFiles())].map(x => names.get(x)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i) : []
-    out?.send({ t: 'files', list: [...uploaded], avail, info: Object.fromEntries([...uploaded, ...inFlight, ...avail].map(n => [n, about.get(n)])), sending: sendingNow, up, error: driveOn() && (driveWanted() || needed.size) ? mirrorOut.error : '', errorHint: mirrorOut.errorHint, fails: driveOn() ? Object.fromEntries(failWhy) : {}, screen: !!settings.screenShare, directOn: directOn(), driveOn: driveOn(), block: settings.mirrorBlock || [] })
+    out?.send({ t: 'files', list: [...uploaded], avail, info: Object.fromEntries([...uploaded, ...inFlight, ...avail].map(n => [n, about.get(n) && { ...about.get(n), push: pushedNames().has(n) }])), sending: sendingNow, up, error: driveOn() && (driveWanted() || needed.size) ? mirrorOut.error : '', errorHint: mirrorOut.errorHint, fails: driveOn() ? Object.fromEntries(failWhy) : {}, screen: !!settings.screenShare, directOn: directOn(), driveOn: driveOn(), block: settings.mirrorBlock || [] })
   }, 300)
 }
 function onOut(m) {
@@ -168,7 +182,7 @@ function onOut(m) {
 }
 
 /* ---------- Stream: odbiór ---------- */
-export interface ProjFile { name: string, label: string, size: number, kind: string, group?: string, no?: number, upError?: string, state: 'new' | 'queued' | 'loading' | 'done' | 'error', got: number, total: number, error: string, missing: boolean, via?: '' | 'direct' | 'drive', failAt?: number }
+export interface ProjFile { name: string, label: string, size: number, kind: string, push?: boolean, own?: boolean, group?: string, no?: number, upError?: string, state: 'new' | 'queued' | 'loading' | 'done' | 'error', got: number, total: number, error: string, missing: boolean, via?: '' | 'direct' | 'drive', failAt?: number }
 // pliki od rzutnika: zakładka „Z rzutnika” w studiu
 export const projFiles = reactive({
   list: [] as ProjFile[], sending: null as null | { label: string, left: number },
@@ -197,7 +211,24 @@ function startClient() {
 }
 let inn = null, innKey = ''
 const cached = new Map<string, string>() // nazwa → ścieżka w pamięci podręcznej
-const gone = new Set<string>() // usunięte po nabożeństwie — nie pobieramy ich same od nowa
+const gone = new Set<string>() // odrzucone albo usunięte po nabożeństwie — nie wracają same (tylko „Do Streamu” na rzutniku)
+// Własne kopie: ten sam plik jest już w Bibliotece Streamu (np. załącznik nabożeństwa) — rozmiar i rozszerzenie → ścieżka
+const own = new Map<string, string>()
+const ownKey = (size: number, name: string) => size + '|' + (String(name).split('.').pop() || '').toLowerCase()
+export async function scanOwnCopies() {
+  const paths = items.value.filter(i => i.lib === 'stream' && !i.missing && (i.type === 'image' || i.type === 'video') && local(i.path)).map(i => i.path)
+  const r = (await api.mirrorNames(paths).catch(() => ({}))) || {}
+  own.clear()
+  for (const [p, n] of Object.entries<{ name: string, size: number }>(r)) if (n?.size) own.set(ownKey(n.size, n.name), p)
+  for (const f of projFiles.list) if (!cached.has(f.name)) useOwn(f)
+}
+function useOwn(f: ProjFile) {
+  const p = f.size && own.get(ownKey(f.size, f.name))
+  if (!p) return false
+  cached.set(f.name, p); f.state = 'done'; f.own = true
+  if (lastShow?.file === f.name) onShow({ ...lastShow })
+  return true
+}
 const LIVE_LIMIT = 2e6 // w trakcie transmisji najwyżej 2 MB/s pobierania
 const queue: string[] = []
 let fetching = false
@@ -259,13 +290,15 @@ async function onFiles(m) {
   projFiles.blocked = Array.isArray(m.block) && m.block.includes(settings.deviceId)
   avail.clear(); for (const n of m.avail || []) avail.add(n)
   if (projFiles.directOn && !projFiles.blocked && !client?.connected()) helloSoon()
-  for (const [n, i] of Object.entries<any>(m.info || {})) if (i) Object.assign(fileOf(n), { label: i.label, size: i.size, kind: i.kind, group: i.group || '', no: i.no || 0, upError: fails[n] || '' })
+  for (const [n, i] of Object.entries<any>(m.info || {})) if (i && !gone.has(n)) Object.assign(fileOf(n), { label: i.label, size: i.size, kind: i.kind, group: i.group || '', no: i.no || 0, upError: fails[n] || '', push: !!i.push })
   const fresh = [...new Set([...(m.list || []), ...avail])].filter(n => !cached.has(n) && !gone.has(n))
+  for (const n of fresh.slice()) if (useOwn(fileOf(n))) fresh.splice(fresh.indexOf(n), 1) // mamy już ten plik u siebie
   if (!fresh.length) return
   const have = (await api.mirrorHave(fresh).catch(() => ({}))) || {}
   for (const n of fresh) {
     const f = fileOf(n)
     if (have[n]) { cached.set(n, have[n]); f.state = 'done' }
+    else if (f.push && f.state === 'new') fetchProjFile(n) // wysłane z rzutnika na żądanie — bez pytania
     // bezpośrednio — od razu (nie zajmuje internetu); przez Dysk w trakcie transmisji — po decyzji
     else if ((directUsable() && avail.has(n) && !askFirst()) || (!holdBack() && (f.state === 'new' || f.missing))) { if (f.state === 'new' || retryable(f)) fetchProjFile(n) }
   }
@@ -276,6 +309,8 @@ export function onShow(m) {
   if (typeof m?.t === 'string' && m.t.startsWith('dc-')) { client?.onMsg(m); return }
   if (m?.t === 'files' || m?.t === 'show') projFiles.seenAt = Date.now()
   if (m?.t === 'files') { onFiles(m); return }
+  // „Do Streamu” na rzutniku: pobierz od razu (także wcześniej odrzucone)
+  if (m?.t === 'push') { for (const n of Array.isArray(m.names) ? m.names : []) { gone.delete(n); const f = fileOf(n); f.push = true; if (!cached.has(n) && !useOwn(f)) { if (f.state === 'error') f.state = 'new'; fetchProjFile(n) } } return }
   if (m?.t !== 'show') return
   lastShow = m; lastShowAt = Date.now()
   projFiles.show = { kind: m.kind, label: m.label || (m.kind === 'text' ? String(m.text || '').split('\n')[0].slice(0, 60) : ''), file: m.file || '', hidden: !!m.hidden, url: m.url || '' }
@@ -285,9 +320,11 @@ export function onShow(m) {
   if ((m.kind === 'image' || m.kind === 'video') && m.file) {
     const path = cached.get(m.file)
     if (!path) {
+      // odrzucony — nie wraca sam (podgląd: „odrzucone”); na żądanie: „Do Streamu” na rzutniku
+      if (gone.has(m.file)) { studio.projector = { kind: 'none', remote: true, rejected: true }; return }
       const f = fileOf(m.file)
       if (m.label) { f.label = m.label; f.kind = m.kind }
-      gone.delete(m.file) // rzutnik znowu tego używa
+      if (useOwn(f)) return
       const busy = f.state === 'loading' || f.state === 'queued'
       if (!busy && f.state !== 'error' && holdBack() && (askFirst() || !(directUsable() && avail.has(m.file)))) { studio.projector = { kind: 'loading', remote: true, ask: true }; return }
       studio.projector = { kind: 'loading', remote: true, missing: f.missing }
@@ -402,6 +439,15 @@ export function startProjectorMirror() {
   setInterval(() => { if (!out && outKey) out = liveChannel('rzutnik', outKey, onOut); pump() }, 60000) // baza gotowa później, ponowienia
   setTimeout(() => { if (sending()) api.mirrorClean?.().catch(() => {}) }, 120000) // stare pliki z Dysku (> 7 dni)
 
+  // Stream: po wejściu — załączniki najbliższego nabożeństwa do Biblioteki Streamu (raz na nabożeństwo), potem porównanie
+  // z plikami rzutnika: to, co już mamy, nie pobiera się drugi raz
+  const loadedSvc = new Set<string>()
+  watch(() => (role.value === 'stream' && settings.streamAutoFiles !== false ? nearestService.value?.id || '' : ''), async id => {
+    const svc = id && nearestService.value
+    if (svc && !loadedSvc.has(id) && (svc.files || []).length) { loadedSvc.add(id); await loadServiceFiles(svc, 'stream').catch(() => null) }
+    if (role.value === 'stream') scanOwnCopies()
+  }, { immediate: true })
+  watch(() => items.value.filter(i => i.lib === 'stream').length, () => { if (role.value === 'stream') scanOwnCopies() })
   // Stream: rzutnik na innym laptopie (ten sam klucz co napisy)
   watch([() => settings.streamLyrics, lyricsKey], ([mode, key]) => {
     const want = mode === 'remote' && key && key !== settings.lyricsKey ? key : ''

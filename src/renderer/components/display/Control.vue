@@ -9,6 +9,8 @@ import SongsPanel from '@/components/display/SongsPanel.vue'
 import Inspector from '@/components/display/Inspector.vue'
 import AppSettings from '@/components/display/AppSettings.vue'
 import MirrorStatus from '@/components/display/MirrorStatus.vue'
+import NoticePanel from '@/components/display/NoticePanel.vue'
+import { kidsOnScreen } from '@/stores/kidsCalls'
 import SongManager from '@/components/display/SongManager.vue'
 import TextPopup from '@/components/display/TextPopup.vue'
 import ServiceImport from '@/components/display/ServiceImport.vue'
@@ -21,6 +23,7 @@ import {
 
 const previewStage = ref(null)
 const showSettings = ref(false)
+const noticeOpen = ref(false) // „Powiadomienia”: wezwania z Kids Club i ekran pytań — ręcznie, na żądanie
 // Wysokość elementów pod dużym podglądem: nagłówek, przyciski i skróty (220), pasek filmu, „wyślij zmiany”, następny slajd.
 const reserve = computed(() => `calc(${170 + (bar.value ? 56 : 0) + (textDirty.value ? 56 : 0) + (nextSlot.value ? 34 : 0)}px${nextSlot.value ? ' + var(--mini)' : ''})`)
 // Następny slajd pieśni albo pętli — mały podgląd pod przyciskami, żeby wiedzieć, co będzie dalej.
@@ -154,6 +157,10 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
         <span class="dot"></span>
         {{ output.waiting ? 'Czekam na rzutnik… (anuluj)' : output.open ? 'Zakończ wyświetlanie' : 'Rozpocznij wyświetlanie' }}
       </button>
+      <span class="np-wrap">
+        <button class="iconbtn" :class="{ on: noticeOpen || kidsOnScreen.length }" title="Powiadomienia na rzutniku — wezwanie rodzica (Kids Club), ekran pytań (Q&A)" aria-label="Powiadomienia na rzutniku" :aria-expanded="noticeOpen" @click="noticeOpen = !noticeOpen"><Icon name="bell" /></button>
+        <NoticePanel v-if="noticeOpen" @close="noticeOpen = false" />
+      </span>
       <button class="iconbtn" title="Ustawienia aplikacji" aria-label="Ustawienia aplikacji" @click="showSettings = true"><Icon name="gear" /></button>
     </header>
 
