@@ -2,7 +2,7 @@
 // albo jako nakładka na kamerze/rzutniku; co jest w podglądzie i na wizji.
 import { computed, ref } from 'vue'
 import { TEXT_STYLE, items, pickFiles, uid } from '@/stores'
-import { ANN_MEDIA, PROJ_MEDIA, airMedia, mediaSlide, showMediaFull, studio } from '@/services/studio'
+import { ANN_MEDIA, PROJ_MEDIA, airMedia, mediaSlide, ovlShown, showMediaFull, studio } from '@/services/studio'
 import { overlayItem } from './ovlAsk'
 import type { LibraryItem } from '@/types'
 
@@ -15,8 +15,8 @@ const itemOf = (id: string) => SPECIAL[id] || (id ? items.value.find(x => x.id =
 export function useStudioMedia() {
   const mediaList = computed(() => items.value.filter(it => it.lib === 'stream' && !it.hidden && !it.missing && ['image', 'video', 'text', 'scene'].includes(it.type)))
   const pvFull = computed(() => (studio.preview.scene === 'media' ? itemOf(studio.preview.media) : null)) // na ekran (podgląd)
-  const pvOver = computed(() => (studio.preview.ovl !== 'off' && studio.preview.scene !== 'media' ? itemOf(studio.preview.omedia) : null)) // nakładka (podgląd)
-  const pgOver = computed(() => (studio.program.ovl !== 'off' && studio.program.scene !== 'media' ? itemOf(studio.program.omedia) : null))
+  const pvOver = computed(() => (ovlShown(studio.preview) ? itemOf(studio.preview.omedia) : null)) // nakładka (podgląd)
+  const pgOver = computed(() => (ovlShown(studio.program) ? itemOf(studio.program.omedia) : null))
   const onAirIds = computed(() => airMedia())
   // sterowanie tym, co na wizji (film, prezentacja) — dla każdego materiału na wizji
   const airCtl = computed(() => onAirIds.value.map(id => ({ item: itemOf(id), slide: mediaSlide(id) })).filter(x => x.item && x.slide && (x.slide.type === 'video' || x.slide.deckOf)))

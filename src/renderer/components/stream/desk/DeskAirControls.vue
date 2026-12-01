@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { label } from '@/stores'
 import { mediaCtl, studio } from '@/services/studio'
@@ -7,6 +8,17 @@ import { mmss } from '@/composables/stream/useStudioMedia'
 
 // Na wizji: film i prezentacja — sterowanie działa od razu (slajdy, odtwarzanie, pozycja, pętla, głośność).
 const { airCtl } = useDesk()
+// przewijanie: w trakcie przeciągania suwak pokazuje miejsce pod palcem (czas filmu nie nadpisuje go co klatkę),
+// po puszczeniu film skacze tam; chwilę jeszcze trzymamy to miejsce, zanim film je zgłosi
+const seekTo = ref<number | null>(null)
+let seekHold = 0
+function seeking(e: Event) { clearTimeout(seekHold); seekTo.value = +(e.target as HTMLInputElement).value }
+function seekDone(e: Event) {
+  const v = +(e.target as HTMLInputElement).value
+  seekTo.value = v; mediaCtl('seek', v)
+  clearTimeout(seekHold); seekHold = window.setTimeout(() => { seekTo.value = null }, 600)
+}
+const shownTime = computed(() => seekTo.value ?? studio.mplay.time)
 </script>
 
 <template>
@@ -22,8 +34,8 @@ const { airCtl } = useDesk()
     <template v-if="c.slide.type === 'video'">
       <button class="small" @click="mediaCtl('play')"><Icon :name="studio.mplay.playing ? 'pause' : 'play'" />{{ studio.mplay.playing ? 'Pauza' : 'Graj' }}</button>
       <button class="small" title="Od początku" @click="mediaCtl('restart')"><Icon name="undo" /></button>
-      <input class="desk-media-seek" type="range" min="0" :max="studio.mplay.duration || 1" step="0.5" :value="studio.mplay.time" aria-label="Pozycja filmu" @change="mediaCtl('seek', +($event.target as HTMLInputElement).value)">
-      <small class="muted">{{ mmss(studio.mplay.time) }} / {{ mmss(studio.mplay.duration) }}</small>
+      <input class="desk-media-seek" type="range" min="0" :max="studio.mplay.duration || 1" step="0.5" :value="shownTime" aria-label="Pozycja filmu" @input="seeking" @change="seekDone">
+      <small class="muted">{{ mmss(shownTime) }} / {{ mmss(studio.mplay.duration) }}</small>
       <label class="check"><input type="checkbox" :checked="studio.mplay.loop" @change="mediaCtl('loop')"> pętla</label>
       <label class="desk-media-vol" title="Głośność filmu w transmisji"><Icon name="volume" /><input type="range" min="0" max="1" step="0.05" :value="studio.mplay.volume" @input="mediaCtl('volume', ($event.target as HTMLInputElement).value)"></label>
     </template>

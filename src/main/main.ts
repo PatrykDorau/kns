@@ -1043,7 +1043,7 @@ app.whenReady().then(() => {
   ipcMain.handle('app:restart', () => { app.relaunch(); app.exit(0) })
   ipcMain.handle('capture:target', (e, id) => { captureDisplay = id == null ? null : String(id); return true })
   const ytPlayer = createYtPlayer(() => control)
-  kidsOverlay = createKidsOverlay(() => output)
+  kidsOverlay = createKidsOverlay(() => output, s => toOutput('kids', s))
   ipcMain.on('kids:overlay', (e, s) => kidsOverlay?.set(s))
   session.defaultSession.setDisplayMediaRequestHandler(async (req, done) => {
     // podkład z YouTube: dźwięk ukrytego odtwarzacza (obraz rzutnika niżej zostaje bez zmian)

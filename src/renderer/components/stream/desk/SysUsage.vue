@@ -6,7 +6,7 @@ import { sys, watchSys } from '@/services/studio/sys'
 // Kolor: do 70% spokojnie, do 90% uwaga, powyżej — komputer na granicy (transmisja może gubić klatki).
 const stop = watchSys()
 onBeforeUnmount(stop)
-const lvl = (v: number | null) => (v == null ? '' : v >= 90 ? 'bad' : v >= 70 ? 'warn' : 'ok')
+const lvl = (v: number | null) => (v == null ? '' : v >= 90 ? 'lv-bad' : v >= 70 ? 'lv-warn' : 'lv-ok') // nie .warn/.bad — to klasy ogólne (tło, marginesy)
 const gb = (mb: number) => (mb / 1024).toLocaleString('pl', { maximumFractionDigits: 1 })
 const cells = computed(() => [
   { id: 'cpu', label: 'CPU', v: sys.cpu },

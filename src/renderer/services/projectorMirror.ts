@@ -14,6 +14,7 @@ import { api, googleExpired, hidden, items, label, liveChannel, liveSlide, liveV
 import { studio } from '@/services/studio'
 import { lyricsKey } from '@/services/lyricsFeed'
 import { clientDirect, serveDirect, type DirectPeer } from '@/services/mirrorDirect'
+import { qaToken } from '@/services/studio/qa'
 
 const mediaUrl = p => 'media://local/' + encodeURIComponent(p)
 const local = p => typeof p === 'string' && p && !/^https?:\/\//.test(p)
@@ -140,6 +141,8 @@ async function showMsg() {
     return { t: 'show', kind: v.type, label: about.get(names.get(v.path))?.label || '', file: names.get(v.path) || '', fit: v.fit || 'contain', playing: !video.value.paused, time: video.value.time || 0, at: Date.now() }
   }
   if ((v.type === 'image' || v.type === 'video') && /^https?:\/\//.test(v.path || '')) return { t: 'show', kind: v.type, label: String(label(v)).slice(0, 60), url: v.path, fit: v.fit || 'contain', playing: !video.value.paused, time: video.value.time || 0, at: Date.now() }
+  // ekran pytań (Q&A — strona internetowa): Stream rysuje go sam z bazy
+  if (v.type === 'web' && qaToken(v.url)) return { t: 'show', kind: 'qa', token: qaToken(v.url), label: String(label(v)).slice(0, 60) }
   if (v.type === 'text') return { t: 'show', kind: 'text', text: v.text || '', style: { bg: v.bg, color: v.color, fs: v.fs, align: v.align, valign: v.valign, shadow: v.shadow } }
   // czegoś nie da się przesłać jako materiał (np. film z linku) — Stream mówi, co to i że potrzebny obraz rzutnika
   return { t: 'show', kind: 'other', label: String(label(v)).slice(0, 60), type: v.type }
@@ -276,6 +279,7 @@ export function onShow(m) {
   if (m?.t !== 'show') return
   lastShow = m; lastShowAt = Date.now()
   projFiles.show = { kind: m.kind, label: m.label || (m.kind === 'text' ? String(m.text || '').split('\n')[0].slice(0, 60) : ''), file: m.file || '', hidden: !!m.hidden, url: m.url || '' }
+  if (m.kind === 'qa' && m.token) { studio.projector = { kind: 'qa', token: m.token, remote: true }; return }
   if (m.kind === 'text') { studio.projector = { kind: 'text', text: m.text, style: m.style || {}, remote: true }; return }
   if ((m.kind === 'image' || m.kind === 'video') && m.url) { studio.projector = { kind: m.kind, url: m.url, fit: m.fit, playing: !!m.playing, time: m.time || 0, at: Date.now(), remote: true }; return }
   if ((m.kind === 'image' || m.kind === 'video') && m.file) {
@@ -348,6 +352,7 @@ export const projLink = computed<null | { cls: string, text: string, hint: strin
   if (sh.kind === 'other') return projFiles.screen
     ? { cls: 'warn', text: 'Rzutnik: „' + sh.label + '” — przez obraz ekranu', hint: 'Tego nie da się przesłać jako materiał (np. film z linku) — Stream pokazuje obraz ekranu rzutnika.' }
     : { cls: 'bad', text: 'Rzutnik: „' + sh.label + '” — nie da się przesłać', hint: 'To nie jest plik z biblioteki (np. film z linku). Na komputerze z rzutnikiem włącz „Obraz rzutnika” albo dodaj plik do biblioteki.' }
+  if (sh.kind === 'qa') return { cls: 'ok', text: 'Na streamie: ' + (sh.label || 'pytania (Q&A)'), hint: 'Ekran pytań rysuje się na Streamie sam — pytanie wybrane przez moderatora, z kodem QR.' + bg }
   if (sh.kind === 'text') return { cls: 'ok', text: 'Na streamie: ' + (sh.label || 'tekst'), hint: 'Teksty i pieśni idą od razu.' + bg }
   if (sh.url) return { cls: 'ok', text: 'Na streamie: ' + (sh.label || 'grafika'), hint: 'Grafika z internetu (np. ogłoszenie) — Stream wczytuje ją sam z tego samego adresu.' + bg }
   const f = projFiles.list.find(x => x.name === sh.file)

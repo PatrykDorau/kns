@@ -26,7 +26,7 @@ defineProps<{ compact?: boolean }>()
 .pls-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
 .pls-txt b { font-size: 13px; overflow-wrap: anywhere; }
 .pls-txt small { font-size: 11px; color: var(--muted); }
-.pls-pill { display: inline-flex; align-items: center; gap: 4px; max-width: 60%; margin-left: 8px; padding: 1px 8px; border-radius: 999px; overflow: hidden; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.pls-pill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin-left: 0; padding: 1px 8px; border-radius: 999px; overflow: hidden; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .pls-pill :deep(svg) { width: 13px; height: 13px; flex: none; }
 .pls-pill.ok { background: color-mix(in srgb, #3fb950 22%, transparent); }
 .pls-pill.warn { background: color-mix(in srgb, #e3a008 28%, transparent); }

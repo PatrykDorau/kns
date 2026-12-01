@@ -4,6 +4,7 @@ import { watch } from 'vue'
 import { api, displayId, hidden, liveSlide, output, publishProjector, settings, unpublishProjector, video } from '@/stores'
 import { setRemoteScreen, studio } from '@/services/studio'
 import { lyricsKey } from '@/services/lyricsFeed'
+import { qaToken } from '@/services/studio/qa'
 import { startReceive, startShare, stopReceive, stopShare } from '@/services/screenShare'
 
 const url = p => (/^https?:\/\//.test(p) ? p : 'media://local/' + encodeURIComponent(p))
@@ -19,6 +20,7 @@ export function startProjectorFeed() {
     if (v.type === 'image') studio.projector = { kind: 'image', url: url(v.path) }
     else if (v.type === 'video') studio.projector = { kind: 'video', url: url(v.path), playing: !video.value.paused, time: video.value.time || 0, at: Date.now() }
     else if (v.type === 'text') studio.projector = { kind: 'text', text: v.text, style: v }
+    else if (v.type === 'web' && qaToken(v.url)) studio.projector = { kind: 'qa', token: qaToken(v.url) }
     else studio.projector = { kind: 'none' }
   }, { immediate: true })
   // Stream na innym komputerze znajdzie ten rzutnik sam (lista w Ustawieniach nadawania) — odświeżane co 10 min

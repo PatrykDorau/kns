@@ -31,6 +31,11 @@ const unread = () => (chat.unread > 99 ? '99+' : chat.unread)
 // skróty klawiszowe (Studio): F1–F6 — sceny, N — napisy (na wizję — tylko przyciskiem)
 useDeskKeys(() => engine.value === 'studio' && deskMode.value === 'live')
 const keysOpen = ref(false)
+// „Bez nagrania” w nagłówku: rozwija prawą kolumnę i sekcję „Nagrywanie”
+function showRec() {
+  settings.railFolded = false; settings.recFolded = false
+  setTimeout(() => { const el = document.querySelector('.desk-rec'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.classList.add('desk-flash'); setTimeout(() => el?.classList.remove('desk-flash'), 2600) }, 350)
+}
 const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.deskLayout === 'cols' && engine.value === 'studio')
 </script>
 
@@ -49,6 +54,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <span v-if="liveOn && live.time" class="desk-clock">{{ live.time }}</span>
           <span class="spacer"></span>
           <b v-if="rec.on" class="rec-live" title="Nagrywanie samej kamery (sekcja „Nagrywanie” w prawej kolumnie)"><i></i>REC</b>
+          <button v-else-if="liveOn && engine === 'studio'" class="rec-off" title="Transmisja trwa, ale nagranie kamery nie idzie — kliknij, żeby przejść do „Nagrywanie”" @click="showRec"><i></i>Bez nagrania</button>
           <SysUsage v-if="engine === 'studio'" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>

@@ -94,8 +94,10 @@ export function showMediaFull(id) { change(l => { l.media = id; l.scene = 'media
 export function showMediaOverlay(id, live = false) {
   const it = itemById(id), mode = it?.type === 'text' ? 'full' : 'corner'
   const fn = l => { l.omedia = id; l.ovl = mode }
-  if (live) { fn(studio.preview); if (studio.preview.scene === 'media') change(l => { l.scene = 'camera' }); toProgram(fn) }
-  else change(l => { fn(l); if (l.scene === 'media') l.scene = 'camera' })
+  // ten sam materiał co scena „Media” — scena wraca na kamerę (inaczej nakładka nie miałaby sensu)
+  const sameAsScene = l => l.scene === 'media' && l.media === id
+  if (live) { fn(studio.preview); if (sameAsScene(studio.preview)) change(l => { l.scene = 'camera' }); toProgram(l => { fn(l); if (sameAsScene(l)) l.scene = 'camera' }) }
+  else change(l => { fn(l); if (sameAsScene(l)) l.scene = 'camera' })
 }
 export function setOverlayMode(mode) { if (mode === 'off') both(l => { l.ovl = 'off' }); else change(l => { l.ovl = mode }) }
 export function setMediaPos(p) { change(l => { l.mpos = { ...l.mpos, ...p } }) }

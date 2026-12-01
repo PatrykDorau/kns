@@ -64,6 +64,7 @@ export interface StudioSlide {
 export interface ProjectorShown {
   kind: 'image' | 'video' | 'text' | 'none' | string
   url?: string
+  token?: string // ekran pytań (Q&A)
   text?: string
   style?: Partial<TextStyle>
   playing?: boolean

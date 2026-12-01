@@ -78,8 +78,10 @@ export function mediaBox(id, pos) {
   g.restore()
   g.save(); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; rounded(x, y, w, h, 22); g.stroke(); g.restore()
 }
+// nakładka z materiałem widoczna: włączona i nie ten sam materiał co scena „Media”
+export const ovlShown = (L): boolean => L.ovl !== 'off' && !!L.omedia && !(L.scene === 'media' && L.media === L.omedia)
 export function mediaOverlay() {
-  if (S.ovl === 'off') return
+  if (!ovlShown(S)) return
   // rzutnik w okienku (albo na cały kadr) na innej scenie
   if (S.omedia === PROJ_MEDIA) { if (S.scene === 'projector') return; if (S.ovl === 'corner') mediaBox(PROJ_MEDIA, S.mpos); else projectorFrame(performance.now()); return }
   if (S.omedia === ANN_MEDIA) { mediaBox(ANN_MEDIA, S.mpos); return } // ogłoszenia w pętli — tylko w okienku
@@ -91,9 +93,9 @@ export function mediaOverlay() {
 export function airMedia(L = studio.program) {
   const ids = []
   if (L.scene === 'media' && L.media) ids.push(L.media)
-  if (L.ovl !== 'off' && L.omedia && L.scene !== 'media' && !ids.includes(L.omedia)) ids.push(L.omedia)
+  if (ovlShown(L) && !ids.includes(L.omedia)) ids.push(L.omedia)
   // materiał z Biblioteki zamiast ogłoszeń: gra (film, prezentacja sama zmienia slajdy) tam, gdzie scena pokazuje ogłoszenia
-  const where = ['countdown', 'life'].includes(L.scene) ? L.scene : (L.scene === 'media' && L.media === ANN_MEDIA) || (L.ovl !== 'off' && L.omedia === ANN_MEDIA && L.scene !== 'media') ? 'loop' : ''
+  const where = ['countdown', 'life'].includes(L.scene) ? L.scene : (L.scene === 'media' && L.media === ANN_MEDIA) || (ovlShown(L) && L.omedia === ANN_MEDIA) ? 'loop' : ''
   const src = where ? annSource(where, L) : ''
   if (src && !ids.includes(src)) ids.push(src)
   return ids

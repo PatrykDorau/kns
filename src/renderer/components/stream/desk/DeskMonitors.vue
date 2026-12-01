@@ -100,11 +100,11 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) }
   <div ref="slot" class="mons-slot" :style="docked ? { height: slotH + 'px' } : null">
   <div class="studio-mons" :class="{ single: studio.direct, docked }" :style="docked ? { top: dockAt.top + 'px', right: dockAt.right + 'px', width: dockAt.width + 'px' } : null">
     <figure v-if="!studio.direct" class="mon pvw">
-      <figcaption>Podgląd <small>{{ SCENE_NAME[studio.preview.scene] }}</small><ProjLinkStatus v-if="showsProj(studio.preview) && !showsProj(studio.program)" compact /></figcaption>
+      <figcaption><span class="mon-t">Podgląd</span><small>{{ SCENE_NAME[studio.preview.scene] }}</small><ProjLinkStatus v-if="showsProj(studio.preview) && !showsProj(studio.program)" compact /></figcaption>
       <div class="mon-scr"><div ref="pvEl" class="studio-host"></div></div>
     </figure>
     <figure class="mon pgm">
-      <figcaption>Na wizji <small>{{ SCENE_NAME[studio.program.scene] }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="camClick"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
+      <figcaption><span class="mon-t">Na wizji</span><small>{{ SCENE_NAME[studio.program.scene] }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="camClick"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
       <div class="mon-scr"><div ref="stageEl" class="studio-host"></div></div>
       <p v-if="camMsg" class="mon-cam-msg" role="status">{{ camMsg }}</p>
     </figure>
@@ -131,7 +131,7 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) }
 .mons-size span { margin-right: 6px; }
 .mons-size button { min-width: 26px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; }
 .mons-size button.on { border-color: var(--accent); color: var(--text); }
-.mon-cam { border: 0; cursor: default; display: inline-flex; align-items: center; gap: 4px; max-width: 45%; margin-left: 8px; padding: 1px 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.mon-cam { border: 0; cursor: default; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin-left: 0; padding: 1px 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .mon-cam :deep(svg) { width: 13px; height: 13px; flex: none; }
 .mon-cam-msg { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, #e5484d 14%, transparent); color: var(--text); font-size: 12px; }
 .mon-cam.none { cursor: pointer; background: color-mix(in srgb, #e5484d 22%, transparent); color: #ff8a8d; }

@@ -161,5 +161,6 @@ contextBridge.exposeInMainWorld('api', {
   outputReady: () => ipcRenderer.send('output:ready'),
   onShow: on('show'),
   onVideoCmd: on('video:cmd'),
+  onKids: on('kids'),
   videoState: state => ipcRenderer.send('output:video-state', state),
 })

@@ -3,6 +3,7 @@
 import { H, W, studio } from './state'
 import { S, background, fit, fontStr, fullImage, g, img, text, wrap } from './paint'
 import { connectMedia } from './audio'
+import { drawQa } from './qa'
 
 let projVideo: HTMLVideoElement = null, remoteVideo: HTMLVideoElement = null
 let lastImage: HTMLImageElement = null // poprzedni slajd — zostaje, dopóki nowy się wczytuje (bez mignięcia pustej planszy)
@@ -28,7 +29,7 @@ export function setRemoteScreen(stream) {
 export function projectorFrame(t) {
   const p = studio.projector
   // materiał z rzutnika na innym komputerze (własna kopia) — przed obrazem ekranu; ekran tylko, gdy kopii brak
-  const mirror = p.remote && ['image', 'video', 'text'].includes(p.kind)
+  const mirror = p.remote && ['image', 'video', 'text', 'qa'].includes(p.kind)
   if (!mirror && studio.remoteScreen && remoteVideo?.readyState >= 2) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); fit(remoteVideo, remoteVideo.videoWidth, remoteVideo.videoHeight, 0, 0, W, H); return }
   if (p.kind === 'loading') {
     if (projVideo && !projVideo.paused) projVideo.pause()
@@ -53,6 +54,7 @@ export function projectorFrame(t) {
     return
   }
   if (projVideo && !projVideo.paused) projVideo.pause()
+  if (p.kind === 'qa' && p.token) { drawQa(p.token); return }
   if (p.kind === 'text' && p.text) {
     const s = p.style || {}
     g.fillStyle = s.bg || '#000'; g.fillRect(0, 0, W, H)

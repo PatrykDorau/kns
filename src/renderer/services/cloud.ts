@@ -193,6 +193,8 @@ export function createCloud(api, sb = createClient(CLOUD.url, CLOUD.key, {
     kidCalls: () => safe(async () => { await active(); return { calls: check(await sb.rpc('kid_calls_list')) || [] } }),
     kidCallShown: (id, on) => safe(async () => { await active(); check(await sb.rpc('kid_call_shown', { cid: id, on_: on })); return { ok: true } }),
     qaScreens: () => safe(async () => { await active(); return { list: check(await sb.rpc('qa_screen_list')) || [] } }),
+    // ekran pytań na Streamie: pytanie „na ekranie”, tytuł, tło (jak strona ekranu pytań; działa bez logowania)
+    qaPublic: (t: string) => safe(async () => check(await sb.rpc('qa_public', { t, v: 'stream' }))),
     qaScreenAck: (id, on) => safe(async () => { await active(); check(await sb.rpc('qa_screen_ack', { eid: id, on_: on })); return { ok: true } }),
     // „Posłuchaj”: linki YouTube i Spotify (czyta też gość).
     // Rzutniki dla Streamu: ten komputer ogłasza swój klucz; Stream wybiera z listy (tylko zatwierdzeni członkowie).

@@ -20,7 +20,7 @@ let timer: ReturnType<typeof setInterval> | 0 = 0
 
 function push() {
   if (!api?.kidsOverlay) return
-  api.kidsOverlay({ calls: kidsActive.value && output.value.open ? kidsOnScreen.value : [], pos: settings.kidsPos || 'top' })
+  api.kidsOverlay({ calls: kidsActive.value && output.value.open ? kidsOnScreen.value : [], pos: settings.kidsPos || 'top', inPage: !settings.screenShare })
 }
 // krótki, wyraźny sygnał przy nowym wezwaniu (trzy tony w górę)
 function chime() {
@@ -50,7 +50,7 @@ export function startKidsCalls() {
   if (timer) return
   timer = setInterval(poll, 5000)
   poll()
-  watch(() => [kidsActive.value, output.value.open, settings.kidsPos, kidsOnScreen.value.map(c => c.num).join(',')], push)
+  watch(() => [kidsActive.value, output.value.open, settings.kidsPos, settings.screenShare, kidsOnScreen.value.map(c => c.num).join(',')], push)
   watch(kidsActive, on => { if (on) poll() })
 }
 const mark = (c: KidCall, on: boolean) => { if (c.id > 0) cloud?.kidCallShown(c.id, on).catch(() => {}) }
@@ -68,4 +68,9 @@ export function hideKids(calls: KidCall[] = kidsOnScreen.value) {
   local.test = local.test.filter(t => !calls.includes(t))
 }
 // „Pokaż próbnie”: przykładowe wezwanie czeka w panelu jak prawdziwe (bez bazy)
-export function testKidsCalls() { local.test = [{ id: -1, num: '30', room: 'próba' }, { id: -2, num: '7', room: 'próba' }]; chime() }
+let testN = 0
+export function testKidsCalls() {
+  for (const set of [local.shown, local.hidden, local.later]) for (const id of [...set]) if (id < 0) set.delete(id)
+  testN += 2
+  local.test = [{ id: -testN - 1, num: '30', room: 'próba' }, { id: -testN - 2, num: '7', room: 'próba' }]; chime()
+}

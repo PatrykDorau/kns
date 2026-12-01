@@ -4,7 +4,9 @@
 // Panel sterowania co kilka sekund podaje listę wezwań i miejsce nakładki (kids:overlay).
 import { BrowserWindow } from 'electron'
 
-export type KidsState = { calls: { id: number, num: string, room?: string }[], pos: string, test?: boolean }
+// inPage — wezwanie rysuje samo okno rzutnika (pewnie widoczne); osobne okno tylko, gdy obraz ekranu rzutnika idzie na stream
+// (wtedy nakładka musi być poza przechwytywaniem — przezroczyste okno z ochroną przed przechwytywaniem)
+export type KidsState = { calls: { id: number, num: string, room?: string }[], pos: string, test?: boolean, inPage?: boolean }
 const POS = ['top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right']
 
 // strona nakładki (bez plików i skryptów z zewnątrz); stan przychodzi przez executeJavaScript → window.show(state)
@@ -49,7 +51,7 @@ window.show = s => {
 }
 </script></body></html>`
 
-export function createKidsOverlay(getOutput: () => BrowserWindow | null) {
+export function createKidsOverlay(getOutput: () => BrowserWindow | null, toPage: (s: KidsState) => void = () => {}) {
   let win: BrowserWindow | null = null
   let state: KidsState = { calls: [], pos: 'top' }
   let ready = false
@@ -64,6 +66,8 @@ export function createKidsOverlay(getOutput: () => BrowserWindow | null) {
   // okno tylko wtedy, gdy jest rzutnik i są wezwania (poza tym nic nie wisi nad obrazem)
   function sync() {
     const out = getOutput()
+    if (state.inPage) { toPage(state); if (win) close(); return }
+    toPage({ ...state, calls: [] })
     if (!out || out.isDestroyed() || !out.isVisible() || !state.calls.length) {
       if (win && ready) { push(); setTimeout(() => { if (!state.calls.length) close() }, 700) } // nakładka znika płynnie
       return
@@ -85,7 +89,7 @@ export function createKidsOverlay(getOutput: () => BrowserWindow | null) {
   return {
     set(s: KidsState) {
       const calls = Array.isArray(s?.calls) ? s.calls.slice(0, 12).map(c => ({ id: +c.id || 0, num: String(c.num || '').slice(0, 6), room: String(c.room || '').slice(0, 40) })).filter(c => c.num) : []
-      state = { calls, pos: POS.includes(s?.pos) ? s.pos : 'top' }
+      state = { calls, pos: POS.includes(s?.pos) ? s.pos : 'top', inPage: !!s?.inPage }
       sync()
     },
     sync,

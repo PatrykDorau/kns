@@ -53,10 +53,37 @@ export function img(url) {
 }
 // Wczytaj (i zdekoduj) z wyprzedzeniem — np. wszystkie ogłoszenia, zanim któreś wjedzie na wizję.
 export function preload(urls: (string | undefined)[]) { for (const u of urls) if (u) img(u) }
+// Grafika rysowana wyraźnie mniejsza niż jest (ogłoszenie 1600 px w ramce Życia kościoła, okienko PIP): domyślne
+// skalowanie płótna gubi szczegóły (rozmyte, poszarpane litery). Pomniejszamy raz, wysoką jakością, w tle — na wielkość
+// w kadrze (po przekształceniu płótna) — i rysujemy gotową kopię. Filmy i kamera — bez zmian (klatka co chwilę inna).
+const scaled = new WeakMap<object, { w: number, h: number, bm: ImageBitmap | null, at: number }[]>()
+function sharp(src, dw: number, dh: number) {
+  // tylko zdekodowane grafiki (bitmapy) — GIF/SVG zostają obrazem, płótna zmieniają treść
+  if (typeof ImageBitmap === 'undefined' || !(src instanceof ImageBitmap)) return src
+  const m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1
+  const w = Math.round(dw * k), h = Math.round(dh * k), sw = (src as any).naturalWidth || src.width
+  if (!w || !h || w > sw * 0.8 || w < 16) return src // prawie w pełnym rozmiarze (albo powiększenie) — oryginał
+  // kilka wielkości naraz (podgląd, wizja, miniatura); drobne różnice (animacja wjazdu) — ta sama kopia
+  let list = scaled.get(src)
+  if (!list) { list = []; scaled.set(src, list) }
+  let c = list.find(x => Math.abs(x.w - w) <= Math.max(8, w * 0.08))
+  if (!c) {
+    if (list.length >= 4) { const old = list.sort((p, q) => p.at - q.at).shift(); old?.bm?.close() }
+    const cur = { w, h, bm: null as ImageBitmap | null, at: performance.now() }
+    c = cur; list.push(cur)
+    createImageBitmap(src, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(bm => { if (list.includes(cur)) cur.bm = bm; else bm.close() }, () => {})
+  }
+  c.at = performance.now()
+  if (c.bm) return c.bm
+  g.imageSmoothingQuality = 'high' // do czasu gotowej kopii
+  return src
+}
 export function fit(src, sw, sh, x, y, w, h, mode = 'contain') {
   const s = mode === 'cover' ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh)
   const dw = sw * s, dh = sh * s
-  g.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+  const q = g.imageSmoothingQuality, use = sharp(src, dw, dh)
+  g.drawImage(use, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+  g.imageSmoothingQuality = q
 }
 export function rounded(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r) }
 // Zaokrąglony prostokąt (albo koło: r = połowa boku) z rozmytym cieniem — rysowany raz do obrazka, potem tylko kopiowany.
