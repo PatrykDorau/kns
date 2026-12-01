@@ -33,6 +33,7 @@ export interface Settings {
   studioPresets?: Preset[] // przygotowane plansze i nakładki (Przygotowanie)
   presetsV?: number // wersja presetów (uzupełnienie starych, nowe gotowe)
   lifeLook?: any // scena „Życie kościoła”: ramka
+  splitLook?: { bg: string, c1: string, c2: string, image: string, dim: number, ink?: string, draw?: boolean, accent?: string } // scena „Dwa okna”: tło (dark — ciemne, ruchome; reszta jak w Odliczaniu)
   presetOn?: Partial<Record<PresetKind, string>> // wybrany preset (na podglądzie)
   lowerLook?: { ink?: string, outline?: string, photo?: string, photoSize?: string, style?: string, name: string, sub: string, color: string, logo: boolean } // pasek mówcy: napisy (puste — z nabożeństwa), kolor, logo
   lyricsKey: string

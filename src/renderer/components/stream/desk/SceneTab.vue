@@ -5,12 +5,16 @@ import { label, settings } from '@/stores'
 import { remote as remoteScreen } from '@/services/screenShare'
 import { ANN_MEDIA, addCountdown, setCountdown, setSplit, studio } from '@/services/studio'
 import PresetPicker from './PresetPicker.vue'
+import LookBg from './LookBg.vue'
 import ProjLinkStatus from './ProjLinkStatus.vue'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { fetchAllProjFiles, projFiles } from '@/services/projectorMirror'
 
 // Ustawienia sceny w podglądzie (stale pod przyciskami scen) (odliczanie, kamera w okienku, okienko z materiałem).
 const { pvFull, deskTab, pipSources } = useDesk()
+// tło sceny „Dwa okna” (ustawienie ogólne — od razu na podglądzie i wizji)
+if (!settings.splitLook) settings.splitLook = { bg: 'dark', c1: '#1d2a44', c2: '#4a3524', image: '', dim: 0 }
+const splitLook = computed(() => settings.splitLook!)
 // Biblioteka jest niżej na pulpicie — przewiń do niej i mrugnij ramką, żeby było widać, gdzie wybrać materiał
 function toLibrary() {
   deskTab.value = 'media'
@@ -65,6 +69,8 @@ const projectorNote = computed(() => remoteScreen.state === 'on' ? '● obraz z 
     <small class="muted">Prawe okno</small>
     <select :value="studio.preview.split?.b" aria-label="Prawe okno" @change="setSplit({ b: ($event.target as HTMLSelectElement).value })"><option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option></select>
   </div>
+  <!-- tło „Dwa okna” — od razu na podglądzie i wizji (jak wygląd plansz) -->
+  <LookBg v-if="studio.preview.scene === 'split'" :look="splitLook" dark />
   <div v-if="studio.preview.scene === 'media'" class="desk-opt-group">
     <template v-if="studio.preview.media === ANN_MEDIA"><b>Ogłoszenia w pętli</b><button @click="deskTab = 'slides'">Które ogłoszenia…</button><button @click="toLibrary">Zmień</button></template>
     <template v-else-if="pvFull"><Thumb :item="pvFull" /><b>{{ label(pvFull) }}</b><button @click="toLibrary">Zmień</button></template>

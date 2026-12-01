@@ -29,7 +29,9 @@ export const SCENES = [
 ]
 // Na których scenach są nakładki (napisów i paska mówcy na planszach — odliczanie, koniec — nie ma celowo);
 // kamera w okienku — na każdej scenie poza Kamerą.
-export const OVERLAYS = { verse: ['camera', 'split', 'projector', 'media'], musicTag: ['camera', 'split', 'projector', 'media', 'life', 'countdown', 'end'], lyrics: ['camera', 'split', 'projector', 'media', 'life'], lowerThird: ['camera', 'split', 'projector', 'media', 'life'], media: ['camera', 'split', 'projector', 'countdown', 'end', 'life', 'media'], end: ['camera', 'split', 'projector'], prayer: ['camera', 'split', 'projector', 'media'], pip: ['projector', 'countdown', 'media', 'end'], pips: ['camera', 'projector', 'countdown', 'media', 'life', 'end', 'split'] }
+// Nakładki działają na każdej scenie (zawsze nad sceną) — bez ograniczeń; pip (stara kamera w rogu) — tam, gdzie scena ma własną kamerę w rogu
+const ALL_SCENES = ['camera', 'projector', 'countdown', 'media', 'life', 'end', 'split']
+export const OVERLAYS = { verse: ALL_SCENES, musicTag: ALL_SCENES, lyrics: ALL_SCENES, lowerThird: ALL_SCENES, media: ALL_SCENES, end: ALL_SCENES, prayer: ALL_SCENES, pip: ['projector', 'countdown', 'media', 'end'], pips: ALL_SCENES }
 // media — materiał na cały ekran (scena „Media”); omedia — materiał jako nakładka na kamerze/rzutniku,
 // ovl: 'off', 'full' (cały kadr — PNG z przezroczystym tłem, napis bez tła), 'corner' (okienko w rogu, mpos)
 const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, verse: null, lowerThird: false, pip: { corner: 'br', size: 'small', on: false }, lowerAt: 0, lowerOff: 0, media: '', omedia: '', ovl: 'off', endOvl: false, prayer: false, mpos: { corner: 'tr', size: 'small' }, pips: [], split: { a: CAM_SRC, b: PROJ_MEDIA } })

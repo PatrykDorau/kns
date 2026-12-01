@@ -2,10 +2,10 @@
 // na nią z prawej, baner w jej rogu. Boczny: kamera na całą wysokość, z prawej pas ogłoszeń jadących jedno za drugim, lekko
 // nachodzących na obraz, a na kamerze mała plakietka z napisem, wydarzeniami i kodem QR. Ramka: kamera w dużym oknie,
 // ogłoszenia obok, u dołu pas. Po wejściu w scenę kamera płynnie zmniejsza się z pełnego kadru, a reszta się pojawia.
-import { churchEvents, today } from '@/stores'
+import { churchEvents, settings, today } from '@/stores'
 import { H, W, studio } from './state'
 import { S, fitLine, g, rounded, text, tk, withOutline, withTextScale, wrap, shadowBox } from './paint'
-import { carousel, carouselStack, cdBackground, drawCarousel, drawSlide, lifeLook, slides } from './cards'
+import { carousel, carouselStack, cdBackground, drawCarousel, drawSlide, lifeLook, presetSwitched, slides } from './cards'
 import { drawCamera } from './camera'
 import { LIGHT_BG } from './backgrounds'
 import { cleanBackground, cleanInk, isClean } from './clean'
@@ -120,7 +120,8 @@ export function drawLife(t: number, qrs: (L) => { qr?: string, phone?: string }[
 }
 function lifeBoard(L, t: number, qrs, tile, logo, sample: boolean) {
   const seen = lastDraw.get(S) ?? -1e9
-  if (t - seen > 400) enteredAt.set(S, t)
+  const sw = presetSwitched('life', S.styles?.life ?? settings.lifeLook)
+  if (t - seen > 400 || sw) enteredAt.set(S, t)
   lastDraw.set(S, t)
   // animacja tylko na żywym podglądzie i wizji; przy wyjściu ze sceny przenikanie rysuje jej kopię, gotową, bez wejścia
   const live = S === studio.program || S === studio.preview

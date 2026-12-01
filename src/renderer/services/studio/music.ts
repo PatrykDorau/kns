@@ -200,3 +200,11 @@ export function setMusicVolume(v: number) {
   settings.musicVolume = v
   if (gain && music.playing) rampTo(vol(), 0.2)
 }
+// przewinięcie utworu (pasek w panelu muzyki): plik — od razu w elemencie, YouTube — w ukrytym odtwarzaczu
+export async function seekMusic(sec: number) {
+  if (!music.current || !(sec >= 0)) return
+  const t = music.duration ? Math.min(sec, Math.max(0, music.duration - 0.5)) : sec
+  music.time = t
+  if (onYt) await api.ytpSeek(t)
+  else if (el) el.currentTime = t
+}

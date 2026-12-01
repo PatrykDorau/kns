@@ -6,19 +6,21 @@ import { PALETTES } from '@/services/studio/clean'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 
 // Wybór tła planszy (Odliczanie, Koniec): miniatury gotowych teł, dwa kolory, grafika z Biblioteki albo kamera na żywo.
-const props = defineProps<{ look: { ink?: string, bg: string, draw?: boolean, c1: string, c2: string, image: string, dim: number } }>()
+const props = defineProps<{ look: { ink?: string, bg: string, draw?: boolean, c1: string, c2: string, image: string, dim: number }, dark?: boolean }>()
 const { mediaList, deskTab } = useDesk()
-const BGS = [['krem', 'Krem'], ['piasek', 'Piasek'], ['szalwia', 'Szałwia'], ['paper', 'Papier'], ['sketch', 'Szkic'], ['colors', 'Kolory'], ['image', 'Grafika'], ['camera', 'Kamera']] as const
+const ALL_BGS = [['krem', 'Krem'], ['piasek', 'Piasek'], ['szalwia', 'Szałwia'], ['paper', 'Papier'], ['sketch', 'Szkic'], ['colors', 'Kolory'], ['image', 'Grafika'], ['camera', 'Kamera']] as const
+// dark — ciemne, ruchome tło (domyślne w „Dwa okna”)
+const BGS = computed(() => (props.dark ? [['dark', 'Ciemne'], ...ALL_BGS] : ALL_BGS))
 const palettes = computed(() => PALETTES[props.look.bg] || [])
 const isOn = ([ink, accent]) => (props.look as any).accent === accent && props.look.ink === ink
 function usePalette([ink, accent]) { props.look.ink = ink; (props.look as any).accent = accent }
 // nowe tło od razu z dobranymi kolorami
 function pick(id: string) { props.look.bg = id; if (PALETTES[id]) usePalette(PALETTES[id][0]); else { props.look.ink = ''; (props.look as any).accent = '#f6a836' } }
 const moods = ['krem', 'piasek', 'szalwia'] // linia gór rysuje się kreską
-const thumbs = Object.fromEntries(BGS.filter(([id]) => !['colors', 'image', 'camera'].includes(id)).map(([id]) => [id, bgThumb(id)]))
+const thumbs = Object.fromEntries(ALL_BGS.filter(([id]) => !['colors', 'image', 'camera'].includes(id)).map(([id]) => [id, bgThumb(id)]))
 const images = computed(() => mediaList.value.filter(it => it.type === 'image'))
 const shown = (id: string) => props.look.bg === id
-const swatch = (id: string) => id === 'colors' ? { background: `linear-gradient(135deg, ${props.look.c1}, ${props.look.c2})` } : thumbs[id] ? { backgroundImage: `url(${thumbs[id]})` } : {}
+const swatch = (id: string) => id === 'dark' ? { background: 'radial-gradient(circle at 30% 30%, rgba(232,163,61,.55), transparent 60%), radial-gradient(circle at 80% 80%, rgba(224,122,95,.45), transparent 55%), #0f1013' } : id === 'colors' ? { background: `linear-gradient(135deg, ${props.look.c1}, ${props.look.c2})` } : thumbs[id] ? { backgroundImage: `url(${thumbs[id]})` } : {}
 </script>
 
 <template>

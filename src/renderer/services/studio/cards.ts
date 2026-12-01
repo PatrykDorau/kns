@@ -341,12 +341,27 @@ export function fill(str) {
 // Rysowanie gór zaczyna się, gdy plansza wchodzi na ekran: osobny zegar dla podglądu i wizji; kopia przy przenikaniu
 // i miniatury pokazują gotowy rysunek, a podgląd w Przygotowaniu (S.loop) rysuje w kółko.
 const sketchSeen = new WeakMap<object, { start: number, last: number }>()
+// Inny preset tej samej sceny poszedł na wizję (np. Życie kościoła: „Kolumna” → „Ramka”) — animacja wejścia od nowa,
+// jak przy wejściu sceny (wcześniej scena się nie zmieniała, więc był tylko fade). Porównanie treści presetu, nie obiektu
+// (okno wizji dostaje nowe obiekty przy każdej zmianie stanu); JSON tylko, gdy obiekt się zmienił.
+const presetSeen = new WeakMap<object, Record<string, { obj: unknown, json: string }>>()
+export function presetSwitched(kind: string, cur: unknown): boolean {
+  let m = presetSeen.get(S)
+  if (!m) { m = {}; presetSeen.set(S, m) }
+  const e = m[kind]
+  if (e && e.obj === cur) return false
+  const json = JSON.stringify(cur ?? null)
+  m[kind] = { obj: cur, json }
+  return !!e && e.json !== json
+}
+const styleKey = () => (S.scene === 'countdown' ? 'cd' : S.scene === 'end' ? 'end' : 'life')
 export function sketchLine(L, t, color, at, cross = undefined) {
   const onAir = S === studio.program || S === studio.preview
   if (S?.loop) { drawSketch(t, false, color, at, cross, 'x'); return }
   if (demo || L.draw === false || !onAir) { drawSketch(t, true, color, at, cross); return }
   let c = sketchSeen.get(S)
-  if (!c || t - c.last > 400) { c = { start: t, last: t }; sketchSeen.set(S, c) }
+  const k = styleKey(), sw = presetSwitched('sketch-' + k, S.styles?.[k] ?? settings[k === 'cd' ? 'cdLook' : k + 'Look'])
+  if (!c || t - c.last > 400 || sw) { c = { start: t, last: t }; sketchSeen.set(S, c) }
   c.last = t
   drawSketch(t - c.start, false, color, at, cross, S === studio.program ? 'p' : 'v')
 }

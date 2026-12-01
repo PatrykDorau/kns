@@ -17,12 +17,20 @@ import type { Look } from '@/types'
 
 let lyricShown = '', lyricPrev = '', lyricAt = 0, lyricSeen = 0
 /* ---------- sceny ---------- */
+// Nakładki na każdej scenie (bez wyjątków): materiał/PIP, modlitwa, werset, baner, pasek mówcy, napisy piosenki — zawsze nad sceną.
+// tło „Dwa okna”: ciemne ruchome (domyślne) albo jedno z teł plansz (Krem, Piasek, Szałwia, Papier, Szkic, kolory, grafika, kamera)
+function splitBackground(t) {
+  const L = settings.splitLook
+  if (!L?.bg || L.bg === 'dark') { background(t); return }
+  cdBackground({ c1: '#1d2a44', c2: '#4a3524', image: '', dim: 0, ...L }, t, false)
+}
+function overlays(t) { mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); lowerThird(t); lyrics(t) }
 export const SCENE_DRAW = {
-  camera(t) { drawCamera(); mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); lowerThird(t); lyrics(t) },
+  camera(t) { drawCamera(); overlays(t) },
   // „Zaraz zaczynamy”: układ, styl zegara, tło i treść — w Studio → Odliczanie (countdown.ts)
   countdown(t) {
     const left = drawCountdown(cdLook(), t)
-    cameraPip(); mediaOverlay()
+    cameraPip(); overlays(t)
     // po zerze: 3 s „Zaraz zaczynamy”, potem sama Kamera (gdy zaznaczone)
     if (S !== studio.program) return
     if (left > 0) { setArmed(true) } else if (armed && studio.autoCamera) {
@@ -32,27 +40,27 @@ export const SCENE_DRAW = {
   },
   // Koniec: tło (jak w odliczaniu), podziękowanie, najbliższe nabożeństwo i kody QR (wsparcie, YouTube, Spotify)
   // w jednym z układów: karta z kafelkami, napis obok kodów albo duży napis z kodami u dołu.
-  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t), L.tx || null, L.texts)); mediaOverlay() }, // układ „karta” stoi na jasnej karcie
+  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t), L.tx || null, L.texts)); overlays(t) }, // układ „karta” stoi na jasnej karcie
   // Życie kościoła: kamera w ramce z ogłoszeniami, wydarzeniami i kodem QR
-  life(t) { drawLife(t, L => bannerQrs(L), (q, x, y, size, label) => qrTile(q, x, y, size, label), logo); mediaOverlay(); lowerThird(t); lyrics(t) },
+  life(t) { drawLife(t, L => bannerQrs(L), (q, x, y, size, label) => qrTile(q, x, y, size, label), logo); overlays(t) },
   // Rzutnik — z kamerą w okienku, gdy włączona (wybrany róg, małe albo duże)
   projector(t) {
     projectorFrame(t)
     cameraPip()
-    mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); lowerThird(t); lyrics(t)
+    overlays(t)
   },
   // Dwa okna tej samej wielkości obok siebie (np. kamera i rzutnik) na spokojnym tle
-  split(t) { background(t); drawSplit(); mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); lowerThird(t); lyrics(t) },
+  split(t) { splitBackground(t); drawSplit(); overlays(t) },
   media(t) {
     if (S.media === ANN_MEDIA) {
       const c = carousel(t)
       if (c) drawCarousel(c, 0, 0, W, H)
       else { paper(); text('Brak ogłoszeń — włącz je w zakładce „Ogłoszenia”', W / 2, H / 2, { size: 40, color: '#6b6258', align: 'center' }) }
-      cameraPip(); mediaOverlay(); prayerOverlay(); verseOverlay(); lowerThird(t); lyrics(t); return
+      cameraPip(); overlays(t); return
     }
     const it = mediaSlide(S.media)
-    if (!it) { background(t); text('Wybierz materiał w Bibliotece (pod podglądem)', W / 2, H / 2, { size: 40, color: '#8f98a8', align: 'center' }); return }
-    drawSlideOf(S.media, x => drawMedia(x, true)); cameraPip(); mediaOverlay(); prayerOverlay(); verseOverlay(); lowerThird(t); lyrics(t)
+    if (!it) { background(t); text('Wybierz materiał w Bibliotece (pod podglądem)', W / 2, H / 2, { size: 40, color: '#8f98a8', align: 'center' }); overlays(t); return }
+    drawSlideOf(S.media, x => drawMedia(x, true)); cameraPip(); overlays(t)
   },
 }
 // Preset na osobnym płótnie (miniatura, podgląd w Przygotowaniu): plansza z jego wyglądem, nakładka na neutralnym tle.
