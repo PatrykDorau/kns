@@ -6,10 +6,11 @@ import { studio } from './state'
 import { fade } from './look'
 import { music } from './music'
 import { setCamera } from './camera'
-import { videos } from './media'
+import { seekVideo, videos } from './media'
 import { setSilent } from './audio'
 import { setWizjaMode, studioCanvas, warmAll, warmLook } from './loop'
 
+const seekCost = new WeakMap<HTMLVideoElement, number>() // ile trwał ostatni skok filmu (s)
 let lastFade = 0, lastCamera: string | null = null, warmAt = 0, warmTimer = 0
 
 // Zegar strony jak na pulpicie: czasy w stanie (wjazd paska mówcy, przenikanie, start banera…) to performance.now() pulpitu.
@@ -52,10 +53,18 @@ function apply(p: any) {
     warmTimer = window.setTimeout(() => { warmAt = Date.now(); warmAll(studio.preview, true) }, Math.max(0, 3000 - (Date.now() - warmAt)))
   }
   if (p.studio && studio.camera !== lastCamera) { lastCamera = studio.camera; setCamera(studio.camera) }
-  // filmy: obraz tutaj, dźwięk na pulpicie — pilnujemy, żeby szły razem (rozjazd > 0,15 s — przeskok)
+  // filmy: obraz tutaj, dźwięk na pulpicie — pilnujemy, żeby szły razem. Mały rozjazd: film chwilę gra odrobinę
+  // szybciej/wolniej (bez skoku); duży (przewinięcie na pulpicie) — skok, od razu o tyle dalej, ile trwał poprzedni skok.
+  // Dawniej każdy rozjazd > 0,15 s był skokiem, a skok sam trwa dłużej — kolejne skoki, długie przewijanie i czarne mignięcia.
   if (p.times) for (const [id, t] of Object.entries(p.times) as [string, number][]) {
     const v = videos.get(id)
-    if (v && !v.paused && Math.abs(v.currentTime - t) > 0.15) v.currentTime = t + 0.03
+    if (!v || v.seeking || v.readyState < 1) continue
+    const d = t - v.currentTime
+    if (Math.abs(d) > (v.paused ? 0.1 : 0.6)) {
+      const at = performance.now(), ahead = v.paused ? 0 : (seekCost.get(v) ?? 0.2)
+      v.addEventListener('seeked', () => seekCost.set(v, Math.min(1.5, (performance.now() - at) / 1000)), { once: true })
+      v.playbackRate = 1; seekVideo(v, t + ahead)
+    } else if (!v.paused) v.playbackRate = Math.abs(d) < 0.06 ? 1 : d > 0 ? 1.08 : 0.92
   }
 }
 

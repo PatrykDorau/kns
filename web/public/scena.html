@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e0e0e">
+<title>Ekran sceny — Kościół Na Skale</title>
+<!-- Ekran sceny (dla kaznodziei i zespołu): telewizor przy scenie, tablet albo drugi monitor. Adres z aplikacji na komputer
+     (Rzutnik → ikonka „Ekran sceny”): /scena?k=KLUCZ. Wszystko idzie kanałem na żywo bazy (bez zapisu, bez logowania),
+     więc ekran może być w innej sieci niż komputer — wystarczy internet. Pokazuje: co jest teraz na rzutniku (tekst
+     pieśni albo slajd), co będzie dalej, kolejne pieśni z planu, zegar, czas kazania i wiadomości od technika. -->
+<style>
+  :root { --bg: #0e0e0e; --panel: #181818; --line: #2a2a2a; --text: #fff; --muted: #9a958f; --accent: #f6a836; --bad: #ff5a5f; --ok: #5fd38d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.35 Inter, system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+  body { display: grid; grid-template-rows: auto 1fr auto; gap: 1.2vh; height: 100dvh; padding: 1.6vh 1.6vw; }
+  body.nokey > :not(#help) { display: none; }
+  #help { display: none; margin: auto; max-width: 560px; padding: 28px; border-radius: 18px; background: var(--panel); font-size: 18px; }
+  #help b { color: var(--accent); }
+  body.nokey #help { display: block; }
+
+  header { display: flex; align-items: center; gap: 1.4vw; min-width: 0; }
+  #st { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--panel); color: var(--muted); font-size: clamp(12px, 1.3vw, 16px); }
+  #st i { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+  #st.ok i { background: var(--ok); }
+  #st.ok #stt { display: none; }
+  #title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: clamp(16px, 2.2vw, 34px); color: var(--muted); }
+  #title b { color: var(--text); }
+  #tag { flex: none; padding: 4px 12px; border-radius: 999px; background: #3a1b1c; color: #ff8c8f; font-weight: 700; font-size: clamp(12px, 1.4vw, 20px); }
+  .big { flex: none; display: grid; justify-items: end; line-height: 1; font-variant-numeric: tabular-nums; }
+  .big small { color: var(--muted); font-size: clamp(11px, 1vw, 15px); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+  .big b { font-size: clamp(28px, 4.6vw, 80px); font-weight: 700; }
+  #timer { padding: 6px 14px 8px; border-radius: 14px; background: var(--panel); }
+  #timer.warn b { color: var(--accent); }
+  #timer.over { background: #3a1214; }
+  #timer.over b { color: var(--bad); }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 1.4vw; min-height: 0; }
+  #now { position: relative; display: grid; place-items: center; min-height: 0; padding: 2vh 2vw; border-radius: 18px; background: #000; overflow: hidden; }
+  #now img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+  #nowText { width: 100%; text-align: center; white-space: pre-line; font-weight: 700; line-height: 1.22; font-size: var(--fs, 5vw); overflow-wrap: anywhere; }
+  #nowText.muted { color: var(--muted); font-weight: 500; }
+  #key { position: absolute; left: 12px; top: 12px; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .1); font: 700 clamp(13px, 1.3vw, 20px)/1 system-ui; font-variant-numeric: tabular-nums; }
+  #now.hid::after { content: 'Ekran rzutnika wygaszony'; position: absolute; right: 12px; top: 12px; padding: 5px 12px; border-radius: 999px; background: #3a1b1c; color: #ff8c8f; font-weight: 700; font-size: clamp(12px, 1.2vw, 18px); }
+
+  aside { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1vh; min-height: 0; }
+  aside h2 { margin: 0; color: var(--muted); font-size: clamp(12px, 1.2vw, 18px); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  #next { display: grid; place-items: center; min-height: 0; padding: 1.4vh 1.2vw; border-radius: 14px; background: var(--panel); overflow: hidden; color: #d8d3cd; }
+  #next img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+  #nextText { width: 100%; text-align: center; white-space: pre-line; font-weight: 600; line-height: 1.25; font-size: var(--nfs, 2.2vw); overflow-wrap: anywhere; }
+  #nextText.muted { color: var(--muted); font-weight: 500; }
+  #up { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  #up li { padding: 8px 12px; border-radius: 10px; background: var(--panel); font-size: clamp(14px, 1.5vw, 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #up li:first-child { color: var(--accent); }
+  #upBox[hidden] { display: none; }
+
+  #msg { display: none; align-items: center; justify-content: center; gap: 1vw; min-height: 9vh; padding: 1.2vh 2vw; border-radius: 16px; background: var(--accent); color: #1a1208; text-align: center; font-weight: 800; font-size: clamp(22px, 4.4vw, 76px); line-height: 1.1; }
+  #msg.on { display: flex; }
+  #msg.fresh { animation: blink .5s ease-in-out 6 alternate; }
+  @keyframes blink { from { background: var(--accent); } to { background: #fff1d6; } }
+  footer { display: grid; gap: 1vh; }
+  #full { position: fixed; right: 10px; bottom: 10px; border: 0; padding: 8px 12px; border-radius: 10px; background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; opacity: 0; transition: opacity .3s; cursor: pointer; }
+  body:hover #full, #full:focus { opacity: 1; }
+  :fullscreen #full { display: none; }
+
+  /* tablet / telefon pionowo: jedna kolumna */
+  @media (orientation: portrait) {
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr); }
+    #nowText { font-size: var(--fs, 7vw); }
+    #nextText { font-size: var(--nfs, 4vw); }
+    .big b { font-size: clamp(26px, 7vw, 64px); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span id="st"><i></i><span id="stt">Łączenie…</span></span>
+  <span id="title">Ekran sceny</span>
+  <span id="tag" hidden></span>
+  <span id="timer" class="big" hidden><small id="timerLbl">Kazanie</small><b id="timerVal">0:00</b></span>
+  <span class="big"><small>Godzina</small><b id="clock">--:--</b></span>
+</header>
+<main>
+  <section id="now" aria-live="polite"><div id="nowText" class="muted">Czekam na komputer z rzutnikiem…</div><span id="key" hidden></span></section>
+  <aside>
+    <h2 id="nextLbl">Następne</h2>
+    <div id="next"><div id="nextText" class="muted">—</div></div>
+    <div id="upBox" hidden><h2>Dalej w planie</h2><ul id="up"></ul></div>
+  </aside>
+</main>
+<footer><div id="msg" role="alert"></div></footer>
+<button id="full" type="button">Pełny ekran</button>
+<div id="help"><p><b>Ekran sceny</b></p><p>Adres tego ekranu jest w aplikacji na komputerze z rzutnikiem: Rzutnik → ikonka „Ekran sceny” w nagłówku (kod QR albo „Kopiuj adres”).</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+  const key = (new URLSearchParams(location.search).get('k') || '').replace(/[^\w-]/g, '')
+  if (!key) document.body.classList.add('nokey')
+  const $ = id => document.getElementById(id)
+  let ch = null, ok = false, last = 0, retry = 0, s = null, skew = 0, msgId = ''
+  const status = (good, text) => { $('st').classList.toggle('ok', good); $('stt').textContent = text }
+  const send = m => { if (ok) ch.send({ type: 'broadcast', event: 'm', payload: m }).catch(() => {}) }
+  const now = () => Date.now() + skew // zegar komputera z rzutnikiem (czas kazania liczy się tak samo na każdym ekranie)
+  const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0') }
+
+  // tekst jak największy, ale cały w ramce — najpierw bez łamania linijek pieśni (linijka = linijka),
+  // a gdy wtedy wychodzi za mało, z łamaniem
+  function fit(el, box, max, min) {
+    const v = el.id === 'nowText' ? '--fs' : '--nfs'
+    const cs = getComputedStyle(box), bw = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    // bez łamania: szerokość najdłuższej linijki (wyśrodkowany tekst wychodzi za ramkę w obie strony)
+    const fits = () => el.scrollHeight <= box.clientHeight - 8 && (el.style.whiteSpace === 'pre' ? el.offsetWidth : el.scrollWidth) <= bw + 1
+    const run = () => {
+      let lo = min, hi = max
+      el.style.setProperty(v, hi + 'px')
+      if (fits()) return hi
+      for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; el.style.setProperty(v, mid + 'px'); if (fits()) lo = mid; else hi = mid }
+      el.style.setProperty(v, lo + 'px')
+      return lo
+    }
+    if (el.id !== 'nowText') { run(); return } // „Następne” w wąskiej kolumnie — z łamaniem (większe litery)
+    el.style.whiteSpace = 'pre'; el.style.width = 'max-content'
+    const big = run()
+    el.style.width = ''
+    if (big >= max * 0.45) return
+    el.style.whiteSpace = ''
+    run()
+  }
+  function setBox(box, textEl, text, img, muted) {
+    box.querySelector('img')?.remove()
+    textEl.hidden = !!img
+    if (img) { const im = new Image(); im.src = img; im.alt = ''; box.prepend(im); return }
+    textEl.textContent = text
+    textEl.classList.toggle('muted', !!muted)
+  }
+  function refit() {
+    const h = innerHeight
+    if (!$('nowText').hidden) fit($('nowText'), $('now'), $('nowText').classList.contains('muted') ? h * .06 : h * .12, 12)
+    if (!$('nextText').hidden) fit($('nextText'), $('next'), $('nextText').classList.contains('muted') ? h * .04 : h * .06, 10)
+  }
+
+  function render(m) {
+    s = m; last = Date.now()
+    if (m.now) skew = m.now - Date.now()
+    status(true, 'Połączono')
+    const c = m.c || { kind: 'none' }
+    const title = { song: 'Pieśń', text: 'Tekst', deck: 'Prezentacja', loop: 'Pętla', image: 'Obraz', video: 'Film', web: 'Strona' }[c.kind]
+    $('title').innerHTML = ''
+    if (title) { $('title').append(title + ' · '); const b = document.createElement('b'); b.textContent = c.title || ''; $('title').append(b) } else $('title').textContent = 'Ekran sceny'
+    $('now').classList.toggle('hid', !!m.hidden)
+    $('key').hidden = !c.total; $('key').textContent = (c.kind === 'song' && c.key && c.key != c.n ? c.key + ' · ' : '') + c.n + ' / ' + c.total
+    // teraz
+    if (c.kind === 'none') setBox($('now'), $('nowText'), 'Na rzutniku nic nie ma', '', true)
+    else if (c.img) setBox($('now'), $('nowText'), '', c.img)
+    else if (c.text) setBox($('now'), $('nowText'), c.text, '')
+    else setBox($('now'), $('nowText'), c.kind === 'video' ? '▶ ' + (c.title || 'Film') : c.title || '', '', true)
+    // następne
+    $('nextLbl').textContent = c.nextTitle ? 'Następna pieśń' : 'Następne'
+    if (c.nextImg) setBox($('next'), $('nextText'), '', c.nextImg)
+    else if (c.next) setBox($('next'), $('nextText'), c.next, '')
+    else if (c.nextTitle) setBox($('next'), $('nextText'), c.nextTitle, '')
+    else setBox($('next'), $('nextText'), c.total && c.n >= c.total ? 'koniec' : '—', '', true)
+    // plan
+    const up = m.up || []
+    $('upBox').hidden = !up.length
+    $('up').replaceChildren(...up.map(t => { const li = document.createElement('li'); li.textContent = t; return li }))
+    // wiadomość od technika
+    const box = $('msg')
+    box.classList.toggle('on', !!m.msg)
+    if (m.msg && m.msg.id !== msgId) { box.textContent = m.msg.text; box.classList.remove('fresh'); void box.offsetWidth; box.classList.add('fresh') }
+    msgId = m.msg?.id || ''
+    tick()
+    requestAnimationFrame(refit)
+  }
+
+  function tick() {
+    const d = new Date(now())
+    $('clock').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0')
+    const t = s?.timer, c = s?.c
+    const tm = $('timer')
+    if (t) {
+      tm.hidden = false
+      $('timerLbl').textContent = t.label || 'Kazanie'
+      const left = t.paused != null ? t.paused : t.end - now()
+      $('timerVal').textContent = (left < 0 ? '+' : '') + mmss(Math.abs(left))
+      tm.classList.toggle('over', left < 0); tm.classList.toggle('warn', left >= 0 && left < 5 * 60000)
+    } else if (c?.kind === 'video' && c.end) {
+      tm.hidden = false; tm.classList.remove('over', 'warn')
+      $('timerLbl').textContent = 'Film — zostało'
+      $('timerVal').textContent = c.paused != null ? mmss(c.paused) : mmss(c.end - now())
+    } else tm.hidden = true
+    const tg = $('tag')
+    tg.hidden = !s?.frozen; tg.textContent = 'Zamrożony'
+  }
+
+  function open() {
+    const c = sb.channel('scena-' + key, { config: { broadcast: { self: false } } })
+    ch = c; ok = false
+    c.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload?.t === 'state') render(payload) })
+    c.subscribe(st => {
+      if (ch !== c) return
+      if (st === 'SUBSCRIBED') { ok = true; retry = 0; status(false, 'Szukam komputera…'); send({ t: 'hello' }) }
+      else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') {
+        ok = false; status(false, 'Brak internetu — łączę…')
+        setTimeout(() => { const old = ch; open(); sb.removeChannel(old).catch(() => {}) }, Math.min(15000, 1000 * 2 ** retry++))
+      }
+    })
+  }
+  let sb = null
+  if (key) {
+    sb = supabase.createClient('https://igkjlgdpvgdeqfqctnnf.supabase.co', 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI', { auth: { persistSession: false, autoRefreshToken: false } })
+    open()
+    // co 20 s pytamy o stan; bez odpowiedzi przez 45 s — komputer nie odpowiada
+    setInterval(() => { send({ t: 'hello' }); if (ok && Date.now() - last > 45000) status(false, last ? 'Komputer z rzutnikiem nie odpowiada' : 'Szukam komputera…') }, 20000)
+    setInterval(tick, 500); tick()
+    addEventListener('resize', () => requestAnimationFrame(refit))
+    // ekran nie gaśnie
+    const wake = () => navigator.wakeLock?.request('screen').catch(() => {})
+    wake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); send({ t: 'hello' }) } })
+    $('full').onclick = () => document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+</script>
+</body>
+</html>

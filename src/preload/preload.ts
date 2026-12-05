@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('api', {
   openOutput: invoke('output:open'),
   closeOutput: invoke('output:close'),
   onOutputState: on('output:state'),
+  // ekran sceny w oknie na monitorze tego komputera
+  stageOpen: invoke('stage:open'),
+  stageClose: invoke('stage:close'),
+  onStageState: on('stage:state'),
   show: payload => ipcRenderer.send('output:show', payload),
   videoCmd: cmd => ipcRenderer.send('output:video', cmd),
   onVideoState: on('video:state'),
@@ -96,6 +100,7 @@ contextBridge.exposeInMainWorld('api', {
   ytCreate: invoke('yt:create'),
   ytUpdate: invoke('yt:update'),
   ytEnd: invoke('yt:end'),
+  ytThumb: invoke('yt:thumb'),
   ytBind: invoke('yt:bind'),
   ytKeep: invoke('yt:keep'),
   ytGoLive: invoke('yt:golive'),

@@ -33,6 +33,7 @@ function queue(part: any) {
 }
 const full = () => ({ settings, items: items.value, services: services.value, events: churchEvents.value, announcements: churchAnnouncements.value, music, studio: pickStudio() })
 
+const hooked = new WeakSet<HTMLVideoElement>()
 export function startLink() {
   stopLink()
   queue(full())
@@ -49,11 +50,16 @@ export function startLink() {
   setFadeHook(() => queue({ fade: performance.now(), studio: pickStudio() }))
   offFull = api.onWizjaNeedFull?.(() => queue(full())) || null
   // filmy grające na wizji: czas co sekundę (okno dopasowuje swój obraz do dźwięku z pulpitu)
-  times = window.setInterval(() => {
+  // przewinięcie (także w pauzie) — od razu, nie czekając na następną sekundę
+  const sendTimes = (also?: HTMLVideoElement) => {
     const t: Record<string, number> = {}
-    for (const [id, v] of videos) if (!v.paused) t[id] = v.currentTime
+    for (const [id, v] of videos) {
+      if (!hooked.has(v)) { hooked.add(v); v.addEventListener('seeked', () => { if (times) sendTimes(v) }) }
+      if (!v.paused || v === also) t[id] = v.currentTime
+    }
     if (Object.keys(t).length) queue({ times: t })
-  }, 1000)
+  }
+  times = window.setInterval(() => sendTimes(), 1000)
 }
 export function stopLink() {
   for (const s of stops) s()

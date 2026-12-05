@@ -8,6 +8,7 @@
 import { app, BrowserWindow } from 'electron'
 import path from 'path'
 import fs from 'fs'
+import os from 'os'
 
 type Opts = { fps: number, kbps: number, w: number, h: number }
 type Hooks = { load: (win: BrowserWindow, hash: string) => void, webPreferences: any, video: (b: Buffer) => void, toControl: (ch: string, d?: any) => void }
@@ -31,6 +32,10 @@ let win: BrowserWindow | null = null, enc: any = null, hooks: Hooks | null = nul
 let t0 = 0, n = 0, stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }, timer: NodeJS.Timeout | null = null, lastErr = ''
 let beat: NodeJS.Timeout | null = null, lastPaint = 0, lastRepl = 0, tsOff = NaN
 let ready = false, pendingState: any[] = []
+// tekstura okna czekająca na zwolnienie: karta kopiuje ją w tle, zwalniamy przy następnej klatce (wcześniej wątek główny
+// czekał na kartę w każdej klatce — w tym czasie nie obsługiwał taktu okna, na słabszej karcie stąd spóźnione klatki)
+let heldTex: any = null
+function releaseHeld() { const t = heldTex; heldTex = null; if (!t) return; try { enc?.settle?.() } catch { /* zamknięty */ } try { t.release() } catch { /* już zwolniona */ } }
 
 export function wizjaWindow() { return win && !win.isDestroyed() ? win : null }
 
@@ -51,11 +56,24 @@ function openWindow(fps: number) {
   hooks.load(win, 'wizja')
   return win
 }
+// W trakcie transmisji procesy, które robią obraz (główny — takt okna i koder, okno wizji, proces karty), mają priorytet
+// „powyżej normalnego” (jak gry i OBS): inne programy nie wypychają ich w środku klatki. Ukryte okno Windows traktowałby jak tło.
+function boost(on: boolean) {
+  const P = os.constants.priority, pr = on ? P.PRIORITY_ABOVE_NORMAL : P.PRIORITY_NORMAL
+  const pids = [process.pid]
+  try { const w = wizjaWindow(); if (w) pids.push(w.webContents.getOSProcessId()) } catch { /* okno jeszcze startuje */ }
+  try { for (const m of app.getAppMetrics()) if (m.type === 'GPU') pids.push(m.pid) } catch { /* bez metryk */ }
+  for (const pid of pids) try { if (pid > 0) os.setPriority(pid, pr) } catch { /* brak uprawnień — zostaje normalny */ }
+}
+// okno wizji gotowe (ma już swój proces) — podnosimy też jego priorytet
+function boostWindow() { try { const w = wizjaWindow(), pid = w?.webContents.getOSProcessId(); if (enc && pid) os.setPriority(pid, os.constants.priority.PRIORITY_ABOVE_NORMAL) } catch { /* bez zmian */ } }
 function closeWindow() { const w = wizjaWindow(); win = null; ready = false; if (w) w.destroy() }
 
 function onPaint(e: any) {
   const tex = e.texture
   if (!tex) return
+  releaseHeld()
+  let keep = false
   try {
     if (!enc || !t0) return
     stats.paints++; lastPaint = performance.now()
@@ -73,11 +91,13 @@ function onPaint(e: any) {
     const lag = exact - (n + 1)
     const slots = lag > 1 ? 1 + Math.floor(lag) : lag < -1 ? 0 : 1
     if (slots <= 0) return // okno szybsze niż takt — ten obraz pomijamy
-    const err = enc.encode(tex.textureInfo.handle.ntHandle, slots)
+    const later = typeof enc.settle === 'function'
+    const err = enc.encode(tex.textureInfo.handle.ntHandle, slots, later)
     if (err) { if (err !== lastErr) { lastErr = err; hooks?.toControl('wizja:error', 'Koder natywny: ' + err) } return }
     if (slots > 1) stats.dup += slots - 1
     n += slots
-  } finally { tex.release() }
+    if (later) { heldTex = tex; keep = true }
+  } finally { if (!keep) tex.release() }
 }
 
 // Start kodowania (po starcie FFmpeg w trybie H.264). Zwraca błąd albo nic.
@@ -92,10 +112,12 @@ export function startWizja(o: Opts, h: Hooks): string | void {
     enc = new N.Encoder({ width: o.w, height: o.h, fps: o.fps, kbps: o.kbps }, (b: Buffer) => { stats.chunks++; dump?.write(b); hooks?.video(b) })
   } catch (e) { enc = null; return 'Koder natywny: ' + (e?.message || e) }
   openWindow(o.fps)
+  boost(true)
   t0 = 0; n = 0; stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }; lastErr = ''; lastPaint = 0; lastRepl = 0; tsOff = NaN
   // Okno poza ekranem daje klatkę tylko przy zmianie obrazu (albo staje przy zacięciu strony): po ~100 ms bez nowej (krótsze przerwy to opóźnienie odbioru, nie zacięcie — nadrabia znacznik klatki)
   // dopełniamy terminy powtórzeniem ostatniego obrazu (strumień do YouTube płynie równo) i każemy oknu przerysować się.
   beat = setInterval(() => {
+    if (heldTex && performance.now() - lastPaint > 40) releaseHeld()
     if (!enc || !t0) return
     const per = 1000 / opts.fps, now = performance.now()
     if (now - (lastPaint || t0) < Math.max(per * 6, 100)) return
@@ -111,7 +133,7 @@ export function startWizja(o: Opts, h: Hooks): string | void {
     const s = enc.stats(), repl = s.replaced - lastRepl, now = performance.now()
     lastRepl = s.replaced
     // due — terminy klatek od startu zegara (ile klatek powinno wyjść), ms — długość tej „sekundy” (tempo bez drgań timera)
-    hooks?.toControl('wizja:stats', { ...stats, q: s.q, lat: s.lat, latMax: s.latMax, replaced: repl, name: s.name, due: t0 ? n : 0, ms: now - statAt })
+    hooks?.toControl('wizja:stats', { ...stats, q: s.q, lat: s.lat, latMax: s.latMax, wait: Math.round((s.waitMax || 0) * 10) / 10, replaced: repl, name: s.name, due: t0 ? n : 0, ms: now - statAt })
     statAt = now
     stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }
   }, 1000)
@@ -119,6 +141,8 @@ export function startWizja(o: Opts, h: Hooks): string | void {
 export function stopWizja() {
   if (timer) { clearInterval(timer); timer = null }
   if (beat) { clearInterval(beat); beat = null }
+  releaseHeld()
+  boost(false)
   try { enc?.close() } catch { /* zamknięty */ }
   enc = null; t0 = 0
   closeWindow()
@@ -137,6 +161,7 @@ export function wizjaState(patch: any) {
 }
 export function wizjaReady() {
   ready = true
+  boostWindow()
   const w = wizjaWindow()
   for (const p of pendingState) w?.webContents.send('wizja:state', p)
   pendingState = []

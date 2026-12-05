@@ -168,7 +168,7 @@ async function startNative() {
 export function requestKeyFrame() { needKey = true; if (viaWorker) toWorker({ cmd: 'key' }) }
 // Raport Workera z ostatniej sekundy (telemetria): kawałki, najdłuższa kolejka, czas kodowania, podmienione klatki.
 export function workerStats(): Promise<any> {
-  if (native) { const st = nativeStats; nativeStats = null; return Promise.resolve(st ? { q: st.q, qMax: st.q, lat: st.lat, latMax: st.latMax, replaced: st.replaced } : null) }
+  if (native) { const st = nativeStats; nativeStats = null; return Promise.resolve(st ? { q: st.q, qMax: st.q, lat: st.lat, latMax: st.latMax, replaced: st.replaced, wait: st.wait, paints: st.paints, held: st.held } : null) }
   if (!viaWorker) return Promise.resolve(null)
   return new Promise(r => { statsWait = r; toWorker({ cmd: 'stats' }); setTimeout(() => { if (statsWait === r) { statsWait = null; r(null) } }, 500) })
 }

@@ -17,9 +17,10 @@ import LaunchChooser from '@/components/home/LaunchChooser.vue'
 import { lyricsFeed, startLyricsFeed } from '@/services/lyricsFeed'
 import { startProjectorFeed } from '@/services/projectorFeed'
 import { followSlide, pilot, startPreacherPilot } from '@/services/preacherPilot'
+import { stage, startStageScreen } from '@/services/stageScreen'
 import { onShow, projFiles, startProjectorMirror } from '@/services/projectorMirror'
 import { presetThumb } from '@/services/studio/presets'
-import { cardPic, setCardPic, showSlide, speakerPic } from '@/services/studio/cards'
+import { cardPic, sermonThumb, setCardPic, showSlide, speakerPic } from '@/services/studio/cards'
 import { music } from '@/services/studio/music'
 import { paintOn } from '@/services/studio/paint'
 import { drawPreset, musicTag } from '@/services/studio/scenes'
@@ -40,7 +41,7 @@ import { access, accessReason, canUse, refreshAccess, api, appUpdate, busy, init
 const ready = ref(false)
 onMounted(async () => {
   window.rzutnik = store // uchwyt do podglądania stanu z konsoli i w testach
-  window.rzutnikStream = { frames, setScene, take, setLowerThird, YuvReader, mirrorDirect: { serveDirect, clientDirect }, benchEncoder, studioCanvas, cardPic, setCardPic, setAudio, startDuck, studio, lyricsFeed, startEncoding, stopEncoding, audioInfo, setCamera, setEndOverlay, bannerPending, bannerToProgram, followSlide, pilot, projFiles, projectorMessage: onShow, presetThumb, lowerNow, choosePhoto, showSlide, musicTag, music, paintOn, speakerPic, drawPreset, rec, startRec, stopRec, setMonitor, monitorInfo }
+  window.rzutnikStream = { frames, setScene, take, setLowerThird, YuvReader, mirrorDirect: { serveDirect, clientDirect }, benchEncoder, studioCanvas, cardPic, sermonThumb, setCardPic, setAudio, startDuck, studio, lyricsFeed, startEncoding, stopEncoding, audioInfo, setCamera, setEndOverlay, bannerPending, bannerToProgram, followSlide, pilot, stage, projFiles, projectorMessage: onShow, presetThumb, lowerNow, choosePhoto, showSlide, musicTag, music, paintOn, speakerPic, drawPreset, rec, startRec, stopRec, setMonitor, monitorInfo }
   await init()
   ready.value = true
   // tryb zapamiętany na tym komputerze — od razu; inaczej pytanie (okno wyboru)
@@ -55,6 +56,7 @@ function startFor(m: Mode) {
   startLyricsFeed() // napisy na stream niezależnie od otwartego ekranu
   startProjectorFeed() // scena „Rzutnik”: to, co pokazuje rzutnik na tym komputerze
   startPreacherPilot() // pilot kaznodziei w telefonie i slajdy prezentacji w Stream
+  startStageScreen() // ekran sceny (kaznodzieja, zespół) — gdy włączony w Rzutniku
   startProjectorMirror() // Stream na innym komputerze pokazuje ten sam materiał co rzutnik (własna kopia z Dysku)
   if (m !== 'display') startCameraHold() // ATEM po USB trzymany od startu — inny program go nie przejmie
 }

@@ -237,6 +237,22 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     return { ok: true }
   }
   async function endBroadcast(id) { return mapBroadcast(await call('POST', `/liveBroadcasts/transition?part=id,snippet,status,contentDetails&broadcastStatus=complete&id=${id}`)) }
+  // Miniatura transmisji (JPEG 1280×720 z pulpitu, do 2 MB). Kanał musi mieć zweryfikowany telefon — inaczej YouTube odmawia.
+  async function setThumbnail({ id, jpeg }) {
+    const body = Buffer.from(String(jpeg).replace(/^data:image\/\w+;base64,/, ''), 'base64')
+    if (!body.length || body.length > 2e6) throw new Error('Miniatura: zły obraz (pusty albo ponad 2 MB).')
+    const url = (TEST_BASE || 'https://www.googleapis.com') + '/upload/youtube/v3/thumbnails/set?videoId=' + encodeURIComponent(id)
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + await accessToken(), 'Content-Type': 'image/jpeg' }, body })
+      if (res.status === 401 && attempt === 0) { auth.access = ''; continue }
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) return { ok: true }
+      const reason = data?.error?.errors?.[0]?.reason || ''
+      logError('POST thumbnails/set ' + res.status + ' ' + reason + ' ' + (data?.error?.message || ''))
+      if (/forbidden|thumbnailsDisabled/i.test(reason) || res.status === 403) throw new Error('Miniatura: YouTube nie pozwala na własne miniatury na tym kanale — w YouTube Studio zweryfikuj kanał numerem telefonu (Ustawienia → Kanał → Dostępność funkcji).')
+      throw new Error('Miniatura: ' + explain(res.status, data))
+    }
+  }
   async function deleteBroadcast(id) { await call('DELETE', '/liveBroadcasts?id=' + id); return { ok: true } }
 
   // Czat transmisji: to, co przyszło od ostatniego pytania (page). YouTube mówi też, kiedy zapytać znowu (wait, ms);
@@ -304,5 +320,5 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     return { ...status(), stream, broadcasts: list }
   }
 
-  return { login, logout, status, streamKey, broadcasts, createBroadcast, updateBroadcast, endBroadcast, deleteBroadcast, overview, bindToKey, goLive, keepAfterOutage, chat, chatSend, channelVideos, playlists, playlistVideos }
+  return { login, logout, status, streamKey, broadcasts, createBroadcast, updateBroadcast, setThumbnail, endBroadcast, deleteBroadcast, overview, bindToKey, goLive, keepAfterOutage, chat, chatSend, channelVideos, playlists, playlistVideos }
 }

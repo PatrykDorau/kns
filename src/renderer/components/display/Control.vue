@@ -10,6 +10,8 @@ import Inspector from '@/components/display/Inspector.vue'
 import AppSettings from '@/components/display/AppSettings.vue'
 import MirrorStatus from '@/components/display/MirrorStatus.vue'
 import NoticePanel from '@/components/display/NoticePanel.vue'
+import StagePanel from '@/components/display/StagePanel.vue'
+import { stage } from '@/services/stageScreen'
 import { kidsOnScreen } from '@/stores/kidsCalls'
 import SongManager from '@/components/display/SongManager.vue'
 import TextPopup from '@/components/display/TextPopup.vue'
@@ -23,6 +25,7 @@ import {
 
 const previewStage = ref(null)
 const showSettings = ref(false)
+const stageOpen = ref(false) // „Ekran sceny”: kaznodzieja i zespół — adres, czas kazania, wiadomości
 const noticeOpen = ref(false) // „Powiadomienia”: wezwania z Kids Club i ekran pytań — ręcznie, na żądanie
 // Wysokość elementów pod dużym podglądem: nagłówek, przyciski i skróty (220), pasek filmu, „wyślij zmiany”, następny slajd.
 const reserve = computed(() => `calc(${170 + (bar.value ? 56 : 0) + (textDirty.value ? 56 : 0) + (nextSlot.value ? 34 : 0)}px${nextSlot.value ? ' + var(--mini)' : ''})`)
@@ -158,7 +161,11 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
         {{ output.waiting ? 'Czekam na rzutnik… (anuluj)' : output.open ? 'Zakończ wyświetlanie' : 'Rozpocznij wyświetlanie' }}
       </button>
       <span class="np-wrap">
-        <button class="iconbtn" :class="{ on: noticeOpen || kidsOnScreen.length }" title="Powiadomienia na rzutniku — wezwanie rodzica (Kids Club), ekran pytań (Q&A)" aria-label="Powiadomienia na rzutniku" :aria-expanded="noticeOpen" @click="noticeOpen = !noticeOpen"><Icon name="bell" /></button>
+        <button class="iconbtn" :class="{ on: stageOpen || stage.msg || stage.timer || stage.win }" title="Ekran sceny — dla kaznodziei i zespołu: co na rzutniku i co dalej, czas kazania, wiadomości" aria-label="Ekran sceny" :aria-expanded="stageOpen" @click="stageOpen = !stageOpen; noticeOpen = false"><Icon name="stage" /></button>
+        <StagePanel v-if="stageOpen" @close="stageOpen = false" />
+      </span>
+      <span class="np-wrap">
+        <button class="iconbtn" :class="{ on: noticeOpen || kidsOnScreen.length }" title="Powiadomienia na rzutniku — wezwanie rodzica (Kids Club), ekran pytań (Q&A)" aria-label="Powiadomienia na rzutniku" :aria-expanded="noticeOpen" @click="noticeOpen = !noticeOpen; stageOpen = false"><Icon name="bell" /></button>
         <NoticePanel v-if="noticeOpen" @close="noticeOpen = false" />
       </span>
       <button class="iconbtn" title="Ustawienia aplikacji" aria-label="Ustawienia aplikacji" @click="showSettings = true"><Icon name="gear" /></button>

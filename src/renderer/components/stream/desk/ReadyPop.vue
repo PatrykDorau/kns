@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import Icon from '@/components/common/Icon.vue'
+import { useDesk } from '@/composables/stream/useStreamDesk'
+import ReadyList from './ReadyList.vue'
+
+// Nagłówek pulpitu (przed transmisją): ikonka listy gotowości z liczbą braków — klik otwiera całą listę bez szukania
+// jej w prawej kolumnie. Znaczek ma stałe miejsce (nie przesuwa nagłówka).
+const { readiness, readyCount, readyTotal } = useDesk()
+const open = ref(false), root = ref<HTMLElement | null>(null), panel = ref<HTMLElement | null>(null), at = ref({ top: 0, right: 0 })
+// okienko nad wszystkim (prawa kolumna przykrywała je w nagłówku) — pod ikonką, przy prawej krawędzi ikonki
+function toggle() { const r = root.value?.getBoundingClientRect(); if (r) at.value = { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) }; open.value = !open.value }
+const missing = computed(() => readiness.value.filter(r => r.cls === 'bad' || r.cls === 'wait'))
+const level = computed(() => (missing.value.some(r => r.cls === 'bad') ? 'bad' : missing.value.length ? 'wait' : 'ok'))
+const title = computed(() => 'Gotowość ' + readyCount.value + ' z ' + readyTotal.value + (missing.value.length ? ' — do sprawdzenia: ' + missing.value.map(r => r.k).join(', ') : ' — wszystko gotowe'))
+const away = (e: MouseEvent) => { const t = e.target as Node; if (open.value && !root.value?.contains(t) && !panel.value?.contains(t)) open.value = false }
+const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') open.value = false }
+onMounted(() => { document.addEventListener('mousedown', away); document.addEventListener('keydown', esc) })
+onBeforeUnmount(() => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) })
+</script>
+
+<template>
+  <span ref="root" class="rpop">
+    <button class="iconbtn rpop-btn" :class="{ on: open }" :title="title" :aria-label="title" :aria-expanded="open" @click="toggle">
+      <Icon name="checklist" /><em class="rpop-badge" :class="level">{{ missing.length || '✓' }}</em>
+    </button>
+    <Teleport to="body"><div v-if="open" ref="panel" class="rpop-panel" :style="{ top: at.top + 'px', right: at.right + 'px' }" role="dialog" aria-label="Gotowość przed transmisją">
+      <header><b :class="level">Gotowość {{ readyCount }} z {{ readyTotal }}</b><button class="iconbtn" aria-label="Zamknij" @click="open = false"><Icon name="x" /></button></header>
+      <ReadyList all />
+    </div></Teleport>
+  </span>
+</template>
+
+<style scoped>
+.rpop { position: relative; display: inline-flex; }
+.rpop-btn { position: relative; }
+.rpop-badge { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 10px/15px system-ui, sans-serif; font-style: normal; text-align: center; color: #fff; background: var(--muted); pointer-events: none; }
+.rpop-badge.bad { background: #e5484d; } .rpop-badge.wait { background: var(--accent); color: #1a1206; } .rpop-badge.ok { background: #2f9e5b; }
+.rpop-panel { position: fixed; z-index: 200; width: 380px; max-width: 90vw; max-height: calc(100vh - 120px); overflow: auto; padding: 10px 12px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0,0,0,.4); }
+.rpop-panel header { display: flex; align-items: center; justify-content: space-between; }
+.rpop-panel header b { color: var(--accent); } .rpop-panel header b.ok { color: #3ccf73; } .rpop-panel header b.bad { color: #e5484d; }
+.rpop-panel :deep(.desk-ready) { margin-top: 8px; }
+</style>

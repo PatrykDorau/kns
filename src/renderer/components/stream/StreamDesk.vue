@@ -8,6 +8,7 @@ import { provideDesk } from '@/composables/stream/useStreamDesk'
 import type { Service } from '@/types'
 import DeskHealth from './desk/DeskHealth.vue'
 import SysUsage from './desk/SysUsage.vue'
+import ReadyPop from './desk/ReadyPop.vue'
 import DeskMonitors from './desk/DeskMonitors.vue'
 import DeskOverlays from './desk/DeskOverlays.vue'
 import DeskScenes from './desk/DeskScenes.vue'
@@ -56,6 +57,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <b v-if="rec.on" class="rec-live" title="Nagrywanie samej kamery (sekcja „Nagrywanie” w prawej kolumnie)"><i></i>REC</b>
           <button v-else-if="liveOn && engine === 'studio'" class="rec-off" title="Transmisja trwa, ale nagranie kamery nie idzie — kliknij, żeby przejść do „Nagrywanie”" @click="showRec"><i></i>Bez nagrania</button>
           <SysUsage v-if="engine === 'studio'" />
+          <ReadyPop v-if="!liveOn" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>
           <slot name="actions" />

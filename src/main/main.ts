@@ -46,6 +46,8 @@ protocol.registerSchemesAsPrivileged([
 ])
 // Film na rzutniku ma ruszyć z dźwiękiem bez klikania w tamto okno.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+// okno wizji (koder natywny) jest ukryte — bez tego Windows dostawałby je jako proces w tle (niższy priorytet procesora)
+app.commandLine.appendSwitch('disable-renderer-backgrounding')
 
 const userFile = name => path.join(app.getPath('userData'), name)
 const mediaDir = () => userFile('media')
@@ -1003,6 +1005,36 @@ function openOutput(displayId) {
   if (!hidden) setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) { win.showInactive(); control?.focus() } }, 2000)
 }
 
+/* ---------- ekran sceny (kaznodzieja, zespół) na monitorze tego komputera ---------- */
+// Strona /scena z kluczem (ta sama co na telewizorze czy tablecie) w oknie na wybranym monitorze — pełny ekran, gdy to
+// inny monitor niż panel sterowania. Esc zamyka. KNS_STAGE_BASE — inny adres strony (testy: lokalny serwer).
+let stageWin = null
+function openStage(url, displayId) {
+  if (typeof url !== 'string' || !/^https:\/\/kns-nabo\.netlify\.app\/scena\?k=[\w-]+$/.test(url)) return { error: 'Zły adres ekranu sceny.' }
+  if (process.env.KNS_STAGE_BASE) url = url.replace('https://kns-nabo.netlify.app/scena', process.env.KNS_STAGE_BASE)
+  if (stageWin && !stageWin.isDestroyed()) stageWin.close()
+  const list = displays()
+  const target = screen.getAllDisplays().find(d => d.id === displayId)
+  const hidden = !!process.env.RZUTNIK_HIDDEN
+  const full = !hidden && !!target && !list.find(d => d.id === displayId)?.current
+  const win = new BrowserWindow({
+    ...(full ? { ...target.bounds, frame: false, skipTaskbar: true } : { width: 1280, height: 720 }),
+    backgroundColor: '#0e0e0e', title: 'Kościół Na Skale — ekran sceny', autoHideMenuBar: true, ...icon,
+    show: !hidden, webPreferences: { backgroundThrottling: false, ...(hidden ? { offscreen: true } : {}) },
+  })
+  stageWin = win
+  if (full) { win.setBounds(target.bounds); win.setFullScreen(true) }
+  win.setMenuBarVisibility(false)
+  win.loadURL(url)
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', e => e.preventDefault())
+  win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'Escape') win.close() })
+  win.on('closed', () => { if (stageWin === win) { stageWin = null; toControl('stage:state', { open: false }) } })
+  if (control) control.focus()
+  toControl('stage:state', { open: true, full })
+  return { ok: true, full }
+}
+
 function closeOutput() {
   waiting = false
   if (output) output.close()
@@ -1071,6 +1103,8 @@ app.whenReady().then(() => {
   ipcMain.handle('ytp:seek', (e, sec) => ytPlayer.seek(sec))
   ipcMain.handle('ytp:state', () => ytPlayer.state())
   ipcMain.handle('output:close', () => closeOutput())
+  ipcMain.handle('stage:open', (e, url, displayId) => openStage(url, displayId))
+  ipcMain.handle('stage:close', () => { if (stageWin && !stageWin.isDestroyed()) stageWin.close(); return true })
   ipcMain.handle('files:pick', async (e, kind) => {
     const images = Object.keys(MEDIA).filter(x => MEDIA[x].startsWith('image/')).map(x => x.slice(1))
     const res = await dialog.showOpenDialog(control, kind === 'deck'
@@ -1274,6 +1308,7 @@ app.whenReady().then(() => {
   ipcMain.handle('yt:create', yt(b => youtube.createBroadcast(b)))
   ipcMain.handle('yt:update', yt(b => youtube.updateBroadcast(b)))
   ipcMain.handle('yt:end', yt(id => youtube.endBroadcast(id)))
+  ipcMain.handle('yt:thumb', yt(b => youtube.setThumbnail(b)))
   ipcMain.handle('yt:bind', yt(id => youtube.bindToKey(id)))
   ipcMain.handle('yt:keep', yt(id => youtube.keepAfterOutage(id)))
   ipcMain.handle('yt:golive', yt(id => youtube.goLive(id)))

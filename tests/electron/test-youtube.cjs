@@ -6,7 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const calls = []
-const streams = [], broadcasts = []
+const streams = [], broadcasts = [], thumbs = []
 let id = 0, fail = 0
 const server = http.createServer(async (req, res) => {
   let body = ''
@@ -16,6 +16,11 @@ const server = http.createServer(async (req, res) => {
   const send = (data, status = 200) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data))
   if (url.pathname === '/token') return send({ access_token: 'acc', refresh_token: 'ref', expires_in: 3600 })
   if (req.headers.authorization !== 'Bearer acc') return send({ error: { message: 'unauth' } }, 401)
+  if (url.pathname === '/upload/youtube/v3/thumbnails/set') {
+    const vid = url.searchParams.get('videoId')
+    if (vid === 'noThumb') return send({ error: { errors: [{ reason: 'forbidden' }], message: 'x' } }, 403)
+    thumbs.push({ vid, type: req.headers['content-type'], size: body.length }); return send({ items: [{ default: { url: 'x' } }] })
+  }
   const p = url.pathname.replace('/youtube/v3', '')
   if (p === '/channels' && fail > 0) { fail--; return send({ error: { code: 500, message: 'Internal error encountered.', errors: [{ reason: 'backendError' }] } }, 500) }
   if (p === '/channels') return send({ items: [{ id: 'UC1', snippet: { title: 'Kościół Na Skale' }, contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] })
@@ -103,6 +108,12 @@ server.listen(0, '127.0.0.1', async () => {
     const ov = await yt2.overview()
     assert.equal(ov.broadcasts.length, 1); assert.equal(ov.stream.key, 'klucz-123')
     assert.equal((await yt2.updateBroadcast({ ...b, title: 'Nowy tytuł' })).title, 'Nowy tytuł')
+    // miniatura z pulpitu (JPEG jako data URL)
+    const jpeg = 'data:image/jpeg;base64,' + Buffer.from('ÿØ test miniatury').toString('base64')
+    assert.deepEqual(await yt2.setThumbnail({ id: b.id, jpeg }), { ok: true })
+    assert.deepEqual(thumbs.at(-1), { vid: b.id, type: 'image/jpeg', size: thumbs.at(-1).size }); assert.ok(thumbs.at(-1).size > 5)
+    await assert.rejects(yt2.setThumbnail({ id: 'noThumb', jpeg }), /zweryfikuj kanał/)
+    await assert.rejects(yt2.setThumbnail({ id: b.id, jpeg: '' }), /zły obraz/)
     assert.equal((await yt2.endBroadcast(b.id)).status, 'complete')
     assert.equal((await yt2.broadcasts()).length, 0) // zakończone znikają z listy
     // dużo zakończonych na kanale + zaplanowane w YouTube Studio: wszystkie zaplanowane na liście, najbliższa pierwsza

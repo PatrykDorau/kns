@@ -167,11 +167,10 @@ export function serviceCard(x, y, w, h) {
   g.restore()
 }
 // Karta kazania jak plakat: kaznodzieja duży, na tle słońca, tytuł wielki u dołu i nachodzi na postać.
-function sermonCard(x, y, w, h) {
-  const n = nearestService.value
+function sermonCard(x, y, w, h, n = nearestService.value, thumb = false) {
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip()
   const k = paperCard(x, y, w, h), m = 30 * k, it = mediaSlide(cardPic(n?.speaker)), pic = it?.type === 'image' && img(mediaUrl(it.path))
-  const main = n.sermonTitle || n.passage || n.speaker, verse = n.sermonTitle ? n.passage : '', who = main === n.speaker ? '' : n.speaker
+  const main = n.sermonTitle || n.passage || n.speaker || 'Nabożeństwo', verse = n.sermonTitle ? n.passage : '', who = main === n.speaker ? '' : n.speaker
   const tx = x + 76 * k, tw = w - 152 * k
   if (pic) {
     const cx = x + w * 0.66, box = trimmed(pic), s = Math.max(h * 1.16 / box.h, w * 0.5 / box.w), pw = box.w * s, ph = box.h * s
@@ -184,7 +183,7 @@ function sermonCard(x, y, w, h) {
     g.fillStyle = side; g.fillRect(x + m, y + m, w * 0.6 - m, h - m * 2)
     const veil = g.createLinearGradient(0, y + h * 0.56, 0, y + h * 0.86); veil.addColorStop(0, 'rgba(251,243,230,0)'); veil.addColorStop(1, 'rgba(251,243,230,0.97)')
     g.fillStyle = veil; g.fillRect(x + m, y + h * 0.56, w - m * 2, h * 0.44 - m)
-  } else pagePerson('', x, y, w, h, k)
+  } else if (!thumb) pagePerson('', x, y, w, h, k) // miniatura: logo już jest u góry
   // logo u góry, reszta jedną kolumną przy lewym dolnym rogu: etykieta, tytuł, fragment i kaznodzieja
   const r = 38 * k, lx = tx + r, ly = y + 58 * k + r, lg = img('./znak-obrys.png')
   g.fillStyle = '#fff'; g.beginPath(); g.arc(lx, ly, r, 0, Math.PI * 2); g.fill()
@@ -193,12 +192,24 @@ function sermonCard(x, y, w, h) {
   const col = pic ? w * 0.6 : tw, sizes = [124, 108, 94, 80, 66].map(v => Math.round(v * k))
   const size = sizes.find(v => !wrap(main, col, v, 400, 3, 'serif').at(-1).endsWith('…')) || sizes[4], lines = wrap(main, col, size, 400, 3, 'serif'), lh = size * 1.06
   const foot = [verse, who].filter(Boolean).join('  ·  '), base = y + h - (foot ? 122 : 76) * k, top = base - (lines.length - 1) * lh
-  const when = n?.date === today() ? 'DZIŚ KAZANIE' : 'KAZANIE · ' + new Date(n.date + 'T12:00').toLocaleDateString('pl', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()
+  const when = n?.date === today() && !thumb ? 'DZIŚ KAZANIE' : 'KAZANIE · ' + new Date(n.date + 'T12:00').toLocaleDateString('pl', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()
   const eye = fitLine(when, col, Math.round(34 * k), Math.round(24 * k), 700, 'cond')
   text(eye.str, tx, top - size * 0.86 - 14 * k, { size: eye.size, weight: 700, font: 'cond', color: PAGE.accent, spacing: 5 * k })
   lines.forEach((l, i) => text(l, tx, top + i * lh * tk(), { size, weight: 400, font: 'serif', color: PAGE.ink }))
   if (foot) { const f = fitLine(foot, tw, Math.round(36 * k), Math.round(26 * k), 600, 'sans'); text(f.str, tx, y + h - 66 * k, { size: f.size, weight: 600, font: 'sans', color: PAGE.soft }) }
   g.restore()
+}
+// Miniatura transmisji na YouTube: karta kazania tego nabożeństwa (kaznodzieja ze zdjęcia na karcie ogłoszeń, tytuł,
+// fragment, data) — 1280×720 JPEG. Czeka chwilę na zdjęcie i logo (dekodowanie w tle).
+export async function sermonThumb(svc): Promise<string> {
+  const it = mediaSlide(cardPic(svc?.speaker)), url = it?.type === 'image' ? mediaUrl(it.path) : ''
+  for (let i = 0; i < 30 && !((!url || img(url)) && img('./znak-obrys.png')); i++) await new Promise(r => setTimeout(r, 100))
+  const big = document.createElement('canvas'); big.width = W; big.height = H
+  const prev = paintOn(big.getContext('2d'), studio.preview)
+  try { withOutline('', () => withTextScale(100, () => sermonCard(0, 0, W, H, svc, true), null)) } finally { paintOn(prev.ctx, prev.look) }
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 720
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, 1280, 720)
+  return c.toDataURL('image/jpeg', 0.9)
 }
 // ogłoszenia mają własne grafiki i karty — rozmiar napisów planszy ich nie dotyczy
 export const drawCarousel = (c, x, y, w, h) => withOutline('', () => withTextScale(100, () => carouselOn(c, x, y, w, h), null))

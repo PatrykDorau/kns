@@ -27,22 +27,24 @@ function deckState() {
 }
 
 // podgląd slajdu dla telefonu: mały JPEG (kanał na żywo ma limit wielkości wiadomości)
+// (ekran sceny bierze większy: w — szerokość)
 const thumbs = new Map()
-function thumb(path): Promise<string> {
+export function thumb(path, w = 480, q = 0.6): Promise<string> {
   if (!path) return Promise.resolve('')
-  if (!thumbs.has(path)) thumbs.set(path, new Promise(resolve => {
+  const k = w + '|' + path
+  if (!thumbs.has(k)) thumbs.set(k, new Promise(resolve => {
     const im = new Image()
     im.crossOrigin = 'anonymous' // bez tego obraz z media:// „brudzi” płótno i miniatury nie da się zapisać (czarny podgląd w telefonie)
     im.onload = () => {
-      const w = 480, h = Math.round(w * im.naturalHeight / Math.max(1, im.naturalWidth))
-      const c = document.createElement('canvas'); c.width = w; c.height = Math.min(h, 640)
+      const h = Math.round(w * im.naturalHeight / Math.max(1, im.naturalWidth))
+      const c = document.createElement('canvas'); c.width = w; c.height = Math.min(h, Math.round(w * 4 / 3))
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
-      try { resolve(c.toDataURL('image/jpeg', 0.6)) } catch { resolve('') }
+      try { resolve(c.toDataURL('image/jpeg', q)) } catch { resolve('') }
     }
     im.onerror = () => resolve('')
     im.src = mediaUrl(path)
   }))
-  return thumbs.get(path)
+  return thumbs.get(k)
 }
 
 /* ---------- telefon kaznodziei ---------- */

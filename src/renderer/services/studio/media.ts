@@ -29,6 +29,22 @@ export function mediaVideo(it) {
   }
   return v
 }
+// Przewijanie filmu: w trakcie skoku film nie ma klatki (dawniej czarny ekran na wizji) — do czasu nowej klatki
+// rysujemy ostatnią sprzed skoku (jedna kopia na film, tylko przy przewinięciu).
+const held = new WeakMap<HTMLVideoElement, HTMLCanvasElement>()
+export function seekVideo(v: HTMLVideoElement, t: number) {
+  if (v.readyState >= 2 && !v.seeking && v.videoWidth) {
+    const c = held.get(v) || document.createElement('canvas'); held.set(v, c)
+    if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight }
+    c.getContext('2d')!.drawImage(v, 0, 0)
+  }
+  v.currentTime = t
+}
+function drawVideo(v: HTMLVideoElement) {
+  if (v.readyState >= 2 && !v.seeking) { fit(v, v.videoWidth, v.videoHeight, 0, 0, W, H); if (held.has(v)) held.delete(v); return }
+  const c = held.get(v)
+  if (c) fit(c, c.width, c.height, 0, 0, W, H)
+}
 // Tekst (napis, slajd z tekstem) — jak na rzutniku; jako nakładka bez tła, z cieniem.
 export function textItem(p, opaque) {
   if (opaque) { g.fillStyle = p.bg || '#000'; g.fillRect(0, 0, W, H); const bi = p.bgImage && img(mediaUrl(p.bgImage)); if (bi) { fit(bi, bi.naturalWidth, bi.naturalHeight, 0, 0, W, H, 'cover'); g.fillStyle = 'rgba(0,0,0,' + (p.dim ?? 0.45) + ')'; g.fillRect(0, 0, W, H) } }
@@ -47,7 +63,7 @@ export function drawMedia(it, opaque) {
   } else if (it.type === 'video') {
     const v = mediaVideo(it)
     if (opaque) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H) }
-    if (v.readyState >= 2) fit(v, v.videoWidth, v.videoHeight, 0, 0, W, H)
+    drawVideo(v)
   } else if (it.type === 'text') textItem(it, opaque)
 }
 // Prezentacja: przy zmianie slajdu krótkie przenikanie — poprzedni slajd pod spodem, nowy wchodzi (bez przeskoku).
@@ -150,8 +166,8 @@ export function mediaCtl(cmd, val) {
   const M = studio.mplay
   const vid = () => { for (const id of airMedia()) { const it = mediaSlide(id); if (it?.type === 'video') return videos.get(it.id) } return null }
   if (cmd === 'play') M.playing = !M.playing
-  else if (cmd === 'restart') { const v = vid(); if (v) v.currentTime = 0; M.playing = true }
-  else if (cmd === 'seek') { const v = vid(); if (v && isFinite(val)) v.currentTime = val }
+  else if (cmd === 'restart') { const v = vid(); if (v) seekVideo(v, 0); M.playing = true }
+  else if (cmd === 'seek') { const v = vid(); if (v && isFinite(val)) seekVideo(v, val) }
   else if (cmd === 'loop') M.loop = !M.loop
   else if (cmd === 'volume') M.volume = +val
   else if (cmd === 'slide') { const id = val.id; stepAt[id] = performance.now(); M.slides = { ...M.slides, [id]: (M.slides[id] || 0) + val.d } }

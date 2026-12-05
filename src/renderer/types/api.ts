@@ -27,6 +27,9 @@ export interface KnsApi {
   openOutput: Invoke
   closeOutput: Invoke
   onOutputState: Listen<OutputState>
+  stageOpen: Invoke
+  stageClose: Invoke
+  onStageState: Listen<{ open: boolean, full?: boolean }>
   show: (payload: unknown) => void
   videoCmd: (cmd: unknown) => void
   onVideoState: Listen
@@ -112,6 +115,7 @@ export interface KnsApi {
   ytCreate: Invoke
   ytUpdate: Invoke
   ytEnd: Invoke
+  ytThumb: Invoke
   ytBind: Invoke
   ytKeep: Invoke
   ytGoLive: Invoke

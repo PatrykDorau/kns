@@ -2,7 +2,7 @@
 // i udostępnia je komponentom pulpitu (provide/inject) — każdy bierze, czego potrzebuje: const desk = useDesk().
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type InjectionKey, type Ref } from 'vue'
 import type { PresetKind } from '@/types'
-import { items, loadListen, nearestService, settings, songs } from '@/stores'
+import { items, loadListen, nearestService, settings, songs, today, uid } from '@/stores'
 import { lyricsFeed, lyricsKey, startLyricsFeed } from '@/services/lyricsFeed'
 import { remote as remoteScreen } from '@/services/screenShare'
 import { SCENES, initLook, pauseIdle, setFps, setPip, studio } from '@/services/studio'
@@ -15,7 +15,7 @@ import { useProjectorList } from './useProjectorList'
 import { useStreamDevices } from './useStreamDevices'
 import { useStreamHealth } from './useStreamHealth'
 import { useStudioMedia } from './useStudioMedia'
-import { useYouTube } from './useYouTube'
+import { useYouTube, ytTitle } from './useYouTube'
 
 export const SCENE_NAME: Record<string, string> = Object.fromEntries(SCENES)
 export const CORNERS = [['tl', '↖', 'Lewy górny róg'], ['tr', '↗', 'Prawy górny róg'], ['bl', '↙', 'Lewy dolny róg'], ['br', '↘', 'Prawy dolny róg']]
@@ -87,12 +87,22 @@ function createDesk(service: Ref<Service | null>) {
     const air = youtube.chosen.value, day = air?.start?.slice(0, 10), wrongDay = !!(svc && day && day !== svc.date)
     const proj = mode === 'remote' ? (!settings.screenRemote ? { v: 'na innym laptopie — bez obrazu', cls: '' } : remoteScreen.state === 'on' ? { v: 'obraz z laptopa dociera', cls: 'ok' } : { v: remoteScreen.step || 'czekam na laptop przy rzutniku', cls: 'wait' })
       : mode === 'local' ? { v: settings.studioLocalProjector ? 'w tej aplikacji' : 'w tej aplikacji — bez obrazu', cls: settings.studioLocalProjector ? 'ok' : '' } : { v: 'bez rzutnika', cls: '' }
+    const b = youtube.chosen.value, auto = settings.ytAutoThumb !== false
+    const retitle = !!(b && svc && b.title !== ytTitle(svc))
+    const thumb = !svc ? null : b && youtube.thumbOf(b.id) === youtube.thumbKey(svc) ? { v: 'z planu nabożeństwa', cls: 'ok' }
+      : youtube.thumbBusy.value ? { v: 'wysyłam…', cls: 'wait' }
+      : youtube.thumbError.value ? { v: youtube.thumbError.value.replace(/^Miniatura: /, ''), cls: 'wait', act: () => youtube.setThumb(b, svc) }
+      : b ? { v: (youtube.thumbOf(b.id) ? 'plan się zmienił' : 'nieustawiona') + ' — kliknij, żeby ustawić z planu', cls: 'wait', act: () => youtube.setThumb(b, svc) }
+      : { v: auto ? 'ustawi się przy starcie (z planu)' : 'wyłączona', cls: auto ? 'ok' : '' }
     return [
       { k: 'Kamera', v: cam || 'brak — wybierz', cls: cam ? 'ok' : 'bad', cfg: true },
       { k: 'Dźwięk', v: !mic ? 'bez dźwięku' : heard ? mic : 'cisza: ' + mic, cls: mic && heard ? 'ok' : 'wait', cfg: true },
       { k: 'Rzutnik', ...proj, cfg: true },
       { k: 'Napisy', v: mode === 'off' ? 'wyłączone' : lyricsFeed.tested ? 'test udany o ' + hour(lyricsFeed.tested) : 'bez testu — pokaż na rzutniku slajd pieśni', cls: mode === 'off' ? '' : lyricsFeed.tested ? 'ok' : 'wait', cfg: true },
-      { k: 'Transmisja', v: wrongDay ? 'zaplanowana na inny dzień: ' + day : air ? 'zaplanowana' : 'powstanie przy starcie', cls: wrongDay ? 'wait' : 'ok' },
+      { k: 'Transmisja', v: wrongDay ? 'zaplanowana na inny dzień: ' + day : retitle ? 'tytuł inny niż w planie — kliknij, żeby poprawić' : air ? 'zaplanowana' : 'powstanie przy starcie', cls: wrongDay || retitle ? 'wait' : 'ok', act: retitle && !wrongDay ? () => youtube.refreshFromService(b) : undefined },
+      ...(thumb ? [{ k: 'Miniatura', ...thumb }] : []),
+      { k: 'Zasilanie', v: broadcast.battery.value ? 'na baterii — podłącz zasilacz (inaczej gubi klatki)' : 'zasilacz', cls: broadcast.battery.value ? 'bad' : 'ok' },
+      ...(st ? [{ k: 'Nagrywanie', v: settings.recAuto ? 'razem z transmisją' : 'wyłączone — kliknij, żeby nagrywać razem z transmisją', cls: settings.recAuto ? 'ok' : 'wait', act: () => { settings.recAuto = true } }] : []),
       { k: 'Plan', v: !svc ? 'nie wybrano nabożeństwa' : lacks.length ? 'brakuje: ' + lacks.join(', ') : 'komplet', cls: svc && !lacks.length ? 'ok' : 'wait' },
       { k: 'Zdjęcia', v: !speaker ? 'brak kaznodziei w planie' : [!cardPic(speaker) && 'brak na karcie ogłoszeń', !speakerPic(speaker) && 'brak na pasku'].filter(Boolean).join(', ') || 'karta i pasek', cls: speaker && cardPic(speaker) && speakerPic(speaker) ? 'ok' : 'wait' },
       // pieśni i pliki są potrzebne tam, gdzie działa rzutnik
@@ -103,7 +113,19 @@ function createDesk(service: Ref<Service | null>) {
     ]
   })
 
-  return { service, ...atem, ...youtube, ...devices, ...broadcast, ...liveChat, ...health, ...projectors, ...media, pip, deskTab, deskMode, prepKind, prepId, unrail, openCfg, lyricsInfo, readiness }
+  // własne punkty listy: odhaczane ręcznie, następnego dnia wracają puste
+  const ownChecks = computed(() => settings.checkItems || [])
+  const ownDone = computed(() => (settings.checkDone?.day === today() ? settings.checkDone.ids : []))
+  function tickOwn(id: string) { settings.checkDone = { day: today(), ids: ownDone.value.includes(id) ? ownDone.value.filter(x => x !== id) : [...ownDone.value, id] } }
+  function addOwn(text: string) { if (text.trim()) settings.checkItems = [...ownChecks.value, { id: uid(), text: text.trim() }] }
+  function dropOwn(id: string) { settings.checkItems = ownChecks.value.filter(x => x.id !== id) }
+  const checks = computed(() => readiness.value.filter(r => r.cls))
+  const readyCount = computed(() => checks.value.filter(r => r.cls === 'ok').length + ownChecks.value.filter(x => ownDone.value.includes(x.id)).length)
+  const readyTotal = computed(() => checks.value.length + ownChecks.value.length)
+  // klik w punkt: jego poprawka (miniatura, tytuł, nagrywanie) albo ustawienia nadawania
+  function fixReady(r: { act?: () => void, cfg?: boolean }) { if (r.act) r.act(); else if (r.cfg) openCfg() }
+
+  return { service, ...atem, ...youtube, ...devices, ...broadcast, ...liveChat, ...health, ...projectors, ...media, pip, deskTab, deskMode, prepKind, prepId, unrail, openCfg, lyricsInfo, readiness, ownChecks, ownDone, tickOwn, addOwn, dropOwn, readyCount, readyTotal, fixReady }
 }
 
 export type Desk = ReturnType<typeof createDesk>

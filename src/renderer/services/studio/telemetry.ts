@@ -26,7 +26,7 @@ async function sample() {
     dup: frames.dup - last.dup, // powtórzone (takt się spóźnił)
     skip: studio.skipped - last.skipped, // powtórzone, bo koder był zatkany
     owed: frames.owed,
-    q: w?.q, qMax: w?.qMax, lat: w ? Math.round(w.lat) : undefined, latMax: w ? Math.round(w.latMax) : undefined, repl: w?.replaced,
+    q: w?.q, qMax: w?.qMax, lat: w ? Math.round(w.lat) : undefined, latMax: w ? Math.round(w.latMax) : undefined, repl: w?.replaced, gwait: w?.wait, paints: w?.paints, held: w?.held,
     lt: lt.n, ltMax: Math.round(lt.max), // zacięcia strony (> 50 ms)
     paint: studio.paintMs,
     vis: document.visibilityState, focus: document.hasFocus(),

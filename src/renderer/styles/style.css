@@ -1208,6 +1208,8 @@ main.stream > section:first-child { overflow-y: auto; }
 .desk-flash { animation: deskFlash 1.2s ease 2; border-radius: 10px; }
 .sysu-c { display: inline-flex; align-items: center; gap: 4px; }
 .sysu-c small { font-size: 10px; letter-spacing: .04em; }
+.sysu-hot { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--live); color: #fff; font-size: 10px; font-weight: 700; line-height: 1; font-style: normal; visibility: hidden; } /* miejsce zawsze zarezerwowane — bez przesuwania nagłówka */
+.sysu-hot.on { visibility: visible; }
 .sysu-c i { width: 28px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 25%, transparent); position: relative; overflow: hidden; }
 .sysu-c i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); background: var(--ok, #3a9a5b); transition: width .6s; }
 .sysu-c.lv-warn i::after { background: var(--warn, #b45309); } .sysu-c.lv-bad i::after { background: var(--live); }
@@ -1323,13 +1325,14 @@ main.stream > section:first-child { overflow-y: auto; }
 .desk-ready { display: flex; flex-direction: column; margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .desk-ready button { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--panel2); text-align: left; font-size: 12.5px; }
 .desk-ready button:last-child { border-bottom: 0; }
-.desk-ready button:hover { background: var(--panel3); }
+.desk-ready button { cursor: default; } .desk-ready button.act { cursor: pointer; } .desk-ready button.act:hover { background: var(--panel3); }
 .desk-ready i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .desk-ready i.ok { background: #3ccf73; }
 .desk-ready i.wait { background: var(--accent); }
 .desk-ready i.bad { background: #e5484d; }
-.desk-ready b { width: 64px; flex: none; color: var(--muted); font-weight: 600; }
-.desk-ready span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.desk-ready b { width: 78px; flex: none; color: var(--muted); font-weight: 600; }
+.desk-ready span { flex: 1; min-width: 0; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* całe zdanie (dawniej ucięte w połowie) */
+.desk-ready button { align-items: flex-start; } .desk-ready i { margin-top: 5px; }
 .desk-cfg .st-card { margin-top: 10px; }
 
 /* zwrotka na żywo: część napisów, która idzie teraz na stream */

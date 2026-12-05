@@ -3,11 +3,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { settings } from '@/stores'
 import { frames, gpuName, inFlight, studio } from '@/services/studio'
-import { sys } from '@/services/studio/sys'
-// procesor zajęty ≥ 90% przez ~20 s (odczyty co 2 s) — podpowiedź, co zjada procesor
-let cpuHot = 0
-watch(() => sys.at, () => { cpuHot = sys.cpu >= 90 ? cpuHot + 1 : 0 })
-const hotCpu = () => sys.at > 0 && cpuHot >= 10
 
 // karta, na której naprawdę działa aplikacja (raz — WebGL) — w podpowiedziach przy zgubionych klatkach
 let gpuCache: string | null = null
@@ -121,11 +116,6 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     else if (slow) alert = { cls: 'warn', text: 'Wysyłanie zwalnia — internet albo komputer na granicy możliwości.' }
     else if (st && st.status === 'active' && st.health === 'bad') alert = { cls: 'warn', text: 'YouTube ocenia sygnał jako słaby' + ((st.issues || []).length ? ': ' + st.issues.map(i => i.text || i.reason).join(' · ') : '.') }
     else if (engine.value === 'studio' && settings.studioAudio && studio.silentFor > 10) alert = { cls: 'warn', text: 'Od ' + studio.silentFor + ' s nie ma dźwięku — sprawdź mikser (ATEM) i kabel USB.' }
-    else if (engine.value === 'studio' && live.value.running && hotCpu()) {
-      // procesor na granicy: najpierw inne programy (np. przeglądarka z podglądem transmisji), potem 30 kl./s
-      const other = (sys.top || []).filter(p => p.v >= 10).map(p => p.n + ' ' + p.v + '%').join(', ')
-      alert = { cls: 'warn', text: 'Procesor zajęty w ' + sys.cpu + '% (aplikacja: ' + sys.appCpu + '%)' + (other ? ' — najwięcej zjada: ' + other + '. Zamknij te programy.' : ' — zamknij inne programy.') + (+settings.streamFps > 30 ? ' Przy następnej transmisji pomoże też 30 kl./s (połowa pracy).' : '') }
-    }
     else if (engine.value === 'studio' && live.value.running && studio.paintMs > 800 / (+settings.streamFps || 30)) alert = { cls: 'warn', text: 'Komputer ledwo nadąża z rysowaniem obrazu (' + studio.paintMs.toLocaleString('pl') + ' ms na klatkę, limit ' + Math.round(1000 / (+settings.streamFps || 30)) + ' ms) — zamknij inne programy; pomaga też scena bez ruchomego tła.' }
     else if (engine.value === 'studio' && studio.skipped > 50 && live.value.running) alert = { cls: 'warn', text: 'Karta graficzna nie nadąża z kodowaniem' + (settings.streamQuality !== '720' ? ' — po tej transmisji ustaw 720p' : +settings.streamFps > 30 ? ' — po tej transmisji ustaw 30 kl./s' : ' — zamknij inne programy') + ' (Ustawienia nadawania → Jakość → „Sprawdź”).' }
     const level = chips.some(c => c.cls === 'bad') || alert?.cls === 'bad' ? 'bad' : chips.some(c => c.cls === 'warn') || alert ? 'warn' : L.running ? 'ok' : 'wait'

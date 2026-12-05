@@ -1,23 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
-import { settings, today, uid } from '@/stores'
+import { nearestService, settings } from '@/stores'
+import { sermonThumb } from '@/services/studio/cards'
+import ReadyList from './ReadyList.vue'
 import { ask } from '@/utils/ask'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { PRIVACY, when } from '@/composables/stream/useYouTube'
 
 // Start transmisji: co nadajemy, gotowość, start i koniec. Lista sprawdza się sama i pokazuje to, co wymaga uwagi;
 // własne punkty odhacza się ręcznie, a następnego dnia wracają puste. Konto i klucz YouTube są w osobnej sekcji.
-const { yt, ytBusy, upcoming, chosenId, newTitle, nextTitle, privacy, live, liveOn, liveError, liveBroadcast, goLive, stopLive, engine, readiness, openCfg, lyricsInfo } = useDesk()
-const all = ref(false), adding = ref(''), checks = computed(() => readiness.value.filter(r => r.cls))
-const own = computed(() => settings.checkItems || [])
-const done = computed(() => (settings.checkDone?.day === today() ? settings.checkDone.ids : []))
-const ready = computed(() => checks.value.filter(r => r.cls === 'ok').length + own.value.filter(x => done.value.includes(x.id)).length)
-const total = computed(() => checks.value.length + own.value.length)
-const shown = computed(() => (all.value ? readiness.value : checks.value.filter(r => r.cls !== 'ok')))
-function tick(id: string) { settings.checkDone = { day: today(), ids: done.value.includes(id) ? done.value.filter(x => x !== id) : [...done.value, id] } }
-function addOwn() { if (adding.value.trim()) settings.checkItems = [...own.value, { id: uid(), text: adding.value.trim() }]; adding.value = '' }
-function dropOwn(id: string) { settings.checkItems = own.value.filter(x => x.id !== id) }
+const { yt, ytBusy, upcoming, chosenId, chosen, newTitle, nextTitle, privacy, live, liveOn, liveError, liveBroadcast, goLive, stopLive, engine, readiness, lyricsInfo, readyCount, readyTotal, service, thumbBusy, thumbError, setThumb } = useDesk()
+const all = ref(false)
+const svc = computed(() => service.value || nearestService.value)
+// podgląd miniatury z planu (karta kazania) — odświeżany po zmianie planu albo zdjęcia
+const thumb = ref(''), thumbOpen = ref(false)
+let thumbTimer = 0
+watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.value?.speaker, svc.value?.date, settings.cardPhotos, thumbOpen.value], () => {
+  clearTimeout(thumbTimer)
+  if (!svc.value || !thumbOpen.value) return
+  thumbTimer = window.setTimeout(async () => { thumb.value = await sermonThumb(svc.value) }, 300)
+}, { immediate: true, deep: true })
 // poważne braki nie blokują startu, ale trzeba je świadomie zaakceptować
 async function start() {
   const bad = readiness.value.filter(r => r.cls === 'bad').map(r => r.k + ': ' + r.v)
@@ -38,22 +41,21 @@ async function start() {
       <label v-if="chosenId === 'new'" class="desk-field">Widoczność
         <select v-model="privacy"><option value="public">Publiczna</option><option value="unlisted">Niepubliczna</option><option value="private">Prywatna</option></select>
       </label>
-      <button class="ready-head" :class="{ full: ready === total }" :aria-expanded="all" @click="all = !all">
-        <b>Gotowość {{ ready }} z {{ total }}</b><span>{{ all ? 'Pokaż tylko braki' : 'Pokaż wszystko' }}</span><Icon :name="all ? 'up' : 'down'" />
-      </button>
-      <div v-if="shown.length || all" class="desk-ready" aria-label="Gotowość">
-        <button v-for="r in shown" :key="r.k" :title="r.cfg ? 'Ustawienia nadawania — ' + r.k : r.v" @click="r.cfg && openCfg()"><i :class="r.cls"></i><b>{{ r.k }}</b><span>{{ r.v }}</span></button>
+      <div v-if="svc" class="thumb-row">
+        <button class="linkbtn" :aria-expanded="thumbOpen" @click="thumbOpen = !thumbOpen">Miniatura z planu {{ thumbOpen ? '▴' : '▾' }}</button>
+        <label class="check" title="Miniatura ustawia się sama przy tworzeniu i starcie transmisji"><input type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> sama przy starcie</label>
       </div>
-      <ul v-if="own.length" class="ready-own">
-        <li v-for="x in own" :key="x.id">
-          <label class="check"><input type="checkbox" :checked="done.includes(x.id)" @change="tick(x.id)"> {{ x.text }}</label>
-          <button v-if="all" class="iconbtn" :aria-label="'Usuń: ' + x.text" @click="dropOwn(x.id)"><Icon name="x" /></button>
-        </li>
-      </ul>
-      <form v-if="all" class="ready-add" @submit.prevent="addOwn">
-        <input v-model="adding" maxlength="80" placeholder="Własny punkt, np. bateria w mikrofonie" aria-label="Nowy punkt listy">
-        <button class="small" :disabled="!adding.trim()">Dodaj</button>
-      </form>
+      <div v-if="svc && thumbOpen" class="thumb-box">
+        <img v-if="thumb" :src="thumb" alt="Miniatura transmisji">
+        <button v-if="chosen" class="small" :disabled="thumbBusy" @click="setThumb(chosen, svc)">{{ thumbBusy ? 'Wysyłam…' : 'Ustaw teraz na YouTube' }}</button>
+        <small v-else class="muted">Nowa transmisja dostanie ją przy starcie.</small>
+        <small class="muted">Zdjęcie kaznodziei — z karty ogłoszeń (Przygotowanie → zdjęcia).</small>
+        <p v-if="thumbError" class="note bad">{{ thumbError }}</p>
+      </div>
+      <button class="ready-head" :class="{ full: readyCount === readyTotal }" :aria-expanded="all" @click="all = !all">
+        <b>Gotowość {{ readyCount }} z {{ readyTotal }}</b><span>{{ all ? 'Pokaż tylko braki' : 'Pokaż wszystko' }}</span><Icon :name="all ? 'up' : 'down'" />
+      </button>
+      <ReadyList :all="all" />
       <button class="desk-golive" :disabled="ytBusy || (engine === 'simple' && !settings.streamVideo)" :title="'Rozpocznij: ' + nextTitle" @click="start"><i></i>Rozpocznij transmisję</button>
       <p v-if="liveError" class="note bad">{{ liveError }}</p>
     </template>
@@ -71,8 +73,7 @@ async function start() {
 .ready-head b { flex: 1; color: var(--warn, #e5a93b); }
 .ready-head.full b { color: var(--ok); }
 .ready-head span { color: var(--muted); font-size: 12px; font-weight: 500; }
-.ready-own { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
-.ready-own li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ready-add { display: flex; gap: 6px; margin-top: 8px; }
-.ready-add input { flex: 1; min-width: 0; }
+.thumb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; }
+.thumb-box { display: grid; gap: 6px; margin-top: 6px; }
+.thumb-box img { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; border: 1px solid var(--line); }
 </style>

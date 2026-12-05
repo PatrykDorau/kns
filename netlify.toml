@@ -153,6 +153,12 @@
   to = "/pilot.html"
   status = 200
 
+# ekran sceny (kaznodzieja, zespół) — telewizor, tablet; to, co na rzutniku, czas kazania, wiadomości od technika
+[[redirects]]
+  from = "/scena"
+  to = "/scena.html"
+  status = 200
+
 [[redirects]]
   from = "/materialy"
   to = "/index.html"

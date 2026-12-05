@@ -3,6 +3,7 @@ import { ask } from '@/utils/ask'
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { api, prettyDate, servicePlace, serviceTime, settings } from '@/stores'
 import type { Service, YtBroadcast, YtOverview } from '@/types'
+import { sermonThumb } from '@/services/studio/cards'
 
 export const B_STATUS = { created: 'Zaplanowana', ready: 'Gotowa — czeka na obraz', testStarting: 'Test…', testing: 'Test', liveStarting: 'Startuje…', live: 'NA ŻYWO' }
 export const PRIVACY = { public: 'publiczna', unlisted: 'niepubliczna', private: 'prywatna' }
@@ -62,7 +63,23 @@ export function useYouTube(service: Ref<Service | null>) {
   async function createForService() {
     const svc = service.value
     if (!svc) return
-    await ytDo(() => api.ytCreate({ title: ytTitle(svc), description: ytDescription(svc), start: ytStart(svc), privacy: privacy.value }))
+    const res = await ytDo(() => api.ytCreate({ title: ytTitle(svc), description: ytDescription(svc), start: ytStart(svc), privacy: privacy.value }))
+    if (res?.id && settings.ytAutoThumb !== false) setThumb(res, svc)
+  }
+  // Miniatura z planu (karta kazania: kaznodzieja, tytuł, fragment, data). Zapamiętujemy, której transmisji ją ustawiliśmy
+  // i z jakiego planu — zmiana tytułu/kaznodziei w planie = miniatura do odświeżenia.
+  const thumbBusy = ref(false), thumbError = ref('')
+  const thumbKey = (svc: Service) => [svc.id, svc.sermonTitle, svc.passage, svc.speaker, svc.date].join('|')
+  const thumbOf = (id: string) => settings.ytThumbs?.[id] || ''
+  async function setThumb(b: { id: string } | null, svc = service.value) {
+    if (!b?.id || !svc || thumbBusy.value) return
+    thumbBusy.value = true; thumbError.value = ''
+    try {
+      const res = await api.ytThumb({ id: b.id, jpeg: await sermonThumb(svc) })
+      if (res?.error) { thumbError.value = res.error; return }
+      const keep = Object.entries(settings.ytThumbs || {}).slice(-20) // ostatnie transmisje wystarczą
+      settings.ytThumbs = { ...Object.fromEntries(keep), [b.id]: thumbKey(svc) }
+    } catch (e) { thumbError.value = 'Miniatura: ' + (e?.message || e) } finally { thumbBusy.value = false }
   }
   async function refreshFromService(b: YtBroadcast) {
     const svc = service.value
@@ -93,7 +110,7 @@ export function useYouTube(service: Ref<Service | null>) {
 
   return {
     yt, ytBusy, ytError, showKey, copied, loadYt, ytDo, ytLogin, ytLogout, copy,
-    serviceStarted, forService, privacy, createForService, refreshFromService, endBroadcast,
+    serviceStarted, forService, privacy, createForService, refreshFromService, endBroadcast, thumbBusy, thumbError, thumbKey, thumbOf, setThumb,
     upcoming, chosenId, chosen, newTitle, nextTitle, signal,
   }
 }

@@ -37,6 +37,10 @@ export interface Settings {
   presetOn?: Partial<Record<PresetKind, string>> // wybrany preset (na podglądzie)
   lowerLook?: { ink?: string, outline?: string, photo?: string, photoSize?: string, style?: string, name: string, sub: string, color: string, logo: boolean } // pasek mówcy: napisy (puste — z nabożeństwa), kolor, logo
   lyricsKey: string
+  stageOn?: boolean // ekran sceny (kaznodzieja, zespół) — kanał na żywo do strony /scena
+  stageKey?: string // klucz adresu ekranu sceny (stały; „Nowy adres” go zmienia)
+  stageMsgs?: string[] // własne szybkie wiadomości na ekran sceny
+  stageDisplay?: number | null // monitor, na którym ostatnio otwarto ekran sceny
   remoteToken: string
   songSort: 'number' | 'title'
   service: ServiceSongRef[] // pieśni na najbliższe nabożeństwo
@@ -49,6 +53,8 @@ export interface Settings {
   atemDirect: boolean
   atemFolded?: boolean // ATEM w prawej kolumnie zwinięty
   ytPrivacy: string
+  ytThumbs?: Record<string, string> // transmisja → plan, z którego ustawiono miniaturę
+  ytAutoThumb?: boolean // miniatura z planu sama przy tworzeniu/starcie transmisji (domyślnie tak)
   streamVideo: string
   streamAudio: string
   streamQuality: string

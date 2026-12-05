@@ -4,7 +4,9 @@
 // Obraz nie opuszcza karty i nie przechodzi przez proces karty Chromium — koder nie czeka w kolejce za interfejsem i filmami.
 //
 // JS: const e = new Encoder({ width, height, fps, kbps }, chunk => ...)
-//     e.encode(ntHandleBuffer, slots)  — w zdarzeniu 'paint' (przed texture.release()); slots — ile terminów pokrywa obraz
+//     e.encode(ntHandleBuffer, slots[, later])  — w zdarzeniu 'paint'; slots — ile terminów pokrywa obraz; later — bez czekania
+//       na kartę (texture.release() dopiero po e.settle(), zwykle przy następnej klatce)
+//     e.settle() — czeka, aż karta skończy czytać ostatnią teksturę okna (zwykle od dawna gotowe)
 //     e.key(); e.stats(); e.close()
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
@@ -67,6 +69,7 @@ class Native {
   std::atomic<long long> encoded{0}, replaced{0}, chunks{0};
   std::map<long long, clk::time_point> sentAt; double latSum = 0, latMax = 0; long long latN = 0;
   std::atomic<bool> forceKey{false};
+  bool unsettled = false; double waitMax = 0; // czekanie wątku głównego na kartę (ms, najdłuższe od ostatnich statystyk)
   Napi::ThreadSafeFunction tsfn;
 
   bool openDevice(HANDLE hnd, ComPtr<ID3D11Texture2D>& tex) {
@@ -236,7 +239,15 @@ class Native {
   }
 
   // w zdarzeniu 'paint': tekstura okna → NV12 w pierścieniu (na karcie), czekamy aż karta skończy (potem texture.release())
-  bool submit(HANDLE hnd, int slots) {
+  // czekanie na kartę (wątek główny Electrona — w tym czasie nie obsługuje okien ani taktu klatek): mierzone do statystyk
+  void settle() {
+    if (!unsettled || !ctx) return;
+    auto t = clk::now();
+    while (ctx->GetData(done.Get(), nullptr, 0, 0) == S_FALSE) std::this_thread::yield();
+    unsettled = false;
+    double ms = std::chrono::duration<double, std::milli>(clk::now() - t).count(); if (ms > waitMax) waitMax = ms;
+  }
+  bool submit(HANDLE hnd, int slots, bool later = false) {
     ComPtr<ID3D11Texture2D> src;
     if (dead) return false;
     if (!dev) {
@@ -260,8 +271,8 @@ class Native {
     D3D11_VIDEO_PROCESSOR_STREAM vs{}; vs.Enable = TRUE; vs.pInputSurface = iv.Get();
     hr = vctx->VideoProcessorBlt(vp.Get(), ov[slot].Get(), 0, 1, &vs);
     if (FAILED(hr)) { err = hrs("VideoProcessorBlt", hr); return false; }
-    ctx->End(done.Get()); ctx->Flush();
-    while (ctx->GetData(done.Get(), nullptr, 0, 0) == S_FALSE) std::this_thread::yield();
+    ctx->End(done.Get()); ctx->Flush(); unsettled = true;
+    if (!later) settle();
     {
       std::lock_guard<std::mutex> l(m);
       // kolejka pełna (koder nie nadąża): nowszy obraz zastępuje ostatni czekający, terminy się sumują
@@ -293,7 +304,7 @@ class Encoder : public Napi::ObjectWrap<Encoder> {
  public:
   static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     auto f = DefineClass(env, "Encoder", {
-      InstanceMethod("encode", &Encoder::Encode), InstanceMethod("repeat", &Encoder::Repeat), InstanceMethod("key", &Encoder::Key),
+      InstanceMethod("encode", &Encoder::Encode), InstanceMethod("repeat", &Encoder::Repeat), InstanceMethod("key", &Encoder::Key), InstanceMethod("settle", &Encoder::Settle),
       InstanceMethod("stats", &Encoder::Stats), InstanceMethod("close", &Encoder::Close) });
     exports.Set("Encoder", f);
     return exports;
@@ -312,17 +323,20 @@ class Encoder : public Napi::ObjectWrap<Encoder> {
     if (b.Length() < sizeof(HANDLE)) return Napi::String::New(info.Env(), "zły uchwyt tekstury");
     HANDLE h; memcpy(&h, b.Data(), sizeof h);
     int slots = info.Length() > 1 ? std::max(1, info[1].ToNumber().Int32Value()) : 1;
-    if (!n.submit(h, slots)) return Napi::String::New(info.Env(), n.err);
+    bool later = info.Length() > 2 && info[2].ToBoolean().Value();
+    n.settle(); // poprzednia tekstura (jeśli JS jej jeszcze nie zwolnił) — zapytanie jest jedno
+    if (!n.submit(h, slots, later)) return Napi::String::New(info.Env(), n.err);
     return info.Env().Undefined();
   }
   Napi::Value Repeat(const Napi::CallbackInfo& info) { return Napi::Boolean::New(info.Env(), n.repeat(std::max(1, info[0].ToNumber().Int32Value()))); }
   Napi::Value Key(const Napi::CallbackInfo& info) { n.forceKey = true; return info.Env().Undefined(); }
+  Napi::Value Settle(const Napi::CallbackInfo& info) { n.settle(); return info.Env().Undefined(); }
   Napi::Value Stats(const Napi::CallbackInfo& info) {
     auto o = Napi::Object::New(info.Env());
     std::lock_guard<std::mutex> l(n.m);
     o.Set("name", n.name); o.Set("encoded", (double)n.encoded); o.Set("chunks", (double)n.chunks); o.Set("replaced", (double)n.replaced);
     int debt = 0; for (auto& x : n.q) debt += x.repeat;
-    o.Set("q", debt); o.Set("lat", n.latN ? n.latSum / n.latN : 0.0); o.Set("latMax", n.latMax);
+    o.Set("q", debt); o.Set("lat", n.latN ? n.latSum / n.latN : 0.0); o.Set("latMax", n.latMax); o.Set("waitMax", n.waitMax); n.waitMax = 0;
     n.latSum = 0; n.latN = 0; n.latMax = 0;
     return o;
   }

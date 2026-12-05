@@ -2,7 +2,7 @@ import { ask } from '@/utils/ask'
 // Nadawanie z aplikacji (bez OBS) na YouTube: start (wybrana albo nowa transmisja, przepięcie na stały klucz),
 // ręczne „na żywo”, gdy YouTube zobaczy obraz, koniec; zmiana dźwięku w trakcie.
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
-import { api, cameraLock, settings } from '@/stores'
+import { api, cameraLock, nearestService, settings } from '@/stores'
 import { refeedLyrics } from '@/services/lyricsFeed'
 import { oweFrames, rawInfo, requestKeyFrame, setFps, startEncoding, stopEncoding, studio, studioCanvas } from '@/services/studio'
 import type { StreamState, YtBroadcast, Service } from '@/types'
@@ -42,6 +42,9 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
       chosenId.value = res.id
     }
     liveBroadcast.value = b
+    // miniatura z planu (jeśli jeszcze nie ustawiona dla tego planu) — w tle, błąd nie blokuje startu
+    const plan = service.value || nearestService.value
+    if (plan && settings.ytAutoThumb !== false && youtube.thumbOf(b.id) !== youtube.thumbKey(plan)) youtube.setThumb(b, plan)
     // bez automatycznego końca — przerwa w internecie nie może zamknąć transmisji (błąd nie blokuje startu)
     if (b.autoStop) await api.ytKeep(b.id)
     if (dev.engine.value === 'studio') {
