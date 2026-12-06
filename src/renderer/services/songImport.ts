@@ -1,7 +1,14 @@
 // Import pieśni z popularnych formatów. Każda funkcja zwraca listę { number, title, text },
 // gdzie w „text” zwrotki są rozdzielone pustą linią.
 
-const clean = text => text.replace(/\r\n?/g, '\n').split('\n').map(l => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+// Linia z samymi chwytami (np. „D E A Asus4A”, „G/em D/fis - h em A”) nie idzie na rzutnik. Także zapis polski (fis, h, em).
+const CHORD = /^(?:[A-Ha-h](?:is|es|#|b)?(?:m|moll|maj|dim|aug|sus|add|halfdim|\d|\+|#|b)*(?:\/[A-Ha-h](?:is|es|#|b)?m?)?)+$/
+export function isChordLine(line: string) {
+  const toks = line.replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split(/\s+/).filter(t => t && !/^(-|\||\/|…|\.+|x\d|\(|\))$/.test(t)).map(t => t.replace(/^\(|\)$/g, ''))
+  if (!toks.length || !toks.every(t => CHORD.test(t))) return false
+  return toks.length >= 2 || /[#/\d]|sus|maj|dim|add/.test(toks[0])
+}
+const clean = text => text.replace(/\r\n?/g, '\n').split('\n').map(l => l.trimEnd()).filter(l => !isChordLine(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim()
 
 // „123. Tytuł” albo „123 - Tytuł” → numer i tytuł osobno.
 function song(title, text, number = '') {

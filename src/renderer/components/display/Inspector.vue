@@ -9,6 +9,7 @@ import { openPilot, pilot } from '@/services/preacherPilot'
 import {
   lyricsParts, songIndex, streamPart,
   COUNTDOWN, liveId, nextServiceStart, sendText, KIND, entrySlide, frozenAt, itemById, items, label, pickFiles, removeEntry, selected, selectedIndex, selectedStep, setLoopStep, setVerse, settings, textPopup, uid, verseKey, verses,
+  rawVerseKey, rawVerses, savedOrder, setSongOrder, songOrder, useSongOrder,
 } from '@/stores'
 
 const startLabel = computed(() => new Date(nextServiceStart.value).toLocaleString('pl', { weekday: 'long', hour: '2-digit', minute: '2-digit' }))
@@ -27,6 +28,25 @@ const pilotCopied = ref(false)
 function copyPilot() { navigator.clipboard.writeText(pilot.url).then(() => { pilotCopied.value = true; setTimeout(() => { pilotCopied.value = false }, 2000) }).catch(() => {}) }
 const loopCandidates = computed(() => items.value.filter(i => i.type !== 'scene' && !i.hidden && !i.lib))
 const secondsLabel = ms => (ms / 1000).toLocaleString('pl', { maximumFractionDigits: 2 }) + ' s'
+
+// Kolejność pieśni na to nabożeństwo (np. ustalona na próbie: refren 2 razy, inna kolejność zwrotek)
+const inService = computed(() => selected.value?.type === 'song' && settings.service.some(e => e.songId === selected.value.id))
+const order = computed(() => savedOrder(selected.value) || []) // zapisana (także gdy teraz zwykły widok)
+const orderOn = computed(() => !!songOrder(selected.value))
+const ordering = ref(false)
+watch(() => selected.value?.id, () => { ordering.value = false })
+const orderAdd = (i: number) => setSongOrder(selected.value, [...order.value, i])
+const orderDrop = (at: number) => setSongOrder(selected.value, order.value.filter((_, k) => k !== at))
+// nowa kolejność zaczyna się od tekstu z refrenem po każdej zwrotce (najczęstszy układ), gdy pieśń ma refren [R]
+function orderStart() {
+  ordering.value = true
+  if (order.value.length) { useSongOrder(selected.value, true); return }
+  const n = rawVerses(selected.value).length, keys = Array.from({ length: n }, (_, i) => rawVerseKey(selected.value, i).toUpperCase())
+  const r = keys.indexOf('R'), base = Array.from({ length: n }, (_, i) => i)
+  setSongOrder(selected.value, r < 0 ? base : base.filter(i => i !== r).flatMap(i => [i, r]))
+}
+function orderDelete() { setSongOrder(selected.value, null); ordering.value = false }
+const firstOf = (i: number) => (rawVerses(selected.value)[i] || '').split(String.fromCharCode(10))[0]
 
 function addToLoop(e: Event) {
   const pick = e.target as HTMLSelectElement
@@ -96,6 +116,31 @@ watch(selectedIndex, i => nextTick(() => {
     <div class="row-num">
       <div><label for="sNum">Numer</label><input id="sNum" v-model="selected.number" type="text" inputmode="numeric"></div>
       <div><label for="sTitle">Tytuł</label><input id="sTitle" v-model="selected.title" type="text"></div>
+    </div>
+    <div v-if="inService" class="sorder" :class="{ on: orderOn }">
+      <div class="sorder-h">
+        <label>Kolejność na to nabożeństwo</label>
+        <button v-if="!order.length" class="small" title="Np. ustalona na próbie: refren dwa razy, inna kolejność zwrotek" @click="orderStart"><Icon name="sort" />Ustaw z próby</button>
+        <button v-else-if="!ordering" class="small" title="Zmień kolejność z próby" @click="orderStart"><Icon name="pencil" />Zmień</button>
+        <button v-else class="small primary" @click="ordering = false"><Icon name="check" />Gotowe</button>
+      </div>
+      <div v-if="order.length && !ordering" class="seg" role="radiogroup" aria-label="Kolejność slajdów">
+        <button role="radio" :aria-checked="!orderOn" :class="{ on: !orderOn }" title="Każda zwrotka i refren raz, jak w tekście pieśni" @click="useSongOrder(selected, false)">Jak w tekście</button>
+        <button role="radio" :aria-checked="orderOn" :class="{ on: orderOn }" title="Kolejność ustalona na próbie — rzutnik, strzałki i ekran sceny idą po niej" @click="useSongOrder(selected, true)">
+          Z próby<span class="sorder-seq"><span v-for="(i, k) in order" :key="k" class="vnum key">{{ rawVerseKey(selected, i) }}</span></span>
+        </button>
+      </div>
+      <template v-if="ordering">
+        <p class="note">Kliknij slajd poniżej, żeby dopisać go na koniec; kliknij w kolejności, żeby go z niej usunąć.</p>
+        <div class="sorder-seq edit">
+          <button v-for="(i, k) in order" :key="k" class="vnum key" :title="'Usuń: ' + firstOf(i)" @click="orderDrop(k)">{{ rawVerseKey(selected, i) }}<Icon name="x" /></button>
+          <span v-if="!order.length" class="note">Pusto — dodaj slajdy poniżej.</span>
+        </div>
+        <div class="sorder-add">
+          <button v-for="(v, i) in rawVerses(selected)" :key="i" class="small" :title="v" @click="orderAdd(i)"><Icon name="plus" /><b>{{ rawVerseKey(selected, i) }}</b><span>{{ firstOf(i) }}</span></button>
+        </div>
+        <div class="sorder-h"><button class="small" @click="orderDelete"><Icon name="trash" />Usuń kolejność z próby</button></div>
+      </template>
     </div>
     <label>Slajdy — kliknij, aby pokazać</label>
     <ol class="verses">
@@ -204,3 +249,23 @@ watch(selectedIndex, i => nextTick(() => {
     </label>
   </template>
 </template>
+
+<style scoped>
+.sorder { margin: 4px 0 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--text) 5%, transparent); display: grid; gap: 6px; }
+.sorder-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sorder-h label { margin: 0 auto 0 0; }
+.sorder-seq { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.sorder-seq .vnum { margin: 0; }
+.sorder-seq.edit button { display: inline-flex; align-items: center; gap: 2px; min-height: 0; height: auto; padding: 1px 5px; border: 0; cursor: pointer; }
+.sorder-seq.edit button :deep(svg) { width: 11px; height: 11px; opacity: .7; }
+.sorder-add { display: grid; gap: 3px; }
+.sorder-add button { justify-content: flex-start; gap: 6px; text-align: left; min-width: 0; }
+.sorder-add button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 400; }
+.sorder .note { margin: 0; }
+.sorder.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.seg { display: grid; grid-template-columns: auto 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.seg button { min-height: 30px; padding: 4px 10px; border: 0; border-radius: 7px; background: transparent; font-size: 12.5px; justify-content: flex-start; gap: 8px; color: var(--muted); }
+.seg button.on { background: var(--panel3, var(--panel)); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.seg .sorder-seq { flex-wrap: wrap; gap: 3px; }
+.seg .vnum { font-size: 11.5px; }
+</style>

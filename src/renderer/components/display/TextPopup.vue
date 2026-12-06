@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/common/Icon.vue'
-import { label, textPopup, verseKey, verses } from '@/stores'
+import { label, rawVerseKey, rawVerses, textPopup } from '@/stores'
 import { focusOnce } from '@/utils/dom'
 
 // Duże okno do wygodnej edycji tekstu (pieśni albo zwykłego slajdu z tekstem).
@@ -20,9 +20,9 @@ const close = () => { textPopup.value = null }
           <textarea id="popText" v-model="textPopup.text" :ref="focusOnce" spellcheck="false"></textarea>
         </div>
         <div v-if="textPopup.type === 'song'" class="col">
-          <label>Podział na slajdy: {{ verses(textPopup).length }}</label>
+          <label>Podział na slajdy: {{ rawVerses(textPopup).length }}</label>
           <ol class="mgr-slides">
-            <li v-for="(v, i) in verses(textPopup)" :key="i"><span class="vnum" :class="{ key: verseKey(textPopup, i) !== String(i + 1) }">{{ verseKey(textPopup, i) }}</span>{{ v }}</li>
+            <li v-for="(v, i) in rawVerses(textPopup)" :key="i"><span class="vnum" :class="{ key: rawVerseKey(textPopup, i) !== String(i + 1) }">{{ rawVerseKey(textPopup, i) }}</span>{{ v }}</li>
           </ol>
         </div>
       </div>

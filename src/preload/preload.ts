@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   onDisplays: on('displays:changed'),
   openOutput: invoke('output:open'),
   closeOutput: invoke('output:close'),
+  outputFrame: invoke('output:frame'), // mały zrzut okna rzutnika (JPEG) — podgląd filmu bez drugiego dekodowania
   onOutputState: on('output:state'),
   // ekran sceny w oknie na monitorze tego komputera
   stageOpen: invoke('stage:open'),
@@ -77,8 +78,6 @@ contextBridge.exposeInMainWorld('api', {
   onCueRemote: on('cue:remote'),
   onCueQuota: on('cue:quota'),
   userName: invoke('app:user'),
-  setCompact: invoke('window:compact'),
-  setOnTop: invoke('window:onTop'),
   biblePick: invoke('bible:pick'),
   updateState: invoke('update:state'),
   installUpdate: invoke('update:install'),

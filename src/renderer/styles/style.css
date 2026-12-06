@@ -608,20 +608,6 @@ header button.on { border-color: var(--accent); color: var(--accent); }
 .cams.l-one { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .cam.main { box-shadow: inset 0 0 0 2px transparent; }
 
-/* tryb nakładki: tylko obraz kamer na czarnym tle, narzędzia po najechaniu */
-.app.overlay-mode { background: #000; }
-.app.overlay-mode main.stream { padding: 0; gap: 0; }
-.app.overlay-mode main.stream > section { padding: 0; border-radius: 0; background: #000; }
-.app.overlay-mode .cams { gap: 2px; }
-.app.overlay-mode .cam { border-radius: 0; }
-.app.overlay-mode .cam-label { font-size: 11px; padding: 2px 7px; left: 6px; bottom: 6px; }
-.ov-tools { position: fixed; top: 8px; right: 8px; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px;
-  background: rgba(20, 18, 16, .88); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); opacity: 0; transition: opacity .15s; }
-.app.overlay-mode:hover .ov-tools, .ov-tools:focus-within { opacity: 1; }
-.ov-tools .iconbtn { color: #b8c0cf; }
-.ov-tools .iconbtn.on { color: var(--accent); background: var(--accent-soft); }
-.ov-tools .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
-
 /* ================= okno „Wczytaj nabożeństwo” ================= */
 .svc-modal { width: min(600px, 100%); display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
 .svc-modal .modal-head .sync { padding: 5px 10px; font-size: 12px; }
@@ -653,11 +639,6 @@ header button.on { border-color: var(--accent); color: var(--accent); }
 .ghostbtn { background: transparent; border-color: transparent; color: var(--muted); }
 .ghostbtn:hover:not(:disabled) { color: var(--text); }
 
-/* tryb nakładki: bez marginesów i ramek */
-.app.overlay-mode main { padding: 0 !important; gap: 0; }
-.app.overlay-mode .cam { border: 0; }
-.app.overlay-mode .cams { flex: 1; min-height: 0; }
-
 /* ================= odliczanie do nabożeństwa ================= */
 .countdown { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 4px; }
 .cd-label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -671,15 +652,6 @@ header button.on { border-color: var(--accent); color: var(--accent); }
 .countdown.compact .cd-digits b { font-size: 24px; }
 .countdown.compact .cd-when { font-size: 13px; }
 
-/* nakładka: pasek sygnałów */
-.ov-cues { flex: none; display: flex; align-items: stretch; gap: 2px; background: #000; padding-top: 2px; }
-.ov-cues button { flex: 1; padding: 7px 6px; border: 0; border-radius: 0; background: #211d1a; font-size: 12px; font-weight: 800; letter-spacing: .03em; gap: 6px; }
-.ov-cues button kbd { font-size: 10px; padding: 0 4px; }
-.ov-cues .live.current { background: var(--live); color: #fff; }
-.ov-cues .ready.current { background: #c98a00; color: #fff; }
-.ov-cues .off.current { background: #3a3f4b; }
-.ov-phones { flex: none; display: grid; place-items: center; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--ok); background: #211d1a; font-variant-numeric: tabular-nums; }
-.ov-phones.none { color: var(--warn); }
 
 .loadbox { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 .loadbox .only { display: flex; gap: 6px; }
@@ -938,6 +910,11 @@ section.props.fixed-head > h2 { flex: none; margin: 0; padding: 14px 14px 12px; 
 .desk-stage-head .spacer { flex: 1; }
 .desk-stage-head .seg button { padding: 4px 8px; }
 .desk-stage-head .bad { color: #ff6b70; }
+/* Studio: nagłówek zawsze w jednym wierszu — tytuł skraca się, przyciski nie zawijają */
+.desk-stage-head.one-line { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+.desk-stage-head.one-line > * { flex-shrink: 0; }
+.desk-stage-head.one-line > h2 { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-stage-head.one-line > .spacer { flex: 1 1 0; min-width: 0; }
 .desk-onair.live { color: #ff6b70; }
 .desk-onair.wait { color: #e8a33d; }
 .desk-screen { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
@@ -1687,3 +1664,4 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .desk-pip-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 10px; background: color-mix(in srgb, var(--text) 5%, transparent); }
 .desk-pip-row select { max-width: 220px; }
 .desk-pip-add { max-width: 170px; }
+.bar .ordtgl.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }

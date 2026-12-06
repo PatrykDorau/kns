@@ -37,21 +37,6 @@ function clickCam(cam) {
 }
 function setLayout(id) { settings.camLayout = id; before = null }
 
-// Nakładka: samo okno z kamerami, małe — do przechwycenia w OBS („Przechwytywanie okna”).
-const overlay = ref(false)
-function toggleOverlay() {
-  overlay.value = !overlay.value
-  api.setCompact(overlay.value)
-}
-// Pasek sygnałów w nakładce; pierwsze włączenie od razu uruchamia sygnały.
-function toggleCueBar() {
-  if (!settings.cue) { settings.cue = true; settings.camCueBar = true; applyCue(); return }
-  settings.camCueBar = !settings.camCueBar
-}
-function toggleOnTop() {
-  settings.camOnTop = !settings.camOnTop
-  api.setOnTop(settings.camOnTop)
-}
 
 // Sygnały dla kamerzysty: jego telefon (ze słuchawką) ma otwarty ekran „Kamera” w aplikacji na telefon
 // (przez internet) albo stronę z tego komputera (ta sama sieć) i dostaje sygnał dźwiękowy przy każdej zmianie stanu.
@@ -92,9 +77,9 @@ function onCueKey(e) {
 const stop = cam => cam.stream?.getTracks().forEach(t => t.stop())
 let retryTimer = 0
 watch(cameraLock, () => refresh())
-// Podgląd kamer na tej stronie jest tylko dla trybu prostego i nakładki. W Studio kamerę otwiera services/studio/camera.ts —
+// Podgląd kamer na tej stronie jest tylko dla trybu prostego. W Studio kamerę otwiera services/studio/camera.ts —
 // druga, równoległa pętla otwierania tego samego urządzenia przeszkadzała mu (Windows: kamera „w użyciu”, a obrazu brak).
-const usesPreview = computed(() => overlay.value || settings.streamEngine === 'simple' || studio.hardware === false)
+const usesPreview = computed(() => settings.streamEngine === 'simple' || studio.hardware === false)
 watch(usesPreview, () => refresh())
 const anyBusy = computed(() => cams.value.some(c => c.busy))
 
@@ -181,7 +166,6 @@ onMounted(() => {
   offCue = () => { offClients(); offRemote(); offQuota() }
   window.addEventListener('keydown', onCueKey)
   if (settings.cue) applyCue(false)
-  if (settings.camOnTop) api.setOnTop(true)
   refresh()
   navigator.mediaDevices.addEventListener('devicechange', refresh)
 })
@@ -189,9 +173,6 @@ onBeforeUnmount(() => {
   offCue?.()
   window.removeEventListener('keydown', onCueKey)
   api.setCue(false, '')
-  // Poza streamem okno wraca do zwykłego rozmiaru i zwykłego zachowania.
-  if (overlay.value) api.setCompact(false)
-  api.setOnTop(false)
   navigator.mediaDevices.removeEventListener('devicechange', refresh)
   clearTimeout(retryTimer)
   cams.value.forEach(stop)
@@ -199,26 +180,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'overlay-mode': overlay }">
-    <!-- W trybie nakładki: tylko kamery, a przyciski pojawiają się po najechaniu myszką. -->
-    <div v-if="overlay" class="ov-tools">
-      <button v-for="[id, icon, name] in LAYOUTS" :key="id" class="iconbtn" :class="{ on: settings.camLayout === id }" :title="name" :aria-label="name" :aria-pressed="settings.camLayout === id" @click="setLayout(id)"><Icon :name="icon" /></button>
-      <span class="sep"></span>
-      <button class="iconbtn" :class="{ on: settings.camLabels }" title="Podpisy kamer" aria-label="Podpisy kamer" :aria-pressed="settings.camLabels" @click="settings.camLabels = !settings.camLabels"><Icon name="tag" /></button>
-      <button class="iconbtn" :class="{ on: settings.cue && settings.camCueBar }" title="Sygnały dla kamerzysty (klawisze 1, 2, 3)" aria-label="Sygnały dla kamerzysty" :aria-pressed="settings.cue && settings.camCueBar" @click="toggleCueBar"><Icon name="volume" /></button>
-      <button class="iconbtn" :class="{ on: settings.camOnTop }" :title="settings.camOnTop ? 'Zawsze na wierzchu — włączone' : 'Zawsze na wierzchu'" aria-label="Zawsze na wierzchu" :aria-pressed="settings.camOnTop" @click="toggleOnTop"><Icon name="pin" /></button>
-      <button class="iconbtn" title="Wyjdź z trybu nakładki" aria-label="Wyjdź z trybu nakładki" @click="toggleOverlay"><Icon name="expand" /></button>
-    </div>
-
+  <div class="app">
     <main class="stream wide">
       <section>
-        <StreamDesk v-if="!overlay" :service="service">
+        <StreamDesk :service="service">
           <template #back>
             <button class="iconbtn desk-back" title="Wróć (zmień służbę albo tryb)" aria-label="Zmień służbę" @click="role = null"><Icon name="left" /></button>
           </template>
           <template #actions>
-            <button class="iconbtn" :class="{ on: settings.camOnTop }" :aria-pressed="settings.camOnTop" :title="settings.camOnTop ? 'Zawsze na wierzchu — włączone' : 'Okno zawsze nad innymi programami'" aria-label="Zawsze na wierzchu" @click="toggleOnTop"><Icon name="pin" /></button>
-            <button class="iconbtn" title="Tryb nakładki: małe okno z samymi kamerami" aria-label="Tryb nakładki" @click="toggleOverlay"><Icon name="shrink" /></button>
             <button class="iconbtn" title="Odśwież kamery (połącz od nowa)" aria-label="Odśwież kamery" @click="reconnectCamera(); refresh()"><Icon name="refresh" /></button>
           </template>
           <template #tools>
@@ -316,28 +285,13 @@ onBeforeUnmount(() => {
           </section>
           </template>
         </StreamDesk>
-        <!-- Tryb nakładki: same kamery na całe okno -->
-        <div v-if="overlay" class="cams" :class="'l-' + settings.camLayout" :style="{ '--cols': cols, '--n': Math.max(shown.length - 1, 1) }">
-          <button v-for="cam in shown" :key="cam.id" class="cam" :class="{ main: cam.id === mainId }" @click="clickCam(cam)">
-            <video v-if="cam.stream" :ref="el => attach(el, cam)" autoplay muted playsinline></video>
-            <span v-else class="placeholder">{{ cam.error }}</span>
-            <span v-if="settings.camLabels" class="cam-label">{{ cam.label }}</span>
-          </button>
-        </div>
-        <div v-if="anyBusy && !overlay" class="busy-tip">
+        <div v-if="anyBusy" class="busy-tip">
           <b>Kamera zajęta?</b> Windows zwykle daje obraz z kamery (także z ATEM Mini po USB) tylko jednemu programowi naraz. Co możesz zrobić:
           <ul>
             <li>Windows 11: Ustawienia → Bluetooth i urządzenia → Kamery → wybierz kamerę (np. Blackmagic Design) → włącz „Zezwalaj wielu aplikacjom na jednoczesne używanie kamery”, potem uruchom aplikację ponownie.</li>
             <li>Nadal brak obrazu? Wyłącz i włącz ATEM — restart komputera tu nie pomaga.</li>
           </ul>
           ATEM Mini wysyła przez USB jeden obraz (to, co jest na wyjściu programu), nie osobno każdą kamerę.
-        </div>
-        <!-- Nakładka: pasek sygnałów pod kamerami (w OBS można go przyciąć). -->
-        <div v-if="overlay && settings.cue && settings.camCueBar" class="ov-cues">
-          <button v-for="[state, text, key] in CUES" :key="state" :class="[state, { current: cueState === state }]" :aria-pressed="cueState === state" @click="sendCue(state)">
-            {{ text }}<kbd>{{ key }}</kbd>
-          </button>
-          <span class="ov-phones" :class="{ none: !phones || got < phones }" :title="'Telefony: ' + phones + ', odebrało: ' + got">{{ got }}/{{ phones }}</span>
         </div>
       </section>
 

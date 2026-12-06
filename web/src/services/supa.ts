@@ -211,9 +211,14 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (action === 'kidPickup') { const n = check(await sb.rpc('kid_pickup', { c: data.code })); await pushInbox().catch(() => null); return n }
       if (action === 'kidsRooms') return check(await sb.rpc('kids_rooms_set', { r: data.rooms }))
       // tłumaczenie na żywo
+      // sprawozdania rady zboru
+      if (action === 'councilList') return check(await sb.rpc('council_reports_list')) || { can: false, list: [] }
+      if (action === 'councilSave') { const id = check(await sb.rpc('council_report_save', { rid: data.id ?? null, wk: data.week, its: data.items || [], nt: data.note || '', pub: !!data.published, notify: data.notify !== false })); if (data.published) await pushInbox().catch(() => null); return id }
+      if (action === 'councilDelete') return check(await sb.rpc('council_report_delete', { rid: data.id }))
       if (action === 'tlInfo') return check(await sb.rpc('tl_info'))
       if (action === 'tlStart') return check(await sb.rpc('tl_start', { l: data.lang, nm: data.name || '' }))
       if (action === 'tlPing') return check(await sb.rpc('tl_ping', { sid: data.id, n: data.listeners || 0 }))
+      if (action === 'tlResume') return check(await sb.rpc('tl_resume', { sid: data.id }))
       if (action === 'tlStop') return check(await sb.rpc('tl_stop', { sid: data.id }))
       if (action === 'tlLive') return check(await sb.rpc('tl_live')) || []
       if (action === 'tlMinistry') return check(await sb.rpc('tl_ministry_set', { mid: data.id, on_: !!data.on }))

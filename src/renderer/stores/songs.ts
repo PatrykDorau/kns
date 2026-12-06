@@ -11,16 +11,43 @@ export function addToService(song) {
   tab.value = 'songs'
   selectedId.value = song.id
 }
+// Zdjęcie z listy od razu (bez pytania) — pieśń trafia do kosza listy, skąd można ją przywrócić na to samo miejsce.
+const TRASH_MAX = 40
+function toTrash(keys: string[]) {
+  const at = new Map(settings.service.map((e, i) => [e.key, i]))
+  const gone = settings.service.filter(e => keys.includes(e.key)).map(e => ({ ...e, at: at.get(e.key) ?? 0 }))
+  if (!gone.length) return
+  settings.service = settings.service.filter(e => !keys.includes(e.key))
+  settings.serviceTrash = [...gone.reverse(), ...(settings.serviceTrash || []).filter(t => !keys.includes(t.key))].slice(0, TRASH_MAX)
+}
 export function removeFromService(i) {
   const entry = serviceList.value[i]
-  settings.service = settings.service.filter(e => e.key !== entry.key)
+  if (entry) toTrash([entry.key])
+}
+export function removeManyFromService(keys: string[]) { toTrash(keys) }
+export function restoreFromTrash(key: string) {
+  const t = (settings.serviceTrash || []).find(x => x.key === key)
+  if (!t) return
+  settings.serviceTrash = settings.serviceTrash.filter(x => x.key !== key)
+  const { at, ...entry } = t
+  const list = [...settings.service]
+  list.splice(Math.min(Math.max(0, at), list.length), 0, entry)
+  settings.service = list
+}
+export function dropFromTrash(key: string) { settings.serviceTrash = (settings.serviceTrash || []).filter(x => x.key !== key) }
+export function emptyServiceTrash() { settings.serviceTrash = [] }
+// strzałki ↑ ↓ przy pieśni
+export function shiftInService(i: number, by: number) {
+  const to = i + by
+  if (to < 0 || to >= serviceList.value.length) return
+  moveInService(i, to)
 }
 export function moveInService(from, to) {
   const keys = serviceList.value.map(e => e.key)
   keys.splice(to, 0, ...keys.splice(from, 1))
   settings.service = keys.map(key => settings.service.find(e => e.key === key))
 }
-export function clearService() { settings.service = [] }
+export function clearService() { toTrash(settings.service.map(e => e.key)) }
 
 export function addSong() {
   const song: Song = { id: uid(), type: 'song', number: '', title: '', text: '' }

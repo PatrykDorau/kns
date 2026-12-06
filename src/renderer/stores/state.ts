@@ -41,8 +41,6 @@ export const settings = reactive<Settings>({
   musicList: [], musicVolume: 0.35, musicDuck: true, musicLoop: false, musicShuffle: false, // podkład muzyczny na transmisji (Stream → Media)
   camLayout: 'grid', // układ kamer w stream: 'grid' | 'big' | 'row' | 'column' | 'one'
   camLabels: true, // podpisy na obrazach kamer
-  camOnTop: false, // okno stream zawsze na wierzchu
-  camCueBar: true, // w trybie nakładki: pasek sygnałów dla kamerzysty pod kamerami
   libraryTrash: [], // kosz Biblioteki: { item, extras, refs, at }
   deletedSongs: {}, // id → czas usunięcia; żeby pieśń usunięta tutaj zniknęła też na innych komputerach
   songStyle: { ...TEXT_STYLE, fs: 14, shadow: true, valign: 'top' }, // pieśni domyślnie od góry ekranu
@@ -72,7 +70,7 @@ export const previewIndex = ref(0) // zwrotka w podglądzie, gdy pieśń nie jes
 export const displays = ref([])
 export const displayId = ref(null)
 export const output = ref<OutputState>({ open: false, fullscreen: false, waiting: false })
-export const video = ref({ time: 0, duration: 0, paused: true, step: 0 })
+export const video = ref<{ time: number, duration: number, paused: boolean, step: number, at?: number }>({ time: 0, duration: 0, paused: true, step: 0 })
 export const volume = ref(0.25)
 export const notice = ref('')
 export const busy = ref('')

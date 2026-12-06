@@ -25,11 +25,54 @@ export function parseSong(song) {
   }
   return cached.list
 }
-export const verses = (song): string[] => parseSong(song).map(v => v.text)
+// Kolejność na to nabożeństwo (z próby: np. 1, R, 2, R, R) — gdy ustawiona, rzutnik, strzałki, ekran sceny i napisy idą po niej.
+// Zapisana kolejność zostaje, gdy wrócisz do zwykłego widoku („Jak w tekście”) — przełącznik orderOff.
+const entryOf = song => (song?.type === 'song' ? settings.service.find(e => e.songId === song.id) : null)
+export function savedOrder(song): number[] | null { const o = entryOf(song)?.order; return o?.length ? o : null }
+export function songOrder(song): number[] | null { const e = entryOf(song); return e?.order?.length && !e.orderOff ? e.order : null }
+export function setSongOrder(song, order: number[] | null) {
+  const e = entryOf(song)
+  if (!e) return
+  keepPlace(song, () => {
+    if (order?.length) { e.order = order; delete e.orderOff } else { delete e.order; delete e.orderOff }
+  })
+}
+// Przełączenie: kolejność z próby ↔ zwykły widok (każda zwrotka raz). Pieśń na rzutniku zostaje na tej samej zwrotce.
+export function useSongOrder(song, on: boolean) {
+  const e = entryOf(song)
+  if (!e?.order?.length) return
+  keepPlace(song, () => { if (on) delete e.orderOff; else e.orderOff = true })
+}
+function keepPlace(song, change: () => void) {
+  const live = song.id === liveId.value
+  const idx = live ? songIndex.value : previewIndex.value
+  const before = slidesOf(song), raw = before[idx]?.raw
+  change()
+  if (raw == null) return
+  const after = slidesOf(song)
+  // to samo miejsce w tekście; przy powtórzeniach (refren) — wystąpienie najbliższe dotychczasowej pozycji
+  let best = -1
+  after.forEach((v, i) => { if (v.raw === raw && (best < 0 || Math.abs(i - idx) < Math.abs(best - idx))) best = i })
+  const to = best >= 0 ? best : Math.min(idx, after.length - 1)
+  if (live) songIndex.value = to
+  else previewIndex.value = to
+}
+// Slajdy pieśni po kolei: { key (skrót z [..] albo ''), num (numer w tekście), raw (indeks w tekście), text }
+export function slidesOf(song) {
+  const list = parseSong(song).map((v, i) => ({ key: v.key, num: String(i + 1), raw: i, text: v.text }))
+  const o = songOrder(song)
+  if (!o) return list
+  const out = o.map(i => list[i]).filter(Boolean)
+  return out.length ? out : list
+}
+export const verses = (song): string[] => slidesOf(song).map(v => v.text)
+// Slajdy tak, jak są w tekście (edycja pieśni) — bez kolejności z nabożeństwa.
+export const rawVerses = (song): string[] => parseSong(song).map(v => v.text)
+export const rawVerseKey = (song, i) => parseSong(song)[i]?.key || String(i + 1)
 // Początek tekstu — pomaga upewnić się, że to ta pieśń, a nie inna o podobnym tytule.
 export const firstLine = song => (parseSong(song)[0]?.text.split('\n').slice(0, 2).join(' / ') || '')
 // To, co widać przy slajdzie na liście: jego skrót albo kolejny numer.
-export const verseKey = (song, i) => parseSong(song)[i]?.key || String(i + 1)
+export const verseKey = (song, i) => { const v = slidesOf(song)[i]; return v ? v.key || v.num : String(i + 1) }
 
 export const label = it => {
   if (!it) return 'Usunięty element'

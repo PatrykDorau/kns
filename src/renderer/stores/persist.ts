@@ -51,7 +51,7 @@ export async function init() {
     if (!state.open) hidden.value = frozen.value = false
     if (!state.open && !state.waiting) liveId.value = null
   })
-  api.onVideoState(state => { video.value = state })
+  api.onVideoState(state => { video.value = { ...state, at: performance.now() } }) // at: kiedy przyszło (podgląd liczy, gdzie film jest teraz)
   api.onPptxProgress(p => { busy.value = `${p.name}: slajd ${p.done} z ${p.count}…` })
   api.updateState().then(s => { appUpdate.value = s })
   api.onUpdate(s => { appUpdate.value = { ...appUpdate.value, ...s } })

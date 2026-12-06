@@ -44,6 +44,7 @@ export interface Settings {
   remoteToken: string
   songSort: 'number' | 'title'
   service: ServiceSongRef[] // pieśni na najbliższe nabożeństwo
+  serviceTrash?: (ServiceSongRef & { at: number })[] // zdjęte z listy (do przywrócenia na to samo miejsce)
   activeService: string | null
   sharedDir: string
   cue: boolean
@@ -144,8 +145,6 @@ export interface Settings {
   streamLineSec: number
   camLayout: 'grid' | 'big' | 'row' | 'column' | 'one'
   camLabels: boolean
-  camOnTop: boolean
-  camCueBar: boolean
   deletedSongs: Record<string, number> // id → czas usunięcia
   libraryTrash?: { item: any, extras?: any[], refs?: { loop: string, i: number, entry: any }[], at: number }[] // kosz Biblioteki
   songStyle: TextStyle

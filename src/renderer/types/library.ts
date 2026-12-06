@@ -86,6 +86,8 @@ export type Shown = LibraryItem & Partial<Omit<Song, 'id' | 'type'>>
 export interface ServiceSongRef {
   key: string
   songId: string
+  order?: number[] // kolejność slajdów na to nabożeństwo (np. z próby: 1, R, 2, R, R) — indeksy zwrotek
+  orderOff?: boolean // kolejność zapisana, ale teraz zwykły widok (każda zwrotka raz)
 }
 
 // Plik dołączony do nabożeństwa (np. prezentacja kazania).

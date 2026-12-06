@@ -26,7 +26,6 @@ export default defineComponent({
 </script>
 
 <template>
-  <p v-if="!goals.open && !goals.edit" class="beta-note"><small class="beta-tag">beta</small>Funkcja eksperymentalna — może się jeszcze zmienić. Uwagi zgłoś w „Zgłoszeniach”.</p>
   <details v-if="!goals.open && !goals.edit" class="goals-how"><summary><svg class="i"><use href="#info"/></svg>Jak to działa?<svg class="i mn-chev"><use href="#down"/></svg></summary><p class="goals-intro">Co miesiąc podajesz, ile wpłaciłeś(-aś) dziesięciny. <b>{{ goals.status.percent || 10 }}%</b> tej kwoty możesz rozdzielić na wybrane cele. Do końca miesiąca możesz to zmieniać — potem miesiąc zamyka się sam, a kwoty trafiają do zebranych. Twoje kwoty widzisz Ty i rada zboru, pozostali — tylko pasek postępu.</p></details>
   <p v-if="goals.error" class="error">{{ goals.error }}</p>
 

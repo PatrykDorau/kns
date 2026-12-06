@@ -22,7 +22,21 @@ export default defineComponent({
         st.mics = devs.filter(d => d.kind === 'audioinput').map(d => ({ id: d.deviceId, name: d.label || 'Mikrofon ' + (d.deviceId || '').slice(0, 4) }))
       } catch (e) { st.error = e.message }
     }
-    onMounted(load)
+    // Odświeżenie strony w trakcie nadawania: ta sama sesja wraca sama (słuchacze łączą się ponownie bez niczego).
+    // Zapis w sessionStorage — tylko ta karta; zamknięcie karty kończy tłumaczenie jak dawniej.
+    const KEY = 'kns-tl-on'
+    const remember = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY) } catch { /* bez zapisu */ } }
+    onMounted(async () => {
+      await load()
+      let saved = null
+      try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null') } catch { /* nic */ }
+      if (!saved?.id || st.on) return
+      Object.assign(st, { lang: saved.lang || st.lang, name: saved.name || st.name, mic: saved.mic ?? st.mic, boost: saved.boost || st.boost })
+      const ok = await app.api.call('tlResume', { id: saved.id }).catch(() => false)
+      if (!ok) { remember(null); return }
+      await start(saved.id)
+      if (!st.on) st.error = (st.error ? st.error + ' ' : '') + 'Nie udało się wznowić nadawania po odświeżeniu — kliknij „Nadawaj”.'
+    })
     const pickLang = ([code, name]) => { st.lang = code; st.name = name }
     // wskaźnik poziomu mikrofonu — tłumacz widzi, że dźwięk idzie
     // wzmocnienie mikrofonu (50–300%) z ogranicznikiem, żeby nie przesterować — słuchacze dostają już głośniejszy dźwięk
@@ -34,24 +48,25 @@ export default defineComponent({
       src.connect(gainNode).connect(comp).connect(dst)
       return dst.stream
     }
-    const setBoost = v => { st.boost = v; if (gainNode) gainNode.gain.value = v; try { localStorage.setItem('kns-tl-boost', String(v)) } catch { /* bez zapamiętania */ } }
+    const setBoost = v => { st.boost = v; if (gainNode) gainNode.gain.value = v; if (st.on) remember({ ...st.on, mic: st.mic, boost: v }); try { localStorage.setItem('kns-tl-boost', String(v)) } catch { /* bez zapamiętania */ } }
     function watchLevel(s) {
       const an = actx.createAnalyser(); an.fftSize = 512
       actx.createMediaStreamSource(s).connect(an)
       const buf = new Float32Array(an.fftSize)
       meter = setInterval(() => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); st.level = Math.min(1, m * 1.6) }, 120)
     }
-    async function start() {
+    async function start(resumeId = null) {
       st.busy = true; st.error = ''
       try {
         if (st.mic === 'tone') { tone = testTone(); raw = tone.stream }
         else raw = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: st.mic ? { exact: st.mic } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
         stream = amplify(raw)
-        const id = await app.api.call('tlStart', { lang: st.lang, name: st.name })
+        const id = typeof resumeId === 'string' ? resumeId : await app.api.call('tlStart', { lang: st.lang, name: st.name })
         const t = makeTransport(app.api.client, id)
         await t.ready
         tx = broadcast(t, stream, n => { st.listeners = n })
         st.on = { id, lang: st.lang, name: st.name }
+        remember({ id, lang: st.lang, name: st.name, mic: st.mic, boost: st.boost })
         watchLevel(stream)
         ping = setInterval(() => app.api.call('tlPing', { id, listeners: st.listeners }).catch(() => null), 15000)
         app.api.call('tlPing', { id, listeners: 0 }).catch(() => null)
@@ -71,14 +86,17 @@ export default defineComponent({
     }
     async function stop() {
       const id = st.on?.id
-      cleanup(); st.on = null; st.listeners = 0
+      cleanup(); st.on = null; st.listeners = 0; remember(null)
       if (id) await app.api.call('tlStop', { id }).catch(() => null)
       load()
     }
     // zamknięcie karty w trakcie — kanał znika z listy słuchaczy
+    // (odświeżenie: sesja wraca przez tl_resume — patrz wyżej). Przeglądarka pyta, zanim opuścisz stronę w trakcie nadawania.
     const bye = () => { if (st.on) app.api.call('tlStop', { id: st.on.id }).catch(() => null) }
+    const guard = e => { if (st.on) { e.preventDefault(); e.returnValue = '' } }
     addEventListener('pagehide', bye)
-    onUnmounted(() => { removeEventListener('pagehide', bye); if (st.on) stop() })
+    addEventListener('beforeunload', guard)
+    onUnmounted(() => { removeEventListener('pagehide', bye); removeEventListener('beforeunload', guard); if (st.on) stop() })
     async function poster() {
       try { await app.loadQrLib(); st.qr = app.qrPng(listenUrl) } catch (e) { st.error = e.message }
     }

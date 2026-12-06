@@ -13,6 +13,7 @@ import NoticePanel from '@/components/display/NoticePanel.vue'
 import StagePanel from '@/components/display/StagePanel.vue'
 import { stage } from '@/services/stageScreen'
 import { kidsOnScreen } from '@/stores/kidsCalls'
+import { useOutputFrame } from '@/services/outputFrame'
 import SongManager from '@/components/display/SongManager.vue'
 import TextPopup from '@/components/display/TextPopup.vue'
 import ServiceImport from '@/components/display/ServiceImport.vue'
@@ -20,7 +21,7 @@ import BiblePopup from '@/components/display/BiblePopup.vue'
 import {
   bibleOpen, view, addFiles, api, busy, canGo, displayId, displays, followStep, frozen, frozenAt, frozenLabel, goLive, jumpToKey, role, loopPlaying, loopStep, selectedStep, stepLoop, hidden, init, label, liveId, liveIsVideo, liveItem, liveView,
   managerOpen, mirroring, notice, output, selected, selectedId, selectedIndex, selectedView, previewVideo, selectedFrozen, sendText, serviceList, serviceModal, startRename, stepBy, tab, textPopup, toggleFrozen, toggleHidden,
-  textDirty, toggleOutput, verses, video, volume,
+  textDirty, toggleOutput, verses, video, volume, savedOrder, songOrder, useSongOrder,
 } from '@/stores'
 
 const previewStage = ref(null)
@@ -79,13 +80,21 @@ function seekCommit(e: Event) {
   else if (previewStage.value?.video) previewStage.value.video.currentTime = time
   seekValue.value = null
 }
+// Film w podglądzie (i w okienku „na żywo”) idzie za rzutnikiem. Czas z rzutnika jest sprzed chwili (przychodzi ~4 razy na
+// sekundę) — liczymy, gdzie film jest teraz. Mały rozjazd: podgląd gra odrobinę szybciej/wolniej (bez przewijania);
+// przewija tylko duży (np. przewinięcie na pasku). Dawniej podgląd przewijał się co chwilę przy rozjeździe > 0,3 s —
+// każde przewinięcie filmu 1080p to skok pracy dekodera, a ten sam komputer w tym czasie gra film na rzutniku (gubione klatki).
+function follow(v: HTMLVideoElement | undefined, big: number) {
+  if (!v || v.readyState < 1 || v.seeking) return
+  const s = video.value
+  const now = s.paused ? s.time : s.time + (performance.now() - (s.at || performance.now())) / 1000
+  const d = now - v.currentTime
+  if (s.paused !== v.paused) s.paused ? v.pause() : v.play().catch(() => {})
+  if (Math.abs(d) > (s.paused ? 0.1 : big)) { v.playbackRate = 1; v.currentTime = now + (s.paused ? 0 : 0.15) }
+  else if (!s.paused) v.playbackRate = Math.abs(d) < 0.08 ? 1 : d > 0 ? 1.06 : 0.94
+}
 // Gdy wybrany film jest na żywo, podgląd idzie za rzutnikiem — jeden wspólny czas.
-watch([video, mirroring], () => {
-  const v = previewStage.value?.video
-  if (!mirroring.value || !v) return
-  if (Math.abs(v.currentTime - video.value.time) > 0.3) v.currentTime = video.value.time
-  if (video.value.paused !== v.paused) video.value.paused ? v.pause() : v.play().catch(() => {})
-}, { flush: 'post' })
+watch([video, mirroring], () => { if (mirroring.value) follow(previewStage.value?.video, 1.5) }, { flush: 'post' })
 
 /* ---------- okienko „na żywo” ---------- */
 // Podgląd pokazuje inny materiał niż rzutnik — w rogu małe okienko z tym, co widzi sala. Kliknięcie wraca do tego materiału.
@@ -95,12 +104,15 @@ const showLive = computed(() => !!liveId.value && selected.value?.id !== liveId.
 const liveMini = computed(() => (frozen.value && frozenAt.value && liveItem.value?.type === 'song' ? view(liveItem.value, frozenAt.value.index) : liveView.value))
 const liveFollow = computed(() => (liveMini.value?.type !== 'scene' ? null : frozen.value && frozenAt.value ? frozenAt.value.step : video.value.step || 0))
 // film w okienku idzie za filmem na rzutniku (bez dźwięku)
-watch([video, showLive], () => {
-  const v = liveStage.value?.video
-  if (!showLive.value || !v) return
-  if (Math.abs(v.currentTime - video.value.time) > 1) v.currentTime = video.value.time
-  if (video.value.paused !== v.paused) video.value.paused ? v.pause() : v.play().catch(() => {})
-}, { flush: 'post' })
+watch([video, showLive], () => { if (showLive.value) follow(liveStage.value?.video, 2) }, { flush: 'post' })
+
+/* ---------- film na rzutniku: podgląd z okna rzutnika ---------- */
+// Gdy rzutnik gra film, podgląd i okienko „na żywo” pokazują zrzut okna rzutnika (~5 klatek/s) zamiast drugi raz
+// dekodować ten sam film. Ukryty rzutnik (film stoi) i nieudane zrzuty — po staremu: film w panelu idzie za rzutnikiem.
+const previewFrameOn = computed(() => mirroring.value && !hidden.value)
+const pipFrameOn = computed(() => showLive.value && liveIsVideo.value && !hidden.value)
+const { url: outFrame, failed: outFrameFailed } = useOutputFrame(computed(() => previewFrameOn.value || pipFrameOn.value))
+const frameFor = (on: boolean) => (on && !outFrameFailed.value ? outFrame.value : null)
 
 /* ---------- przeciąganie plików ---------- */
 let dragDepth = 0
@@ -206,9 +218,9 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
             <div v-if="!selected" class="placeholder">Wybierz coś z listy po lewej</div>
             <div v-else-if="selected.missing" class="placeholder">Nie znaleziono pliku:<br>{{ selected.path }}</div>
             <div v-else-if="!canGo" class="placeholder">{{ selected.type === 'song' ? 'Pieśń nie ma jeszcze tekstu' : selected.type === 'web' ? 'Wpisz adres strony po prawej' : 'Pętla jest pusta — dodaj slajdy po prawej' }}</div>
-            <Stage v-else ref="previewStage" instant interact :item="selectedView" :mirror="mirroring" :follow-step="followStep" @video="onPreviewVideo" @step="onPreviewStep" @webmax="m => { if (selected?.type === 'web') selected.webMax = m }" />
+            <Stage v-else ref="previewStage" instant interact :item="selectedView" :mirror="mirroring" :frame="frameFor(previewFrameOn)" :follow-step="followStep" @video="onPreviewVideo" @step="onPreviewStep" @webmax="m => { if (selected?.type === 'web') selected.webMax = m }" />
             <button v-if="showLive" class="livepip" :title="'Na rzutniku: ' + label(liveItem) + ' — kliknij, aby wrócić do tego materiału'" :aria-label="'Wróć do materiału na rzutniku: ' + label(liveItem)" @click="selectedId = liveId">
-              <Stage ref="liveStage" :item="liveMini" :follow-step="liveFollow" :frozen="frozen" />
+              <Stage ref="liveStage" :item="liveMini" :frame="frameFor(pipFrameOn)" :follow-step="liveFollow" :frozen="frozen" />
               <span class="lp-tag" :class="{ off: hidden, ice: frozen && !hidden }">{{ hidden ? 'UKRYTE' : frozen ? 'ZAMROŻONE' : 'NA ŻYWO' }}</span>
             </button>
           </div>
@@ -237,6 +249,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
             <button class="iconbtn solid" title="Poprzedni slajd (strzałka w lewo lub w górę)" aria-label="Poprzedni slajd" :disabled="selectedIndex === 0" @click="stepBy(-1)"><Icon name="left" /></button>
             <span class="time">{{ selectedIndex + 1 }} / {{ verses(selected).length }}</span>
             <button class="iconbtn solid" title="Następny slajd (strzałka w prawo lub w dół)" aria-label="Następny slajd" :disabled="selectedIndex >= verses(selected).length - 1" @click="stepBy(1)"><Icon name="right" /></button>
+            <button v-if="savedOrder(selected)" class="small ordtgl" :class="{ on: !!songOrder(selected) }" :aria-pressed="!!songOrder(selected)" :title="songOrder(selected) ? 'Teraz kolejność z próby — kliknij, żeby pokazać każdą zwrotkę raz, jak w tekście' : 'Teraz jak w tekście — kliknij, żeby wrócić do kolejności z próby'" @click="useSongOrder(selected, !songOrder(selected))"><Icon name="sort" />{{ songOrder(selected) ? 'Z próby' : 'Jak w tekście' }}</button>
           </template>
           <template v-if="selected?.type === 'scene' && canGo">
             <button class="iconbtn solid" title="Poprzedni slajd (strzałka w lewo lub w górę)" aria-label="Poprzedni slajd" @click="stepLoop(-1)"><Icon name="left" /></button>

@@ -1,7 +1,7 @@
 // Rzutnik: okno wyświetlania, „Wyświetl”, ukrywanie, zamrażanie, zwrotki i slajdy.
 import { computed } from 'vue'
 import { serviceList, visibleItems } from './lists'
-import { canGo, find, label, liveIsVideo, liveItem, parseSong, selected, selectedStep, slideCount, stepLoop, verseKey, verses, lyricsParts, streamPart, view } from './live'
+import { canGo, find, label, liveIsVideo, liveItem, selected, slidesOf, selectedStep, slideCount, stepLoop, verseKey, verses, lyricsParts, streamPart, view } from './live'
 import { now } from './services'
 import { api, clamp, displayId, displays, frozen, frozenAt, hidden, liveFrozen, liveId, liveNonce, liveStart, liveStep, notice, output, previewIndex, previewVideo, selectedId, settings, songIndex, video, volume } from './state'
 
@@ -73,12 +73,13 @@ export function toggleFrozen() {
 export function jumpToKey(key) {
   const song = liveItem.value?.type === 'song' ? liveItem.value : selected.value?.type === 'song' ? selected.value : null
   if (!song) return false
-  const list = parseSong(song)
+  const list = slidesOf(song)
   const live = song.id === liveId.value
   const now = live ? songIndex.value : previewIndex.value
-  const hits = list.map((v, i) => (v.key.toLowerCase() === key.toLowerCase() ? i : -1)).filter(i => i >= 0)
-  let target = hits.find(i => i > now) ?? hits[0]
-  if (target == null && /^[1-9]$/.test(key) && +key <= list.length) target = +key - 1
+  const find = (ok: (v) => boolean) => { const hits = list.map((v, i) => (ok(v) ? i : -1)).filter(i => i >= 0); return hits.find(i => i > now) ?? hits[0] }
+  let target = find(v => v.key.toLowerCase() === key.toLowerCase())
+  // cyfra bez własnego skrótu = slajd o tym numerze w tekście (przy kolejności z próby — jego następne wystąpienie)
+  if (target == null && /^[1-9]$/.test(key)) target = find(v => !v.key && v.num === key)
   if (target == null) return false
   if (live) songIndex.value = target
   else previewIndex.value = target

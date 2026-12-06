@@ -1338,3 +1338,14 @@ html, body { overflow-x: clip; } /* odlatujące karty talii nie poszerzają stro
 .ann-proj.off label.check { opacity: .55; }
 .ann-proj-note { display: flex; gap: 8px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .ann-proj-note .i { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+/* Kamera: kontrast w jasnym motywie — „Poza wizją” ma tło motywu, więc tekst i przyciski w kolorze tekstu motywu;
+   „Na wizji” i „Przygotuj się” (czerwone, żółte tło) — biały. Przyciski u góry z wyraźnym tłem. */
+.camera { color: var(--text); }
+.camera.live, .camera.ready { color: #fff; }
+.camera .close, .camera .cam-watch-btn, .camera .cam-voice { color: inherit; }
+.camera .close, .camera .cam-watch-btn { min-height: 40px; padding: 8px 14px; border-radius: 999px; font-weight: 600;
+  background: color-mix(in srgb, currentColor 12%, transparent); border: 1px solid color-mix(in srgb, currentColor 28%, transparent); }
+.camera .close .i { color: inherit; }
+.camera:not(.live):not(.ready) .start { background: var(--text); color: var(--bg); }
+.camera .net { opacity: .9; }
+.camera .hint { opacity: .85; }

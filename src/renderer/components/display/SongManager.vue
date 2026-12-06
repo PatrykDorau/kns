@@ -5,7 +5,7 @@ import { focusOnce } from '@/utils/dom'
 import Icon from '@/components/common/Icon.vue'
 import {
   addToService, api, applySongChanges, managerOpen, matchSongs, pickSongs, songsFromDrive, plannerTarget, role, search, selectedId, settings,
-  songs, sortSongs, tab, uid, verseKey, verses,
+  songs, sortSongs, tab, uid, rawVerseKey, rawVerses,
 } from '@/stores'
 
 // Baza pieśni działa na wersji roboczej: nic nie trafia do prawdziwej bazy (ani na rzutnik, ani na
@@ -229,7 +229,7 @@ function use() {
               <span class="n">{{ song.number }}</span>
               <button class="t" @click.stop="currentId = song.id">{{ song.title || 'Bez tytułu' }}</button>
               <span class="f">{{ firstLine(song) }}</span>
-              <span class="r">{{ verses(song).length }}</span>
+              <span class="r">{{ rawVerses(song).length }}</span>
             </div>
           </div>
           <div class="mgr-foot">
@@ -258,9 +258,9 @@ function use() {
                 <textarea id="mText" v-model="current.text" spellcheck="false" @beforeinput="touch" @blur="editing = null"></textarea>
               </div>
               <div class="col">
-                <label>Podział na slajdy: {{ verses(current).length }}</label>
+                <label>Podział na slajdy: {{ rawVerses(current).length }}</label>
                 <ol class="mgr-slides">
-                  <li v-for="(v, i) in verses(current)" :key="i"><span class="vnum" :class="{ key: verseKey(current, i) !== String(i + 1) }">{{ verseKey(current, i) }}</span>{{ v }}</li>
+                  <li v-for="(v, i) in rawVerses(current)" :key="i"><span class="vnum" :class="{ key: rawVerseKey(current, i) !== String(i + 1) }">{{ rawVerseKey(current, i) }}</span>{{ v }}</li>
                 </ol>
               </div>
             </div>

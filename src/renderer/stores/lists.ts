@@ -39,7 +39,7 @@ export const findSongs = (query, limit = 8) => (query.trim() ? matchSongs(query)
 // Podpowiedzi przy dodawaniu pieśni do nabożeństwa.
 export const serviceResults = computed(() => (search.service.trim() ? matchSongs(search.service).slice(0, 8) : []))
 export const serviceList = computed(() => settings.service
-  .map(e => ({ key: e.key, song: songs.value.find(s => s.id === e.songId) }))
+  .map(e => ({ key: e.key, order: e.order, song: songs.value.find(s => s.id === e.songId) }))
   .filter(e => e.song))
 export const songMatches = computed(() => matchingSongs.value.length)
 export const visibleSongs = computed(() => matchingSongs.value.slice(0, SONG_LIMIT))

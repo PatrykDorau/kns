@@ -46,7 +46,7 @@ time, .cd-digits, .count-pill, .side-badge, .tabbar .count, td, .kh-num { font-v
 
 /* etykiety: zwykłe litery, czytelny rozmiar (zamiast drobnych rozstrzelonych wersalików) */
 .side-sec, .hw-banner-text small, .hw-kicker, .hw-rows dt, .hw-h, .hw-day small, .fact small, .dv-card-h, .more-sec,
-.gift-claims .mm-lbl, .beta-tag, .kh-tag, .kh-wd, .kh-new, .section h2, .card .date small, .cd-label, .cal-grid .wd, .ev .when small,
+.gift-claims .mm-lbl, .kh-tag, .kh-wd, .kh-new, .section h2, .card .date small, .cd-label, .cal-grid .wd, .ev .when small,
 .notice-tag, .mn-pending > small, .view-h, .view-card > small, .su-list > small, .vote-lbl, .asb-badge, .asb-date small, .mn-sec,
 .le-tag, .asb-prev h4, .bug-status, .mm-sec.avail .mm-lbl, .mm-lbl, .sn-n, .sv-label, .desk-lbl {
   text-transform: none !important; letter-spacing: 0 !important; }
@@ -69,7 +69,7 @@ time, .cd-digits, .count-pill, .side-badge, .tabbar .count, td, .kh-num { font-v
 }
 .card .date, .kh-date { background: var(--panel2) !important; box-shadow: none !important; }
 /* zagnieżdżone panele — krok wyżej */
-.card .card, .view-card .note, .ann .ann-img-wrap, .kh-panel .kh-panel, .avail-plan p, .login-perks li, .beta-note, .form-hint, .readonly { background: var(--panel2) !important; border: 0 !important; box-shadow: none !important; }
+.card .card, .view-card .note, .ann .ann-img-wrap, .kh-panel .kh-panel, .avail-plan p, .login-perks li, .form-hint, .readonly { background: var(--panel2) !important; border: 0 !important; box-shadow: none !important; }
 
 /* ---------- przyciski ---------- */
 button, a.button { border-color: transparent; background: var(--panel2); background-image: none; box-shadow: none; font-weight: 500; border-radius: 999px; }
@@ -111,7 +111,6 @@ html[data-theme="light"] input[type=checkbox], html[data-theme="light"] input[ty
 html[data-theme="light"] .ev .tag { color: var(--text) !important; }
 button.filter, .chipbtn, .cal-types .filter { background: var(--panel2) !important; color: var(--muted) !important; border: 0 !important; box-shadow: none !important; }
 button.filter.on, button.filter[aria-pressed="true"], .chipbtn.on, .chipbtn[aria-pressed="true"], .filters .on { background: var(--text) !important; color: var(--bg) !important; }
-.beta-tag { border: 1px solid var(--panel3) !important; color: var(--muted) !important; font-size: 11px !important; font-weight: 500 !important; }
 /* liczniki tego, co czeka na działanie — jedyne miejsce koloru w menu (to dane, nie ozdoba) */
 .side-badge, .side-dot, .tabbar .count { background: var(--accent) !important; color: #1b1205 !important; box-shadow: none !important; }
 .kh-new { background: var(--accent) !important; color: #1b1205 !important; }

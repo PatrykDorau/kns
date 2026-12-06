@@ -26,6 +26,7 @@ export interface KnsApi {
   onDisplays: Listen<DisplayInfo[]>
   openOutput: Invoke
   closeOutput: Invoke
+  outputFrame?: (width?: number) => Promise<Uint8Array | null>
   onOutputState: Listen<OutputState>
   stageOpen: Invoke
   stageClose: Invoke
@@ -93,8 +94,6 @@ export interface KnsApi {
   onCueRemote: Listen
   onCueQuota: Listen
   userName: Invoke
-  setCompact: Invoke
-  setOnTop: Invoke
   biblePick: Invoke
   updateState: Invoke
   installUpdate: Invoke

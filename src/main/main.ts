@@ -1103,6 +1103,16 @@ app.whenReady().then(() => {
   ipcMain.handle('ytp:seek', (e, sec) => ytPlayer.seek(sec))
   ipcMain.handle('ytp:state', () => ytPlayer.state())
   ipcMain.handle('output:close', () => closeOutput())
+  // Podgląd filmu w panelu: zamiast drugi raz dekodować ten sam film (1080p60 — gubione klatki na rzutniku) panel pokazuje
+  // kilka razy na sekundę mały zrzut tego, co rysuje okno rzutnika. null — okna nie ma albo zrzut się nie udał (panel gra film sam).
+  ipcMain.handle('output:frame', async (e, width = 640) => {
+    if (!output || output.isDestroyed() || (!output.isVisible() && !process.env.RZUTNIK_HIDDEN)) return null
+    try {
+      const img = await output.webContents.capturePage()
+      if (img.isEmpty()) return null
+      return img.resize({ width: Math.max(160, Math.min(960, +width || 640)), quality: 'good' }).toJPEG(75)
+    } catch { return null }
+  })
   ipcMain.handle('stage:open', (e, url, displayId) => openStage(url, displayId))
   ipcMain.handle('stage:close', () => { if (stageWin && !stageWin.isDestroyed()) stageWin.close(); return true })
   ipcMain.handle('files:pick', async (e, kind) => {
@@ -1391,22 +1401,6 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('lyrics:set', (e, on) => setLyrics(!!on))
   // Podpis autora zmian w nabożeństwie, gdy komputer nie jest zalogowany do Google.
-  // Stream jako nakładka w OBS: małe okno (bez minimalnego rozmiaru panelu) i opcjonalnie zawsze na wierzchu.
-  let normalBounds = null
-  ipcMain.handle('window:compact', (e, on) => {
-    if (!control || control.isDestroyed()) return
-    if (on) {
-      if (control.isMaximized()) control.unmaximize()
-      if (!normalBounds) normalBounds = control.getBounds()
-      control.setMinimumSize(240, 140)
-      const b = control.getBounds()
-      control.setBounds({ x: b.x + b.width - 660, y: b.y + 40, width: 640, height: 400 })
-    } else {
-      control.setMinimumSize(1000, 640)
-      if (normalBounds) control.setBounds(normalBounds)
-      normalBounds = null
-    }
-  })
   // Plik Biblii (OpenSong albo Zefania XML) — tekst trafia do panelu, który go rozbiera.
   ipcMain.handle('bible:pick', async () => {
     const res = await dialog.showOpenDialog(control, { title: 'Wybierz plik Biblii', filters: [{ name: 'Biblia (XML)', extensions: ['xml', 'xmm', 'bible', 'zefania'] }, { name: 'Wszystkie pliki', extensions: ['*'] }], properties: ['openFile'] })
@@ -1424,7 +1418,6 @@ app.whenReady().then(() => {
     else if (update?.url) shell.openExternal(update.url)
   })
   setupUpdates()
-  ipcMain.handle('window:onTop', (e, on) => { if (control && !control.isDestroyed()) control.setAlwaysOnTop(!!on, 'floating') })
   ipcMain.handle('app:user', () => { try { return os.userInfo().username + ' (' + os.hostname() + ')' } catch { return os.hostname() } })
   ipcMain.handle('cue:set', (e, on, token, announce) => setCue(on, token, announce !== false))
   ipcMain.handle('cue:send', (e, state) => sendCue(state))

@@ -1,49 +1,139 @@
+<div align="center">
+
 # Kościół Na Skale
 
-Aplikacja dla służb kościoła (Windows): rzutnik, stream i organizacja nabożeństw. Zbudowana na Vue 3 i Electronie.
+**Rzutnik, transmisja na YouTube i życie kościoła w jednej aplikacji.**
 
-## Służby
+Aplikacja na komputer (Windows, Electron) dla technicznych służb niedzielnych<br>
+oraz aplikacja na telefon (strona PWA) dla całej wspólnoty.
 
-- **Rzutnik** — pieśni, zdjęcia, filmy, teksty, prezentacje (PowerPoint, PDF) i pętle wyświetlane na drugim ekranie. Podgląd, przenikanie, ukrywanie (`H`), zamrażanie (`F`), sterowanie slajdami strzałkami.
-- **Stream** — podgląd kamer podłączonych do komputera, dane nabożeństwa do skopiowania i sygnały dźwiękowe dla kamerzysty (na jego telefon).
-- **Organizacja nabożeństw** — plan nabożeństwa: data, kazanie, fragment, mówca, zespół, pieśni, załączniki. Alarm, gdy na najbliższą niedzielę czegoś brakuje.
+![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-Windows-47848f?logo=electron&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-3ecf8e?logo=supabase&logoColor=white)
+![Netlify](https://img.shields.io/badge/Netlify-PWA-00c7b7?logo=netlify&logoColor=white)
 
-## Wspólne dane
+</div>
 
-Nabożeństwa i baza pieśni synchronizują się przez **folder aplikacji** na Dysku Google (np. „Aplikacja KNS Nabo”), który wskazuje się na ekranie wyboru służby:
+---
 
-- `nabozenstwa/` — po jednym podfolderze na nabożeństwo (`<data> <tytuł kazania> (<id>)`),
-- `piesni/baza-piesni.json` — wspólna baza pieśni.
+## Co jest w środku
 
-Pozostałe dane (materiały, ustawienia) są lokalne na każdym komputerze.
+| Część | Dla kogo | Gdzie działa |
+|---|---|---|
+| **Rzutnik** | obsługa rzutnika | aplikacja na komputer, drugi ekran |
+| **Stream** | realizator transmisji | aplikacja na komputer, YouTube |
+| **Aplikacja kościoła** | członkowie, liderzy, rada, administracja | telefon i przeglądarka (`web/`) |
+| **Strony bez konta** | goście, kaznodzieja, zespół | kod QR / adres w przeglądarce |
+
+### 🖥️ Rzutnik
+
+- Pieśni z akordami, wersety, zdjęcia, filmy, prezentacje (PowerPoint, PDF) i pętle ogłoszeń na drugim ekranie.
+- Plan nabożeństwa wczytywany z aplikacji kościoła: kolejne pieśni, czytania, materiały.
+- Podgląd i „na żywo” obok siebie, przenikanie, ukrywanie (`H`), zamrażanie (`F`), slajdy strzałkami.
+- **Ekran sceny** (`/scena`) dla kaznodziei i zespołu: bieżąca i następna zwrotka, zegar, czas kazania, wiadomości od technika.
+- **Pilot kaznodziei** (`/pilot`) — telefon przełącza slajdy prezentacji.
+- Powiadomienia na rzutniku: wezwanie rodzica z Kids Clubu, ekran pytań (Q&A).
+
+### 🎥 Stream
+
+- Studio bez OBS: sceny (Kamera, Rzutnik, Odliczanie, Materiał, Życie kościoła, Koniec, Dwa okna), podgląd i wizja, przejścia.
+- Nakładki: pasek mówcy, werset, modlitwa, baner, napisy pieśni, „Teraz gra”, okienka PIP.
+- Nadawanie prosto na YouTube (natywny koder sprzętowy), nagrywanie kamery, miniatura i tytuł z planu nabożeństwa.
+- Lista gotowości przed startem, zużycie CPU/GPU/RAM, sygnały dla kamerzysty na jego telefon.
+- Materiały z Rzutnika trafiają do Streamu same (bezpośrednio w sieci lokalnej albo przez Dysk Google).
+
+### 📱 Aplikacja kościoła (`web/`)
+
+- **Podstawowe:** kalendarz z zapisami, plan nabożeństw, ogłoszenia, ankiety, wydawka, prośby do prowadzącego.
+- **Wspólnota:** służby i grafik z potwierdzeniami, zadania, Kids Club, ASB, mapa, modlitwa, cele wsparcia, głosowania, sprawozdania rady.
+- **Narzędzia:** baza pieśni, materiały, finanse służb, tłumaczenie na żywo, szablony, wiadomości.
+- **Administracja:** osoby i role, moduły (włączanie, dostęp dla służb, ról i osób, wyciszanie powiadomień).
+- Powiadomienia push, działanie offline (service worker), logowanie kontem Google.
+
+---
+
+## Architektura
+
+```
+┌─────────────────────┐        ┌──────────────────────┐
+│  Komputer (Electron)│        │  Telefon / przeglądarka│
+│  Rzutnik · Stream   │        │  web/ (Vite + Vue, PWA)│
+└─────────┬───────────┘        └───────────┬──────────┘
+          │      Supabase (Postgres, RPC, RLS)       │
+          └──────────────┬───────────────────────────┘
+                         │
+        Netlify (strona + funkcje: push, kalendarz, przypomnienia)
+                         │
+         Dysk Google (pliki materiałów) · YouTube (transmisja)
+```
+
+- Dane trzyma **Supabase**; aplikacje rozmawiają z bazą przez funkcje RPC, a uprawnienia sprawdza baza (RLS, `module_ok`).
+- Pliki (materiały, prezentacje, zdjęcia) leżą na **Dysku Google** kościoła.
+- **Netlify** buduje i publikuje `web/` po każdym `git push` na `main` oraz uruchamia funkcje z `netlify/functions`.
+
+## Struktura repozytorium
+
+```
+src/
+  main/          proces główny Electron: okna, rzutnik, YouTube, koder, ATEM, nagrywanie
+  preload/       most między oknem a procesem głównym
+  renderer/      interfejs Rzutnika i Streamu (Vue 3 + TypeScript)
+native/
+  kns-encoder/   natywny koder wideo (moduł .node)
+web/
+  src/           aplikacja kościoła (widoki, komponenty, usługi, style)
+  public/        service worker, ikony, strony bez konta (scena, pilot, pytania, słuchaj…)
+supabase/        migracje SQL (tabele, funkcje RPC, uprawnienia) i testy bazy
+netlify/         funkcje serwerowe (push, kalendarz, przypomnienia)
+tests/           testy end-to-end aplikacji na komputer (ukryte okna, bez prawdziwych usług)
+skrypty/         budowanie, testowa baza w przeglądarce, skrypty Google Apps Script
+```
 
 ## Uruchomienie
 
 ```bash
 npm install
+
+# aplikacja na komputer (Vite + Electron, przeładowanie na żywo)
 npm run dev
+
+# aplikacja kościoła w przeglądarce
+npm run dev:web
 ```
 
-## Budowanie instalatora
+### Tryb testowy strony (bez Google i Supabase)
 
 ```bash
-npm run dist
+npx vite --config web/vite.config.mjs --mode baza --port 5184
 ```
 
-Instalator i wersja przenośna powstają w folderze `release`.
+Prawdziwy schemat bazy uruchamia się w przeglądarce (PGlite) z migracji z `supabase/`, a logowanie jest udawane. Szczegóły w `web/vite.config.mjs` i `skrypty/test-ui/udawana-baza.js`.
 
-## Wymagania i uwagi
+## Sprawdzanie i budowanie
 
-- Rzutnik musi być podłączony jako drugi ekran w trybie „Rozszerz” (`Win` + `P`).
-- Prezentacje PowerPoint najwierniej importują się na komputerze z PowerPointem lub LibreOffice; bez nich działa wbudowany, przybliżony czytnik.
-- Pilot i sygnały dla kamerzysty wymagają zezwolenia w Zaporze Windows dla portów 8765 i 8766 oraz telefonu w tej samej sieci co komputer.
+```bash
+npm run typecheck      # komputer + strona
+npm run build          # interfejs i proces główny
+npm run build:native   # natywny koder (przed instalatorem)
+npm run build:web      # strona → web/dist
+npm run dist           # instalator i wersja przenośna → release/
+```
 
-## Organizacja nabożeństw na telefonie
+## Wymagania i wskazówki
 
-Folder `web` to strona internetowa (Vite + Vue + TypeScript) do organizacji kościoła z telefonu — dane w bazie Supabase, logowanie kontem Google.
+- Windows 10/11; rzutnik jako drugi ekran w trybie „Rozszerz” (`Win` + `P`).
+- PowerPoint najwierniej importuje się z zainstalowanym PowerPointem albo LibreOffice; bez nich działa wbudowany, przybliżony czytnik.
+- Pilot, ekran sceny i sygnały dla kamerzysty działają w sieci lokalnej — zezwól aplikacji w Zaporze Windows (porty 8765 i 8766).
+- Kamera przez USB (np. ATEM Mini): Windows daje obraz zwykle jednemu programowi naraz — w ustawieniach kamery można włączyć jednoczesne używanie.
 
-- `web/src`: `App.vue` (widoki), `components/`, `services/` (baza, Dysk, konfiguracja, wspólne `church.ts`), `styles/`; pliki stałe (ikony, grafiki, `sw.js`, `napisy.html`) w `web/public`.
-- Podgląd: `npm run dev:web`; budowanie: `npm run build:web` → `web/dist`. Netlify buduje i publikuje to samo po każdym `git push` (`netlify.toml`).
-- Test bez Google i Supabase: `npx vite --config web/vite.config.mjs --mode baza --port 5184` (prawdziwy schemat bazy w przeglądarce, udawane logowanie — opis w `web/vite.config.mjs`).
-- `web/src/services/config.ts`: identyfikator klienta OAuth z Google Cloud Console oraz folder aplikacji na Dysku (identyfikator albo nazwa) i nazwy podfolderów.
-- `?demo` na końcu adresu włącza tryb pokazowy bez logowania.
+## Konfiguracja
+
+- `web/src/services/config.ts` — klient OAuth Google, folder aplikacji na Dysku, adres Supabase (klucz publiczny).
+- Sekrety (klucze powiadomień, klucze serwerowe) **nie** trafiają do repozytorium — ustawia się je w Netlify i Supabase.
+
+---
+
+<div align="center">
+<sub>Tworzone dla Kościoła Na Skale z pomocą Claude Code.</sub>
+</div>

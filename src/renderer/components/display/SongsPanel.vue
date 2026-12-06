@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { ask } from '@/utils/ask'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import NewSongDialog from '@/components/display/NewSongDialog.vue'
 import {
-  activeService, addToService, clearService, firstLine, prettyDate, serviceModal, frozenAt, goLive, hidden, liveId, managerOpen, moveInService, removeFromService, search, selectedId,
-  serviceList, serviceResults, songs, verses,
+  activeService, addToService, clearService, dropFromTrash, emptyServiceTrash, firstLine, prettyDate, serviceModal, frozenAt, goLive, hidden, liveId, managerOpen, moveInService,
+  removeFromService, removeManyFromService, restoreFromTrash, search, selectedId, serviceList, serviceResults, settings, shiftInService, songs, verses,
 } from '@/stores'
 
 // Zakładka „Pieśni” to lista na najbliższe nabożeństwo. Cała baza (dodawanie, import, edycja)
 // jest w osobnym oknie „Baza pieśni”.
-const confirmClear = ref(false)
 const newSong = ref(false) // okno „Nowa pieśń”
 // „+” przy „Na to nabożeństwo”: lista pieśni z bazy do dodania (bez wpisywania) — wpisanie zawęża; nowa pieśń na końcu listy
 const browse = ref(false)
@@ -37,16 +35,13 @@ function togglePick(key) {
 const allPicked = () => serviceList.value.length > 0 && serviceList.value.every(e => picked.value.has(e.key))
 function pickAll() { picked.value = allPicked() ? new Set() : new Set(serviceList.value.map(e => e.key)) }
 function stopPicking() { picking.value = false; picked.value = new Set() }
-async function removePicked() {
-  const n = serviceList.value.filter(e => picked.value.has(e.key)).length
-  if (!n || !(await ask(n === 1 ? 'Zdjąć zaznaczoną pieśń z listy na to nabożeństwo? (Zostaje w bazie pieśni.)' : `Zdjąć zaznaczone pieśni (${n}) z listy na to nabożeństwo? (Zostają w bazie pieśni.)`))) return
-  // od końca, żeby numery pozostałych pozycji się nie przesuwały
-  for (let i = serviceList.value.length - 1; i >= 0; i--) if (picked.value.has(serviceList.value[i].key)) removeFromService(i)
+// zdjęte pieśni od razu idą do kosza (bez pytania) — z kosza wracają na swoje miejsce albo znikają na dobre
+function removePicked() {
+  removeManyFromService(serviceList.value.filter(e => picked.value.has(e.key)).map(e => e.key))
   stopPicking()
 }
-async function removeOne(i, entry) {
-  if ((await ask('Zdjąć „' + (entry.song?.title || 'tę pieśń') + '” z listy na to nabożeństwo? (Zostaje w bazie pieśni.)'))) removeFromService(i)
-}
+const trashOpen = ref(false)
+const trash = computed(() => (settings.serviceTrash || []).map(t => ({ ...t, song: songs.value.find(x => x.id === t.songId) })).filter(t => t.song))
 const dragFrom = ref(null)
 const dragTo = ref(null)
 function drop(i) {
@@ -82,14 +77,8 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
     <h2>Na to nabożeństwo</h2>
     <button class="iconbtn" :class="{ on: browse }" title="Dodaj pieśń z bazy na to nabożeństwo" aria-label="Dodaj pieśń na to nabożeństwo" @click="browse ? closeBrowse() : openBrowse()"><Icon name="plus" /></button>
     <template v-if="serviceList.length">
-      <template v-if="confirmClear">
-        <button class="del-yes small" title="Usuwa wszystkie pieśni z listy (zostają w bazie)" @click="clearService(); confirmClear = false">Wyczyścić?</button>
-        <button class="small" @click="confirmClear = false">Nie</button>
-      </template>
-      <template v-else>
-        <button class="iconbtn" :class="{ on: picking }" :aria-pressed="picking" :title="picking ? 'Gotowe — koniec zaznaczania' : 'Zaznacz kilka pieśni naraz'" :aria-label="picking ? 'Gotowe' : 'Zaznacz kilka pieśni'" @click="picking ? stopPicking() : (picking = true)"><Icon :name="picking ? 'check' : 'select'" /></button>
-        <button class="iconbtn" title="Wyczyść listę — usuwa pieśni z listy, nie z bazy" aria-label="Wyczyść listę" @click="confirmClear = true"><Icon name="trash" /></button>
-      </template>
+      <button class="iconbtn" :class="{ on: picking }" :aria-pressed="picking" :title="picking ? 'Gotowe — koniec zaznaczania' : 'Zaznacz kilka pieśni naraz'" :aria-label="picking ? 'Gotowe' : 'Zaznacz kilka pieśni'" @click="picking ? stopPicking() : (picking = true)"><Icon :name="picking ? 'check' : 'select'" /></button>
+      <button class="iconbtn" title="Wyczyść listę — pieśni trafią do kosza (zostają w bazie)" aria-label="Wyczyść listę" @click="clearService()"><Icon name="trash" /></button>
     </template>
   </div>
 
@@ -113,7 +102,7 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
         <span class="num">{{ i + 1 }}</span>
         <span class="meta">
           <span class="name">{{ title(entry.song) }}</span>
-          <span class="kind">Slajdów: {{ verses(entry.song).length }}</span>
+          <span class="kind">Slajdów: {{ verses(entry.song).length }}<template v-if="entry.order?.length"> · kolejność z próby</template></span>
         </span>
         <span v-if="entry.song.id === liveId || frozenAt?.id === entry.song.id" class="badges">
           <span v-if="entry.song.id === liveId" class="badge" :class="{ off: hidden }"><span v-if="!hidden" class="livedot"></span>{{ hidden ? 'UKRYTE' : 'NA ŻYWO' }}</span>
@@ -121,10 +110,26 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
         </span>
       </button>
       <span class="actions">
-        <button class="iconbtn" title="Zdejmij z listy (pieśń zostaje w bazie)" :aria-label="'Zdejmij z listy: ' + entry.song.title" @click="removeOne(i, entry)"><Icon name="x" /></button>
+        <button class="iconbtn" title="Wyżej" :aria-label="'Wyżej: ' + entry.song.title" :disabled="i === 0" @click="shiftInService(i, -1)"><Icon name="up" /></button>
+        <button class="iconbtn" title="Niżej" :aria-label="'Niżej: ' + entry.song.title" :disabled="i === serviceList.length - 1" @click="shiftInService(i, 1)"><Icon name="down" /></button>
+        <button class="iconbtn" title="Zdejmij z listy do kosza (pieśń zostaje w bazie)" :aria-label="'Zdejmij z listy: ' + entry.song.title" @click="removeFromService(i)"><Icon name="x" /></button>
       </span>
     </li>
   </ul>
+
+  <div v-if="trash.length" class="svc-trash">
+    <button class="svc-trash-h" :aria-expanded="trashOpen" @click="trashOpen = !trashOpen"><Icon name="trash" />Kosz ({{ trash.length }})<Icon :name="trashOpen ? 'up' : 'down'" /></button>
+    <template v-if="trashOpen">
+      <ul>
+        <li v-for="t in trash" :key="t.key">
+          <span class="name">{{ title(t.song) }}</span>
+          <button class="small" title="Wraca na miejsce, z którego została zdjęta" @click="restoreFromTrash(t.key)"><Icon name="undo" />Przywróć</button>
+          <button class="iconbtn" title="Usuń z kosza (pieśń zostaje w bazie)" :aria-label="'Usuń z kosza: ' + t.song.title" @click="dropFromTrash(t.key)"><Icon name="x" /></button>
+        </li>
+      </ul>
+      <button class="small" @click="emptyServiceTrash(); trashOpen = false">Opróżnij kosz</button>
+    </template>
+  </div>
 
   <NewSongDialog v-if="newSong" @close="newSong = false" />
   <button class="wide browse" @click="managerOpen = true"><Icon name="pencil" />Baza pieśni ({{ songs.length }})</button>
@@ -142,4 +147,12 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
 .browse-h span { flex: 1; }
 .results .browse-h button { flex: none; width: 30px; height: 30px; padding: 0; justify-content: center; background: transparent; }
 .browse-results li.browse-h + li button { background: transparent; }
+.svc-trash { margin: 6px 0 10px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 10px; }
+.svc-trash-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 2px; background: transparent; color: var(--muted); font-size: 13px; }
+.svc-trash-h :deep(svg) { width: 15px; height: 15px; }
+.svc-trash-h :deep(svg:last-child) { margin-left: auto; }
+.svc-trash ul { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; }
+.svc-trash li { display: flex; align-items: center; gap: 6px; }
+.svc-trash .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.svc-trash .iconbtn { width: 28px; height: 28px; }
 </style>
