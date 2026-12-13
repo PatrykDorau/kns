@@ -15,7 +15,7 @@ export interface Pip {
 
 // Wygląd plansz (kopia ustawień): odliczanie, koniec.
 export interface LookStyles { cd: any, end: any, life?: any }
-export type PresetKind = 'cd' | 'end' | 'life' | 'banner' | 'prayer' | 'lower' | 'verse'
+export type PresetKind = 'cd' | 'end' | 'life' | 'banner' | 'prayer' | 'lower' | 'verse' | 'qr'
 export interface Preset { id: string, kind: PresetKind, name: string, desc: string, data: any }
 
 // Wygląd jednej strony (podgląd albo wizja).
@@ -37,6 +37,8 @@ export interface Look {
   banner?: { list: any[], sec: number, at?: number } | null // wizja: banery z chwili wysłania i kiedy ruszyły (podgląd — bieżące ustawienia)
   prayer: boolean // czas modlitwy (napis u dołu)
   prayerLook?: { textSize?: number, tx?: Record<string, { dx?: number, dy?: number, s?: number, c?: string, ls?: number, f?: string, b?: boolean, i?: boolean, u?: boolean, o?: number, sh?: boolean }>, texts?: { id: string, str: string, x: number, y: number }[], ink?: string, outline?: string, style?: string, head?: string, text?: string, sub?: string, link?: string, label?: string } | null // wizja: napisy z chwili wysłania
+  qr?: boolean // nakładka „Kod QR” (własny link)
+  qrLook?: any // wizja: kopia z chwili wysłania (podgląd — bieżące ustawienia)
   styles?: LookStyles | null // wizja: wygląd plansz z chwili „Na wizję” (null — bieżące ustawienia)
   mpos: { corner: Corner | string; size: BoxSize }
   pips?: PipBox[] // okienka PIP (kilka naraz, na każdej scenie)

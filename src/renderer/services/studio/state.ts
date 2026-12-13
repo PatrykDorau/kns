@@ -31,10 +31,10 @@ export const SCENES = [
 // kamera w okienku — na każdej scenie poza Kamerą.
 // Nakładki działają na każdej scenie (zawsze nad sceną) — bez ograniczeń; pip (stara kamera w rogu) — tam, gdzie scena ma własną kamerę w rogu
 const ALL_SCENES = ['camera', 'projector', 'countdown', 'media', 'life', 'end', 'split']
-export const OVERLAYS = { verse: ALL_SCENES, musicTag: ALL_SCENES, lyrics: ALL_SCENES, lowerThird: ALL_SCENES, media: ALL_SCENES, end: ALL_SCENES, prayer: ALL_SCENES, pip: ['projector', 'countdown', 'media', 'end'], pips: ALL_SCENES }
+export const OVERLAYS = { verse: ALL_SCENES, qr: ALL_SCENES, musicTag: ALL_SCENES, lyrics: ALL_SCENES, lowerThird: ALL_SCENES, media: ALL_SCENES, end: ALL_SCENES, prayer: ALL_SCENES, pip: ['projector', 'countdown', 'media', 'end'], pips: ALL_SCENES }
 // media — materiał na cały ekran (scena „Media”); omedia — materiał jako nakładka na kamerze/rzutniku,
 // ovl: 'off', 'full' (cały kadr — PNG z przezroczystym tłem, napis bez tła), 'corner' (okienko w rogu, mpos)
-const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, verse: null, lowerThird: false, pip: { corner: 'br', size: 'small', on: false }, lowerAt: 0, lowerOff: 0, media: '', omedia: '', ovl: 'off', endOvl: false, prayer: false, mpos: { corner: 'tr', size: 'small' }, pips: [], split: { a: CAM_SRC, b: PROJ_MEDIA } })
+const look = (): Look => ({ scene: 'camera', lyricsOn: true, musicTag: false, verse: null, lowerThird: false, pip: { corner: 'br', size: 'small', on: false }, lowerAt: 0, lowerOff: 0, media: '', omedia: '', ovl: 'off', endOvl: false, prayer: false, qr: false, mpos: { corner: 'tr', size: 'small' }, pips: [], split: { a: CAM_SRC, b: PROJ_MEDIA } })
 // Klatki, które naprawdę wyszły z kodera (WebCodecs) albo poszły do FFmpeg, i chwila startu kodowania —
 // niezależna miara strat (oczekiwane = czas × kl./s). Zwykły obiekt: zmienia się co klatkę, nie ma budzić widoku.
 // dup — powtórzone, bo takt rysowania się spóźnił; owed — do nadrobienia po pominięciu (koder/FFmpeg zajęty);

@@ -7,8 +7,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // frozen: wszystko staje w miejscu — film pauzuje, pętla nie przechodzi dalej.
 // instant: zmiana na inny materiał bez przenikania (podgląd w panelu) — przejścia między slajdami pętli zostają.
 // interact: strona internetowa w podglądzie da się klikać — każde kliknięcie idzie też na rzutnik (ta sama strona)
-// frame: zamiast filmu obrazek z okna rzutnika (adres; '' — czarno do pierwszej klatki); null — film gra tu sam
-const props = defineProps({ item: Object, live: Boolean, mirror: Boolean, frozen: Boolean, instant: Boolean, interact: Boolean, followStep: { type: Number, default: null }, frame: { type: String, default: null } })
+// frame: zamiast filmu obraz z okna rzutnika (strumień na żywo albo adres zrzutu; '' — czarno do pierwszej klatki); null — film gra tu sam
+const props = defineProps({ item: Object, live: Boolean, mirror: Boolean, frozen: Boolean, instant: Boolean, interact: Boolean, followStep: { type: Number, default: null }, frame: { type: [String, Object], default: null } })
 const emit = defineEmits(['video', 'step', 'webmax'])
 const root = ref(null)
 const video = ref(null)
@@ -207,7 +207,8 @@ function onEnded(e) {
     <Transition name="fade" @before-leave="beforeLeave">
       <div v-if="current" :key="layerKey" class="layer" :style="layerStyle">
         <img v-if="current.type === 'image'" :src="mediaUrl(current.path)" :style="{ objectFit: current.fit }" alt="">
-        <img v-else-if="current.type === 'video' && frame !== null" v-show="frame" class="frame" :src="frame || undefined" alt="">
+        <video v-else-if="current.type === 'video' && frame && typeof frame !== 'string'" class="frame" :srcObject="frame" autoplay muted playsinline></video>
+        <img v-else-if="current.type === 'video' && frame !== null" v-show="frame" class="frame" :src="(frame as string) || undefined" alt="">
         <video
           v-else-if="current.type === 'video'"
           ref="video"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, onBeforeUnmount, ref, toRef } from 'vue'
 import { KEY_HELP, useDeskKeys } from '@/composables/stream/useDeskKeys'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
@@ -23,6 +23,7 @@ import { rec } from '@/services/studio/record'
 import DeskYouTube from './desk/DeskYouTube.vue'
 import DeskSettings from './desk/DeskSettings.vue'
 import LiveChat from './desk/LiveChat.vue'
+import StreamGuide from './desk/StreamGuide.vue'
 
 // Pulpit streamu: po lewej obraz (podgląd i wizja ze scenami, nakładkami i mediami — albo kamery w trybie prostym)
 // i ATEM; po prawej YouTube i ustawienia nadawania. Stan i działania — composables/stream (useDesk w częściach).
@@ -32,11 +33,18 @@ const unread = () => (chat.unread > 99 ? '99+' : chat.unread)
 // skróty klawiszowe (Studio): F1–F6 — sceny, N — napisy (na wizję — tylko przyciskiem)
 useDeskKeys(() => engine.value === 'studio' && deskMode.value === 'live')
 const keysOpen = ref(false)
+const guideOpen = ref(false) // „Krok po kroku”: przygotowanie transmisji
 // „Bez nagrania” w nagłówku: rozwija prawą kolumnę i sekcję „Nagrywanie”
 function showRec() {
   settings.railFolded = false; settings.recFolded = false
   setTimeout(() => { const el = document.querySelector('.desk-rec'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.classList.add('desk-flash'); setTimeout(() => el?.classList.remove('desk-flash'), 2600) }, 350)
 }
+// Układ „Kolumna” (szerokie okno): pasek ikonek stoi w miejscu, a kolumna wysuwa się nad pulpit; w klasycznym zamieniają się miejscami.
+const wideMq = matchMedia('(min-width: 1000px)'), wide = ref(wideMq.matches)
+const onWide = () => { wide.value = wideMq.matches }
+wideMq.addEventListener('change', onWide)
+onBeforeUnmount(() => wideMq.removeEventListener('change', onWide))
+const drawer = computed(() => settings.deskLayout === 'cols' && engine.value === 'studio' && wide.value)
 const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.deskLayout === 'cols' && engine.value === 'studio')
 </script>
 
@@ -57,7 +65,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <b v-if="rec.on" class="rec-live" title="Nagrywanie samej kamery (sekcja „Nagrywanie” w prawej kolumnie)"><i></i>REC</b>
           <button v-else-if="liveOn && engine === 'studio'" class="rec-off" title="Transmisja trwa, ale nagranie kamery nie idzie — kliknij, żeby przejść do „Nagrywanie”" @click="showRec"><i></i>Bez nagrania</button>
           <SysUsage v-if="engine === 'studio'" />
-          <ReadyPop v-if="!liveOn" />
+          <ReadyPop v-if="!liveOn" @guide="guideOpen = true" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>
           <slot name="actions" />
@@ -92,29 +100,34 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
       <!-- czat przypięty: stała kolumna obok pulpitu (w układzie „kolumna”) -->
       <aside v-if="chatDocked" class="desk-chat-dock"><LiveChat docked /></aside>
       <!-- Prawa kolumna: YouTube, ustawienia nadawania i (ze Stream) sygnały dla kamerzysty — sekcje zwijane -->
-      <div class="desk-right" :class="{ rail: settings.railFolded }">
+      <div class="desk-right" :class="{ rail: settings.railFolded || drawer }">
       <!-- zwinięta kolumna: same ikonki (transmisja, sygnały, nabożeństwo) — podgląd i wizja na całą szerokość -->
       <!-- zwinięta: przycisk rozwinięcia (z kropką „na żywo”) i tylko sygnały 1 2 3; zwijanie i rozwijanie z animacją -->
-      <Transition name="rail-swap" mode="out-in">
-      <nav v-if="settings.railFolded" key="rail" class="desk-rail" aria-label="Zwinięta kolumna">
+      <Transition name="rail-swap">
+      <nav v-if="settings.railFolded || drawer" class="desk-rail" aria-label="Zwinięta kolumna">
         <button class="rail-btn rail-toggle" :class="{ live: liveOn }" :title="liveOn ? 'Rozwiń kolumnę — transmisja NA ŻYWO' : 'Rozwiń kolumnę'" aria-label="Rozwiń kolumnę" @click="settings.railFolded = false"><Icon name="left" /><i v-if="liveOn" class="rail-dot"></i></button>
         <slot name="rail" :open="unrail" />
         <div v-if="engine === 'studio'" class="rail-mode" role="tablist" aria-label="Tryb pulpitu">
           <button role="tab" class="rail-btn" :class="{ on: deskMode === 'live' }" :aria-selected="deskMode === 'live'" title="Studio" aria-label="Studio" @click="deskMode = 'live'"><Icon name="monitor" /></button>
           <button role="tab" class="rail-btn" :class="{ on: deskMode === 'prep' }" :aria-selected="deskMode === 'prep'" title="Przygotowanie" aria-label="Przygotowanie" @click="deskMode = 'prep'"><Icon name="gear" /></button>
         </div>
+        <button class="rail-btn" :class="{ on: guideOpen }" :aria-pressed="guideOpen" title="Krok po kroku — co zrobić przed nabożeństwem" aria-label="Krok po kroku" @click="guideOpen = !guideOpen"><Icon name="route" /></button>
         <button class="rail-btn" :class="{ on: chat.open }" :aria-pressed="chat.open" :title="chat.unread ? 'Czat na żywo — nieodczytane: ' + chat.unread : 'Czat na żywo'" aria-label="Czat na żywo" @click="chat.open = !chat.open"><Icon name="chat" /><em v-if="chat.unread" class="chat-badge">{{ unread() }}</em></button>
         <DeskHealth v-if="liveOn" rail />
       </nav>
-      <div v-else key="full" class="desk-right-full">
+      </Transition>
+      <Transition :name="drawer ? 'drawer' : 'rail-swap'">
+      <div v-if="!settings.railFolded" class="desk-right-full">
       <!-- przypięte u góry przy przewijaniu: zwijanie, tryb pulpitu, czat -->
       <div class="desk-right-head">
-      <button class="rail-fold" title="Zwiń kolumnę — więcej miejsca na podgląd i wizję" aria-label="Zwiń kolumnę" @click="settings.railFolded = true"><Icon name="right" /></button>
       <div v-if="engine === 'studio'" class="desk-mode" role="tablist" aria-label="Tryb pulpitu">
         <button role="tab" :aria-selected="deskMode === 'live'" :class="{ on: deskMode === 'live' }" @click="deskMode = 'live'">Studio</button>
         <button role="tab" :aria-selected="deskMode === 'prep'" :class="{ on: deskMode === 'prep' }" @click="deskMode = 'prep'">Przygotowanie</button>
       </div>
-      <button class="desk-chat-btn" :class="{ on: chat.open }" :aria-pressed="chat.open" :title="chat.open ? 'Schowaj czat' : 'Pokaż czat — okienko można przesuwać'" @click="chat.open = !chat.open"><Icon name="chat" />Czat na żywo<em v-if="chat.unread" class="chat-badge" :aria-label="'Nieodczytane: ' + chat.unread">{{ unread() }}</em></button>
+      <span v-else class="spacer"></span>
+      <button class="head-ic" :class="{ on: guideOpen }" :aria-pressed="guideOpen" title="Krok po kroku — co zrobić przed nabożeństwem" aria-label="Krok po kroku" @click="guideOpen = !guideOpen"><Icon name="route" /></button>
+      <button class="head-ic" :class="{ on: chat.open }" :aria-pressed="chat.open" :title="chat.unread ? 'Czat na żywo — nieodczytane: ' + chat.unread : 'Czat na żywo'" aria-label="Czat na żywo" @click="chat.open = !chat.open"><Icon name="chat" /><em v-if="chat.unread" class="chat-badge">{{ unread() }}</em></button>
+      <button class="head-ic" title="Zwiń kolumnę — więcej miejsca na podgląd i wizję" aria-label="Zwiń kolumnę" @click="settings.railFolded = true"><Icon name="right" /></button>
       </div>
       <DeskHealth v-if="liveOn" vertical />
       <DeskStart />
@@ -129,5 +142,6 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
     </div>
 
     <LiveChat v-if="!chatDocked" />
+    <StreamGuide v-if="guideOpen" @close="guideOpen = false" />
   </div>
 </template>

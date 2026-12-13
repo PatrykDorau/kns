@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   onDisplays: on('displays:changed'),
   openOutput: invoke('output:open'),
   closeOutput: invoke('output:close'),
+  outputSource: invoke('output:source'), // obraz okna rzutnika na żywo (identyfikator do getUserMedia)
   outputFrame: invoke('output:frame'), // mały zrzut okna rzutnika (JPEG) — podgląd filmu bez drugiego dekodowania
   onOutputState: on('output:state'),
   // ekran sceny w oknie na monitorze tego komputera

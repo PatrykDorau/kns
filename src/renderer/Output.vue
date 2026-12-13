@@ -12,7 +12,7 @@ const kids = ref<{ calls: { num: string }[], pos: string }>({ calls: [], pos: 't
 const kidsShown = ref<{ num: string }[]>([]) // ostatnie numery — zostają na czas znikania
 const ping = ref(0)
 // Stan odsyłany do panelu sterowania: pozycja filmu i numer slajdu sceny.
-const state = { time: 0, duration: 0, paused: true, step: 0 }
+const state = { time: 0, duration: 0, paused: true, step: 0, lost: 0 }
 const send = () => window.api.videoState({ ...state })
 
 function onVideo(v) {
@@ -25,7 +25,21 @@ function onStep(n) {
   send()
 }
 
+// Zgubione klatki filmu (tylko w trakcie równego grania — start, przewinięcie i zapętlenie się nie liczą). Panel pilnuje
+// po tym liczniku, czy podgląd nie zabiera płynności filmowi na sali (services/outputFrame.ts).
+let seen: HTMLVideoElement | null = null, dropped = 0, at = 0, settle = 0
+function watchFrames() {
+  const v: HTMLVideoElement | null = stage.value?.video || null
+  if (!v || v.paused || v.seeking) { seen = null; return }
+  const q = v.getVideoPlaybackQuality(), jump = v.currentTime < at || v.currentTime - at > 3
+  if (v !== seen || jump) { seen = v; settle = 2 }
+  else if (settle) settle--
+  else if (q.droppedVideoFrames > dropped) { state.lost += q.droppedVideoFrames - dropped; send() }
+  dropped = q.droppedVideoFrames; at = v.currentTime
+}
+
 onMounted(() => {
+  setInterval(watchFrames, 1000)
   document.title = 'Kościół Na Skale — obraz na rzutnik'
   document.body.classList.add('output')
   let painted = false

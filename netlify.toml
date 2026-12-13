@@ -147,6 +147,12 @@
   to = "/sluchaj.html"
   status = 200
 
+# wszystkie nasze linki (kod QR, bez konta) — listę układa się w aplikacji: Więcej → Kanały KNS
+[[redirects]]
+  from = "/linki"
+  to = "/linki.html"
+  status = 200
+
 # pilot kaznodziei (telefon) — przełącza slajdy prezentacji na rzutniku
 [[redirects]]
   from = "/pilot"

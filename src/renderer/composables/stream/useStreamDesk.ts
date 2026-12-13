@@ -91,8 +91,8 @@ function createDesk(service: Ref<Service | null>) {
     const retitle = !!(b && svc && b.title !== ytTitle(svc))
     const thumb = !svc ? null : b && youtube.thumbOf(b.id) === youtube.thumbKey(svc) ? { v: 'z planu nabożeństwa', cls: 'ok' }
       : youtube.thumbBusy.value ? { v: 'wysyłam…', cls: 'wait' }
-      : youtube.thumbError.value ? { v: youtube.thumbError.value.replace(/^Miniatura: /, ''), cls: 'wait', act: () => youtube.setThumb(b, svc) }
-      : b ? { v: (youtube.thumbOf(b.id) ? 'plan się zmienił' : 'nieustawiona') + ' — kliknij, żeby ustawić z planu', cls: 'wait', act: () => youtube.setThumb(b, svc) }
+      : youtube.thumbError.value ? { v: youtube.thumbError.value.replace(/^Miniatura: /, ''), cls: 'wait', act: () => youtube.askThumb(b, svc) }
+      : b ? { v: (youtube.thumbOf(b.id) ? 'plan się zmienił' : 'nieustawiona') + ' — kliknij, żeby ustawić z planu', cls: 'wait', act: () => youtube.askThumb(b, svc) }
       : { v: auto ? 'ustawi się przy starcie (z planu)' : 'wyłączona', cls: auto ? 'ok' : '' }
     return [
       { k: 'Kamera', v: cam || 'brak — wybierz', cls: cam ? 'ok' : 'bad', cfg: true },

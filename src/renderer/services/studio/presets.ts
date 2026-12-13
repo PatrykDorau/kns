@@ -2,10 +2,10 @@
 // wybierane. Wybrany preset trafia do ustawień, z których rysuje podgląd — na wizję idzie dopiero przyciskiem „Na wizję”.
 import { settings, uid } from '@/stores'
 import type { Preset, PresetKind } from '@/types'
-import { BANNER_DEFAULT, CD_DEFAULT, END_DEFAULT, LIFE_DEFAULT, LOWER_DEFAULT, VERSE_DEFAULT, prayerLook } from './cards'
+import { BANNER_DEFAULT, CD_DEFAULT, END_DEFAULT, LIFE_DEFAULT, LOWER_DEFAULT, QR_DEFAULT, VERSE_DEFAULT, prayerLook } from './cards'
 import { H, W, studio } from './state'
 import { PALETTES } from './clean'
-import { onAirPreset, previewOverlay, setEndOverlay, setLowerThird, setPrayer, verseToProgram } from './look'
+import { onAirPreset, previewOverlay, setEndOverlay, setLowerThird, setPrayer, setQr, verseToProgram } from './look'
 import { drawPreset } from './scenes'
 
 export const PRESET_KINDS: [PresetKind, string, string][] = [
@@ -16,6 +16,7 @@ export const PRESET_KINDS: [PresetKind, string, string][] = [
   ['prayer', 'Modlitwa', 'Spokojny napis na czas modlitwy'],
   ['lower', 'Pasek mówcy', 'Imię i podpis u dołu obrazu'],
   ['verse', 'Werset', 'Fragment Biblii na obrazie'],
+  ['qr', 'Kod QR', 'Własny link do zeskanowania telefonem'],
 ]
 const copy = x => JSON.parse(JSON.stringify(x))
 const BLANK_PRAYER = { style: 'rock', head: 'CZAS MODLITWY', text: 'Zachęcamy do modlitwy', sub: '', link: '', label: 'Prośby modlitewne' }
@@ -27,6 +28,7 @@ function readLook(kind: PresetKind) {
   if (kind === 'life') return copy({ ...LIFE_DEFAULT, ...(settings.lifeLook || {}) })
   if (kind === 'lower') return copy({ ...LOWER_DEFAULT, ...(settings.lowerLook || {}) })
   if (kind === 'prayer') return copy({ ...BLANK_PRAYER, ...copy(prayerLook()) })
+  if (kind === 'qr') return copy({ ...QR_DEFAULT, ...(settings.qrLook || {}) })
   if (kind === 'verse') return copy({ ...VERSE_DEFAULT, ...(settings.verseLook || {}) })
   return { banner: copy({ ...BANNER_DEFAULT, ...(settings.banner || {}) }), queue: [], cycle: false, sec: 10 }
 }
@@ -36,6 +38,7 @@ function writeLook(kind: PresetKind, data) {
   else if (kind === 'end') settings.endLook = { ...END_DEFAULT, ...d }
   else if (kind === 'life') settings.lifeLook = { ...LIFE_DEFAULT, ...d }
   else if (kind === 'lower') settings.lowerLook = { ...LOWER_DEFAULT, ...d }
+  else if (kind === 'qr') settings.qrLook = { ...QR_DEFAULT, ...d }
   else if (kind === 'verse') settings.verseLook = { ...VERSE_DEFAULT, ...d }
   else if (kind === 'prayer') Object.assign(settings, { prayerInk: d.ink, prayerOutline: d.outline, prayerStyle: d.style, prayerHead: d.head, prayerText: d.text, prayerSub: d.sub, prayerLink: d.link, prayerLinkLabel: d.label, prayerTextSize: d.textSize, prayerTx: d.tx, prayerTexts: d.texts })
   else Object.assign(settings, { banner: { ...BANNER_DEFAULT, ...d.banner }, bannerQueue: d.queue, bannerCycle: d.cycle, bannerSec: d.sec })
@@ -46,8 +49,7 @@ const starter = (kind: PresetKind, name: string, desc: string, data): Preset => 
 const banner = (title: string, sub: string, qr: string) => ({ banner: { ...BANNER_DEFAULT, title, sub, qr }, queue: [], cycle: false, sec: 10 })
 const STARTERS = (): Preset[] => [
   starter('end', 'Podziękowanie', 'Napis i kody QR', { ...END_DEFAULT }),
-  starter('banner', 'Podziękowanie', 'Wszystkie kody QR', banner('Dziękujemy, że byliście z nami!', BANNER_DEFAULT.sub, 'all')),
-  starter('banner', 'Wsparcie', 'Przelew i BLIK', banner('Buduj razem z nami', 'Twoje wsparcie ma znaczenie', 'bank')),
+  starter('banner', 'Podziękowanie', 'YouTube i Spotify', banner('Dziękujemy, że byliście z nami!', BANNER_DEFAULT.sub, 'all')),
   starter('banner', 'YouTube', 'Zaproszenie na kanał', banner('Subskrybuj nasz kanał', 'Kazania i transmisje co tydzień', 'youtube')),
   starter('banner', 'Podcast', 'Kazania na Spotify', banner('Słuchaj kazań w drodze', 'Kazania jako podcast na Spotify', 'spotify')),
   starter('prayer', 'Modlitwa', 'Czas modlitwy', { ...BLANK_PRAYER }),
@@ -68,12 +70,23 @@ const LIGHT_STARTERS = (): Preset[] => [
   starter('cd', 'Oś czasu', 'Szałwia, kropka idzie do startu', { ...CD_DEFAULT, layout: 'line', bg: 'szalwia', ink: '#2f4436', accent: '#2f4436', title: 'Nabożeństwo zaczniemy za', done: 'Zaraz zaczynamy', sub: '' }),
   starter('end', 'Zaproszenie', 'Karta z podwójną ramką', { ...END_DEFAULT, layout: 'invite', bg: 'krem', ink: '', accent: '', brand: 'Dziękujemy, że byliście z nami', title: 'Do zobaczenia', sub: '{nabożeństwo}' }),
   starter('end', 'Jasny panel', 'Napis z lewej, kody w panelu', { ...END_DEFAULT, layout: 'panel', bg: 'krem', ink: '#1a2a9a', accent: '#b5653a', title: 'Do zobaczenia', sub: '{nabożeństwo}' }),
-  starter('banner', 'Wstążka', 'Jasna kapsuła, kod w kółku', { banner: { ...BANNER_DEFAULT, style: 'ribbon', title: 'Wesprzyj nasz kościół', sub: '', note: '{opis kodu}', qr: 'bank' }, queue: [], cycle: false, sec: 10 }),
+  starter('banner', 'Wstążka', 'Jasna kapsuła, kod w kółku', { banner: { ...BANNER_DEFAULT, style: 'ribbon', title: 'Subskrybuj nasz kanał', sub: '', note: '{opis kodu}', qr: 'youtube' }, queue: [], cycle: false, sec: 10 }),
   starter('prayer', 'Światło', 'Przygaszony obraz, napis na środku', { ...BLANK_PRAYER, style: 'glow', text: 'Módlmy się razem' }),
   starter('lower', 'Podpis', 'Bez paska, imię w szeryfie', { ...LOWER_DEFAULT, style: 'sign', color: '#e3b26b' }),
   starter('verse', 'Cytat', 'Tekst na obrazie z cudzysłowem', { ...VERSE_DEFAULT, place: 'quote' }),
   starter('life', 'Kolumna', 'Kamera w oknie, obok wydarzenia', { ...LIFE_DEFAULT, layout: 'column', bg: 'krem', title: 'W tym tygodniu' }),
 ]
+const QR_STARTERS = (): Preset[] => [
+  starter('qr', 'Karta w rogu', 'Biała karta z kodem', { ...QR_DEFAULT }),
+  starter('qr', 'Plakietka', 'Kod i napis obok siebie', { ...QR_DEFAULT, style: 'plate', place: 'bl' }),
+  starter('qr', 'Duży kod', 'Na środku, obraz przygaszony', { ...QR_DEFAULT, style: 'full' }),
+]
+// Kod „wsparcie” usunięty z wyboru: BLIK na telefon nie ma kodu QR. Baner zostaje bez kodu, a numer BLIK — jako dopisek.
+function noBank(b, phone: string) {
+  if (b?.qr !== 'bank') return
+  b.qr = 'none'
+  if ('note' in b && (!b.note || b.note.includes('{opis kodu}')) && phone) b.note = 'BLIK na numer ' + phone
+}
 // Stare presety: puste pola znaczyły „z nabożeństwa” — teraz pusto znaczy pusto, więc dostają wpisane pola.
 function upgrade(p: Preset) {
   const d = p.data, empty = (o, k, v) => { if (!o[k]) o[k] = v }
@@ -146,7 +159,13 @@ export function ensurePresets() {
     }
     settings.annSourceBy = by
   }
-  settings.presetsV = 11
+  if ((settings.presetsV || 0) < 12) settings.studioPresets.push(...QR_STARTERS())
+  // zawsze (nie raz): stare wyglądy mogą przyjść z innego komputera
+  const phone = String(settings.donatePhone || '').trim()
+  for (const p of settings.studioPresets) { if (p.kind === 'banner') for (const b of [p.data.banner, ...(p.data.queue || [])]) noBank(b, phone); if (p.kind === 'life') noBank(p.data, '') }
+  for (const b of [settings.banner, ...(settings.bannerQueue || [])]) noBank(b, phone)
+  noBank(settings.lifeLook, '')
+  settings.presetsV = 12
   // każdy rodzaj ma wybrany preset (np. po usunięciu gotowych) — najlepiej „Krem”, inaczej pierwszy
   for (const [kind] of PRESET_KINDS) if (!settings.presetOn[kind] || !settings.studioPresets.some(p => p.id === settings.presetOn[kind])) {
     const pick = settings.studioPresets.find(p => p.kind === kind && p.name === 'Krem') || settings.studioPresets.find(p => p.kind === kind)
@@ -156,17 +175,20 @@ export function ensurePresets() {
 export const presetsOf = (kind: PresetKind) => (settings.studioPresets || []).filter(p => p.kind === kind)
 export const blankPreset = (kind: PresetKind): Preset => ({
   id: uid(), kind, name: 'Nowy preset', desc: '',
-  data: kind === 'cd' ? { ...CD_DEFAULT } : kind === 'end' ? { ...END_DEFAULT } : kind === 'prayer' ? { ...BLANK_PRAYER } : kind === 'lower' ? { ...LOWER_DEFAULT } : kind === 'verse' ? { ...VERSE_DEFAULT } : kind === 'life' ? { ...LIFE_DEFAULT } : { banner: { ...BANNER_DEFAULT }, queue: [], cycle: false, sec: 10 },
+  data: kind === 'cd' ? { ...CD_DEFAULT } : kind === 'end' ? { ...END_DEFAULT } : kind === 'prayer' ? { ...BLANK_PRAYER } : kind === 'lower' ? { ...LOWER_DEFAULT } : kind === 'verse' ? { ...VERSE_DEFAULT } : kind === 'qr' ? { ...QR_DEFAULT } : kind === 'life' ? { ...LIFE_DEFAULT } : { banner: { ...BANNER_DEFAULT }, queue: [], cycle: false, sec: 10 },
 })
 
 // Studio: kliknięty preset — na podgląd (przy „Od razu na wizję” — też na wizję)
 export function pickPreset(p: Preset) {
+  // inny wygląd kodu QR: wpisany link i napis jadą za nim
+  if (p.kind === 'qr' && !p.data.link && settings.qrLook?.link) Object.assign(p.data, { link: settings.qrLook.link, title: settings.qrLook.title, sub: settings.qrLook.sub })
   writeLook(p.kind, p.data)
   if (p.kind === 'banner') studio.bannerPv = 0
   settings.presetOn = { ...settings.presetOn, [p.kind]: p.id }
   if (p.kind === 'banner') previewOverlay('endOvl', true)
   if (p.kind === 'prayer') previewOverlay('prayer', true)
   if (p.kind === 'lower') previewOverlay('lowerThird', true)
+  if (p.kind === 'qr') studio.preview.qr = true
   if (studio.direct) { sendOverlay(p.kind); onAirPreset(p.kind) }
 }
 export function stepBanner(d: number) { studio.bannerPv += d }
@@ -176,9 +198,12 @@ export function sendOverlay(kind: PresetKind) {
   if (kind === 'prayer') setPrayer(true)
   if (kind === 'lower') setLowerThird(true)
   if (kind === 'verse') verseToProgram()
+  if (kind === 'qr') setQr(true)
 }
 // Przygotowanie: zmiany wybranego presetu od razu widać na podglądzie w Studio (wizja stoi na swojej kopii)
 export function presetEdited(p: Preset) { if (settings.presetOn?.[p.kind] === p.id && !studio.direct) writeLook(p.kind, p.data) }
+// Kod QR w Studio: link i napis wpisane pod przyciskiem — od razu na podgląd (wizja ma swoją kopię)
+export function qrEdited(p: Preset) { if (settings.presetOn?.qr === p.id) writeLook('qr', p.data) }
 export function dropPreset(p: Preset) {
   settings.studioPresets = settings.studioPresets.filter(x => x.id !== p.id)
   if (settings.presetOn?.[p.kind] === p.id) settings.presetOn = { ...settings.presetOn, [p.kind]: '' }

@@ -1103,7 +1103,17 @@ app.whenReady().then(() => {
   ipcMain.handle('ytp:seek', (e, sec) => ytPlayer.seek(sec))
   ipcMain.handle('ytp:state', () => ytPlayer.state())
   ipcMain.handle('output:close', () => closeOutput())
-  // Podgląd filmu w panelu: zamiast drugi raz dekodować ten sam film (1080p60 — gubione klatki na rzutniku) panel pokazuje
+  // Obraz okna rzutnika na żywo dla podglądu w panelu (płynnie, bez dekodowania filmu drugi raz): jednorazowy identyfikator do getUserMedia.
+  ipcMain.handle('output:source', e => {
+    if (!output || output.isDestroyed() || (!output.isVisible() && !process.env.RZUTNIK_HIDDEN)) return null
+    if (!/^enabled/.test(app.getGPUFeatureStatus().gpu_compositing)) return null // bez karty graficznej kosztowałby klatki filmu
+    try {
+      // proporcje okna rzutnika (16:9, 16:10, 4:3) — bez tego obraz przychodzi w kwadracie z pasami
+      const { width, height } = output.getContentBounds(), k = Math.min(1, 960 / width)
+      return { id: output.webContents.getMediaSourceId(e.sender), width: Math.round(width * k / 2) * 2, height: Math.round(height * k / 2) * 2 }
+    } catch { return null }
+  })
+  // Zrzuty: zanim ruszy obraz na żywo i zawsze wtedy, gdy nie może (services/outputFrame.ts). Podgląd filmu w panelu: zamiast drugi raz dekodować ten sam film (1080p60 — gubione klatki na rzutniku) panel pokazuje
   // kilka razy na sekundę mały zrzut tego, co rysuje okno rzutnika. null — okna nie ma albo zrzut się nie udał (panel gra film sam).
   ipcMain.handle('output:frame', async (e, width = 640) => {
     if (!output || output.isDestroyed() || (!output.isVisible() && !process.env.RZUTNIK_HIDDEN)) return null

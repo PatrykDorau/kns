@@ -11,11 +11,12 @@ import { focusOnce } from '@/utils/dom'
 import ProjectorLink from './ProjectorLink.vue'
 import { kidsOnScreen, kidsTest, testKidsCalls } from '@/stores/kidsCalls'
 
+const props = defineProps<{ start?: string }>() // zakładka na start (np. z „Krok po kroku”)
 const emit = defineEmits(['close'])
 const message = ref('')
 // zakładki ustawień
 const TABS = [['proj', 'monitor', 'Połączenie z rzutnikiem'], ['stream', 'link', 'Dla streamu'], ['display', 'monitor', 'Obraz i pliki'], ['remote', 'gear', 'Pilot w telefonie'], ['backup', 'folder', 'Kopia biblioteki']]
-const tab = ref('stream')
+const tab = ref(props.start || 'stream')
 // Przez internet: adres z kluczem tego komputera (Stream na drugim laptopie, w dowolnej sieci).
 const onlineLink = computed(() => 'https://kns-nabo.netlify.app/napisy?k=' + settings.lyricsKey)
 async function newLyricsKey() {
@@ -129,6 +130,10 @@ async function importBackup() {
               <div class="st-row">
                 <span class="st-txt"><b>Kopiuj pliki do aplikacji</b><small>Pliki w Bibliotece nie znikną po wyjęciu pendrive’a. Dotyczy plików dodawanych od teraz.</small></span>
                 <input v-model="settings.copyFiles" class="sw" type="checkbox" aria-label="Kopiuj dodawane pliki">
+              </div>
+              <div class="st-row">
+                <span class="st-txt"><b>Płynny podgląd filmu</b><small>Podgląd w panelu pokazuje film z rzutnika płynnie. Gdy rzutnik zacznie gubić klatki, wyłącza się sam — film na sali jest ważniejszy.</small></span>
+                <input class="sw" type="checkbox" :checked="settings.smoothPreview !== false" aria-label="Płynny podgląd filmu" @change="settings.smoothPreview = ($event.target as HTMLInputElement).checked">
               </div>
             </div>
             <!-- wezwania z Kids Club (moduł Kids Club w telefonie) -->

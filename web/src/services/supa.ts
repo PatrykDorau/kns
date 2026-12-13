@@ -276,7 +276,11 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       // Grupki domowe na Mapie KNS (grupki.sql)
       if (action === 'groupsLoad') return check(await sb.rpc('kns_groups_load')) || []
       if (action === 'linksLoad') return check(await sb.rpc('kns_links_load')) || []
-      if (action === 'linksSave') return check(await sb.rpc('kns_links_save', { items: (data.items || []).map(l => ({ name: l.name, url: l.url, note: l.note || '' })) }))
+      if (action === 'linksSave') return check(await sb.rpc('kns_links_save', { items: (data.items || []).map(l => ({ name: l.name, url: l.url, note: l.note || '', pub: !!l.pub })) }))
+      // kody QR do linków (kody-qr.sql)
+      if (action === 'qrList') return check(await sb.rpc('qr_links_list')) || []
+      if (action === 'qrSave') return check(await sb.rpc('qr_link_save', { code: data.id || null, nm: data.name || '', link: data.url, until: data.expires || null }))
+      if (action === 'qrDelete') return check(await sb.rpc('qr_link_delete', { code: data.id }))
       if (action === 'groupSave') return check(await sb.rpc('kns_group_save', { gid: data.id || '', nm: data.name, ar: data.area, pl: data.place || '', dy: data.day || '', tm: data.time || '', ldrs: data.leaders || null }))
       if (action === 'groupDelete') return check(await sb.rpc('kns_group_delete', { gid: data.id }))
       if (action === 'groupJoin') return check(await sb.rpc('kns_group_join', { gid: data.id, joining: !!data.join }))

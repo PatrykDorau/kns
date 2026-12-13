@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { setupDb, addUser, createFakeClient } from './fake-client.mjs'
 
 const db = new PGlite()
-const files = ['schema.sql', 'linki.sql', 'linki.sql']
+const files = ['schema.sql', 'posluchaj.sql', 'linki.sql', 'linki.sql']
 await setupDb(db, files.map(n => fs.readFileSync(new URL('./' + n, import.meta.url), 'utf8')).join('\n'), ['admin@kns.pl'])
 const user = async (email, roles, status = 'active') => {
   const u = await addUser(db, email, email)
@@ -27,4 +27,12 @@ assert.equal(ok(await M.rpc('kns_links_load')).length, 2) // nieudany zapis nicz
 ok(await A.rpc('kns_links_save', { items: [items[1]] }))
 assert.deepEqual(ok(await M.rpc('kns_links_load')).map(l => l.name), ['Facebook'])
 assert.ok((await M.from('kns_links').select('*')).error || !(await M.from('kns_links').select('*')).data?.length)
+// strona publiczna: tylko zaznaczone
+const G = createFakeClient(db, null)
+assert.deepEqual(ok(await G.rpc('kns_links_public')), { links: [], listen: {}, support: {} })
+ok(await A.rpc('kns_links_save', { items: [items[0], { ...items[1], pub: true }] }))
+await db.query(`insert into site_settings (key, value) values ('wsparcie', '{"account":"12 3456","blik":"600 100 200","inne":"x"}'), ('moduly', '{"off":["x"]}')`)
+assert.deepEqual(ok(await G.rpc('kns_links_public')).support, { account: '12 3456', name: null, title: null, blik: '600 100 200' })
+assert.deepEqual(ok(await G.rpc('kns_links_public')).links, [{ name: 'Facebook', url: 'https://facebook.com/kns', note: '' }])
+assert.deepEqual(ok(await M.rpc('kns_links_load')).map(l => l.pub), [false, true])
 console.log('linki: OK')

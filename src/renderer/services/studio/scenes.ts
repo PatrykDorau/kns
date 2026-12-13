@@ -1,7 +1,7 @@
 // Sceny: co rysujemy na płótnie dla każdej sceny, napisy pieśni i pasek z mówcą.
 import { ANN_MEDIA, H, W, studio } from './state'
 import { S, background, fitLine, fontStr, fullImage, g, img, luminance, tk, withTextScale, withKeyShift, type TextEdit, type UserText, paintOn, rounded, setHalo, setOutline, text, trimmed, withOutline, wrap, shadowBox } from './paint'
-import { CARD, armed, bankQr, bannerNow, fill, lowerLookOf, lowerPic, prayerLook, presetBanners, setDemo, carousel, cdBackground, cdLook, drawCarousel, endLook, paper, qr, setArmed, zeroAt } from './cards'
+import { CARD, armed, bankQr, bannerNow, fill, lowerLookOf, lowerPic, prayerLook, presetBanners, setDemo, carousel, cdBackground, cdLook, drawCarousel, endLook, isDemo, paper, qr, qrLook, qrText, setArmed, zeroAt } from './cards'
 import { bottomBand, glassPanel, hairline, roughFit, roughText, shade } from './rough'
 import { cleanInk, pill } from './clean'
 import { settings } from '@/stores'
@@ -24,7 +24,7 @@ function splitBackground(t) {
   if (!L?.bg || L.bg === 'dark') { background(t); return }
   cdBackground({ c1: '#1d2a44', c2: '#4a3524', image: '', dim: 0, ...L }, t, false)
 }
-function overlays(t) { mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); lowerThird(t); lyrics(t) }
+function overlays(t) { mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); qrOverlay(); lowerThird(t); lyrics(t) }
 export const SCENE_DRAW = {
   camera(t) { drawCamera(); overlays(t) },
   // „Zaraz zaczynamy”: układ, styl zegara, tło i treść — w Studio → Odliczanie (countdown.ts)
@@ -66,7 +66,7 @@ export const SCENE_DRAW = {
 // Preset na osobnym płótnie (miniatura, podgląd w Przygotowaniu): plansza z jego wyglądem, nakładka na neutralnym tle.
 export function drawPreset(ctx, kind, data, t, edit = false) {
   const look = { ...studio.preview, loop: edit, pip: { ...studio.preview.pip, on: false }, ovl: 'off', lyricsOn: false, lowerOff: 0, styles: { cd: data, end: data, life: data },
-    scene: kind === 'cd' ? 'countdown' : kind === 'end' ? 'end' : kind === 'life' ? 'life' : 'camera', prayer: kind === 'prayer', prayerLook: kind === 'prayer' ? data : null,
+    scene: kind === 'cd' ? 'countdown' : kind === 'end' ? 'end' : kind === 'life' ? 'life' : 'camera', prayer: kind === 'prayer', prayerLook: kind === 'prayer' ? data : null, qr: kind === 'qr', qrLook: kind === 'qr' ? data : null,
     lowerAt: 0, lowerThird: kind === 'lower', lowerLook: kind === 'lower' ? data : null,
     verse: kind === 'verse' ? { text: '¹⁶ Albowiem tak Bóg umiłował świat, że Syna swego jednorodzonego dał, aby każdy, kto w niego wierzy, nie zginął, ale miał życie wieczne.', ref: 'J 3,16', tr: 'Przekład', look: data, sample: true } : null,
     endOvl: kind === 'banner', banner: kind === 'banner' ? { list: presetBanners(data, edit).slice(0, 1), sec: 10, at: 0 } : null }
@@ -75,7 +75,7 @@ export function drawPreset(ctx, kind, data, t, edit = false) {
   try {
     if (kind === 'cd') SCENE_DRAW.countdown(t); else if (kind === 'end') SCENE_DRAW.end(t)
     else if (kind === 'life') drawLife(t, L => bannerQrs(L), (q, x, y, size, label) => qrTile(q, x, y, size, label), logo, true)
-    else { cdBackground({ bg: 'colors', c1: '#1d2a44', c2: '#4a3524', draw: false, dim: 0 }, t); endOverlay(); prayerOverlay(); verseOverlay(); lowerThird(t) }
+    else { cdBackground({ bg: 'colors', c1: '#1d2a44', c2: '#4a3524', draw: false, dim: 0 }, t); endOverlay(); prayerOverlay(); verseOverlay(); qrOverlay(); lowerThird(t) }
   } finally { setDemo(false); paintOn(prev.ctx, prev.look) }
 }
 // Kamera w okienku (nakładka na każdej scenie poza Kamerą): wybrany róg, małe albo duże.
@@ -264,7 +264,7 @@ function verseSide(v, place) {
   lines.forEach((l, i) => text(l, x + 65, from + (i * tk() + 1) * lh - lh * 0.25, { size, weight: 400, font: 'serif' }))
 }
 function prayerBand(P) {
-  const txt = P.text || '', sub = P.sub || '', label = P.head || '', link = String(P.link || '').trim(), h = 300, y = H - h
+  const txt = P.text || '', sub = P.sub || '', label = P.head || '', link = qrText(P.link), h = 300, y = H - h
   if (!txt && !sub && !label && !link) return
   const tw = link ? W - 640 : W - 300 // z kodem QR po prawej napisy węższe
   const clean = P.style === 'edit', ink = P.ink || (clean ? '#1a2a9a' : '#fff')
@@ -282,12 +282,52 @@ function prayerBand(P) {
 }
 function bannerQrs(B) {
   const tiles = endTiles(), pick = h => tiles.filter(x => x.head === h)
-  if (B.qr === 'bank') return pick('Wesprzyj kościół')
   if (B.qr === 'youtube') return pick('YouTube')
   if (B.qr === 'spotify') return pick('Spotify')
-  if (B.qr === 'link') return B.link ? [{ head: 'Link', qr: B.link, lines: [String(B.link).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')] }] : []
-  if (B.qr === 'none') return []
-  return tiles
+  if (B.qr === 'link') return B.link ? [{ head: 'Link', qr: qrText(B.link), lines: [String(B.link).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')] }] : []
+  return B.qr === 'all' ? [...pick('YouTube'), ...pick('Spotify')] : []
+}
+// Kod QR z własnym linkiem: biała karta w rogu, ciemna plakietka z napisem obok albo duży kod na środku.
+const QR_SIZE = { s: 200, m: 280, l: 380 }
+function qrOverlay() {
+  if (!S.qr) return
+  const L = qrLook()
+  withOutline(L.style === 'card' ? '' : L.outline, () => withTextScale(L.textSize, () => qrOn(L), L.tx || null, L.texts))
+}
+function qrOn(L) {
+  const link = qrText(L.link), title = String(L.title || '').trim(), sub = String(L.sub || '').trim()
+  if (!link && S === studio.program) return // na wizji bez linku nic
+  const draw = (x, y, s) => {
+    if (link || isDemo()) { qr(link || 'https://kns-nabo.netlify.app', x, y, s); return }
+    g.fillStyle = '#f1ece4'; g.fillRect(x, y, s, s); text('Wpisz link', x + s / 2, y + s / 2 + 10, { size: Math.round(s * 0.12), weight: 700, font: 'sans', color: '#8a7f70', align: 'center' })
+  }
+  if (L.style === 'full') {
+    g.fillStyle = 'rgba(10,8,6,0.66)'; g.fillRect(0, 0, W, H)
+    const s = 480, x = (W - s) / 2, h = s + (title ? 120 * tk() : 0) + (sub ? 60 * tk() : 0), y = (H - h) / 2, ink = L.ink || '#fff'
+    shadowBox(x - 28, y - 28, s + 56, s + 56, 28, '#fff', 40, 0, 'rgba(0,0,0,0.5)'); draw(x, y, s)
+    if (title) { const f = fitLine(title, W - 300, 76, 40, 800, 'sans'); text(f.str, W / 2, y + s + 120 * tk(), { size: f.size, weight: 800, font: 'sans', color: ink, align: 'center', shadow: 16 }) }
+    if (sub) { const f = fitLine(sub, W - 300, 36, 24, 500, 'sans'); text(f.str, W / 2, y + s + (title ? 180 : 80) * tk(), { size: f.size, weight: 500, font: 'sans', color: ink, align: 'center', shadow: 12 }) }
+    return
+  }
+  const s = QR_SIZE[L.size] || QR_SIZE.m, place = String(L.place || 'br'), m = 48
+  if (L.style === 'plate') {
+    const f = title ? fitLine(title, 760, Math.round(s * 0.2), 28, 800, 'sans') : null, e = sub ? fitLine(sub, 760, Math.round(s * 0.115), 22, 500, 'sans') : null
+    const wide = (x, w) => { if (!x) return 0; g.save(); g.font = fontStr(w, x.size, 'sans'); const n = g.measureText(x.str).width * tk(); g.restore(); return n }
+    const tw = Math.max(wide(f, 800), wide(e, 500)), pad = 22, w = pad * 2 + s + (tw ? tw + 64 : 0), h = s + pad * 2
+    const x = place.includes('l') ? m : W - w - m, y = place.includes('t') ? m : H - h - m, tx = x + pad + s + 34, mid = y + h / 2, ink = L.ink || '#fbf3e6'
+    shadowBox(x, y, w, h, 24, 'rgba(16,10,6,0.88)', 30, 0, 'rgba(0,0,0,0.5)')
+    g.save(); rounded(x + pad, y + pad, s, s, 12); g.clip(); draw(x + pad, y + pad, s); g.restore()
+    if (f) text(f.str, tx, mid + (e ? -f.size * 0.08 : f.size * 0.34), { size: f.size, weight: 800, font: 'sans', color: ink })
+    if (e) text(e.str, tx, mid + (f ? e.size * 1.45 : e.size * 0.34), { size: e.size, weight: 500, font: 'sans', color: L.ink || '#f6c27a' })
+    return
+  }
+  // karta: kod, pod nim napis (do dwóch linii) i podpis
+  const pad = 18, size = Math.max(24, Math.round(s * 0.105)), lines = title ? wrap(title, s, size, 800, 2, 'sans') : [], e = sub ? fitLine(sub, s, Math.round(size * 0.78), 16, 500, 'sans') : null
+  const lh = size * 1.2 * tk(), w = s + pad * 2, h = s + pad * 2 + (lines.length ? lines.length * lh + 10 : 0) + (e ? e.size * 1.5 * tk() : 0)
+  const x = place.includes('l') ? m : W - w - m, y = place.includes('t') ? m : H - h - m, ink = onCard(L.ink, '#1f1a15')
+  shadowBox(x, y, w, h, 22, '#fff', 34, 0, 'rgba(0,0,0,0.45)'); draw(x + pad, y + pad, s)
+  lines.forEach((l, i) => text(l, x + w / 2, y + pad + s + (i + 1) * lh, { size, weight: 800, font: 'sans', color: ink, align: 'center' }))
+  if (e) text(e.str, x + w / 2, y + pad + s + lines.length * lh + (e.size * 1.45) * tk(), { size: e.size, weight: 500, font: 'sans', color: ink, align: 'center' })
 }
 const autoNote = q => !q ? '' : q.head === 'Wesprzyj kościół' ? (q.qr ? 'Zeskanuj kod w aplikacji banku' + (q.phone ? ' · BLIK ' + q.phone : '') : '') : q.lines[0] || ''
 function qrTile(q, x, y, size, label = '') {

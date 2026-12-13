@@ -30,6 +30,7 @@ oraz aplikacja na telefon (strona PWA) dla całej wspólnoty.
 
 - Pieśni z akordami, wersety, zdjęcia, filmy, prezentacje (PowerPoint, PDF) i pętle ogłoszeń na drugim ekranie.
 - Plan nabożeństwa wczytywany z aplikacji kościoła: kolejne pieśni, czytania, materiały.
+- **Krok po kroku** — przewodnik po przygotowaniu do nabożeństwa: podświetla, co kliknąć, i sam sprawdza, co już działa.
 - Podgląd i „na żywo” obok siebie, przenikanie, ukrywanie (`H`), zamrażanie (`F`), slajdy strzałkami.
 - **Ekran sceny** (`/scena`) dla kaznodziei i zespołu: bieżąca i następna zwrotka, zegar, czas kazania, wiadomości od technika.
 - **Pilot kaznodziei** (`/pilot`) — telefon przełącza slajdy prezentacji.
@@ -38,8 +39,9 @@ oraz aplikacja na telefon (strona PWA) dla całej wspólnoty.
 ### 🎥 Stream
 
 - Studio bez OBS: sceny (Kamera, Rzutnik, Odliczanie, Materiał, Życie kościoła, Koniec, Dwa okna), podgląd i wizja, przejścia.
-- Nakładki: pasek mówcy, werset, modlitwa, baner, napisy pieśni, „Teraz gra”, okienka PIP.
+- Nakładki: pasek mówcy, werset, modlitwa, baner, kod QR z własnym linkiem, napisy pieśni, „Teraz gra”, okienka PIP.
 - Nadawanie prosto na YouTube (natywny koder sprzętowy), nagrywanie kamery, miniatura i tytuł z planu nabożeństwa.
+- **Krok po kroku** — krótki przewodnik od włączenia sprzętu do startu transmisji.
 - Lista gotowości przed startem, zużycie CPU/GPU/RAM, sygnały dla kamerzysty na jego telefon.
 - Materiały z Rzutnika trafiają do Streamu same (bezpośrednio w sieci lokalnej albo przez Dysk Google).
 
@@ -47,7 +49,7 @@ oraz aplikacja na telefon (strona PWA) dla całej wspólnoty.
 
 - **Podstawowe:** kalendarz z zapisami, plan nabożeństw, ogłoszenia, ankiety, wydawka, prośby do prowadzącego.
 - **Wspólnota:** służby i grafik z potwierdzeniami, zadania, Kids Club, ASB, mapa, modlitwa, cele wsparcia, głosowania, sprawozdania rady.
-- **Narzędzia:** baza pieśni, materiały, finanse służb, tłumaczenie na żywo, szablony, wiadomości.
+- **Narzędzia:** baza pieśni, materiały, finanse służb, tłumaczenie na żywo, kody QR z terminem ważności, publiczna strona linków (`/linki`), szablony, wiadomości.
 - **Administracja:** osoby i role, moduły (włączanie, dostęp dla służb, ról i osób, wyciszanie powiadomień).
 - Powiadomienia push, działanie offline (service worker), logowanie kontem Google.
 

@@ -2,8 +2,9 @@
 // przez Dysk Google (to samo konto na obu komputerach) albo przez plik. Grafiki z Biblioteki nie jadą razem z wyglądem —
 // na drugim komputerze trzeba je mieć w Bibliotece (presety, które ich używają, pokażą wtedy zamiast nich tło).
 import { api, settings } from '@/stores'
+import { ensurePresets } from './presets'
 
-const KEYS = ['studioPresets', 'presetOn', 'presetsV', 'cdLook', 'endLook', 'lifeLook', 'lowerLook', 'verseLook', 'banner', 'bannerQueue', 'bannerCycle', 'bannerSec',
+const KEYS = ['studioPresets', 'presetOn', 'presetsV', 'cdLook', 'endLook', 'lifeLook', 'lowerLook', 'verseLook', 'qrLook', 'banner', 'bannerQueue', 'bannerCycle', 'bannerSec',
   'prayerInk', 'prayerOutline', 'prayerStyle', 'prayerHead', 'prayerText', 'prayerSub', 'prayerLink', 'prayerLinkLabel', 'prayerTextSize', 'prayerTx', 'prayerTexts', 'studioHidden', 'studioSlideSec'] as const
 const KIND = 'kns-wyglady-streamu'
 
@@ -16,6 +17,7 @@ export function packLooks() {
 export function applyLooks(pack): { count?: number, error?: string } {
   if (!pack || pack.kind !== KIND || !pack.looks?.studioPresets) return { error: 'To nie jest plik z wyglądami streamu.' }
   for (const k of KEYS) if (pack.looks[k] !== undefined) (settings as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(pack.looks[k]))
+  ensurePresets() // paczka ze starszej wersji — dopisz to, czego w niej nie ma
   return { count: pack.looks.studioPresets.length }
 }
 export async function looksToDrive() {

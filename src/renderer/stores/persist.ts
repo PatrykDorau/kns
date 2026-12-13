@@ -83,6 +83,8 @@ export async function init() {
   }
   // pliki z rzutnika pobierane same także w trakcie transmisji — od teraz domyślnie (raz włączane także u tych, którzy mieli wyłączone)
   if (!settings.mirrorLiveOn) { settings.mirrorLive = true; settings.mirrorLiveOn = true }
+  // prawa kolumna Streamu: sekcje na start zwinięte (raz — potem zostają tak, jak je ustawiono)
+  if (!settings.foldsInit) Object.assign(settings, { ytFolded: true, cfgFolded: true, atemFolded: true, recFolded: true, cueFolded: true, svcFolded: true, foldsInit: true })
   syncAnnouncements()
   watch(projectorGraphics, syncAnnouncements)
   purgeOldTrash()

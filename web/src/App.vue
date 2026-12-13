@@ -67,6 +67,7 @@ const IosInstall = lazy(() => import('@/components/IosInstall.vue'))
 const Prayers = lazy(() => import('@/components/Prayers.vue'))
 const TasksView = lazy(() => import('@/views/TasksView.vue'))
 const CouncilView = lazy(() => import('@/views/CouncilView.vue'))
+const QrCodesView = lazy(() => import('@/views/QrCodesView.vue'))
 const FinanceView = lazy(() => import('@/views/FinanceView.vue'))
 const KidsView = lazy(() => import('@/views/KidsView.vue'))
 const TranslateView = lazy(() => import('@/views/TranslateView.vue'))
@@ -111,7 +112,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.49 · 30.11.2026'
+const VERSION = '4.50 · 13.12.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -219,7 +220,7 @@ const two = n => String(n).padStart(2, '0')
 const byNumber = (a, b) => ((+a.number || 1e9) - (+b.number || 1e9)) || a.title.localeCompare(b.title, 'pl')
 
 export default defineComponent({
-  components: { BugsView, BugReportDialog, SideNav, AccountBar, AppHeader, CameraCue, SongEditView, AnnouncementView, AnnouncementsView, MaterialView, MaterialsView, EventView, TemplateView, TemplatesView, CalendarView, PeopleView, SongsView, GoogleCalendarView, ServeView, AsbPublicView, AsbView, VotesView, ServicesView, GoalsView, ListenView, ProfileView, MoreView, HomeView, CardDeck, GuestView, IosInstall, Prayers, TasksView, CouncilView, FinanceView, KidsView, TranslateView, ModulesView, MapView, ServiceEditView, PublicListen, BandPickDialog, AddPersonDialog, QrDialog, MessageDialog, AsbMeetingDialog, AsbPreviewDialog, LiveEvent, AskDialog, InboxDialog, MinistryDialog, TabBar },
+  components: { BugsView, BugReportDialog, SideNav, AccountBar, AppHeader, CameraCue, SongEditView, AnnouncementView, AnnouncementsView, MaterialView, MaterialsView, EventView, TemplateView, TemplatesView, CalendarView, PeopleView, SongsView, GoogleCalendarView, ServeView, AsbPublicView, AsbView, VotesView, ServicesView, GoalsView, ListenView, ProfileView, MoreView, HomeView, CardDeck, GuestView, IosInstall, Prayers, TasksView, CouncilView, QrCodesView, FinanceView, KidsView, TranslateView, ModulesView, MapView, ServiceEditView, PublicListen, BandPickDialog, AddPersonDialog, QrDialog, MessageDialog, AsbMeetingDialog, AsbPreviewDialog, LiveEvent, AskDialog, InboxDialog, MinistryDialog, TabBar },
   setup() {
     const ready = ref(false), busy = ref(false), error = ref(''), status = ref('')
     // Zapamiętane logowanie: do wczytania danych szkielet strony zamiast ekranu logowania.
@@ -603,7 +604,7 @@ export default defineComponent({
           ...(inApp && tech ? [{ id: 'display', icon: 'monitor', name: 'Rzutnik' }, { id: 'stream', icon: 'camera', name: 'Stream' }] : []),
           { id: 'songs', icon: 'music', name: 'Pieśni' },
           { id: 'mats', icon: 'list', name: 'Materiały' },
-          ...(api.enabled ? [{ id: 'finanse', icon: 'money', name: 'Finanse służb' }, { id: 'tlumaczenie', icon: 'globe', name: 'Tłumaczenie' }] : []),
+          ...(api.enabled ? [{ id: 'finanse', icon: 'money', name: 'Finanse służb' }, { id: 'tlumaczenie', icon: 'globe', name: 'Tłumaczenie' }, { id: 'qr', icon: 'qr', name: 'Kody QR' }] : []),
           ...(canEdit.value ? [{ id: 'tpl', icon: 'file', name: 'Szablony' }] : []),
           ...(canManage.value ? [{ id: 'people', icon: 'user', name: 'Osoby', badge: pendingCount.value || '' }] : []),
           ...(canMsg.value ? [{ id: 'msg', icon: 'mail', name: 'Wyślij wiadomość' }] : []),
@@ -620,7 +621,7 @@ export default defineComponent({
         home: !editor && !other, cal: (!!currentEvent.value || calView.value || gcalView.value) && !current.value, svc: !!current.value || (svcListView.value && !currentEvent.value), anns: annView.value || !!currentAnn.value,
         serve: (serveView.value && serveTab.value === 'all') || (asbView.value && !asbMember.value), myserve: serveView.value && serveTab.value === 'mine', goals: goalsView.value, pray: prayView.value, votes: votesView.value, bugs: bugsView.value, listen: listenView.value, asb: asbView.value,
         songs: songView.value || !!song.value, mats: (protoView.value || !!currentProto.value) && !currentEvent.value, tpl: tplView.value || !!tplType.value, people: peopleView.value, profile: profileView.value,
-        moduly: page.value === 'moduly', mapa: page.value === 'mapa', zadania: page.value === 'zadania', finanse: page.value === 'finanse', dzieci: page.value === 'dzieci', tlumaczenie: page.value === 'tlumaczenie', sprawozdania: page.value === 'sprawozdania',
+        moduly: page.value === 'moduly', mapa: page.value === 'mapa', zadania: page.value === 'zadania', finanse: page.value === 'finanse', dzieci: page.value === 'dzieci', tlumaczenie: page.value === 'tlumaczenie', sprawozdania: page.value === 'sprawozdania', qr: page.value === 'qr',
       }[id] || false
     }
     // telefon: przesunięcie palcem między zakładkami dolnego menu (Start, Kalendarz, Zaangażuj się, Więcej)
@@ -2079,7 +2080,7 @@ export default defineComponent({
     /* ---------- Wybory i głosowania (wybory.sql) ---------- */
     const votesView = ref(false), bugsView = ref(false), prayView = ref(false) // prayView — Modlitwa (osobna strona)
     // Nowe strony (wzór: Avenit) — jeden przełącznik zamiast osobnego dla każdej: zadania, finanse służb, dzieci, tłumaczenie.
-    const PAGES = { zadania: 'Zadania', finanse: 'Finanse służb', dzieci: 'Kids Club', tlumaczenie: 'Tłumaczenie na żywo', moduly: 'Administracja', mapa: 'Mapa KNS', sprawozdania: 'Sprawozdania' }
+    const PAGES = { zadania: 'Zadania', finanse: 'Finanse służb', dzieci: 'Kids Club', tlumaczenie: 'Tłumaczenie na żywo', moduly: 'Administracja', mapa: 'Mapa KNS', sprawozdania: 'Sprawozdania', qr: 'Kody QR' }
     // Moduły (wzór: Avenit): administrator wyłącza części aplikacji dla całego kościoła (site_settings „moduly”: { off: [...] }).
     // Wyłączone znikają z menu, Startu i adresów; nowe moduły są domyślnie włączone. „Grafik” działa tylko przy włączonych służbach.
     const MODULES = [
@@ -2105,6 +2106,7 @@ export default defineComponent({
       { id: 'mats', group: 'Narzędzia', icon: 'list', name: 'Materiały', desc: 'Protokoły, instrukcje i pliki' },
       { id: 'finanse', group: 'Narzędzia', icon: 'money', name: 'Finanse służb', desc: 'Plany i wydatki służb' },
       { id: 'tlumaczenie', group: 'Narzędzia', icon: 'globe', name: 'Tłumaczenie na żywo', desc: 'Tłumacz nadaje, słuchacze z kodu QR' },
+      { id: 'qr', group: 'Narzędzia', icon: 'qr', name: 'Kody QR', desc: 'Kod QR do dowolnego linku, z terminem ważności, i kod do strony ze wszystkimi linkami' },
       { id: 'tpl', group: 'Narzędzia', icon: 'file', name: 'Szablony', desc: 'Szablony nabożeństw i wydarzeń' },
       { id: 'msg', group: 'Narzędzia', icon: 'mail', name: 'Wiadomości', desc: 'Powiadomienia do ról, służb i osób' },
       { id: 'tech', group: 'Narzędzia', icon: 'monitor', name: 'Rzutnik, Stream i kamera', desc: 'Aplikacja na komputer i sygnały dla kamery' },
@@ -3162,6 +3164,7 @@ export default defineComponent({
   <Prayers v-else-if="prayView && !current" />
   <TasksView v-else-if="page === 'zadania' && !current" />
   <CouncilView v-else-if="page === 'sprawozdania' && !current" />
+  <QrCodesView v-else-if="page === 'qr' && !current" />
   <FinanceView v-else-if="page === 'finanse' && !current" />
   <KidsView v-else-if="page === 'dzieci' && !current" />
   <TranslateView v-else-if="page === 'tlumaczenie' && !current" />

@@ -32,6 +32,7 @@ const ICONS = {
   slides: ['M3 4h18v12H3Z', 'M12 16v4', 'M8 20h8', 'm10.5 7.5 4 2.5-4 2.5Z'],
   sort: ['m8 9 4-4 4 4', 'm8 15 4 4 4-4'],
   check: ['m5 12 5 5 9-10'],
+  route: ['M6 16.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', 'M18 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', 'M8 18.5h8.5a3.25 3.25 0 0 0 0-6.5h-9a3.25 3.25 0 0 1 0-6.5H16'],
   checklist: ['M11 6h9', 'M11 12h9', 'M11 18h9', 'm3.5 6 1.5 1.5L8 4.5', 'm3.5 12 1.5 1.5L8 10.5', 'm3.5 18 1.5 1.5L8 16.5'],
   stage: ['M2 20h20', 'M5 20 7.5 8h9L19 20', 'M9.5 12h5', 'M9 15.5h6'], // monitor odsłuchowy na scenie — ekran sceny
   volume: ['M4 9v6h4l5 4V5L8 9Z', 'M16.5 9a4 4 0 0 1 0 6'],
@@ -42,6 +43,8 @@ const ICONS = {
   layoutBig: ['M3 5h13v14H3z', 'M18 5h3v4h-3z', 'M18 10h3v4h-3z', 'M18 15h3v4h-3z'],
   layoutRow: ['M2 8h6v8H2z', 'M9 8h6v8H9z', 'M16 8h6v8h-6z'],
   layoutColumn: ['M7 2h10v6H7z', 'M7 9h10v6H7z', 'M7 16h10v6H7z'],
+  layoutTop: ['M3 4h8v7H3z', 'M13 4h8v7h-8z', 'M3 15h18', 'M3 19h18'],
+  layoutSide: ['M3 4h8v7H3z', 'M3 13h8v7H3z', 'M15 5h6', 'M15 10h6', 'M15 15h6', 'M15 20h6'],
   layoutOne: ['M3 5h18v14H3z'],
   pin: ['M12 16v6', 'M8 3h8l-1 6 3 4H6l3-4-1-6z'],
   shrink: ['M4 14h6v6', 'M20 10h-6V4', 'M14 10l7-7', 'M3 21l7-7'],

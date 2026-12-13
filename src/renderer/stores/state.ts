@@ -34,7 +34,7 @@ export const settings = reactive<Settings>({
   cue: false, // sygnały dla kamerzysty (stream)
   cueToken: '',
   atemAddress: '', atemDirect: false, ytPrivacy: 'public', // pulpit streamu: ATEM przez sieć i YouTube
-  streamVideo: '', streamAudio: '', streamQuality: '1080', streamFps: 30, streamEngine: 'studio', studioCamera: '', studioAudio: '', streamKbps: 0, pipCorner: 'br', pipSize: 'small', studioAutoCamera: false, studioDirect: false, ytFolded: false, cfgFolded: false, mediaOpen: true, screenShare: false, screenRemote: true, deviceId: '', streamProjector: '', studioLocalProjector: false, cueFolded: false, svcFolded: false, railFolded: false, deskLayout: 'classic', donateInit: false, studioHidden: ['svc'], studioSlideSec: 8, donateAccount: '', donatePhone: '789 571 542', donateName: 'Kościół Na Skale', donateTitle: 'Darowizna', streamLyrics: 'local', streamLyricsKey: '', // nadawanie bez OBS
+  streamVideo: '', streamAudio: '', streamQuality: '1080', streamFps: 30, streamEngine: 'studio', studioCamera: '', studioAudio: '', streamKbps: 0, pipCorner: 'br', pipSize: 'small', studioAutoCamera: false, studioDirect: false, ytFolded: true, cfgFolded: true, mediaOpen: true, screenShare: false, screenRemote: true, deviceId: '', streamProjector: '', studioLocalProjector: false, cueFolded: true, svcFolded: true, railFolded: false, deskLayout: 'classic', donateInit: false, studioHidden: ['svc'], studioSlideSec: 8, donateAccount: '', donatePhone: '789 571 542', donateName: 'Kościół Na Skale', donateTitle: 'Darowizna', streamLyrics: 'local', streamLyricsKey: '', // nadawanie bez OBS
   // napisy dla streamu w częściach (rzutnik pokazuje całą zwrotkę): najwyżej N linijek naraz (0 — cała zwrotka);
   // następna część strzałką ('keys' — pierwsze naciśnięcie zmienia tylko napisy) albo sama ('auto' — po N s na linijkę)
   streamLines: 0, streamPartMode: 'keys', streamLineSec: 4,
@@ -70,7 +70,7 @@ export const previewIndex = ref(0) // zwrotka w podglądzie, gdy pieśń nie jes
 export const displays = ref([])
 export const displayId = ref(null)
 export const output = ref<OutputState>({ open: false, fullscreen: false, waiting: false })
-export const video = ref<{ time: number, duration: number, paused: boolean, step: number, at?: number }>({ time: 0, duration: 0, paused: true, step: 0 })
+export const video = ref<{ time: number, duration: number, paused: boolean, step: number, at?: number, lost?: number }>({ time: 0, duration: 0, paused: true, step: 0 })
 export const volume = ref(0.25)
 export const notice = ref('')
 export const busy = ref('')

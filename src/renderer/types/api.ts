@@ -26,6 +26,7 @@ export interface KnsApi {
   onDisplays: Listen<DisplayInfo[]>
   openOutput: Invoke
   closeOutput: Invoke
+  outputSource?: () => Promise<{ id: string, width: number, height: number } | null>
   outputFrame?: (width?: number) => Promise<Uint8Array | null>
   onOutputState: Listen<OutputState>
   stageOpen: Invoke

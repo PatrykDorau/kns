@@ -16,10 +16,9 @@ const images = computed(() => mediaList.value.filter(it => it.type === 'image'))
 const PLACES = [['bottom', 'Na dole', 'Na środku przy dolnej krawędzi'], ['corner', 'W rogu', 'W prawym dolnym rogu, mała'], ['full', 'Cały kadr', 'Na cały obraz; PNG z przezroczystością zostawia kamerę widoczną']] as const
 const picName = q => label(images.value.find(it => it.id === q.pic) || { title: 'Grafika' })
 const STYLES = [['rock', 'Ciemny pas', 'Ciemny pas u dołu z logo i wielkim napisem'], ['edit', 'Jasny pas', 'Kremowy pas z elegancką typografią'], ['frame', 'Ramka', 'Zaokrąglony baner w kolorze przez całą szerokość'], ['band', 'Pasek', 'Ciemny pasek u dołu przechodzący w obraz, z logo'], ['card', 'Karta', 'Jasna karta w prawym dolnym rogu — zasłania mniej'], ['ribbon', 'Wstążka', 'Jasna kapsuła na środku u dołu, kod w kółku — zasłania mało'], ['image', 'Grafika', 'Gotowa grafika z Biblioteki zamiast napisów']] as const
-const QRS = [['all', 'Wszystkie (wsparcie, YouTube, Spotify)'], ['bank', 'Wsparcie (przelew / BLIK)'], ['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny link'], ['none', 'Bez kodu']] as const
+const QRS = [['all', 'YouTube i Spotify'], ['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny link'], ['none', 'Bez kodu']] as const
 const PRESETS = [
   ['Podziękowanie', { title: 'Dziękujemy, że byliście z nami!', sub: BANNER_DEFAULT.sub, note: '', qr: 'all' }],
-  ['Wsparcie', { title: 'Buduj razem z nami', sub: 'Twoje wsparcie ma znaczenie', note: '', qr: 'bank' }],
   ['YouTube', { title: 'Subskrybuj nasz kanał', sub: 'Kazania i transmisje co tydzień', note: '', qr: 'youtube' }],
   ['Podcast', { title: 'Słuchaj kazań w drodze', sub: 'Kazania jako podcast na Spotify', note: '', qr: 'spotify' }],
 ] as const
@@ -75,7 +74,7 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
       <select v-model="b.qr" aria-label="Kod QR">
         <option v-for="[id, name] in QRS" :key="id" :value="id">{{ name }}</option>
       </select>
-      <input v-if="b.qr === 'link'" v-model="b.link" type="url" aria-label="Link do kodu QR" style="min-width: 260px">
+      <input v-if="b.qr === 'link'" v-model="b.link" type="url" aria-label="Link do kodu QR" placeholder="https://…" maxlength="500" style="min-width: 260px">
       <button class="small" title="Przywróć domyślny baner" @click="Object.assign(b, BANNER_DEFAULT)">Domyślny</button>
     </div>
     <p class="desk-help">Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo, {opis kodu} — podpis do kodu QR.</p>

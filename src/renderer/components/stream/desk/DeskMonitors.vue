@@ -44,7 +44,8 @@ async function camClick() {
 onBeforeUnmount(() => clearTimeout(camMsgTimer))
 const camTip = computed(() => studio.cameraLabel ? 'Obraz z: ' + studio.cameraLabel + (atem.value?.connected ? ' — na wyjściu miksera: ' + camName.value.replace('ATEM: ', '') : ' (połącz ATEM w ustawieniach, żeby widzieć, która kamera jest na wyjściu miksera)') : 'Kamera nie daje obrazu — kliknij, żeby połączyć od nowa')
 
-// Rozmiar podglądu i wizji: L — cała szerokość kolumny (kolumna się przewija), M — wszystko (z dźwiękiem) bez przewijania, S — mniejsze.
+// Układ klasyczny (podgląd i wizja u góry, obok siebie): L — cała szerokość, M i S — mniejsze, a „Na wizję” i dźwięk obok.
+// Układ „Kolumna”: L — cała szerokość kolumny (kolumna się przewija), M — wszystko (z dźwiękiem) bez przewijania, S — mniejsze.
 const col = ref<HTMLElement | null>(null), fitW = ref(0)
 const SIZES = [['s', 'S', 0.6], ['m', 'M', 1], ['l', 'L', 0]] as const // L (0) — cała szerokość kolumny
 function fit() {
@@ -62,9 +63,9 @@ function fit() {
   if (Math.abs(w - fitW.value) > 2) fitW.value = w
 }
 let ro: ResizeObserver | null = null
-onMounted(() => { ro = new ResizeObserver(() => requestAnimationFrame(fit)); if (col.value) ro.observe(col.value); setTimeout(fit, 200) })
+onMounted(() => { ro = new ResizeObserver(() => requestAnimationFrame(() => { fit(); if (docked.value) place() })); if (col.value) ro.observe(col.value); setTimeout(fit, 200) })
 onBeforeUnmount(() => ro?.disconnect())
-watch(() => [studio.direct, settings.monSize, settings.audioFolded], () => requestAnimationFrame(fit))
+watch(() => [studio.direct, settings.monSize, settings.audioFolded, settings.deskLayout], () => requestAnimationFrame(fit))
 const monW = computed(() => { const k = SIZES.find(s => s[0] === (settings.monSize || 'l'))?.[2] ?? 0; return !k ? '100%' : fitW.value ? Math.max(160, Math.round(fitW.value * k)) + 'px' : '' })
 const musicName = computed(() => settings.musicList.find(x => x.id === music.current)?.name || '')
 
@@ -77,9 +78,38 @@ const scrollParent = (el: HTMLElement | null) => { for (let e = el?.parentElemen
 function place() {
   const box = slot.value?.getBoundingClientRect(), top = scroller?.getBoundingClientRect().top ?? 0
   if (!box) return
-  dockAt.value = { top: Math.max(0, top) + 8, right: Math.max(8, innerWidth - box.right), width: Math.min(box.width * 0.6, studio.direct ? 280 : 470) }
+  dockAt.value = { top: Math.max(0, top) + 8, right: Math.max(8, innerWidth - box.right), width: studio.direct ? 280 : Math.min(470, Math.max(380, box.width * 0.6)) }
+  if (settings.dockPos) settings.dockPos = inside(settings.dockPos.x, settings.dockPos.y)
 }
-onMounted(() => {
+// Przypięte okienko da się przeciągnąć w dowolne miejsce (zapamiętane na tym komputerze); dwa kliknięcia — wraca na swoje.
+const dockEl = ref<HTMLElement | null>(null)
+const dragging = ref(false)
+let grab: { dx: number, dy: number } | null = null
+function inside(x: number, y: number) {
+  const w = dockAt.value.width, h = dockEl.value?.offsetHeight || 220
+  return { x: Math.round(Math.max(8, Math.min(x, innerWidth - w - 8))), y: Math.round(Math.max(8, Math.min(y, innerHeight - h - 8))) }
+}
+function dragDown(e: PointerEvent) {
+  if (!docked.value || e.button || (e.target as HTMLElement).closest('button')) return
+  const r = dockEl.value!.getBoundingClientRect()
+  grab = { dx: e.clientX - r.left, dy: e.clientY - r.top }
+  dockEl.value!.setPointerCapture(e.pointerId)
+}
+function dragMove(e: PointerEvent) {
+  if (!grab) return
+  dragging.value = true
+  settings.dockPos = inside(e.clientX - grab.dx, e.clientY - grab.dy)
+}
+function dragUp() { grab = null; dragging.value = false }
+function dragReset(e: MouseEvent) { if (docked.value && !(e.target as HTMLElement).closest('button')) settings.dockPos = undefined }
+const dockStyle = computed(() => {
+  if (!docked.value) return null
+  const p = settings.dockPos, w = dockAt.value.width + 'px'
+  return p ? { left: p.x + 'px', top: p.y + 'px', width: w } : { top: dockAt.value.top + 'px', right: dockAt.value.right + 'px', width: w }
+})
+// przewija się co innego w każdym układzie i szerokości okna — po zmianie obserwujemy od nowa
+function observe() {
+  io?.disconnect()
   scroller = scrollParent(slot.value)
   io = new IntersectionObserver(([e]) => {
     const above = e.boundingClientRect.top < (e.rootBounds?.top ?? 0)
@@ -88,17 +118,21 @@ onMounted(() => {
     docked.value = want
   }, { root: scroller, threshold: [0, 0.35, 0.6, 1] })
   if (slot.value) io.observe(slot.value)
-  addEventListener('resize', place)
-})
-onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) })
+}
+function onResize() { if (scrollParent(slot.value) !== scroller) observe(); place() }
+onMounted(() => { observe(); addEventListener('resize', onResize) })
+watch(() => settings.deskLayout, () => { docked.value = false; observe() }, { flush: 'post' })
+onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize) })
 </script>
 
 <template>
   <!-- podgląd, wizja i „Na wizję” razem — w układzie „kolumna” to lewa kolumna -->
-  <div ref="col" class="desk-mons-col" :style="monW ? { '--mon-w': monW } : null">
-  <div class="mons-size" role="group" aria-label="Rozmiar podglądu i wizji"><span>Rozmiar</span><button v-for="[id, name] in SIZES" :key="id" :class="{ on: (settings.monSize || 'l') === id }" :aria-pressed="(settings.monSize || 'l') === id" @click="settings.monSize = id">{{ name }}</button></div>
+  <div ref="col" class="desk-mons-col" :class="'ms-' + (settings.monSize || 'l')" :style="monW ? { '--mon-w': monW } : null">
+  <div class="mons-size" role="group" aria-label="Rozmiar podglądu i wizji"><span>Rozmiar</span><button v-for="[id, name] in SIZES" :key="id" :class="{ on: (settings.monSize || 'l') === id }" :aria-pressed="(settings.monSize || 'l') === id" @click="settings.monSize = id">{{ name }}</button><span class="mons-lay">Układ</span><button class="mons-lay" :class="{ on: settings.deskLayout !== 'cols' }" :aria-pressed="settings.deskLayout !== 'cols'" title="Podgląd i wizja u góry, reszta pod nimi" aria-label="Układ: podgląd u góry" @click="settings.deskLayout = 'classic'"><Icon name="layoutTop" /></button><button class="mons-lay" :class="{ on: settings.deskLayout === 'cols' }" :aria-pressed="settings.deskLayout === 'cols'" title="Podgląd i wizja w kolumnie po lewej, reszta obok" aria-label="Układ: podgląd w kolumnie" @click="settings.deskLayout = 'cols'"><Icon name="layoutSide" /></button></div>
+  <div class="mons-in">
   <div ref="slot" class="mons-slot" :style="docked ? { height: slotH + 'px' } : null">
-  <div class="studio-mons" :class="{ single: studio.direct, docked }" :style="docked ? { top: dockAt.top + 'px', right: dockAt.right + 'px', width: dockAt.width + 'px' } : null">
+  <div ref="dockEl" class="studio-mons" :class="{ single: studio.direct, docked, dragging }" :style="dockStyle" @pointerdown="dragDown" @pointermove="dragMove" @pointerup="dragUp" @pointercancel="dragUp" @dblclick="dragReset">
+    <span v-if="docked" class="mons-grip" title="Przeciągnij, żeby przesunąć. Dwa kliknięcia — wraca na swoje miejsce"></span>
     <figure v-if="!studio.direct" class="mon pvw">
       <figcaption><span class="mon-t">Podgląd</span><small>{{ SCENE_NAME[studio.preview.scene] }}</small><ProjLinkStatus v-if="showsProj(studio.preview) && !showsProj(studio.program)" compact /></figcaption>
       <div class="mon-scr"><div ref="pvEl" class="studio-host"></div></div>
@@ -115,6 +149,7 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) }
     </div>
   </div>
   </div>
+  <div class="mons-side">
   <div class="desk-take">
     <button class="desk-take-btn" :class="{ ready: pending }" :disabled="studio.direct || !pending" title="Podgląd przechodzi na wizję (płynnie)" @click="take">Na wizję ▸</button>
     <small class="muted">{{ studio.direct ? 'Zmiany idą od razu na wizję' : pending ? 'Podgląd różni się od wizji — sprawdź i kliknij „Na wizję”' : 'Podgląd = wizja' }}</small>
@@ -124,11 +159,16 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', place) }
   <!-- dźwięk transmisji: zawsze na widoku, obok obrazu -->
   <AudioMeter />
   </div>
+  </div>
+  </div>
 </template>
 
 <style scoped>
 .mons-size { display: flex; align-items: center; gap: 2px; margin: 0 0 6px; font-size: 11px; color: var(--muted); }
 .mons-size span { margin-right: 6px; }
+.mons-size span.mons-lay { margin-left: 14px; }
+.mons-size button :deep(svg) { display: block; width: 15px; height: 15px; }
+@media (max-width: 999px) { .mons-lay { display: none; } } /* wąskie okno: kolumny i tak nie ma */
 .mons-size button { min-width: 26px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; }
 .mons-size button.on { border-color: var(--accent); color: var(--text); }
 .mon-cam { border: 0; cursor: default; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin-left: 0; padding: 1px 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }

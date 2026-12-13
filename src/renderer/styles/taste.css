@@ -20,11 +20,11 @@ h2 { font-size: 13px; color: var(--muted); }
 
 /* ---------- powierzchnie: płasko, bez obramowań i gradientów ---------- */
 section, .desk-box, .desk-stage, .desk-ctrl, .desk-atem, .desk-svc, .desk-live, .dh, .st-card, .desk-ready, .desk-mats, .desk-cd,
-.desk-scene-panel, .desk-ovl, .cue, .shared, .modal, .mgr-scroll, .busy-tip, .desk-bc, .desk-media-it, .svc-list li, .desk-rail {
+.desk-scene-panel, .desk-ovl, .shared, .modal, .mgr-scroll, .busy-tip, .desk-bc, .desk-media-it, .svc-list li, .desk-rail {
   border-color: transparent !important; box-shadow: none !important; background-image: none !important;
 }
 .desk-stage, .desk-ctrl, .desk-atem, .desk-svc, .st-card, .desk-box, .dh { background: var(--panel) !important; }
-.desk-scene-panel, .desk-ovl, .desk-cd, .desk-live, .desk-ready, .desk-mats, .desk-media-it, .cue, .desk-bc { background: var(--panel2) !important; }
+.desk-scene-panel, .desk-ovl, .desk-cd, .desk-live, .desk-ready, .desk-mats, .desk-media-it, .desk-bc { background: var(--panel2) !important; }
 .desk-rail { background: var(--panel) !important; }
 .dh-row > * { border-color: var(--line) !important; }
 
@@ -64,3 +64,13 @@ input[type=number], input[type=search], input[type=date], input[type=text], inpu
 select { padding-right: 34px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bcbcb8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 14px !important; }
 .desk-field select { border: 1px solid var(--line) !important; }
 .desk-field select:hover { border-color: rgba(255, 255, 255, .24) !important; }
+
+/* ---------- okno bez ramki: panele do samych krawędzi, między nimi cienka linia ---------- */
+.app > main:not(.cal-page):not(.people-page) { gap: 1px; padding: 0 !important; background: var(--line); }
+.app > header + main:not(.cal-page):not(.people-page), .app > .warn + main { border-top: 1px solid var(--line); }
+.app > main:not(.cal-page):not(.people-page) > section { border: 0; border-radius: 0; }
+main.stream > section:first-child:has(.desk) { padding: 0; }
+main.stream .desk { margin: 0; }
+main.stream .desk-stage { border: 0; border-radius: 0; }
+main.stream > section:first-child:has(.desk.cols) { padding: 10px 4px 0 14px; }
+@media (max-width: 1100px) { .desk:not(.cols) .desk-main > .desk-right:not(.rail) { padding: 14px; } }

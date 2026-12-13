@@ -6,7 +6,7 @@ import TextColor from './TextColor.vue'
 
 // Scena „Życie kościoła” w presecie: tło ramki, napisy, co pokazać obok kamery i kod QR.
 defineProps<{ look: any }>()
-const QRS = [['bank', 'Wsparcie (przelew / BLIK)'], ['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny link'], ['none', 'Bez kodu']] as const
+const QRS = [['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny link'], ['none', 'Bez kodu']] as const
 </script>
 
 <template>

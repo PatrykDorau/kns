@@ -14,6 +14,8 @@ import StagePanel from '@/components/display/StagePanel.vue'
 import { stage } from '@/services/stageScreen'
 import { kidsOnScreen } from '@/stores/kidsCalls'
 import { useOutputFrame } from '@/services/outputFrame'
+import VideoBar from '@/components/display/VideoBar.vue'
+import DisplayGuide from '@/components/display/DisplayGuide.vue'
 import SongManager from '@/components/display/SongManager.vue'
 import TextPopup from '@/components/display/TextPopup.vue'
 import ServiceImport from '@/components/display/ServiceImport.vue'
@@ -21,11 +23,12 @@ import BiblePopup from '@/components/display/BiblePopup.vue'
 import {
   bibleOpen, view, addFiles, api, busy, canGo, displayId, displays, followStep, frozen, frozenAt, frozenLabel, goLive, jumpToKey, role, loopPlaying, loopStep, selectedStep, stepLoop, hidden, init, label, liveId, liveIsVideo, liveItem, liveView,
   managerOpen, mirroring, notice, output, selected, selectedId, selectedIndex, selectedView, previewVideo, selectedFrozen, sendText, serviceList, serviceModal, startRename, stepBy, tab, textPopup, toggleFrozen, toggleHidden,
-  textDirty, toggleOutput, verses, video, volume, savedOrder, songOrder, useSongOrder,
+  textDirty, toggleOutput, verses, video, savedOrder, songOrder, useSongOrder,
 } from '@/stores'
 
 const previewStage = ref(null)
-const showSettings = ref(false)
+const showSettings = ref<boolean | string>(false) // true albo nazwa zakładki
+const guideOpen = ref(false) // „Krok po kroku”: przygotowanie do nabożeństwa
 const stageOpen = ref(false) // „Ekran sceny”: kaznodzieja i zespół — adres, czas kazania, wiadomości
 const noticeOpen = ref(false) // „Powiadomienia”: wezwania z Kids Club i ekran pytań — ręcznie, na żądanie
 // Wysokość elementów pod dużym podglądem: nagłówek, przyciski i skróty (220), pasek filmu, „wyślij zmiany”, następny slajd.
@@ -44,14 +47,12 @@ const nextView = computed(() => {
 // Miejsce na następny slajd zostaje też na ostatnim slajdzie — duży podgląd nie zmienia wtedy rozmiaru.
 const nextSlot = computed(() => { const it = selected.value; return !!it && canGo.value && (it.type === 'song' ? verses(it).length > 1 : it.type === 'scene' && (selectedView.value?.slides?.length || 0) > 1) })
 const dragging = ref(false)
-const seekValue = ref(null) // ustawione tylko w trakcie przeciągania suwaka
 
-const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
 const displayLabel = d => `${d.label} — ${d.width}×${d.height}${d.current ? ' (ten ekran)' : ''}`
 
 /* ---------- film na rzutniku ---------- */
-// Jeden pasek pod podglądem steruje filmem: tym na rzutniku, a gdy nic nie jest
-// wyświetlane — filmem w podglądzie (zawsze bez dźwięku, bo głośniki są wspólne z salą).
+// Pasek pod podglądem steruje filmem, który jest wybrany (na rzutniku albo tylko w podglądzie — tam zawsze bez dźwięku,
+// bo głośniki są wspólne z salą). Film z rzutnika, gdy wybrane jest co innego, ma swoje sterowanie w okienku „na żywo”.
 const onPreviewVideo = v => { previewVideo.value = { time: v.currentTime, duration: isFinite(v.duration) ? v.duration : 0, paused: v.paused } }
 watch([selectedId, selectedIndex], () => { previewVideo.value = null })
 // Odtwarzany podgląd pętli sam przechodzi dalej — zapamiętujemy, gdzie jest, żeby po zatrzymaniu został na tym slajdzie.
@@ -60,26 +61,29 @@ function onPreviewStep(n) {
   if (loopPlaying.value) loopStep.value = n
 }
 const selectedLive = computed(() => !!selected.value && selected.value.id === liveId.value)
-const bar = computed(() => (liveIsVideo.value ? video.value : selectedLive.value ? null : previewVideo.value))
+const bar = computed(() => (selectedLive.value ? (liveIsVideo.value ? video.value : null) : previewVideo.value))
 
-function togglePlay() {
+function toggleLive() {
   // Film zatrzymany przez „Zamroź” lub „Ukryj”: przycisk odtwarzania znosi ten stan, żeby
   // nakładka nie została na ekranie, gdy film już leci na rzutniku.
-  if (liveIsVideo.value && (frozen.value || hidden.value)) {
+  if (frozen.value || hidden.value) {
     frozen.value = hidden.value = false
     return api.videoCmd({ type: 'play' })
   }
-  if (liveIsVideo.value) return api.videoCmd({ type: 'toggle' })
+  return api.videoCmd({ type: 'toggle' })
+}
+const seekLive = (time: number) => api.videoCmd({ type: 'seek', value: time })
+function toggleBar() {
+  if (selectedLive.value) return toggleLive()
   const v = previewStage.value?.video
   if (v) v.paused ? v.play().catch(() => {}) : v.pause()
 }
-const seekPos = () => seekValue.value ?? (bar.value.duration ? Math.round((bar.value.time / bar.value.duration) * 1000) : 0)
-function seekCommit(e: Event) {
-  const time = (+(e.target as HTMLInputElement).value / 1000) * bar.value.duration
-  if (liveIsVideo.value) api.videoCmd({ type: 'seek', value: time })
+function seekBar(time: number) {
+  if (selectedLive.value) seekLive(time)
   else if (previewStage.value?.video) previewStage.value.video.currentTime = time
-  seekValue.value = null
 }
+// Spacja: najpierw film na rzutniku, potem ten w podglądzie
+const togglePlay = () => (liveIsVideo.value ? toggleLive() : toggleBar())
 // Film w podglądzie (i w okienku „na żywo”) idzie za rzutnikiem. Czas z rzutnika jest sprzed chwili (przychodzi ~4 razy na
 // sekundę) — liczymy, gdzie film jest teraz. Mały rozjazd: podgląd gra odrobinę szybciej/wolniej (bez przewijania);
 // przewija tylko duży (np. przewinięcie na pasku). Dawniej podgląd przewijał się co chwilę przy rozjeździe > 0,3 s —
@@ -107,11 +111,11 @@ const liveFollow = computed(() => (liveMini.value?.type !== 'scene' ? null : fro
 watch([video, showLive], () => { if (showLive.value) follow(liveStage.value?.video, 2) }, { flush: 'post' })
 
 /* ---------- film na rzutniku: podgląd z okna rzutnika ---------- */
-// Gdy rzutnik gra film, podgląd i okienko „na żywo” pokazują zrzut okna rzutnika (~5 klatek/s) zamiast drugi raz
+// Gdy rzutnik gra film, podgląd i okienko „na żywo” pokazują obraz z okna rzutnika (services/outputFrame.ts) zamiast drugi raz
 // dekodować ten sam film. Ukryty rzutnik (film stoi) i nieudane zrzuty — po staremu: film w panelu idzie za rzutnikiem.
 const previewFrameOn = computed(() => mirroring.value && !hidden.value)
 const pipFrameOn = computed(() => showLive.value && liveIsVideo.value && !hidden.value)
-const { url: outFrame, failed: outFrameFailed } = useOutputFrame(computed(() => previewFrameOn.value || pipFrameOn.value))
+const { src: outFrame, failed: outFrameFailed } = useOutputFrame(computed(() => previewFrameOn.value || pipFrameOn.value))
 const frameFor = (on: boolean) => (on && !outFrameFailed.value ? outFrame.value : null)
 
 /* ---------- przeciąganie plików ---------- */
@@ -138,7 +142,7 @@ function onKey(e) {
   else if (e.key === 'h' || e.key === 'H') toggleHidden()
   else if (e.key === 'f' || e.key === 'F') toggleFrozen()
   else if (e.key === 'F2' && selected.value && selected.value.type !== 'song') startRename(selected.value)
-  else if (e.key === ' ' && !onButton && bar.value) { e.preventDefault(); togglePlay() }
+  else if (e.key === ' ' && !onButton && (bar.value || liveIsVideo.value)) { e.preventDefault(); togglePlay() }
   // Slajdy pieśni: strzałki w dół / w górę; PageDown / PageUp wysyłają też piloty do prezentacji.
   else if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(e.key)) { e.preventDefault(); stepBy(1) }
   else if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); stepBy(-1) }
@@ -172,6 +176,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
         <span class="dot"></span>
         {{ output.waiting ? 'Czekam na rzutnik… (anuluj)' : output.open ? 'Zakończ wyświetlanie' : 'Rozpocznij wyświetlanie' }}
       </button>
+      <button class="guidebtn" :class="{ on: guideOpen }" :aria-pressed="guideOpen" title="Przeprowadzi Cię przez wszystko, co trzeba zrobić przed nabożeństwem" @click="guideOpen = !guideOpen"><Icon name="route" />Krok po kroku</button>
       <span class="np-wrap">
         <button class="iconbtn" :class="{ on: stageOpen || stage.msg || stage.timer || stage.win }" title="Ekran sceny — dla kaznodziei i zespołu: co na rzutniku i co dalej, czas kazania, wiadomości" aria-label="Ekran sceny" :aria-expanded="stageOpen" @click="stageOpen = !stageOpen; noticeOpen = false"><Icon name="stage" /></button>
         <StagePanel v-if="stageOpen" @close="stageOpen = false" />
@@ -219,24 +224,17 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
             <div v-else-if="selected.missing" class="placeholder">Nie znaleziono pliku:<br>{{ selected.path }}</div>
             <div v-else-if="!canGo" class="placeholder">{{ selected.type === 'song' ? 'Pieśń nie ma jeszcze tekstu' : selected.type === 'web' ? 'Wpisz adres strony po prawej' : 'Pętla jest pusta — dodaj slajdy po prawej' }}</div>
             <Stage v-else ref="previewStage" instant interact :item="selectedView" :mirror="mirroring" :frame="frameFor(previewFrameOn)" :follow-step="followStep" @video="onPreviewVideo" @step="onPreviewStep" @webmax="m => { if (selected?.type === 'web') selected.webMax = m }" />
-            <button v-if="showLive" class="livepip" :title="'Na rzutniku: ' + label(liveItem) + ' — kliknij, aby wrócić do tego materiału'" :aria-label="'Wróć do materiału na rzutniku: ' + label(liveItem)" @click="selectedId = liveId">
+            <div v-if="showLive" class="livepip">
+            <button class="lp-open" :title="'Na rzutniku: ' + label(liveItem) + ' — kliknij, aby wrócić do tego materiału'" :aria-label="'Wróć do materiału na rzutniku: ' + label(liveItem)" @click="selectedId = liveId">
               <Stage ref="liveStage" :item="liveMini" :frame="frameFor(pipFrameOn)" :follow-step="liveFollow" :frozen="frozen" />
               <span class="lp-tag" :class="{ off: hidden, ice: frozen && !hidden }">{{ hidden ? 'UKRYTE' : frozen ? 'ZAMROŻONE' : 'NA ŻYWO' }}</span>
             </button>
+            <div v-if="liveIsVideo" class="lp-ctl" role="group" aria-label="Film na rzutniku"><VideoBar :v="video" @toggle="toggleLive" @seek="seekLive" /></div>
+            </div>
           </div>
         </div>
 
-        <div v-if="bar" class="bar vctl">
-          <button class="iconbtn solid" :title="bar.paused ? 'Odtwórz' : 'Pauza'" :aria-label="bar.paused ? 'Odtwórz' : 'Pauza'" @click="togglePlay">
-            <Icon :name="bar.paused ? 'play' : 'pause'" />
-          </button>
-          <input class="seek" type="range" min="0" max="1000" :value="seekPos()" aria-label="Pozycja filmu"
-                 @input="seekValue = +($event.target as HTMLInputElement).value" @change="seekCommit">
-          <span class="time">{{ fmt(bar.time) }} / {{ fmt(bar.duration) }}</span>
-          <Icon name="volume" />
-          <input v-model.number="volume" class="vol" type="range" min="0" max="1" step="0.05" aria-label="Głośność na rzutniku" title="Głośność na rzutniku">
-          <span class="time">{{ Math.round(volume * 100) }}%</span>
-        </div>
+        <div v-if="bar" class="bar vctl"><VideoBar :v="bar" @toggle="toggleBar" @seek="seekBar" /></div>
 
         <div v-if="textDirty" class="bar pending">
           <span>Zmiany w tekście nie są jeszcze na rzutniku.</span>
@@ -284,7 +282,8 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
       </section>
     </main>
 
-    <AppSettings v-if="showSettings" @close="showSettings = false" />
+    <DisplayGuide v-if="guideOpen" @close="guideOpen = false" @settings="t => showSettings = t" />
+    <AppSettings v-if="showSettings" :start="typeof showSettings === 'string' ? showSettings : undefined" @close="showSettings = false" />
     <SongManager v-if="managerOpen" />
     <TextPopup v-if="textPopup" />
     <ServiceImport v-if="serviceModal" />

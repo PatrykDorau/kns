@@ -3,11 +3,12 @@ import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import Thumb from '@/components/common/Thumb.vue'
 import { label, settings } from '@/stores'
-import { OVERLAYS, addPip, pipsPending, pipsToProgram, previewOverlay, removePip, setEndOverlay, toggleMusicTag, setLowerThird, setOverlayMode, setPipBox, setPrayer, studio, toggleLyrics } from '@/services/studio'
+import { OVERLAYS, addPip, pipsPending, pipsToProgram, previewOverlay, removePip, setEndOverlay, toggleMusicTag, setLowerThird, setOverlayMode, setPipBox, setPrayer, setQr, studio, toggleLyrics } from '@/services/studio'
 import { answerLive, confirmLive, ovlAsk } from '@/composables/stream/ovlAsk'
 import { CORNERS, useDesk } from '@/composables/stream/useStreamDesk'
 import { mediaKind } from '@/composables/stream/useStudioMedia'
 import PresetPicker from './PresetPicker.vue'
+import QrPanel from './QrPanel.vue'
 import VersePanel from './VersePanel.vue'
 
 // Nakładki: zawsze pod ręką (napisy, pasek mówcy, modlitwa, PIP z materiałem, grafika na cały kadr, PIP z kamerą, baner).
@@ -34,6 +35,7 @@ function toggleOverlay(now: boolean, set: (v: boolean) => void, key: 'lowerThird
 const verseOpen = ref(false)
 const ltOn = computed(() => studio.program.lowerThird || studio.preview.lowerThird)
 const prOn = computed(() => !!(studio.program.prayer || studio.preview.prayer))
+const qrOn = computed(() => !!(studio.program.qr || studio.preview.qr))
 const bnOn = computed(() => !!(studio.program.endOvl || studio.preview.endOvl))
 // Okienka PIP (lista): dodawanie z jednego wyboru, każde ze swoim źródłem, rogiem i wielkością
 const pvPips = computed(() => studio.preview.pips || [])
@@ -84,10 +86,12 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
         <button class="desk-x" title="Zdejmij nakładkę" aria-label="Zdejmij nakładkę" @click="setOverlayMode('off')"><Icon name="x" /></button>
       </template>
     </span>
-    <button v-if="on('end')" class="ovl-btn" :class="{ on: studio.preview.endOvl, live: studio.program.endOvl && air('end') }" :aria-pressed="!!studio.preview.endOvl" title="Baner na obrazie z kamery: napis i kod QR — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(bnOn, setEndOverlay, 'endOvl')"><Icon name="qr" />Baner</button>
+    <button v-if="on('end')" class="ovl-btn" :class="{ on: studio.preview.endOvl, live: studio.program.endOvl && air('end') }" :aria-pressed="!!studio.preview.endOvl" title="Baner na obrazie z kamery: napis i kod QR — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(bnOn, setEndOverlay, 'endOvl')"><Icon name="image" />Baner</button>
+    <button v-if="on('qr')" class="ovl-btn" :class="{ on: studio.preview.qr, live: studio.program.qr && air('qr') }" :aria-pressed="!!studio.preview.qr" title="Kod QR z własnym linkiem — wpisz link i wyślij na wizję; wyłączenie od razu" @click="qrOn ? setQr(false) : studio.preview.qr = true"><Icon name="qr" />Kod QR</button>
   </div>
   <VersePanel v-if="anyOverlay && on('verse') && verseOpen" />
   <PresetPicker v-if="anyOverlay && on('lowerThird') && studio.preview.lowerThird" kind="lower" />
   <PresetPicker v-if="anyOverlay && on('prayer') && studio.preview.prayer" kind="prayer" />
+  <QrPanel v-if="anyOverlay && on('qr') && studio.preview.qr" />
   <PresetPicker v-if="anyOverlay && on('end') && studio.preview.endOvl" kind="banner" />
 </template>

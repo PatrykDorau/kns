@@ -211,44 +211,34 @@ onBeforeUnmount(() => {
             <button v-for="[state, text, key] in settings.cue ? CUES : []" :key="state" class="rail-cue" :class="[state, { current: cueState === state }]" :title="text + ' (klawisz ' + key + ')'" :aria-label="text" :aria-pressed="cueState === state" @click="sendCue(state)">{{ key }}</button>
           </template>
           <template #side>
-          <div class="cue" :class="{ folded: settings.cueFolded }">
-            <div class="cue-head">
+          <section class="desk-ctrl cue" :class="{ folded: settings.cueFolded }">
+            <div class="desk-head">
               <button class="desk-fold" :aria-expanded="!settings.cueFolded" :title="settings.cueFolded ? 'Rozwiń' : 'Zwiń'" @click="settings.cueFolded = !settings.cueFolded"><Icon :name="settings.cueFolded ? 'right' : 'down'" /></button>
               <h2 class="desk-fold-title" @click="settings.cueFolded = !settings.cueFolded">Sygnały dla kamerzysty</h2>
-              <label class="check"><input v-model="settings.cue" type="checkbox" @change="applyCue()"> Włączone</label>
-              <!-- Instrukcja dla kamerzysty — tylko po najechaniu (albo kliknięciu) na ikonkę. -->
-              <span class="cue-info" tabindex="0" aria-label="Jak połączyć telefon kamerzysty">
-                <Icon name="info" />
-                <span class="cue-tip" role="tooltip">
-                  Na telefonie kamerzysty: aplikacja <b>Kościół Na Skale</b> → <b>Kamera</b> (działa w każdej sieci, przez internet).
-                  <template v-if="cueUrl"><br>Albo w tej samej sieci Wi-Fi: <b>{{ cueUrl }}</b></template>
-                  <br>Sygnały: na wizji — dwa krótkie wysokie, przygotuj się — jeden średni, poza wizją — jeden długi niski.
-                </span>
-              </span>
-              <span v-if="settings.cue && quota?.limit && !settings.cueFolded" class="cue-quota" :class="{ low: quota.left < 30 }"
-                    title="Darmowa usługa przesyłania sygnałów (ntfy) ma dzienny limit wiadomości na jedno łącze internetowe. Liczą się sygnały i potwierdzenia z telefonów w tej samej sieci.">
-                Wysłane dziś: {{ quota.used }} / {{ quota.limit }} · zostało {{ quota.left }}
-              </span>
-              <span v-if="settings.cue" class="cue-clients" :class="{ none: !phones || got < phones }">
-                <template v-if="!phones">Żaden telefon nie jest połączony</template>
-                <template v-else>Telefony: {{ phones }} · {{ got === phones ? 'sygnał odebrany ✓' : 'odebrało ' + got + ' z ' + phones + '…' }}</template>
-              </span>
-              <span v-if="settings.cue && cuePushed" class="cue-clients" :class="{ none: cuePushed.error || !cuePushed.sent }" :title="cuePushed.error || 'Telefony, które na ekranie Kamera włączyły „Sygnały jako powiadomienie” (także zegarki)'">
-                {{ cuePushed.error ? 'Powiadomienie: ' + cuePushed.error : 'Powiadomienia: ' + cuePushed.sent + (cuePushed.sent === 1 ? ' telefon' : ' telefony') }}
-              </span>
+              <span class="desk-dot" :class="!settings.cue ? 'off' : phones ? 'ok' : 'wait'" :title="!settings.cue ? 'Wyłączone' : phones ? 'Telefony: ' + phones : 'Włączone — żaden telefon nie jest połączony'"></span>
             </div>
             <template v-if="!settings.cueFolded">
-            <p v-if="cueRemote.error" class="note bad">{{ cueRemote.error }}</p>
-            <template v-if="settings.cue">
-              <div class="cue-buttons">
-                <button v-for="[state, text, key] in CUES" :key="state" :class="[state, { current: cueState === state }]" :aria-pressed="cueState === state" @click="sendCue(state)">
-                  {{ text }}<kbd>{{ key }}</kbd>
-                </button>
-              </div>
+              <label class="cue-on">
+                <span><b>{{ settings.cue ? 'Włączone' : 'Wyłączone' }}</b><small>Klawisze 1, 2, 3 i przyciski w zwiniętej kolumnie</small></span>
+                <input v-model="settings.cue" class="sw" type="checkbox" role="switch" aria-label="Sygnały dla kamerzysty" @change="applyCue()">
+              </label>
+              <p v-if="cueRemote.error" class="note bad">{{ cueRemote.error }}</p>
+              <template v-if="settings.cue">
+                <div class="cue-buttons">
+                  <button v-for="[state, text, key] in CUES" :key="state" :class="[state, { current: cueState === state }]" :aria-pressed="cueState === state" @click="sendCue(state)"><kbd>{{ key }}</kbd>{{ text }}</button>
+                </div>
+                <p class="cue-state" :class="{ none: !phones || got < phones }" role="status">{{ !phones ? 'Żaden telefon nie jest połączony' : 'Telefony: ' + phones + ' · ' + (got === phones ? 'sygnał odebrany ✓' : 'odebrało ' + got + ' z ' + phones + '…') }}</p>
+                <p v-if="cuePushed" class="cue-state" :class="{ none: cuePushed.error || !cuePushed.sent }" :title="cuePushed.error || 'Telefony, które na ekranie Kamera włączyły „Sygnały jako powiadomienie” (także zegarki)'">{{ cuePushed.error ? 'Powiadomienie: ' + cuePushed.error : 'Powiadomienia: ' + cuePushed.sent + (cuePushed.sent === 1 ? ' telefon' : ' telefony') }}</p>
+                <p v-if="quota?.limit" class="cue-quota" :class="{ low: quota.left < 30 }" title="Darmowa usługa przesyłania sygnałów (ntfy) ma dzienny limit wiadomości na jedno łącze internetowe. Liczą się sygnały i potwierdzenia z telefonów w tej samej sieci.">Wysłane dziś: {{ quota.used }} z {{ quota.limit }}</p>
+              </template>
+              <details class="desk-help">
+                <summary>Jak połączyć telefon</summary>
+                <p>Na telefonie kamerzysty otwórz aplikację <b>Kościół Na Skale</b> → <b>Kamera</b> i załóż słuchawkę. Działa w każdej sieci.</p>
+                <p v-if="cueUrl">Albo w tej samej sieci Wi-Fi: <b>{{ cueUrl }}</b></p>
+                <p>Na wizji to dwa krótkie wysokie dźwięki, przygotuj się to jeden średni, poza wizją to jeden długi niski.</p>
+              </details>
             </template>
-            <p v-else class="note">Kamerzysta zakłada słuchawkę podłączoną do telefonu. Gdy zmienisz tu stan, usłyszy sygnał: dwa krótkie wysokie — na wizji, jeden średni — przygotuj się, jeden długi niski — poza wizją.</p>
-            </template>
-          </div>
+          </section>
           <section class="props desk-svc" :class="{ folded: !showInfo }">
             <div class="desk-head">
               <button class="desk-fold" :aria-expanded="showInfo" :title="showInfo ? 'Zwiń' : 'Rozwiń'" @click="showInfo = !showInfo"><Icon :name="showInfo ? 'down' : 'right'" /></button>

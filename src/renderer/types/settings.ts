@@ -26,6 +26,8 @@ export interface Settings {
   streamAutoFiles?: boolean // Stream: po wejściu załączniki najbliższego nabożeństwa same do Biblioteki Streamu (domyślnie tak)
   mirrorAutoWipe?: boolean // Stream: lista „Z rzutnika” i pliki czyszczone same 15 min po końcu transmisji (domyślnie tak)
   mirrorLiveOn?: boolean // jednorazowe włączenie mirrorLive po zmianie domyślnej
+  smoothPreview?: boolean // płynny podgląd filmu z rzutnika (domyślnie tak; sam się wyłącza, gdy rzutnik gubi klatki)
+  guide?: Record<string, { day: string, step: string, done: string[] }> // „Krok po kroku”: postęp z danego dnia (Rzutnik, Stream)
   checkItems?: { id: string, text: string }[] // własne punkty listy przed transmisją
   checkDone?: { day: string, ids: string[] } // co odhaczono tego dnia
   cardPhotos?: { name: string, pic: string }[] // zdjęcia na karty ogłoszeń, osobno od galerii paska mówcy
@@ -74,6 +76,7 @@ export interface Settings {
   pipSize: string
   studioAutoCamera: boolean
   studioDirect: boolean
+  foldsInit?: boolean // sekcje prawej kolumny zwinięte na start (raz, potem zostaje jak ustawione)
   ytFolded: boolean
   cfgFolded: boolean
   monSize?: string // rozmiar podglądu i wizji w lewej kolumnie: s | m | l
@@ -131,8 +134,10 @@ export interface Settings {
   prayerTx?: Record<string, { dx?: number, dy?: number, s?: number, c?: string, ls?: number, f?: string, b?: boolean, i?: boolean, u?: boolean, o?: number, sh?: boolean }> // napisy modlitwy przesunięte i zmienione w Przygotowaniu
   prayerTexts?: { id: string, str: string, x: number, y: number }[] // własne pola tekstowe modlitwy
   musicList: { id: string; name: string; path: string; title?: string; artist?: string; link?: string; yt?: string }[] // podkład muzyczny na transmisji (title, artist, link — do plakietki; puste: z nazwy pliku; yt — film z YouTube zamiast pliku)
+  qrLook?: any // nakładka „Kod QR” (preset)
   verseLook?: any // wygląd nakładki „Werset” (preset)
   verseBible?: number // przekład nakładki „Werset”: 0 główny, 1 drugi
+  dockPos?: { x: number, y: number } // mały podgląd i wizja (po przewinięciu pulpitu): miejsce po przeciągnięciu
   chatPos?: { x: number; y: number; w: number; h: number } // okienko czatu na pulpicie streamu
   musicVolume: number // 0–1
   musicDuck?: boolean // ściszanie podkładu pod mową

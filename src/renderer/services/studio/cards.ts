@@ -229,7 +229,8 @@ export function qr(str, x, y, size) {
     m = { n, dark: Array.from({ length: n * n }, (_, i) => c.isDark(Math.floor(i / n), i % n)) }
     qrCache.set(str, m)
   }
-  const cell = Math.floor(size / (m.n + 2)), off = (size - cell * m.n) / 2
+  x = Math.round(x); y = Math.round(y); size = Math.round(size) // całe piksele — bez jasnych kresek między kratkami
+  const cell = Math.floor(size / (m.n + 2)), off = Math.floor((size - cell * m.n) / 2)
   g.fillStyle = '#fff'; g.fillRect(x, y, size, size)
   g.fillStyle = '#2b2b2b'
   for (let i = 0; i < m.dark.length; i++) if (m.dark[i]) g.fillRect(x + off + (i % m.n) * cell, y + off + Math.floor(i / m.n) * cell, cell, cell)
@@ -299,7 +300,7 @@ export const cdLook = () => safeBg({ ...CD_DEFAULT, ...(styleOf('cd', settings.c
 export const END_DEFAULT = { bg: 'krem', draw: true, c1: '#1d2a44', c2: '#e8952f', image: '', dim: 0, title: 'DZIĘKUJEMY, ŻE BYLIŚCIE Z NAMI', sub: 'Do zobaczenia: {nabożeństwo}', brand: 'KOŚCIÓŁ NA SKALE', layout: 'edit', pic: '' } as const
 export const endLook = () => safeBg({ ...END_DEFAULT, ...(styleOf('end', settings.endLook) || {}) })
 // Ramka sceny „Życie kościoła”: tło jak w planszach, napisy, ogłoszenia, wydarzenia i kod QR.
-export const LIFE_DEFAULT = { bg: 'krem', draw: false, c1: '#1d2a44', c2: '#e8952f', image: '', dim: 0, layout: 'side', banner: true, title: 'Życie kościoła', brand: 'KOŚCIÓŁ NA SKALE', ann: true, events: true, qr: 'bank', link: '' } as const
+export const LIFE_DEFAULT = { bg: 'krem', draw: false, c1: '#1d2a44', c2: '#e8952f', image: '', dim: 0, layout: 'side', banner: true, title: 'Życie kościoła', brand: 'KOŚCIÓŁ NA SKALE', ann: true, events: true, qr: 'youtube', link: '' } as const
 export const lifeLook = () => safeBg({ ...LIFE_DEFAULT, ...(styleOf('life', settings.lifeLook) || {}) })
 // Pasek mówcy: {mówca} i {kazanie} — z najbliższego nabożeństwa; puste pole — nic.
 export const LOWER_DEFAULT = { style: 'rock', name: '{mówca}', sub: '{kazanie}', color: '#f6a836', logo: true, photo: '@speaker', photoSize: 'm' } as const
@@ -318,6 +319,11 @@ const photoFor = L => (L.photo === '' ? '' : L.photo && L.photo !== '@speaker' ?
 export const lowerPic = L => L.pic ?? photoFor(L)
 export const lowerNow = () => { const L = { ...LOWER_DEFAULT, ...(settings.lowerLook || {}) }; return { ...L, pic: photoFor(L) } }
 export const lowerLookOf = () => S?.lowerLook || lowerNow()
+// Kod QR (nakładka): własny link w rogu albo na środku obrazu, z napisem.
+export const QR_DEFAULT = { style: 'card', place: 'br', size: 'm', link: '', title: 'Zeskanuj telefonem', sub: '', ink: '', outline: '' } as const
+export const qrLook = () => S?.qrLook || { ...QR_DEFAULT, ...(settings.qrLook || {}) }
+// „kns.pl/zapisy” bez https:// telefon pokazałby jako zwykły tekst — dopisujemy
+export function qrText(v) { const s = String(v || '').trim(); return /^[\p{L}\d-]+(\.[\p{L}\d-]+)+([/?#:].*)?$/u.test(s) ? 'https://' + s : s }
 // Baner (nakładka na Kamerze i Rzutniku): styl, kolor, napis, podpis, dopisek i kod QR.
 export const BANNER_DEFAULT = { style: 'rock', color: '#f6a836', title: 'Dziękujemy, że byliście z nami!', sub: 'Do zobaczenia: {nabożeństwo}', note: '', qr: 'all', link: '', pic: '', place: 'bottom' } as const
 // Banery: jeden albo kolejka kilku (slajdy w kółko co „sec” sekund). Podgląd — bieżące ustawienia; wizja — kopia z chwili
@@ -340,6 +346,7 @@ const dimmed = L => { g.fillStyle = 'rgba(0,0,0,' + Math.max(0, Math.min(0.8, (L
 // Pola w napisach: wstawione z nabożeństwa; gdy nie ma czego wstawić, cały napis znika. Miniatury pokazują przykład.
 let demo = false
 export const setDemo = (v: boolean) => { demo = v }
+export const isDemo = () => demo
 export function fill(str) {
   let s = String(str || ''), empty = false
   const svc = upcomingService(), near = nearestService.value

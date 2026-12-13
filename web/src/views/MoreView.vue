@@ -35,9 +35,9 @@ export default defineComponent({
   <template v-if="api.enabled && (ln.list.length || canManage)">
     <div class="more-sec ln-h"><h2 class="more-sec">Kanały KNS</h2><button v-if="canManage" class="ghost" @click="editLinks"><svg class="i"><use href="#pencil"/></svg>{{ ln.list.length ? 'Zmień' : 'Dodaj linki' }}</button></div>
     <nav v-if="ln.list.length" class="more-list ln-field" aria-label="Kanały KNS">
-      <button v-for="l in ln.list" :key="l.id" @click="openLink(l)"><svg class="i"><use :href="'#' + ICON[KIND(l.url)]"/></svg><span>{{ l.name }}<small class="ln-note">{{ [KIND(l.url), l.note].filter(Boolean).join(' · ') }}</small></span><small></small><svg class="i chev"><use href="#link"/></svg></button>
+      <button v-for="l in ln.list" :key="l.id" @click="openLink(l)"><svg class="i"><use :href="'#' + ICON[KIND(l.url)]"/></svg><span>{{ l.name }}<small class="ln-note">{{ [KIND(l.url), l.note, l.pub && 'publiczny'].filter(Boolean).join(' · ') }}</small></span><small></small><svg class="i chev"><use href="#link"/></svg></button>
     </nav>
-    <p v-else class="note">Dodaj linki do grup WhatsApp (członkowie, kobiety…), Facebooka i strony KNS — członkowie dotrą do nich z aplikacji. Linki widzą tylko zalogowani.</p>
+    <p v-else class="note">Dodaj linki do grup WhatsApp (członkowie, kobiety…), Facebooka i strony KNS — członkowie dotrą do nich z aplikacji. Zaznaczone jako „Publiczny” są też na stronie /linki (kod QR w Więcej → Kody QR).</p>
   </template>
   <!-- te same grupy i pozycje co w bocznym pasku na komputerze (bez tych z dolnego paska) -->
   <template v-for="grp in sideNav" :key="grp.title">
@@ -52,12 +52,14 @@ export default defineComponent({
     <div v-if="ln.edit" class="np-overlay" @click.self="ln.edit = null" @keydown.esc="ln.edit = null">
       <div class="np-panel ln-dlg" role="dialog" aria-modal="true" aria-label="Kanały KNS">
         <div class="ln-dh"><b>Kanały KNS</b><button class="icon" aria-label="Zamknij" @click="ln.edit = null"><svg class="i"><use href="#x"/></svg></button></div>
-        <p class="note">Link do grupy WhatsApp skopiujesz w WhatsAppie: grupa → „Zaproś przez link”. Widzą je tylko zalogowani członkowie.</p>
+        <p class="note">Link do grupy WhatsApp skopiujesz w WhatsAppie: grupa → „Zaproś przez link”. Linki widzą tylko zalogowani członkowie — chyba że zaznaczysz „Publiczny”.</p>
         <div v-for="(l, i) in ln.edit" :key="i" class="ln-row">
           <input v-model="l.name" maxlength="60" placeholder="Nazwa, np. WhatsApp — kobiety" aria-label="Nazwa" autocomplete="off">
           <input v-model="l.url" maxlength="500" type="url" inputmode="url" placeholder="https://chat.whatsapp.com/…" aria-label="Link" autocomplete="off">
           <input v-model="l.note" maxlength="120" placeholder="Opis (opcjonalnie), np. ogłoszenia dla członków" aria-label="Opis" autocomplete="off">
+          <p v-if="l.pub && KIND(l.url) === 'WhatsApp'" class="ln-warn">Każdy, kto otworzy stronę linków, będzie mógł dołączyć do tej grupy.</p>
           <div class="ln-ra">
+            <label class="ln-pub"><input v-model="l.pub" type="checkbox"> Publiczny (strona /linki)</label>
             <button class="icon" aria-label="Wyżej" :disabled="i === 0" @click="move(i, -1)"><svg class="i"><use href="#up"/></svg></button>
             <button class="icon" aria-label="Niżej" :disabled="i === ln.edit.length - 1" @click="move(i, 1)"><svg class="i"><use href="#down"/></svg></button>
             <button class="icon" aria-label="Usuń link" @click="ln.edit.splice(i, 1)"><svg class="i"><use href="#trash"/></svg></button>
@@ -128,7 +130,10 @@ export default defineComponent({
 .ln-dh b { font-size: 17px; }
 .ln-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 14px; background: var(--panel2); }
 .ln-row input { min-height: 44px; font-size: 15px; }
-.ln-ra { display: flex; gap: 6px; justify-content: flex-end; }
+.ln-ra { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.ln-pub { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 14px; }
+.ln-pub input { width: 20px; height: 20px; min-height: 0; margin: 0; }
+.ln-warn { margin: 0; color: var(--bad-text); font-size: 13px; }
 .ln-ra .icon { width: 38px !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; }
 .ln-df { display: flex; gap: 8px; justify-content: flex-end; }
 </style>

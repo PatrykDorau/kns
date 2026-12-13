@@ -9,7 +9,7 @@ const SCENE_HELP: Record<string, string> = {
   media: 'Materiał z Biblioteki na cały ekran — wybierz go niżej w Bibliotece („Na ekran”).',
   life: 'Kamera i jadące obok ogłoszenia, do tego najbliższe wydarzenia i kod QR. Na czas, gdy kamerzysta chodzi między ludźmi.',
   split: 'Dwa okna tej samej wielkości obok siebie — np. kamera i rzutnik. Co jest w którym oknie — pod scenami.',
-  end: 'Podziękowanie z kodami QR (wsparcie, YouTube, Spotify) — dane do wsparcia w „Plansza końcowa” w prawej kolumnie.',
+  end: 'Podziękowanie z kodami QR (YouTube, Spotify) i numerem BLIK — dane do wsparcia w „Plansza końcowa” w prawej kolumnie.',
 }
 
 

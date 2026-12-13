@@ -65,6 +65,7 @@ const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
     </label>
     <div class="am-mon" :class="{ on: studio.monitor }" role="group" aria-label="Odsłuch">
       <button type="button" class="am-mon-btn" :aria-pressed="studio.monitor" title="Odsłuch — słyszysz w słuchawkach dokładnie to, co idzie na stream (mikser, muzyka, filmy). Nie zmienia dźwięku transmisji." @click="setMonitor(!studio.monitor)"><Icon name="headphones" /><span class="am-mon-t">{{ studio.monitor ? 'Odsłuch włączony' : 'Odsłuch' }}</span></button>
+      <span class="am-mon-l">Wyjście</span>
       <select :value="settings.monitorOut || ''" aria-label="Wyjście odsłuchu (słuchawki)" title="Gdzie grać odsłuch — wybierz słuchawki" @change="setMonitorOut(($event.target as HTMLSelectElement).value)">
         <option value="">domyślne wyjście</option>
         <option v-if="outMissing" :value="settings.monitorOut">{{ settings.monitorOut }} (niepodłączone)</option>
@@ -112,12 +113,16 @@ const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
 .am-mon-btn :deep(svg) { width: 15px; height: 15px; }
 .am-mon.on .am-mon-btn { background: #2f9e6b; border-color: #2f9e6b; color: #fff; }
 .am-mon select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; }
-.am-mon input { width: 90px; flex: none; accent-color: #2f9e6b; }
+.am-mon-l { flex: none; margin-left: 4px; color: var(--muted); }
+/* listy wyboru widać jak listy: własne tło i ramka, szerokość na nazwę (na całą szerokość wyglądały jak zwykły napis) */
+.am-src select, .am-mon select { flex: 0 1 300px; height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent) !important; border-radius: 9px; background-color: var(--panel3) !important; text-overflow: ellipsis; cursor: pointer; }
+.am-src select:hover, .am-mon select:hover { border-color: color-mix(in srgb, var(--text) 45%, transparent) !important; }
+.am-mon input { margin-left: auto; width: 90px; flex: none; accent-color: #2f9e6b; }
 .am-tog { grid-area: tog; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--muted); cursor: pointer; }
 .am-tog :deep(svg) { width: 15px; height: 15px; }
 .am-tog:hover { color: var(--text); }
 .am-fold { grid-template-columns: 1fr auto auto auto; grid-template-areas: 'bar state mon tog'; padding: 5px 8px; margin-top: 6px; }
-.am-fold .am-src, .am-fold .am-scale, .am-fold .am-gain, .am-fold .am-mon select, .am-fold .am-mon input, .am-fold .am-mon-t { display: none; }
+.am-fold .am-src, .am-fold .am-scale, .am-fold .am-gain, .am-fold .am-mon select, .am-fold .am-mon-l, .am-fold .am-mon input, .am-fold .am-mon-t { display: none; }
 .am-fold .am-bar { gap: 2px; padding: 0; }
 .am-fold .am-track { height: 7px; }
 .am-fold .am-ch { grid-template-columns: 10px 1fr 24px; gap: 5px; }

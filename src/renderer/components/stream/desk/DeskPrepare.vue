@@ -16,6 +16,7 @@ import EndLook from './EndLook.vue'
 import LifeLook from './LifeLook.vue'
 import LowerLook from './LowerLook.vue'
 import PrayerLook from './PrayerLook.vue'
+import QrLook from './QrLook.vue'
 import VerseLook from './VerseLook.vue'
 
 // Przygotowanie: tu powstają presety (cały wygląd plansz i nakładek) — w Studio zostaje już tylko ich wybór.
@@ -274,7 +275,7 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
         </div>
         <div class="prep-head">
           <label>Nazwa <input v-model="preset.name" maxlength="30" placeholder="np. Zbiórka na remont"></label>
-          <label>Opis <input v-model="preset.desc" maxlength="60" placeholder="np. Po kazaniu, przelew i BLIK"></label>
+          <label>Opis <input v-model="preset.desc" maxlength="60" placeholder="np. Po kazaniu"></label>
           <button class="small" @click="duplicate"><Icon name="copy" />Duplikuj</button>
           <button class="small" @click="remove"><Icon name="trash" />Usuń</button>
         </div>
@@ -283,6 +284,7 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
         <BannerSettings v-else-if="preset.kind === 'banner'" :key="preset.id" :preset="preset.data" />
         <LifeLook v-else-if="preset.kind === 'life'" :key="preset.id" :look="preset.data" />
         <LowerLook v-else-if="preset.kind === 'lower'" :key="preset.id" :look="preset.data" />
+        <QrLook v-else-if="preset.kind === 'qr'" :key="preset.id" :look="preset.data" />
         <VerseLook v-else-if="preset.kind === 'verse'" :key="preset.id" :look="preset.data" />
         <PrayerLook v-else :key="preset.id" :look="preset.data" />
       </div>

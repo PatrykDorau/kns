@@ -3,7 +3,7 @@
 import { itemById, settings } from '@/stores'
 import type { Look } from '@/types'
 import { studio } from './state'
-import { CD_DEFAULT, END_DEFAULT, LIFE_DEFAULT, bannerSet, lowerNow } from './cards'
+import { CD_DEFAULT, END_DEFAULT, LIFE_DEFAULT, QR_DEFAULT, bannerSet, lowerNow } from './cards'
 
 // Bieżący wygląd plansz z ustawień (kopia) — wizja dostaje go przy „Na wizję”, podgląd zawsze rysuje z ustawień.
 const copy = x => (x == null ? x : JSON.parse(JSON.stringify(x)))
@@ -20,16 +20,17 @@ let fadeHook: (() => void) | null = null
 export const setFadeHook = (f: (() => void) | null) => { fadeHook = f }
 const snap = l => ({ ...l, pip: { ...l.pip }, mpos: { ...l.mpos }, pips: copy(l.pips || []), split: { ...(l.split || {}) }, styles: l.styles ? copy(l.styles) : l.styles })
 const same = (a, b) => a.scene === b.scene && a.lowerThird === b.lowerThird && a.pip.corner === b.pip.corner && a.pip.size === b.pip.size && !!a.pip.on === !!b.pip.on
-  && !!a.endOvl === !!b.endOvl && !!a.prayer === !!b.prayer && sameStyles(a, b) && a.media === b.media && a.omedia === b.omedia && a.ovl === b.ovl && a.mpos.corner === b.mpos.corner && a.mpos.size === b.mpos.size
+  && !!a.endOvl === !!b.endOvl && !!a.prayer === !!b.prayer && !!a.qr === !!b.qr && sameStyles(a, b) && a.media === b.media && a.omedia === b.omedia && a.ovl === b.ovl && a.mpos.corner === b.mpos.corner && a.mpos.size === b.mpos.size
   && JSON.stringify(a.pips || []) === JSON.stringify(b.pips || []) && (a.scene !== 'split' || JSON.stringify(a.split || null) === JSON.stringify(b.split || null))
-export const differs = () => !same(studio.preview, studio.program) || bannerPending() || prayerPending() || lowerPending()
+// kod QR bez linku nie ma czego wysłać — nie liczy się jako zmiana
+export const differs = () => !same({ ...studio.preview, qr: studio.preview.qr && qrReady() }, studio.program) || bannerPending() || prayerPending() || lowerPending() || qrPending()
 export function toProgram(fn) {
   const before = snap(studio.program)
   fn(studio.program)
   if (studio.program.lowerThird && !before.lowerThird) studio.program.lowerAt = performance.now()
   if (!studio.program.lowerThird && before.lowerThird) studio.program.lowerOff = performance.now()
   // sam pasek mówcy wjeżdża/wyjeżdża — bez przenikania całego obrazu
-  const swapped = JSON.stringify(before.banner?.list) !== JSON.stringify(studio.program.banner?.list) || JSON.stringify(before.prayerLook) !== JSON.stringify(studio.program.prayerLook) || JSON.stringify(before.verse || null) !== JSON.stringify(studio.program.verse || null)
+  const swapped = JSON.stringify(before.banner?.list) !== JSON.stringify(studio.program.banner?.list) || JSON.stringify(before.prayerLook) !== JSON.stringify(studio.program.prayerLook) || JSON.stringify(before.verse || null) !== JSON.stringify(studio.program.verse || null) || JSON.stringify(before.qrLook || null) !== JSON.stringify(studio.program.qrLook || null)
   if (swapped || !same({ ...before, lowerThird: studio.program.lowerThird }, studio.program)) { fade.from = before; fade.at = performance.now(); fadeHook?.() }
 }
 // Zmiana idzie na podgląd; przy „Od razu na wizję” — też na wizję.
@@ -53,7 +54,7 @@ export function setLowerThird(v: boolean) {
 const lowerSet = () => JSON.parse(JSON.stringify(lowerNow()))
 export const lowerPending = () => !!studio.program.lowerThird && JSON.stringify(studio.program.lowerLook || null) !== JSON.stringify(lowerSet())
 // tylko podgląd — nakładka czeka na potwierdzenie (ustawienia widać pod paskiem nakładek)
-export function previewOverlay(key: 'lowerThird' | 'prayer' | 'endOvl', v: boolean) { change(key === 'lowerThird' ? lt(v) : l => { l[key] = v }) }
+export function previewOverlay(key: 'lowerThird' | 'prayer' | 'endOvl' | 'qr', v: boolean) { change(key === 'lowerThird' ? lt(v) : l => { l[key] = v }) }
 export function clearPreviewMedia() { change(l => { l.ovl = 'off' }) }
 // Werset: najpierw podgląd; live — od razu także na wizji (kolejny slajd fragmentu, który już tam jest).
 export function setVerse(v: Look['verse'], live = false) { studio.preview.verse = v; if (live) toProgram(l => { l.verse = v }) }
@@ -71,6 +72,16 @@ export function setPrayer(v: boolean) {
   if (v) onAirPreset('prayer')
 }
 export const prayerPending = () => !!studio.program.prayer && JSON.stringify(studio.program.prayerLook || null) !== JSON.stringify(prayerSet())
+// kod QR: wizja dostaje kopię z chwili wysłania; bez linku nie ma czego pokazać
+const qrSet = () => copy({ ...QR_DEFAULT, ...(settings.qrLook || {}) })
+export const qrReady = () => !!String(settings.qrLook?.link || '').trim()
+export function setQr(v: boolean) {
+  if (v && !qrReady()) { studio.preview.qr = true; return }
+  studio.preview.qr = v
+  toProgram(l => { l.qr = v; l.qrLook = v ? qrSet() : null })
+  if (v) onAirPreset('qr')
+}
+export const qrPending = () => !!studio.program.qr && qrReady() && JSON.stringify(studio.program.qrLook || null) !== JSON.stringify(qrSet())
 // baner: wizja dostaje kopię ustawień z chwili wysłania (kolejne zmiany — najpierw na podglądzie, potem bannerToProgram)
 // „at”: kolejka na wizji zawsze rusza od pierwszego banera
 const bannerCopy = () => ({ ...copy(bannerSet()), at: performance.now() })
@@ -107,7 +118,7 @@ export function pipToProgram() { const p = { ...studio.preview.pip }; toProgram(
 export function mediaPipToProgram() { const { omedia, ovl } = studio.preview, mpos = { ...studio.preview.mpos }; toProgram(l => { l.omedia = omedia; l.ovl = ovl; l.mpos = mpos }) }
 // „Na wizję”: podgląd przechodzi na wizję (przenikanie), podgląd zostaje bez zmian.
 // (napisy mają jeden przełącznik dla podglądu i wizji — „Na wizję” ich nie zmienia)
-export function take() { const p = snap(studio.preview); toProgram(l => { Object.assign(l, { scene: p.scene, lowerThird: p.lowerThird, lowerLook: p.lowerThird ? lowerSet() : l.lowerLook, endOvl: p.endOvl, banner: p.endOvl ? bannerCopy() : null, prayer: p.prayer, prayerLook: p.prayer ? prayerSet() : null, styles: studio.direct ? null : liveStyles(), pip: p.pip, media: p.media, omedia: p.omedia, ovl: p.ovl, mpos: p.mpos, pips: p.pips, split: p.split }) }); onAirPreset('cd', 'end', 'life', 'banner', 'prayer', 'lower') }
+export function take() { const p = snap(studio.preview); toProgram(l => { Object.assign(l, { scene: p.scene, lowerThird: p.lowerThird, lowerLook: p.lowerThird ? lowerSet() : l.lowerLook, endOvl: p.endOvl, banner: p.endOvl ? bannerCopy() : null, prayer: p.prayer, prayerLook: p.prayer ? prayerSet() : null, qr: !!p.qr && qrReady(), qrLook: p.qr && qrReady() ? qrSet() : null, styles: studio.direct ? null : liveStyles(), pip: p.pip, media: p.media, omedia: p.omedia, ovl: p.ovl, mpos: p.mpos, pips: p.pips, split: p.split }) }); onAirPreset('cd', 'end', 'life', 'banner', 'prayer', 'lower', 'qr') }
 export function setDirect(v) { studio.direct = !!v; if (v) take(); else studio.program.styles = liveStyles() }
 // Wygląd na start (zapamiętane okienko): ten sam na podglądzie i wizji.
 export function initLook(pip) { for (const l of [studio.preview, studio.program]) l.pip = { ...l.pip, ...pip }; studio.program.styles = studio.direct ? null : liveStyles() }

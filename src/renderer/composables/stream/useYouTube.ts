@@ -81,6 +81,10 @@ export function useYouTube(service: Ref<Service | null>) {
       settings.ytThumbs = { ...Object.fromEntries(keep), [b.id]: thumbKey(svc) }
     } catch (e) { thumbError.value = 'Miniatura: ' + (e?.message || e) } finally { thumbBusy.value = false }
   }
+  // ręcznie: najpierw potwierdzenie (miniatura na YouTube zmienia się od razu i nie da się jej cofnąć z aplikacji)
+  async function askThumb(b: YtBroadcast | null, svc = service.value) {
+    if (b?.id && svc && await ask('Transmisja: „' + b.title + '”\n\nObecna miniatura na YouTube zostanie zastąpiona.', { title: 'Ustawić miniaturę z planu?', ok: 'Ustaw na YouTube' })) await setThumb(b, svc)
+  }
   async function refreshFromService(b: YtBroadcast) {
     const svc = service.value
     if (svc) await ytDo(() => api.ytUpdate({ id: b.id, title: ytTitle(svc), description: ytDescription(svc), start: ytStart(svc), privacy: b.privacy }))
@@ -110,7 +114,7 @@ export function useYouTube(service: Ref<Service | null>) {
 
   return {
     yt, ytBusy, ytError, showKey, copied, loadYt, ytDo, ytLogin, ytLogout, copy,
-    serviceStarted, forService, privacy, createForService, refreshFromService, endBroadcast, thumbBusy, thumbError, thumbKey, thumbOf, setThumb,
+    serviceStarted, forService, privacy, createForService, refreshFromService, endBroadcast, thumbBusy, thumbError, thumbKey, thumbOf, setThumb, askThumb,
     upcoming, chosenId, chosen, newTitle, nextTitle, signal,
   }
 }

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0a" media="(prefers-color-scheme: dark)">
+<title>Kościół Na Skale — linki</title>
+<meta name="description" content="Wszystkie miejsca, w których znajdziesz Kościół Na Skale.">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<!-- Wszystkie nasze linki (kod QR, bez konta). Lista: w aplikacji Więcej → Kanały KNS, zaznaczone „Publiczny”;
+     YouTube i Spotify z „Posłuchaj”, BLIK i przelew z „Cele wsparcia” (kns_links_public). -->
+<style>
+  :root { --bg: #f3f1ec; --panel: #e9e6de; --text: #141612; --muted: #55574d; --accent: #f2a53c; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0a; --panel: #1b1a18; --text: #f4f2ec; --muted: #aca89f; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.4 "Bricolage Grotesque", system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 520px; min-height: 100vh; margin: 0 auto; padding: max(48px, env(safe-area-inset-top)) 18px 40px; display: flex; flex-direction: column; }
+  header { margin-bottom: 28px; }
+  header img { display: block; width: 76px; height: 76px; border-radius: 50%; background: #141612; }
+  h1 { margin: 16px 0 0; font-size: 38px; line-height: 1; font-weight: 800; letter-spacing: -.045em; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li a { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 18px; border-radius: 20px; background: var(--panel); color: inherit; text-decoration: none; transition: transform .15s, background .15s; }
+  li a:active { transform: scale(.985); }
+  @media (hover: hover) { li a:hover { background: var(--accent); color: #2a1906; } li a:hover small { color: inherit; } }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  li svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  li span { flex: 1; min-width: 0; }
+  li b { display: block; font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
+  small { color: var(--muted); font-size: 14px; }
+  .note { color: var(--muted); }
+  h2 { margin: 34px 0 10px; font-size: 22px; line-height: 1.1; font-weight: 750; letter-spacing: -.03em; }
+  .pay { display: grid; gap: 10px; }
+  .pay section { padding: 16px 18px; border-radius: 20px; background: var(--panel); }
+  .pay h3 { margin: 0 0 10px; font-size: 18px; font-weight: 650; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row + .row { margin-top: 12px; }
+  .row span { flex: 1; min-width: 0; }
+  .row small { display: block; }
+  .row b { font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .blik .row b { font-size: 26px; font-weight: 750; letter-spacing: -.02em; }
+  button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/znak.png" alt=""><h1>Kościół Na Skale</h1></header>
+  <div id="app"><p class="note">Wczytuję linki…</p></div>
+</main>
+<script>
+(async () => {
+  const SB = { url: 'https://igkjlgdpvgdeqfqctnnf.supabase.co', key: 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI' }
+  const app = document.getElementById('app')
+  const ICONS = [
+    [/whatsapp\.com|wa\.me|signal\.|t\.me/i, '<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12Z"/>'],
+    [/facebook\.com|fb\.com|fb\.me/i, '<path d="M14 8h2.5V4.5H14A3.5 3.5 0 0 0 10.5 8v2.5H8V14h2.5v6.5H14V14h2.5l.5-3.5h-3V8.500Z"/>'],
+    [/instagram\.com/i, '<rect x="4" y="4" width="16" height="16" rx="4.500"/><circle cx="12" cy="12" r="3.600"/><path d="M16.700 7.300h.01"/>'],
+    [/youtube\.com|youtu\.be/i, '<rect x="3" y="6" width="18" height="12" rx="3.500"/><path d="m10.500 9.500 4 2.500-4 2.500Z"/>'],
+    [/spotify\.com|podcast/i, '<path d="M5 14v-2a7 7 0 0 1 14 0v2"/><rect x="4" y="13.500" width="4" height="6" rx="1.500"/><rect x="16" y="13.500" width="4" height="6" rx="1.500"/>'],
+    [/kalendarz|calendar/i, '<rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>'],
+    [/maps\.|goo\.gl\/maps/i, '<path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/>'],
+    [/./, '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>'],
+  ]
+  const say = t => { app.innerHTML = '<p class="note"></p>'; app.firstChild.textContent = t }
+  // BLIK na telefon i przelew — każde pole z przyciskiem „Kopiuj”
+  const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (cls) e.className = cls; return e }
+  function row(label, value, copy = value) {
+    const r = el('div', '', 'row'), s = el('span'), b = el('button', 'Kopiuj')
+    s.append(el('small', label), el('b', value))
+    b.type = 'button'; b.setAttribute('aria-label', 'Kopiuj: ' + label)
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(copy); b.textContent = 'Skopiowano' } catch { getSelection().selectAllChildren(s.lastChild); b.textContent = 'Zaznaczono' }
+      setTimeout(() => { b.textContent = 'Kopiuj' }, 1800)
+    }
+    r.append(s, b)
+    return r
+  }
+  function support(s) {
+    const acc = String(s.account || '').replace(/\D/g, ''), tel = String(s.blik || '').replace(/[^\d+]/g, '').replace(/^\+?48(?=\d{9}$)/, '')
+    if (!acc && !tel) return null
+    const box = el('div', '', 'pay')
+    if (tel) { const p = el('section', '', 'blik'); p.append(el('h3', 'BLIK na telefon'), row('Numer telefonu', tel.replace(/(\d{3})(?=\d)/g, '$1 '), tel)); box.append(p) }
+    if (acc) {
+      const p = el('section')
+      p.append(el('h3', 'Przelew'), row('Numer konta', acc.length === 26 ? acc.slice(0, 2) + ' ' + acc.slice(2).replace(/(\d{4})(?=\d)/g, '$1 ') : s.account, acc))
+      if (s.name) p.append(row('Odbiorca', s.name))
+      p.append(row('Tytuł', 'Darowizna')) // tytuł z „Cele wsparcia” (dziesięcina) jest dla członków
+      box.append(p)
+    }
+    return [el('h2', 'Wesprzyj kościół'), box]
+  }
+  try {
+    // podgląd bez bazy (testy): /linki?t=test
+    const data = new URLSearchParams(location.search).get('t') === 'test'
+      ? { listen: { youtube: 'https://youtube.com/@przyklad', spotify: 'https://open.spotify.com/show/x' }, support: { account: '11222233334444555566667777', name: 'Kościół Przykładowy', title: 'Darowizna', blik: '600100200' }, links: [{ name: 'YouTube', url: 'https://youtube.com/@przyklad', note: 'Kazania i transmisje' }, { name: 'Facebook', url: 'https://facebook.com/przyklad', note: '' }, { name: 'Kalendarz wydarzeń', url: 'https://example.com/kalendarz', note: 'Co się dzieje w tym tygodniu' }, { name: 'Jak dojechać', url: 'https://maps.google.com/?q=x', note: '' }] }
+      : await fetch(SB.url + '/rest/v1/rpc/kns_links_public', { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: '{}' }).then(r => { if (!r.ok) throw 0; return r.json() })
+    const list = [...(data.links || [])], has = re => list.some(l => re.test(l.url))
+    if (data.listen?.youtube && !has(/youtube\.com|youtu\.be/i)) list.push({ name: 'YouTube', url: data.listen.youtube, note: 'Kazania i transmisje' })
+    if (data.listen?.spotify && !has(/spotify\.com/i)) list.push({ name: 'Spotify', url: data.listen.spotify, note: 'Kazania jako podcast' })
+    const ul = document.createElement('ul')
+    for (const l of list) {
+      if (!/^https:\/\//i.test(l.url)) continue
+      const li = document.createElement('li'), a = document.createElement('a'), span = document.createElement('span'), b = document.createElement('b')
+      a.href = l.url; a.rel = 'noopener'
+      a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.find(([re]) => re.test(l.url))[1] + '</svg>'
+      b.textContent = l.name; span.append(b)
+      if (l.note) { const s = document.createElement('small'); s.textContent = l.note; span.append(s) }
+      a.append(span); li.append(a); ul.append(li)
+    }
+    const pay = support(data.support || {})
+    if (ul.children.length || pay) app.replaceChildren(...[ul, ...(pay || [])].filter(Boolean)); else say('Wkrótce pojawią się tu nasze linki.')
+  } catch { say('Nie udało się wczytać linków. Sprawdź internet i odśwież stronę.') }
+})()
+</script>
+</body>
+</html>

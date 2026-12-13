@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
-import { bannerPending, differs, lowerPending, prayerPending, studio, take } from '@/services/studio'
+import { bannerPending, differs, lowerPending, prayerPending, qrPending, qrReady, studio, take } from '@/services/studio'
 import { bannerSet } from '@/services/studio/cards'
 import { ensurePresets, pickPreset, presetThumb, presetsOf, sendOverlay, stepBanner } from '@/services/studio/presets'
 import { useDesk } from '@/composables/stream/useStreamDesk'
@@ -17,11 +17,12 @@ ensurePresets()
 const list = computed(() => presetsOf(props.kind))
 const chosen = computed(() => settings.presetOn?.[props.kind] || '')
 const overlay = computed(() => !['cd', 'end', 'life'].includes(props.kind))
-const onAir = computed(() => ({ cd: studio.program.scene === 'countdown', end: studio.program.scene === 'end', life: studio.program.scene === 'life', banner: !!studio.program.endOvl, verse: !!studio.program.verse, prayer: !!studio.program.prayer, lower: !!studio.program.lowerThird })[props.kind])
+const onAir = computed(() => ({ cd: studio.program.scene === 'countdown', end: studio.program.scene === 'end', life: studio.program.scene === 'life', banner: !!studio.program.endOvl, verse: !!studio.program.verse, prayer: !!studio.program.prayer, lower: !!studio.program.lowerThird, qr: !!studio.program.qr })[props.kind])
 const isAir = (id: string) => onAir.value && studio.airPreset[props.kind] === id
 const pending = computed(() => {
   if (!overlay.value) return !studio.direct && differs()
   if (props.kind === 'lower') return !!studio.preview.lowerThird && (!studio.program.lowerThird || lowerPending())
+  if (props.kind === 'qr') return !!studio.preview.qr && qrReady() && (!studio.program.qr || qrPending())
   if (props.kind === 'verse') return !!studio.preview.verse && JSON.stringify(studio.preview.verse) !== JSON.stringify(studio.program.verse || null)
   return props.kind === 'banner' ? !!studio.preview.endOvl && (!studio.program.endOvl || bannerPending()) : !!studio.preview.prayer && (!studio.program.prayer || prayerPending())
 })
