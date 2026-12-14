@@ -11,9 +11,9 @@ const ICON = { WhatsApp: 'mail', Facebook: 'users', Instagram: 'image', YouTube:
 export default defineComponent({
   setup() {
     const app = useApp()
-    // Kanały KNS (grupy WhatsApp, Facebook, strona www) — tylko dla zalogowanych członków; zmienia zarządzający
+    // Kanały KNS (np. grupy WhatsApp) — tylko linki dla członków; publiczne są na stronie /linki, tu ich nie powtarzamy
     const ln = reactive({ list: [] })
-    async function loadLinks() { try { ln.list = await app.api.call('linksLoad') } catch { ln.list = [] } }
+    async function loadLinks() { try { ln.list = (await app.api.call('linksLoad') || []).filter(l => !l.pub) } catch { ln.list = [] } }
     watch(() => app.ready.value && app.api.enabled, on => { if (on) loadLinks() }, { immediate: true })
     const openLink = l => window.open(l.url, '_blank', 'noopener')
     return { ...app, TAB_IDS, ln, openLink, KIND, ICON }
@@ -28,9 +28,9 @@ export default defineComponent({
   <template v-if="api.enabled && (ln.list.length || canManage)">
     <div class="more-sec ln-h"><h2 class="more-sec">Kanały KNS</h2><button v-if="canManage" class="ghost" @click="openLinksAdmin"><svg class="i"><use href="#pencil"/></svg>{{ ln.list.length ? 'Zmień' : 'Dodaj linki' }}</button></div>
     <nav v-if="ln.list.length" class="more-list ln-field" aria-label="Kanały KNS">
-      <button v-for="l in ln.list" :key="l.id" @click="openLink(l)"><svg class="i"><use :href="'#' + ICON[KIND(l.url)]"/></svg><span>{{ l.name }}<small class="ln-note">{{ [KIND(l.url), l.note, l.pub && 'publiczny'].filter(Boolean).join(' · ') }}</small></span><small></small><svg class="i chev"><use href="#link"/></svg></button>
+      <button v-for="l in ln.list" :key="l.id" @click="openLink(l)"><svg class="i"><use :href="'#' + ICON[KIND(l.url)]"/></svg><span>{{ l.name }}<small class="ln-note">{{ [KIND(l.url), l.note].filter(Boolean).join(' · ') }}</small></span><small></small><svg class="i chev"><use href="#link"/></svg></button>
     </nav>
-    <p v-else class="note">Dodaj linki do grup WhatsApp (członkowie, kobiety…), Facebooka i strony KNS — członkowie dotrą do nich z aplikacji. Zaznaczone jako „Publiczny” są też na stronie /linki (kod QR w Więcej → Kody QR).</p>
+    <p v-else class="note">Dodaj linki dla członków, np. do grup WhatsApp. Zaznaczone jako „Publiczny” pokazują się tylko na stronie /linki.</p>
   </template>
   <!-- te same grupy i pozycje co w bocznym pasku na komputerze (bez tych z dolnego paska) -->
   <template v-for="grp in sideNav" :key="grp.title">

@@ -76,7 +76,7 @@ export default defineComponent({
 
     <section class="lp-wide">
       <div class="lp-h"><h3>Pozostałe linki</h3><button type="button" class="small" :disabled="st.links.length >= 30" @click="add"><svg class="i"><use href="#plus"/></svg>Dodaj link</button></div>
-      <p class="lp-hint">Grupy WhatsApp, Facebook, Instagram, mapa dojazdu. Członkowie widzą wszystkie w „Więcej”, goście tylko zaznaczone jako publiczne.</p>
+      <p class="lp-hint">Grupy WhatsApp, Facebook, Instagram, mapa dojazdu. Publiczne są na stronie z linkami, pozostałe widzą tylko członkowie w „Więcej”.</p>
       <div v-for="(l, i) in st.links" :key="i" class="lp-link">
         <div class="lp-two"><input v-model="l.name" maxlength="60" placeholder="Nazwa, np. Facebook" :aria-label="'Nazwa linku ' + (i + 1)" autocomplete="off"><input v-model="l.url" maxlength="500" inputmode="url" placeholder="https://…" :aria-label="'Adres linku ' + (i + 1)" autocomplete="off"></div>
         <input v-model="l.note" maxlength="120" placeholder="Opis (opcjonalnie)" :aria-label="'Opis linku ' + (i + 1)" autocomplete="off">

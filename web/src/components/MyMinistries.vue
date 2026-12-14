@@ -98,7 +98,7 @@ export default defineComponent({
           <small>Zgłoszenia do akceptacji</small>
           <div v-for="p in m.pending" :key="p.id" class="ms-row">
             <span class="ms-av">{{ initials(p.name) }}</span><span class="ms-who"><b>{{ p.name }}</b><small v-if="p.grupa">{{ p.grupa }}</small></span>
-            <button class="small" :disabled="busy" @click="decideMinistry(m, p, false)">Odrzuć</button><button class="small primary" :disabled="busy" @click="decideMinistry(m, p, true)">Akceptuj</button>
+            <button class="dec" :disabled="busy" :aria-label="'Odrzuć: ' + p.name" title="Odrzuć" @click="decideMinistry(m, p, false)"><svg class="i"><use href="#x"/></svg></button><button class="dec primary" :disabled="busy" :aria-label="'Akceptuj: ' + p.name" title="Akceptuj" @click="decideMinistry(m, p, true)"><svg class="i"><use href="#check"/></svg></button>
           </div>
         </div>
         <p v-if="!team.length" class="note">Nikt jeszcze nie służy.</p>

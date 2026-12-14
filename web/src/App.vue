@@ -114,7 +114,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.52 · 14.12.2026'
+const VERSION = '4.53 · 14.12.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -1503,11 +1503,17 @@ export default defineComponent({
     }
     // Po każdej zmianie w służbach: powiadomienia (dzwonek) od razu też na telefony odbiorców.
     const serveCall = (action, data) => guard(async () => { await api.call(action, data); api.call('pushInbox').catch(() => {}); await loadServe() })
-    // Sekcje: najpierw służby szukające chętnych, potem pozostałe.
-    const serveSections = computed(() => [
-      { id: 'seeking', title: 'Szukają chętnych', list: serve.list.filter(m => m.seeking) },
-      { id: 'all', title: serve.list.some(m => m.seeking) ? 'Pozostałe służby' : 'Wszystkie służby', list: serve.list.filter(m => !m.seeking) },
-    ].filter(x => x.list.length))
+    // Sekcje: służby, które czekają na chętnych (bez tych, w których już jestem), moje, pozostałe.
+    const serveSections = computed(() => {
+      const my = m => m.leader || m.mine, l = serve.list
+      const sec = [
+        { id: 'seeking', title: 'Szukają chętnych', list: l.filter(m => m.seeking && !my(m)) },
+        { id: 'mine', title: 'Twoje służby', list: l.filter(my) },
+        { id: 'all', title: 'Pozostałe służby', list: l.filter(m => !m.seeking && !my(m)) },
+      ].filter(x => x.list.length)
+      if (sec.length === 1 && sec[0].id === 'all') sec[0].title = 'Wszystkie służby'
+      return sec
+    })
     const canCreateMinistry = computed(() => canManage.value || myRoles.value.includes('lider'))
     // Lider: dodawanie osób od razu (bez zgłoszenia) i usuwanie ze służby.
     const addTo = ref(null), addQuery = ref(''), addPeople = ref([])
@@ -2574,6 +2580,11 @@ export default defineComponent({
     const markInstalled = () => { installed.value = true }
     navigator.getInstalledRelatedApps?.().then(apps => { if (apps.length) markInstalled() }).catch(() => {})
     const showHelp = ref(false)
+    // karta „Zainstaluj aplikację”; „Nie teraz” — wraca za tydzień (cały czas jest w Mój profil → Aplikacja)
+    const installHidden = ref((() => { try { return Date.now() - +(localStorage.getItem('kns-install-later') || 0) < 7 * 864e5 } catch { return false } })())
+    const canInstall = computed(() => !desktop && !installed.value && (canPrompt.value || ios))
+    const installAsk = computed(() => canInstall.value && !installHidden.value && !showHelp.value)
+    function installLater() { installHidden.value = true; try { localStorage.setItem('kns-install-later', String(Date.now())) } catch { /* tryb prywatny */ } }
     // Chrome proponuje instalację tylko wtedy, gdy aplikacji nie ma na telefonie — wtedy karta zawsze się pokazuje.
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptEvent = e; canPrompt.value = true; if (!matchMedia('(display-mode: standalone)').matches) installed.value = false })
     addEventListener('appinstalled', markInstalled)
@@ -2941,7 +2952,7 @@ export default defineComponent({
       inviteEvent, moreView, openMore, fromMore, navFromMore, backOut, nextService, startsAt, now, nextSundayDate, planSunday, untilText, weekItems, dayLabel, desktopMode,
       api, me, gate, viewAs, setViewAs, realManage, canEdit, canManage, canCamera, myRanks, recheck, continueToDrive,
       peopleView, people, peopleBusy, peopleGroups, peopleUi, rankName, ranksShown, openRanks, cancelRanks, pendingCount, statusCount, undoPerson, askAgain, askAgainState, ranks, initials, ago, rolesChanged, toggleRank, loadPeople, openPeople, setPerson,
-      showTabs, countdown, wd, relDay, DEFAULT_TIME, DEFAULT_PLACE, push, enablePush, disablePush, pushAsk, pushAskMode, pushLater, testPush, mailTest, testNewsletter, saveSchedule, DAYS, HOURS,
+      showTabs, countdown, wd, relDay, DEFAULT_TIME, DEFAULT_PLACE, push, enablePush, disablePush, pushAsk, pushAskMode, pushLater, installAsk, installLater, canInstall, testPush, mailTest, testNewsletter, saveSchedule, DAYS, HOURS,
       camera, cue: cam.cue, cueText: CUE_TEXT, cueTopic, cueSay: cam.say, cueNotify, toggleCueNotify, pushSupported: push.supported, openCamera, closeCamera, enableSound: cam.enableSound,
       embedded, chromeLink,
       installed, ios, canPrompt, isOrganizer, showHelp, install, desktop, desktopApp, hideDesktop, dismissDesktop,
@@ -2973,30 +2984,31 @@ export default defineComponent({
   <CameraCue v-if="camera" />
 
   <!-- Instalacja na telefonie jako aplikacja (ikona na ekranie głównym, bez paska przeglądarki). -->
-  <!-- Karta znika dopiero po zainstalowaniu aplikacji — nie da się jej zamknąć wcześniej. -->
   <!-- Komputer z Windows: pełna aplikacja (rzutnik, stream, organizacja) z GitHub Releases. -->
-  <!-- Instalacja: jeden niski pasek — ikona, tytuł, „Pobierz”. -->
   <!-- Aplikacja na komputer (Windows) — w „Więcej”, nie na stronie głównej. -->
-  <!-- Tylko gdy da się zainstalować jednym dotknięciem (Chrome zaproponował instalację) albo na iPhonie (tam inaczej się nie da). -->
-  <div v-if="!desktop && !installed && (canPrompt || ios) && ready && !current && !currentEvent && !tplView && !currentProto && !protoView && !currentAnn && !annView" class="getapp" :class="{ help: showHelp }">
-    <img src="icon-192.png" alt="">
-    <span class="ga-text"><b>Zainstaluj aplikację</b></span>
-    <button class="primary" @click="install"><svg class="i"><use href="#download"/></svg>Pobierz</button>
-  </div>
   <!-- iPhone: podpowiedź krok po kroku (instalacji jednym dotknięciem Apple nie pozwala) -->
   <IosInstall v-if="showHelp && ios" />
   <p v-if="desktopMode" class="desktop-mode">Telefon wyświetla tę stronę jako „wersję na komputer” — dlatego wszystko jest drobne. W Chrome: menu ⋮ → odznacz „Wersja na komputer”.</p>
   <div v-if="drive.demo" class="demo">Tryb pokazowy — dane są tylko w tej przeglądarce</div>
   <!-- powiadomienia na telefonie: domyślnie włączone — jedno dotknięcie (telefon wymaga zgody) -->
-  <div v-if="ready && pushAsk && !push.on" class="push-ask" role="region" aria-label="Powiadomienia">
+  <!-- karty pojawiają się po chwili — unoszą się nad stroną (nic się nie przesuwa); na podstronach z edycją nie zasłaniają przycisków.
+       Instalacja: gdy da się jednym dotknięciem (Chrome zaproponował) albo na iPhonie (tam inaczej się nie da); powiadomienia — dopiero po niej -->
+  <div v-if="showTabs && (installAsk || (pushAsk && !push.on) || updateReady)" class="floaters">
+  <div v-if="installAsk" class="getapp" role="region" aria-label="Instalacja aplikacji">
+    <img src="icon-192.png" alt="">
+    <span class="ga-text"><b>Zainstaluj aplikację</b></span>
+    <span class="pa-btns"><button class="ghost" @click="installLater">Nie teraz</button><button class="primary" @click="install">Pobierz</button></span>
+  </div>
+  <div v-else-if="pushAsk && !push.on" class="push-ask" role="region" aria-label="Powiadomienia">
     <span class="pc-icon"><svg class="i"><use href="#bell"/></svg></span>
     <span v-if="pushAskMode === 'install'" class="pa-text"><b>Powiadomienia na iPhonie</b><small>Najpierw dodaj aplikację do ekranu, otwórz ją z ekranu i włącz powiadomienia.</small></span>
     <span v-else-if="pushAskMode === 'browser'" class="pa-text"><b>Powiadomienia</b><small>Ta przeglądarka ({{ push.otherBrowser }}) ich nie obsługuje — otwórz stronę w Chrome.</small></span>
-    <span v-else class="pa-text"><b>Włącz powiadomienia na tym urządzeniu</b><small>Wiadomości od liderów, głosowania, zapisy i przypomnienia — od razu, także gdy aplikacja jest zamknięta. Wyłączysz je w Mój profil.</small></span>
+    <span v-else class="pa-text"><b>Włącz powiadomienia</b><small>Wiadomości, zapisy i przypomnienia, także przy zamkniętej aplikacji.</small></span>
     <span class="pa-btns"><button class="ghost" @click="pushLater">Nie teraz</button><a v-if="pushAskMode === 'browser'" class="button primary" :href="chromeLink">Otwórz w Chrome</a><button v-else-if="pushAskMode === 'install'" class="primary" @click="showHelp = true">Pokaż jak</button><button v-else-if="pushAskMode === 'enable'" class="primary" :disabled="push.busy" @click="enablePush">{{ push.busy ? 'Włączam…' : 'Włącz' }}</button></span>
     <small v-if="push.error" class="pa-err">{{ push.error }}</small>
   </div>
   <div v-if="updateReady" class="update-ready" role="status"><svg class="i"><use href="#refresh"/></svg><span>Jest nowa wersja aplikacji.</span><button class="primary small" @click="reloadPage">Odśwież</button></div>
+  </div>
   <!-- link „ustaw nowe hasło” z maila -->
   <div v-if="pw.recovery" class="login-screen login-pop" role="dialog" aria-modal="true" aria-label="Nowe hasło">
     <form class="login-card login-pw" novalidate @submit.prevent="pwNew">

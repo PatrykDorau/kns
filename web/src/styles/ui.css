@@ -543,10 +543,9 @@ html[data-theme="light"] ::selection { background: rgba(212, 133, 28, .25); }
 .uisel-list li.act { background: var(--panel2); }
 .uisel-list li.on { color: var(--accent-text); font-weight: 600; }
 .uisel-list li.dis { opacity: .45; cursor: default; }
-/* Start na komputerze: karty na górze (powiadomienia, nowa wersja, brak internetu) — odstęp od góry i ta sama szerokość co treść strony */
+/* Start na komputerze: pasek „brak internetu” na górze — odstęp od góry i ta sama szerokość co treść strony */
 @media (min-width: 1024px) {
-  #app.has-side.home-wide > .push-ask, #app.has-side.home-wide > .update-ready, #app.has-side.home-wide > .offline { margin: 34px 30px -10px; }
-  #app.has-side.home-wide > .push-ask ~ .update-ready, #app.has-side.home-wide > .push-ask ~ .offline, #app.has-side.home-wide > .update-ready ~ .offline { margin-top: 0; }
+  #app.has-side.home-wide > .offline { margin: 34px 30px -10px; }
 }
 /* kalendarz: wybór dnia / „Wszystkie” — lista znika i nowa wjeżdża po kolei; przesuwany miesiąc i zakładki służb */
 .cal-swap-leave-active { transition: opacity .12s ease-in, transform .12s ease-in; }

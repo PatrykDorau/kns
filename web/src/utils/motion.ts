@@ -5,7 +5,7 @@
 // Przy „ogranicz ruch” w systemie — nic z tego.
 import { springTo } from './spring' // zamiast biblioteki Motion — mniej do pobrania przy starcie
 const REVEAL = [
-  '.card', '.ann', '.ev', '.song', '.ministry', '.view-card', '.dv-card', '.kh-panel', '.hw-feature', '.hw-banner', '.hw-row',
+  '.card', '.ann', '.ev', '.song', '.sm', '.view-card', '.dv-card', '.kh-panel', '.hw-feature', '.hw-banner', '.hw-row',
   '.mm-card', '.person', '.goal', '.listen-card', '.more-list', '.timeline > *', '.sermon-notes', '.sv-part', '.form-sec',
   '.wide-list > *', '.hw-col', '.push-card', '.asb-row', '.inbox-item', '.giveaway', '.fact', '.login-card',
   '.gx-sec .gx-h', '.gx-sec .gx-sub', '.gx-ev', '.gx-ann', '.gx-sermon',

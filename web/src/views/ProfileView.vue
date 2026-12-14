@@ -92,6 +92,7 @@ export default defineComponent({
       <section>
         <h2>Aplikacja</h2>
         <nav class="pf-rows" aria-label="Aplikacja">
+          <button v-if="canInstall" @click="install"><svg class="i"><use href="#download"/></svg><span><b>Zainstaluj aplikację</b></span></button>
           <button @click="toggleTheme"><svg class="i"><use :href="theme === 'dark' ? '#sun' : '#moon'"/></svg><span><b>{{ theme === 'dark' ? 'Włącz tryb jasny' : 'Włącz tryb ciemny' }}</b></span></button>
           <template v-if="modOn('bugs')">
             <button @click="reportBug"><svg class="i"><use href="#plus"/></svg><span><b>Zgłoś błąd albo pomysł</b></span></button>

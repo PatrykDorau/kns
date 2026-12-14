@@ -398,14 +398,6 @@ button.ann, .ann { display: flex; flex-direction: column; align-items: stretch; 
 .mn-head { display: flex; align-items: center; gap: 10px; }
 .mn-head b { font-size: 17px; }
 .mn-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--accent-soft); color: var(--accent-text); flex: none; }
-.mn-desc { margin: 0; white-space: pre-wrap; color: var(--text); opacity: .9; }
-.mn-meta { margin: 0; color: var(--muted); font-size: 13px; }
-.mn-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.mn-state { display: inline-flex; align-items: center; gap: 6px; color: #cbb8ff; font-size: 14px; font-weight: 600; }
-.mn-state.ok { color: var(--ok-text); }
-.mn-state svg.i { width: 16px; height: 16px; }
-.mn-pending { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--line); }
-.mn-pending > small { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .mn-person { display: flex; align-items: center; gap: 8px; }
 .mn-person span { flex: 1; display: flex; flex-direction: column; }
 .mn-person small { color: var(--muted); font-size: 12px; }
@@ -718,7 +710,6 @@ div.asb-row { cursor: default; }
 @media (hover: hover) { .asb-past:hover { background: var(--panel2) !important; color: var(--text) !important; } }
 .asb-idea-add { margin-bottom: 12px; }
 .mn-sec { margin: 18px 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.mn-team { margin-top: 8px; }
 /* „Trwa teraz” (strona startowa) i obecność na spotkaniu */
 /* „Trwa teraz”: małe okienko w rogu (nad dolnym paskiem na telefonie), rozwijane, z zamknięciem */
 .live-ev { position: fixed; z-index: 30; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: min(360px, calc(100vw - 32px)); padding: 6px 6px 6px 12px;
@@ -800,19 +791,7 @@ div.asb-row { cursor: default; }
 .psearch-list button.on { border-color: rgba(242,165,60,.55); background: var(--accent-soft); }
 .psearch-list .note { margin: 6px 8px; }
 /* służby: karty w siatce (szeroki ekran — dwie kolumny), lista osób zwinięta */
-.mn-grid { display: grid; gap: 10px; }
-.mn-grid .ministry { margin-bottom: 0; }
 @media (min-width: 1000px) { .mn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
-.mn-who { border-top: 1px dashed var(--line); padding-top: 8px; }
-.mn-who > summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; min-height: 32px; }
-.mn-who > summary::-webkit-details-marker { display: none; }
-.mn-who > summary span { flex: 1; }
-.mn-who > summary svg.i { width: 16px; height: 16px; }
-.mn-who .mn-chev { transition: transform .2s; }
-.mn-who[open] .mn-chev { transform: rotate(180deg); }
-.mn-names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.mn-team > small { display: block; margin-bottom: 6px; color: var(--muted); }
-.mn-team .mn-add { margin-top: 6px; }
 .ministry.linked { box-shadow: 0 0 0 2px var(--accent); }
 .inbox-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 12px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .inbox-item:hover { background: var(--panel2); }
@@ -998,8 +977,8 @@ textarea.ann-text { min-height: 160px; }
   .tabbar { display: none !important; }
   .wide-only { display: inline-flex !important; }
   .narrow-only { display: none !important; }
-  #app > .getapp { display: none !important; }
-  #app.home-wide > header, #app.home-wide > .getapp, #app.home-wide > .desktop-mode, #app.home-wide .phone-home { display: none !important; }
+  .floaters > .getapp { display: none !important; }
+  #app.home-wide > header, #app.home-wide > .desktop-mode, #app.home-wide .phone-home { display: none !important; }
   #app.home-wide .kh-web { display: flex !important; padding-top: 16px; }
   /* pasek konta zawsze na górze, nagłówek podstrony w stylu strony startowej */
   .kh-bar { display: flex !important; padding-top: 16px; margin-bottom: 6px; }
@@ -1201,7 +1180,6 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .asb-m-text small { color: var(--muted); font-size: 13px; }
 .asb-ministry > button { align-self: flex-start; }
 .serve-view { min-height: calc(100dvh - 150px); }
-.mn-asb { align-self: flex-start; margin: 2px 0 6px; }
 /* Cele wsparcia: prosta lista → szczegóły celu */
 .goals-how { margin: 0 0 12px; }
 .goals-how > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; color: var(--muted); font-size: 14px; font-weight: 600; padding: 4px 0; }
