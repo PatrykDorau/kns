@@ -50,6 +50,7 @@ import AskDialog from '@/components/dialogs/AskDialog.vue'
 import { flushEventExtras } from '@/components/EventExtras.vue'
 const MapView = lazy(() => import('@/views/MapView.vue')) // z granicami osiedli (~45 KB) — dopiero przy otwarciu mapy
 import { ask } from '@/utils/ask'
+import { jump } from '@/utils/jump'
 import { startUpdateCheck, updateReady } from '@/utils/updateCheck'
 import { startTabSwipe } from '@/utils/tabSwipe'
 import { pruneChords } from '@/services/chords'
@@ -68,6 +69,8 @@ const Prayers = lazy(() => import('@/components/Prayers.vue'))
 const TasksView = lazy(() => import('@/views/TasksView.vue'))
 const CouncilView = lazy(() => import('@/views/CouncilView.vue'))
 const QrCodesView = lazy(() => import('@/views/QrCodesView.vue'))
+const GroupsView = lazy(() => import('@/views/GroupsView.vue'))
+const ThemeView = lazy(() => import('@/views/ThemeView.vue'))
 const FinanceView = lazy(() => import('@/views/FinanceView.vue'))
 const KidsView = lazy(() => import('@/views/KidsView.vue'))
 const TranslateView = lazy(() => import('@/views/TranslateView.vue'))
@@ -112,7 +115,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.50 · 13.12.2026'
+const VERSION = '4.51 · 14.12.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -220,7 +223,7 @@ const two = n => String(n).padStart(2, '0')
 const byNumber = (a, b) => ((+a.number || 1e9) - (+b.number || 1e9)) || a.title.localeCompare(b.title, 'pl')
 
 export default defineComponent({
-  components: { BugsView, BugReportDialog, SideNav, AccountBar, AppHeader, CameraCue, SongEditView, AnnouncementView, AnnouncementsView, MaterialView, MaterialsView, EventView, TemplateView, TemplatesView, CalendarView, PeopleView, SongsView, GoogleCalendarView, ServeView, AsbPublicView, AsbView, VotesView, ServicesView, GoalsView, ListenView, ProfileView, MoreView, HomeView, CardDeck, GuestView, IosInstall, Prayers, TasksView, CouncilView, QrCodesView, FinanceView, KidsView, TranslateView, ModulesView, MapView, ServiceEditView, PublicListen, BandPickDialog, AddPersonDialog, QrDialog, MessageDialog, AsbMeetingDialog, AsbPreviewDialog, LiveEvent, AskDialog, InboxDialog, MinistryDialog, TabBar },
+  components: { BugsView, BugReportDialog, SideNav, AccountBar, AppHeader, CameraCue, SongEditView, AnnouncementView, AnnouncementsView, MaterialView, MaterialsView, EventView, TemplateView, TemplatesView, CalendarView, PeopleView, SongsView, GoogleCalendarView, ServeView, AsbPublicView, AsbView, VotesView, ServicesView, GoalsView, ListenView, ProfileView, MoreView, HomeView, CardDeck, GuestView, IosInstall, Prayers, TasksView, CouncilView, QrCodesView, GroupsView, ThemeView, FinanceView, KidsView, TranslateView, ModulesView, MapView, ServiceEditView, PublicListen, BandPickDialog, AddPersonDialog, QrDialog, MessageDialog, AsbMeetingDialog, AsbPreviewDialog, LiveEvent, AskDialog, InboxDialog, MinistryDialog, TabBar },
   setup() {
     const ready = ref(false), busy = ref(false), error = ref(''), status = ref('')
     // Zapamiętane logowanie: do wczytania danych szkielet strony zamiast ekranu logowania.
@@ -593,7 +596,9 @@ export default defineComponent({
           ...(asbMember.value ? [{ id: 'asb', icon: 'book', name: 'ASB' }] : []), // cały moduł ASB: grafik, pomysły, statystyki
           { id: 'goals', icon: 'money', name: 'Cele wsparcia', badge: goalDue.value ? '!' : '' },
           { id: 'votes', icon: 'check', name: 'Głosowania', badge: votesOpen.value || '' },
+          { id: 'grupki', icon: 'church', name: 'Grupki' },
           { id: 'mapa', icon: 'pin', name: 'Mapa KNS' },
+          { id: 'tygodnie', icon: 'calendar', name: 'Tygodnie tematyczne' },
           { id: 'pray', icon: 'heart', name: 'Modlitwa' },
           { id: 'sprawozdania', icon: 'file', name: 'Sprawozdania rady' },
           { id: 'zadania', icon: 'tasks', name: 'Zadania', badge: myTaskCount.value || '' },
@@ -621,7 +626,7 @@ export default defineComponent({
         home: !editor && !other, cal: (!!currentEvent.value || calView.value || gcalView.value) && !current.value, svc: !!current.value || (svcListView.value && !currentEvent.value), anns: annView.value || !!currentAnn.value,
         serve: (serveView.value && serveTab.value === 'all') || (asbView.value && !asbMember.value), myserve: serveView.value && serveTab.value === 'mine', goals: goalsView.value, pray: prayView.value, votes: votesView.value, bugs: bugsView.value, listen: listenView.value, asb: asbView.value,
         songs: songView.value || !!song.value, mats: (protoView.value || !!currentProto.value) && !currentEvent.value, tpl: tplView.value || !!tplType.value, people: peopleView.value, profile: profileView.value,
-        moduly: page.value === 'moduly', mapa: page.value === 'mapa', zadania: page.value === 'zadania', finanse: page.value === 'finanse', dzieci: page.value === 'dzieci', tlumaczenie: page.value === 'tlumaczenie', sprawozdania: page.value === 'sprawozdania', qr: page.value === 'qr',
+        moduly: page.value === 'moduly', mapa: page.value === 'mapa', zadania: page.value === 'zadania', finanse: page.value === 'finanse', dzieci: page.value === 'dzieci', tlumaczenie: page.value === 'tlumaczenie', sprawozdania: page.value === 'sprawozdania', qr: page.value === 'qr', grupki: page.value === 'grupki', tygodnie: page.value === 'tygodnie',
       }[id] || false
     }
     // telefon: przesunięcie palcem między zakładkami dolnego menu (Start, Kalendarz, Zaangażuj się, Więcej)
@@ -2000,9 +2005,8 @@ export default defineComponent({
     // rada, domyślnie 10%) rozdziela na cele. Bez potwierdzania — do końca miesiąca można zmieniać, potem miesiąc zamyka się sam (cele3.sql).
     const goalsView = ref(false)
     const goals = reactive({ list: [], status: {}, canManage: false, busy: false, error: '', open: '', edit: null, amount: {}, people: {}, ask: false, tithe: '', share: '' })
-    const support = ref({}), supportEdit = reactive({ account: '', name: '', title: '', blik: '' })
-    async function loadSupport() { try { support.value = (await api.call('support')) || {}; Object.assign(supportEdit, { account: '', name: '', title: '', blik: '' }, support.value) } catch { /* bez danych */ } }
-    const saveSupport = () => guard(async () => { await api.call('setSupport', { ...supportEdit }); await loadSupport(); showToast('Zapisano dane do przelewu.') })
+    const support = ref({})
+    async function loadSupport() { try { support.value = (await api.call('support')) || {}; } catch { /* bez danych */ } }
     const transferTitle = m => [(support.value.title || 'Dziesięcina') + ' ' + String(m.month).slice(5, 7) + '/' + String(m.month).slice(0, 4), me.value?.name].filter(Boolean).join(' — ')
     const copiedWhat = ref('')
     async function copyText(t, what) { try { await navigator.clipboard.writeText(t); copiedWhat.value = what; setTimeout(() => { if (copiedWhat.value === what) copiedWhat.value = '' }, 1800) } catch { /* bez schowka */ } }
@@ -2080,7 +2084,7 @@ export default defineComponent({
     /* ---------- Wybory i głosowania (wybory.sql) ---------- */
     const votesView = ref(false), bugsView = ref(false), prayView = ref(false) // prayView — Modlitwa (osobna strona)
     // Nowe strony (wzór: Avenit) — jeden przełącznik zamiast osobnego dla każdej: zadania, finanse służb, dzieci, tłumaczenie.
-    const PAGES = { zadania: 'Zadania', finanse: 'Finanse służb', dzieci: 'Kids Club', tlumaczenie: 'Tłumaczenie na żywo', moduly: 'Administracja', mapa: 'Mapa KNS', sprawozdania: 'Sprawozdania', qr: 'Kody QR' }
+    const PAGES = { zadania: 'Zadania', finanse: 'Finanse służb', dzieci: 'Kids Club', tlumaczenie: 'Tłumaczenie na żywo', moduly: 'Administracja', mapa: 'Mapa KNS', sprawozdania: 'Sprawozdania', qr: 'Kody QR', grupki: 'Grupki', tygodnie: 'Tygodnie tematyczne' }
     // Moduły (wzór: Avenit): administrator wyłącza części aplikacji dla całego kościoła (site_settings „moduly”: { off: [...] }).
     // Wyłączone znikają z menu, Startu i adresów; nowe moduły są domyślnie włączone. „Grafik” działa tylko przy włączonych służbach.
     const MODULES = [
@@ -2096,7 +2100,9 @@ export default defineComponent({
       { id: 'grafik', group: 'Wspólnota', icon: 'calendar', name: 'Grafik i potwierdzenia', desc: 'Zaproszenia „Przyjmuję / Nie mogę”, skład na niedzielę, przypomnienia' },
       { id: 'zadania', group: 'Wspólnota', icon: 'tasks', name: 'Zadania', desc: 'Tablice zadań kościoła i służb' },
       { id: 'dzieci', group: 'Wspólnota', icon: 'kid', name: 'Kids Club', desc: 'Meldowanie dzieci, kod odbioru, wezwanie rodzica na rzutniku' },
+      { id: 'grupki', group: 'Wspólnota', icon: 'church', name: 'Grupki', desc: 'Grupki domowe: kiedy i gdzie, kto prowadzi, „Chodzę tu”, wiadomość do grupki' },
       { id: 'mapa', group: 'Wspólnota', icon: 'pin', name: 'Mapa KNS', desc: 'Kto z kościoła mieszka na którym osiedlu i w okolicy (bez adresów)' },
+      { id: 'tygodnie', group: 'Wspólnota', icon: 'calendar', name: 'Tygodnie tematyczne', desc: 'Np. tydzień postu i modlitwy: zapisy imienne na dni i godziny, intencje' },
       { id: 'pray', group: 'Wspólnota', icon: 'heart', name: 'Modlitwa', desc: 'Ściana modlitwy i modlitwa dnia' },
       { id: 'goals', group: 'Wspólnota', icon: 'money', name: 'Cele wsparcia', desc: 'Deklaracje z dziesięciny i cele' },
       { id: 'votes', group: 'Wspólnota', icon: 'check', name: 'Głosowania', desc: 'Wybory i tajne głosowania' },
@@ -2120,7 +2126,7 @@ export default defineComponent({
     function noticeModule(n) {
       const u = n.url || '', t = n.title || ''
       if (u.startsWith('./?sluzby')) return GRAFIK_T.test(t) ? 'grafik' : 'serve'
-      const map = [['./?wydarzenie=', 'cal'], ['./glosowania', 'votes'], ['./?asb=', 'asb'], ['./cele', 'goals'], ['./?ogloszenie=', 'anns'], ['./?wydawka=', 'gifts'], ['./ankiety', 'surveys'], ['./zadania', 'zadania'], ['./modlitwa', 'pray'], ['./dzieci', 'dzieci'], ['./zgloszenia', 'bugs'], ['./sprawozdania', 'sprawozdania']]
+      const map = [['./?wydarzenie=', 'cal'], ['./glosowania', 'votes'], ['./?asb=', 'asb'], ['./cele', 'goals'], ['./?ogloszenie=', 'anns'], ['./?wydawka=', 'gifts'], ['./ankiety', 'surveys'], ['./zadania', 'zadania'], ['./tygodnie', 'tygodnie'], ['./grupki', 'grupki'], ['./modlitwa', 'pray'], ['./dzieci', 'dzieci'], ['./zgloszenia', 'bugs'], ['./sprawozdania', 'sprawozdania']]
       return map.find(([p]) => u.startsWith(p))?.[1] || 'msg'
     }
     function noticeMuted(n) {
@@ -2198,6 +2204,7 @@ export default defineComponent({
     })
     const page = ref('')
     function openPage(p) { resetViews(); page.value = p; scrollTo(0, 0) }
+    const openLinksAdmin = () => { jump.tab = 'links'; openPage('moduly') } // Administracja → Linki i wpłaty
     // liczba moich otwartych zadań (znaczek w menu)
     const myTaskCount = ref(0)
     const loadMyTasks = () => api.enabled && api.call('myTasks').then(l => { myTaskCount.value = (l || []).length }).catch(() => null)
@@ -2407,7 +2414,6 @@ export default defineComponent({
 
     /* ---------- Posłuchaj ---------- */
     const listen = ref({}), listenView = ref(false)
-    const listenEdit = reactive({ youtube: '', youtubeMore: '', spotify: '' })
     // Adres kanału (np. …/@nazwa) → zawsze najnowszy film (funkcja na serwerze czyta kanał RSS YouTube);
     // konkretny film albo playlista — bez zmian. Spotify: odtwarzacz podcastu sam zaczyna od najnowszego odcinka.
     const listenLatest = ref(null)
@@ -2425,14 +2431,13 @@ export default defineComponent({
     const listenSp = computed(() => spotifyEmbed(listen.value.spotify))
     async function loadListen() {
       if (!api.enabled) return
-      try { listen.value = (await api.call('listen')) || {}; Object.assign(listenEdit, { youtube: '', youtubeMore: '', spotify: '' }, listen.value); loadLatest() } catch { /* dodatek */ }
+      try { listen.value = (await api.call('listen')) || {}; loadLatest() } catch { /* dodatek */ }
     }
     function openListen() {
       profileView.value = false; songView.value = false; peopleView.value = false; calView.value = false; moreView.value = false; gcalView.value = false
       annView.value = false; protoView.value = false; tplView.value = false; serveView.value = false; asbView.value = false; goalsView.value = false; svcListView.value = false; votesView.value = false; prayView.value = false; bugsView.value = false
       listenView.value = true; scrollTo(0, 0); loadListen()
     }
-    const saveListen = () => guard(async () => { await api.call('setListen', { ...listenEdit }); await loadListen(); status.value = 'Zapisano linki.' })
     loadListen()
     // Gość: terminarz ASB na stronie startowej; link /asb otwiera go w całości.
     loadAsbPublic().then(() => {
@@ -2911,7 +2916,7 @@ export default defineComponent({
       el.classList.toggle('editing', !!(current.value || song.value || currentEvent.value || currentProto.value || currentAnn.value || tplType.value || profileView.value))
     })
     return provideApp({
-      prayView, openPray, page, PAGES, openPage, MODULES, modOn, setModule, setModuleMute, setModuleNav, modules, setModuleOnly, setModuleAccess, modLimited, saveRank, deleteRank, myTaskCount, loadMyTasks, bugsView, bugs, BUG_STATUS, reportBug, sendBug, loadBugs, openBugs, bugsShown, bugCounts, updateBug, liveEvent, liveVotes, attendance, checkinBusy, canCheckIn, checkIn, checkinCode, checkinMsg, needsCode, codeReset, isMeeting, votesView, votes, votesOpen, openVotes, VOTE_STATUS, eventOf, voteEvents, eventVotes, goToVote, newVoteFor, loadElectionPeople, optionsOf, addOption, addPersonOption, addYesNo, moveOption, voteSchedule, voteFormProblem, voteEv, VOTE_EV_TYPES, voteEventsShown, newElection, editElection, saveElection, removeElection, nominate, reviewCand, setElectionStatus, toggleBallot, castVote,
+      prayView, openPray, page, PAGES, openPage, openLinksAdmin, MODULES, modOn, setModule, setModuleMute, setModuleNav, modules, setModuleOnly, setModuleAccess, modLimited, saveRank, deleteRank, myTaskCount, loadMyTasks, bugsView, bugs, BUG_STATUS, reportBug, sendBug, loadBugs, openBugs, bugsShown, bugCounts, updateBug, liveEvent, liveVotes, attendance, checkinBusy, canCheckIn, checkIn, checkinCode, checkinMsg, needsCode, codeReset, isMeeting, votesView, votes, votesOpen, openVotes, VOTE_STATUS, eventOf, voteEvents, eventVotes, goToVote, newVoteFor, loadElectionPeople, optionsOf, addOption, addPersonOption, addYesNo, moveOption, voteSchedule, voteFormProblem, voteEv, VOTE_EV_TYPES, voteEventsShown, newElection, editElection, saveElection, removeElection, nominate, reviewCand, setElectionStatus, toggleBallot, castVote,
       sideNav, navOn, navTo, inApp, mapLink, theme, toggleTheme, HERO_ART, heroArt, heroStep, heroIsPhoto, photos, asDate, boardAll,
       events, types, typeOf, evTypeName, eventTypes, eventTypesFor, fillProgram, calSel, calQuery, CAL_PRESETS, calPreset, setCalPreset, toggleType, calView, month0, selDay, pickType, WEEK, todayStr, monthLabel, shiftMonth, calDays, agenda,
       openCalendar, openItem, currentEvent, pendingEvents, eventDirty, eventSavedOnce, openEvent, newEvent, typeChanged, closeEvent, saveEvent, removeEvent,
@@ -2924,8 +2929,8 @@ export default defineComponent({
       bulk, annFromImages,
       MAT_TYPES, MAT_PLURAL, MAT_COLOR, matType, protoAudience, protoTypeChanged, INSTRUMENTS, bandPick, bandPickList, openBandPick, bandAdd, bandPickFree, asbPause, asbTitle, asbCalNote, asbRemind, asbAddFile, asbAddLink, asbRemoveFile, asbOpenFile, driveInfo, isFileLink, openAsbMeeting,
       goalsView, goals, zl, thisMonth, prevMonth, monthName, monthShort, goalDue, goalLeft, monthEnd, goalPct, goalProj, goalProjAmount, openGoals, saveTithe, saveAllocation, saveShare,
-      support, supportEdit, saveSupport, transferTitle, copiedWhat, copyText, newGoal, editGoal, saveGoal, removeGoal, toggleGoalPeople, pickGoalImage,
-      listen, listenView, listenEdit, listenYt, listenSp, listenLatest, isChannelLink, openListen, saveListen, youtubeEmbed, spotifyEmbed,
+      support, transferTitle, copiedWhat, copyText, newGoal, editGoal, saveGoal, removeGoal, toggleGoalPeople, pickGoalImage,
+      listen, listenView, listenYt, listenSp, listenLatest, isChannelLink, openListen, youtubeEmbed, spotifyEmbed,
       shareLink, shareTarget, qr, openQr, loadQrLib, qrPng, loadAsb, toast, showToast, updateReady, timeRange, annTab, giftOpen, surveyOpen, stageAsk, stageHost, stageOn, askStage, shrinkImage, newMinistryFile, ministryFiles, saveMinistryInternal, myLeadIds, loadProtocols, reloadPage, ministryNames, svcListView, openServices, serveTab, seekingAll, openMinistry, loadServe, loadGoals, pendingLink, LINK_KIND, LINK_LABEL, linkedMinistry,
       serveSections, canCreateMinistry, addTo, addQuery, addPeople, openAddPerson, addCandidates, addPerson, removeFromMinistry,
       inbox, inboxOpen, unread, openInbox, agoText, readAll, openNotice, noticeTarget,
@@ -3165,6 +3170,8 @@ export default defineComponent({
   <TasksView v-else-if="page === 'zadania' && !current" />
   <CouncilView v-else-if="page === 'sprawozdania' && !current" />
   <QrCodesView v-else-if="page === 'qr' && !current" />
+  <GroupsView v-else-if="page === 'grupki' && !current" />
+  <ThemeView v-else-if="page === 'tygodnie' && !current" />
   <FinanceView v-else-if="page === 'finanse' && !current" />
   <KidsView v-else-if="page === 'dzieci' && !current" />
   <TranslateView v-else-if="page === 'tlumaczenie' && !current" />

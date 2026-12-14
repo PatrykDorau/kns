@@ -281,7 +281,15 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (action === 'qrList') return check(await sb.rpc('qr_links_list')) || []
       if (action === 'qrSave') return check(await sb.rpc('qr_link_save', { code: data.id || null, nm: data.name || '', link: data.url, until: data.expires || null }))
       if (action === 'qrDelete') return check(await sb.rpc('qr_link_delete', { code: data.id }))
-      if (action === 'groupSave') return check(await sb.rpc('kns_group_save', { gid: data.id || '', nm: data.name, ar: data.area, pl: data.place || '', dy: data.day || '', tm: data.time || '', ldrs: data.leaders || null }))
+      if (action === 'groupSave') return check(await sb.rpc('kns_group_save', { gid: data.id || '', nm: data.name, ar: data.area, pl: data.place || '', dy: data.day || '', tm: data.time || '', ldrs: data.leaders || null, ab: data.about || '', ln: data.link || '' }))
+      if (action === 'groupMessage') return check(await sb.rpc('kns_group_message', { gid: data.id, t: data.text }))
+      // tygodnie tematyczne (tygodnie.sql)
+      if (action === 'themes') return check(await sb.rpc('theme_board'))
+      if (action === 'themeSave') return check(await sb.rpc('theme_save', { tid: data.id || null, v: data.v, notify: !!data.notify }))
+      if (action === 'themeDelete') return check(await sb.rpc('theme_delete', { tid: data.id }))
+      if (action === 'themeSign') return check(await sb.rpc('theme_sign', { tid: data.id, ds: data.days, sl: data.slot, joining: !!data.join }))
+      if (action === 'themeIntention') return check(await sb.rpc('theme_intention_add', { tid: data.id, d: data.day || null, t: data.text, hide: !!data.anon, as_org: !!data.org }))
+      if (action === 'themeIntentionDelete') return check(await sb.rpc('theme_intention_delete', { iid: data.id }))
       if (action === 'groupDelete') return check(await sb.rpc('kns_group_delete', { gid: data.id }))
       if (action === 'groupJoin') return check(await sb.rpc('kns_group_join', { gid: data.id, joining: !!data.join }))
       // Ankiety ASB z kodem QR (asb-ankiety.sql): organizator tworzy, goście wypełniają na /ankieta?t=<token>.

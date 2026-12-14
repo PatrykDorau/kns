@@ -4,6 +4,8 @@ import { computed, defineComponent, onMounted, reactive } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { ask } from '@/utils/ask'
 import StoragePanel from '@/components/StoragePanel.vue'
+import LinksPanel from '@/components/LinksPanel.vue'
+import { takeJump } from '@/utils/jump'
 
 // Moduły (wzór: Avenit): administrator włącza i wyłącza części aplikacji i decyduje, kto je widzi — wybrane służby,
 // role albo konkretne osoby (wystarczy spełnić jedno). Druga zakładka: role w aplikacji (wszystkie oprócz Administratora):
@@ -26,6 +28,8 @@ const NOTIFY = {
   zadania: 'przydzielone zadania',
   sprawozdania: 'nowe sprawozdania rady (przy publikacji)',
   dzieci: 'odbiór dziecka z Kids Club',
+  grupki: 'wiadomości prowadzących do swojej grupki',
+  tygodnie: 'ogłoszenie nowego tygodnia tematycznego',
   pray: 'nowe prośby o modlitwę',
   goals: 'comiesięczne przypomnienie o deklaracji',
   votes: 'wybory, otwarte głosowania i wyniki',
@@ -33,10 +37,10 @@ const NOTIFY = {
   msg: 'wiadomości do ról, służb i osób',
 }
 export default defineComponent({
-  components: { StoragePanel },
+  components: { StoragePanel, LinksPanel },
   setup() {
     const app = useApp()
-    const st = reactive({ tab: 'mods', busy: '', error: '', acc: null, role: null, peopleQ: '', modPeople: [], peopleLoaded: false })
+    const st = reactive({ tab: takeJump('tab') || 'mods', busy: '', error: '', acc: null, role: null, peopleQ: '', modPeople: [], peopleLoaded: false })
     onMounted(() => {
       if (!app.serve.list.length && !app.serve.busy) app.loadServe()
       if (!app.people.value.length) app.loadPeople()
@@ -118,6 +122,7 @@ export default defineComponent({
   <div class="seg md-tabs" role="tablist" aria-label="Administracja">
     <button role="tab" :aria-selected="st.tab === 'mods'" :class="{ on: st.tab === 'mods' }" @click="st.tab = 'mods'">Moduły</button>
     <button role="tab" :aria-selected="st.tab === 'roles'" :class="{ on: st.tab === 'roles' }" @click="st.tab = 'roles'">Role</button>
+    <button role="tab" :aria-selected="st.tab === 'links'" :class="{ on: st.tab === 'links' }" @click="st.tab = 'links'">Linki i wpłaty</button>
     <button role="tab" :aria-selected="st.tab === 'space'" :class="{ on: st.tab === 'space' }" @click="st.tab = 'space'">Miejsce na dane</button>
   </div>
   <p v-if="st.error && !st.acc && !st.role" class="error">{{ st.error }}</p>
@@ -150,6 +155,7 @@ export default defineComponent({
     </section>
   </template>
 
+  <LinksPanel v-else-if="st.tab === 'links'" />
   <StoragePanel v-else-if="st.tab === 'space'" />
 
   <template v-else>
@@ -232,7 +238,7 @@ export default defineComponent({
 </template>
 
 <style scoped>
-.md-tabs { max-width: 460px; margin-top: 4px; }
+.md-tabs { max-width: 620px; margin-top: 4px; }
 .md-lead { margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.5; max-width: 72ch; }
 .md-lead b { color: var(--text); font-weight: 600; }
 .md-group { margin-bottom: 20px; }

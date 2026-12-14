@@ -4,6 +4,8 @@ import { computed, defineComponent, onBeforeUnmount, onMounted, reactive, ref } 
 import { useApp } from '@/composables/useApp'
 import { ask } from '@/utils/ask'
 import MAP from '@/data/mapa-kns.json'
+import { AREA_OPTIONS as OPTIONS } from '@/utils/mapAreas'
+import { jump, takeJump } from '@/utils/jump'
 
 // Mapa KNS (wzór: plakat „Mapa KNS Poznań / Okolice Poznania”): złote kontury osiedli Poznania i gmin wokół, a w nich
 // podpisy osób z kościoła. Tylko osiedle albo miejscowość — bez adresów. Widzą zalogowani członkowie (baza: kns_map).
@@ -15,7 +17,7 @@ export default defineComponent({
   setup() {
     const app = useApp()
     const svg = ref(null)
-    const st = reactive({ sort: 'name', mode: 'ludzie', groups: [], gedit: null, open: '', hover: '', busy: true, error: '', list: [], view: 'pz', q: '', sel: '', me: null, edit: null, saving: false })
+    const st = reactive({ sort: 'name', mode: 'ludzie', groups: [], open: '', hover: '', busy: true, error: '', list: [], view: 'pz', q: '', sel: '', me: null, edit: null, saving: false })
     const z = reactive({ k: 1, x: 0, y: 0 })
     if (CACHE && CACHE.who === app.me.value?.email) { st.list = CACHE.list; st.groups = CACHE.groups; st.busy = false }
     async function load() {
@@ -26,7 +28,12 @@ export default defineComponent({
         CACHE = { who: app.me.value?.email, list: st.list, groups: st.groups }
       } catch (e) { st.error = e.message } finally { st.busy = false }
     }
-    onMounted(load)
+    onMounted(async () => {
+      const id = takeJump('mapGroup')
+      await load()
+      const g = id && st.groups.find(x => x.id === id)
+      if (g) { setMode('grupki'); focus(g) }
+    })
     const geo = computed(() => (st.view === 'pz' ? MAP.poznan : MAP.okolice))
     const areas = computed(() => geo.value.areas)
     const G = computed(() => st.mode === 'grupki')
@@ -130,10 +137,6 @@ export default defineComponent({
     }
 
     // ---- mój wpis / poprawki administratora ----
-    const OPTIONS = computed(() => [
-      { group: 'Poznań — osiedla', items: MAP.poznan.areas.map(a => a.id).sort((x, y) => x.localeCompare(y, 'pl')) },
-      { group: 'Okolice Poznania — gminy', items: MAP.okolice.areas.map(a => a.id).sort((x, y) => x.localeCompare(y, 'pl')) },
-    ])
     function openMe() {
       const m = mine.value, name = app.me.value?.name || ''
       st.edit = m ? { id: m.id, label: m.label, area: m.area, place: m.place, own: true } : { id: '', label: name, area: '', place: '', own: true }
@@ -158,29 +161,8 @@ export default defineComponent({
       try { await app.api.call('mapDelete', { id: e.id }); st.edit = null; await load() } catch (x) { st.error = x.message } finally { st.saving = false }
     }
     // ---- grupki domowe ----
-    function openGroup(g) {
-      st.error = ''
-      st.gedit = g ? { id: g.id, name: g.name, area: g.area, place: g.place, day: g.day, time: g.time, leaders: g.leaders.map(l => l.id), people: [...new Map([...g.leaders, ...g.members].map(x => [x.id, x])).values()] }
-        : { id: '', name: '', area: st.sel || '', place: '', day: '', time: '', leaders: [], people: [] }
-    }
-    const toggleLeader = id => { const l = st.gedit.leaders; const i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id) }
-    async function saveGroup() {
-      const e = st.gedit
-      if (e.name.trim().length < 2) { st.error = 'Wpisz nazwę grupki.'; return }
-      if (!e.area) { st.error = 'Wybierz osiedle albo gminę.'; return }
-      if (e.id && !e.leaders.length) { st.error = 'Zaznacz co najmniej jednego prowadzącego.'; return }
-      st.saving = true; st.error = ''
-      try {
-        const id = await app.api.call('groupSave', { ...e, leaders: e.id ? e.leaders : null })
-        st.gedit = null; await load(); focus({ area: e.area, id, leaders: [] })
-      } catch (x) { st.error = x.message } finally { st.saving = false }
-    }
-    async function removeGroup() {
-      const e = st.gedit
-      if (!(await ask(`Grupka „${e.name}” zniknie z mapy, a jej uczestnikom wyczyści się pole „Grupka” w profilu.`, { title: 'Usunąć grupkę?', ok: 'Usuń', danger: true }))) return
-      st.saving = true
-      try { await app.api.call('groupDelete', { id: e.id }); st.gedit = null; await load() } catch (x) { st.error = x.message } finally { st.saving = false }
-    }
+    // dodawanie i zmiana — na stronie „Grupki”
+    const openGroup = g => { jump.group = g ? g.id : 'new'; app.openPage('grupki') }
     async function join(g, on) {
       if (on && myGroup.value && myGroup.value.id !== g.id && !(await ask(`Teraz w profilu masz grupkę „${myGroup.value.name}”. Zmienić na „${g.name}”?`, { title: 'Zmienić grupkę?', ok: 'Zmień' }))) return
       st.error = ''
@@ -203,13 +185,13 @@ export default defineComponent({
     })
     const mapCard = ref(null)
     function showOnMap(e) { focus(e); setTimeout(() => mapCard.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }
-    return { ...app, myArea, listRows, mapCard, showOnMap, MAP, G, items, osob, myGroup, setMode, openGroup, toggleLeader, saveGroup, removeGroup, join, when, ppu, lines, bubbles, plural, hoverArea, selBox, side, st, z, geo, areas, byArea, pzCount, mine, hits, hitAreas, selArea, selList, areaName, maxLabels, fs, svg, vb, zoomAt, reset, wheel, down, move, up, pick, setView, goPoznan, focus, OPTIONS, openMe, openEdit, save, remove }
+    return { ...app, myArea, listRows, mapCard, showOnMap, MAP, G, items, osob, myGroup, setMode, openGroup, join, when, ppu, lines, bubbles, plural, hoverArea, selBox, side, st, z, geo, areas, byArea, pzCount, mine, hits, hitAreas, selArea, selList, areaName, maxLabels, fs, svg, vb, zoomAt, reset, wheel, down, move, up, pick, setView, goPoznan, focus, OPTIONS, openMe, openEdit, save, remove }
   },
 })
 </script>
 
 <template>
-  <div class="seg km-mode" role="tablist" aria-label="Co pokazać na mapie">
+  <div v-if="modOn('grupki')" class="seg km-mode" role="tablist" aria-label="Co pokazać na mapie">
     <button role="tab" :aria-selected="!G" :class="{ on: !G }" @click="setMode('ludzie')">Lokalizacja</button>
     <button role="tab" :aria-selected="G" :class="{ on: G }" @click="setMode('grupki')">Grupki domowe</button>
   </div>
@@ -226,7 +208,7 @@ export default defineComponent({
     <button v-for="e in hits.slice(0, 8)" :key="e.id" @click="focus(e); st.q = ''"><b>{{ e.label }}</b><small>{{ areaName(e.area) }}{{ e.place && e.place !== areaName(e.area) ? ' · ' + e.place : '' }}</small></button>
   </div>
   <p v-else-if="st.q" class="note">{{ G ? 'Nie ma takiej grupki.' : 'Nikogo takiego na mapie.' }}</p>
-  <p v-if="st.error && !st.edit && !st.gedit" class="error">{{ st.error }}</p>
+  <p v-if="st.error && !st.edit" class="error">{{ st.error }}</p>
 
   <button v-if="myArea" class="mo-next km-mine" @click="focus({ area: myArea.area })">
     <span class="mo-next-d"><b>{{ myArea.n }}</b><small>{{ osob(myArea.n) }}</small></span>
@@ -282,7 +264,7 @@ export default defineComponent({
               <div class="km-grp-a">
                 <button v-if="!g.mine" @click="join(g, true)"><svg class="i"><use href="#check"/></svg>Chodzę tu</button>
                 <button v-else @click="join(g, false)">Już nie chodzę</button>
-                <button v-if="g.can" @click="openGroup(g)"><svg class="i"><use href="#pencil"/></svg>Zmień</button>
+                <button @click="openGroup(g)">Więcej</button>
               </div>
             </div>
           </div>
@@ -353,32 +335,6 @@ export default defineComponent({
         </div>
       </div>
     </div>
-    <div v-if="st.gedit" class="np-overlay" @click.self="st.gedit = null" @keydown.esc="st.gedit = null">
-      <div class="np-panel km-dlg" role="dialog" aria-modal="true" aria-label="Grupka domowa">
-        <div class="km-dh"><b>{{ st.gedit.id ? 'Grupka domowa' : 'Nowa grupka domowa' }}</b><button class="icon" aria-label="Zamknij" @click="st.gedit = null"><svg class="i"><use href="#x"/></svg></button></div>
-        <label class="km-f">Nazwa grupki<input v-model="st.gedit.name" maxlength="60" placeholder="np. Grupka Wilda" autocomplete="off"></label>
-        <label class="km-f">Osiedle albo gmina<select v-model="st.gedit.area" class="field"><option value="" disabled>— wybierz —</option><optgroup v-for="g in OPTIONS" :key="g.group" :label="g.group"><option v-for="id in g.items" :key="id" :value="id">{{ areaName(id) }}</option></optgroup></select></label>
-        <div class="km-row">
-          <label class="km-f">Dzień<input v-model="st.gedit.day" maxlength="40" list="km-days" placeholder="np. wtorek" autocomplete="off"></label>
-          <label class="km-f">Godzina<input v-model="st.gedit.time" maxlength="20" placeholder="np. 19:00" autocomplete="off"></label>
-        </div>
-        <datalist id="km-days"><option v-for="d in ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela', 'co drugi tydzień']" :key="d" :value="d"></option></datalist>
-        <label class="km-f">Miejscowość albo część osiedla (opcjonalnie)<input v-model="st.gedit.place" maxlength="80" placeholder="np. Plewiska, Strzeszyn Grecki" autocomplete="off"></label>
-        <div v-if="st.gedit.id" class="km-f">Prowadzący (spośród uczestników)
-          <div class="km-chips">
-            <button v-for="x in st.gedit.people" :key="x.id" type="button" :class="{ on: st.gedit.leaders.includes(x.id) }" :aria-pressed="st.gedit.leaders.includes(x.id)" @click="toggleLeader(x.id)">{{ x.name }}</button>
-          </div>
-        </div>
-        <p class="note">{{ st.gedit.id ? 'Współprowadzącego dopiszesz, gdy najpierw kliknie przy grupce „Chodzę tu”.' : 'Zostaniesz prowadzącym. Nie podawaj adresu — mapa pokazuje tylko okolicę; szczegóły przekaż osobiście.' }}</p>
-        <p v-if="st.error" class="error">{{ st.error }}</p>
-        <div class="km-df">
-          <button v-if="st.gedit.id" class="danger" :disabled="st.saving" @click="removeGroup"><svg class="i"><use href="#trash"/></svg>Usuń grupkę</button>
-          <span></span>
-          <button @click="st.gedit = null">Anuluj</button>
-          <button class="primary" :disabled="st.saving" @click="saveGroup">Zapisz</button>
-        </div>
-      </div>
-    </div>
   </Teleport>
 </template>
 
@@ -400,10 +356,6 @@ export default defineComponent({
 .km-grp-m li { padding: 3px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
 .km-grp-a { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .km-grp-a button { min-height: 38px; }
-.km-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.km-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.km-chips button { min-height: 36px !important; padding: 4px 12px !important; border-radius: 999px !important; font-size: 13.5px; color: var(--text); }
-.km-chips button.on { background: var(--km-gold) !important; border-color: var(--km-gold) !important; color: #2a1906 !important; font-weight: 700; }
 .linkish { all: unset; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
 .km-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
 .km-tabs { margin: 0; flex: 0 1 340px; }

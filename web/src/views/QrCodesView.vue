@@ -93,11 +93,12 @@ export default defineComponent({
       <img v-if="st.png.hub" :src="st.png.hub" alt="Kod QR do strony z linkami">
       <div>
         <h2>Wszystkie nasze linki</h2>
-        <p>Jeden stały kod do strony z przyciskami, BLIK-iem i danymi do przelewu. {{ canManage ? 'Linki dodajesz w Więcej → Kanały KNS (zaznacz „Publiczny”), YouTube i Spotify biorą się z „Posłuchaj”, a dane do wpłat z „Cele wsparcia”.' : '' }}</p>
+        <p>Jeden stały kod do strony z przyciskami, BLIK-iem i danymi do przelewu. </p>
         <div class="qc-acts">
           <a v-if="st.png.hub" class="button primary" :href="st.png.hub" download="qr-linki-kns.png"><svg class="i"><use href="#download"/></svg>Pobierz PNG</a>
           <a class="button" :href="HUB" target="_blank" rel="noopener"><svg class="i"><use href="#link"/></svg>Otwórz</a>
           <button @click="copy(HUB)">Kopiuj link</button>
+          <button v-if="canManage" @click="openLinksAdmin">Zmień linki i dane do wpłat</button>
         </div>
       </div>
     </section>

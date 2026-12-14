@@ -48,9 +48,9 @@ oraz aplikacja na telefon (strona PWA) dla całej wspólnoty.
 ### 📱 Aplikacja kościoła (`web/`)
 
 - **Podstawowe:** kalendarz z zapisami, plan nabożeństw, ogłoszenia, ankiety, wydawka, prośby do prowadzącego.
-- **Wspólnota:** służby i grafik z potwierdzeniami, zadania, Kids Club, ASB, mapa, modlitwa, cele wsparcia, głosowania, sprawozdania rady.
+- **Wspólnota:** służby i grafik z potwierdzeniami, zadania, Kids Club, ASB, grupki domowe, mapa, tygodnie tematyczne (zapisy i intencje), modlitwa, cele wsparcia, głosowania, sprawozdania rady.
 - **Narzędzia:** baza pieśni, materiały, finanse służb, tłumaczenie na żywo, kody QR z terminem ważności, publiczna strona linków (`/linki`), szablony, wiadomości.
-- **Administracja:** osoby i role, moduły (włączanie, dostęp dla służb, ról i osób, wyciszanie powiadomień).
+- **Administracja:** osoby i role, linki i dane do wpłat w jednym miejscu, moduły (włączanie, dostęp dla służb, ról i osób, wyciszanie powiadomień).
 - Powiadomienia push, działanie offline (service worker), logowanie kontem Google.
 
 ---

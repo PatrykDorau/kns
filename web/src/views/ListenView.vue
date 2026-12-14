@@ -20,16 +20,6 @@ export default defineComponent({ setup: () => useApp() })
       <iframe class="lc-spotify" :src="listenSp" title="Spotify — Kościół Na Skale" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
     </section>
   </div>
-  <p v-if="!listenYt && !listenSp" class="note">{{ canManage ? 'Wklej poniżej linki do kanału YouTube i podcastu na Spotify.' : 'Wkrótce tutaj kazania z YouTube i Spotify.' }}</p>
-  <details v-if="canManage" class="listen-set" :open="!listenYt && !listenSp">
-    <summary>Ustaw linki (administrator)</summary>
-    <label for="lsYt">YouTube — adres kanału</label>
-    <input id="lsYt" v-model="listenEdit.youtube" placeholder="np. https://www.youtube.com/@koscionaskale" autocomplete="off">
-    <p class="note" style="margin:4px 0 0">Adres kanału — strona sama pokazuje zawsze najnowsze kazanie. Można też wkleić konkretny film albo playlistę.</p>
-    <label for="lsSp">Spotify — link do podcastu (zawsze najnowszy odcinek)</label>
-    <input id="lsSp" v-model="listenEdit.spotify" placeholder="np. https://open.spotify.com/show/…" autocomplete="off">
-    <p v-if="listenEdit.youtube && !youtubeEmbed(listenEdit.youtube) && !/youtube\.com\/(@|c\/|user\/)/.test(listenEdit.youtube)" class="error">To nie wygląda na link YouTube — wklej adres kanału, film albo playlistę.</p>
-    <p v-if="listenEdit.spotify && !spotifyEmbed(listenEdit.spotify)" class="error">To nie wygląda na link Spotify (open.spotify.com/show/…).</p>
-    <button class="primary" style="margin-top:12px" :disabled="busy" @click="saveListen">Zapisz linki</button>
-  </details>
+  <p v-if="!listenYt && !listenSp" class="note">{{ canManage ? 'Dodaj kanał YouTube i podcast na Spotify: Administracja → Linki i wpłaty.' : 'Wkrótce tutaj kazania z YouTube i Spotify.' }}</p>
+  <button v-if="canManage" style="margin-top:16px" @click="openLinksAdmin"><svg class="i"><use href="#pencil"/></svg>Zmień linki</button>
 </template>

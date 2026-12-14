@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Talia kart: przechylone karty jedna na drugiej; górną przeciąga się palcem/myszą (albo strzałkami) — odlatuje na spód talii.
 // Karta: zdjęcie (albo kolor i pierwsza litera), znaczek, tytuł, podpis. Kliknięcie górnej karty — „open”.
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { springTo } from '@/utils/spring'
 
 // action — przycisk pod talią dla tej karty (np. „Biorę”); '' — bez przycisku; brak — wspólny z „action” talii
@@ -45,7 +45,13 @@ function up(e: PointerEvent) {
   const { dx, moved, el } = drag
   drag = null
   if (!moved) { const c = props.cards[top.value]; if (c) emit('open', c, top.value); return }
-  if (Math.abs(dx) > 90) { el.style.transform = ''; dragging.value = false; fling(dx > 0 ? 1 : -1, dx); return }
+  if (Math.abs(dx) > 90) {
+    // odlatuje kopia, a sama karta trafia na spód od razu, bez przejścia — inaczej widać ją przez chwilę drugi raz
+    el.style.transition = 'none'; el.style.transform = ''
+    dragging.value = false; fling(dx > 0 ? 1 : -1, dx)
+    nextTick(() => { void el.offsetWidth; el.style.transition = '' })
+    return
+  }
   dragging.value = false
   if (still) { el.style.transform = ''; return }
   springTo(el, { transform: 'translateX(0px) rotate(0deg)' }, 420).then(() => { if (!dragging.value) el.style.transform = '' })
@@ -78,7 +84,7 @@ const initial = (c: DeckCard) => (c.title || '?').trim()[0]?.toUpperCase()
       <article v-for="s in shown" :key="s.c.key" class="deck-card" :class="{ top: s.d === 0, dragging: s.d === 0 && dragging, 'deck-in': s.d === 0 && entering === s.c.key }"
                :style="{ '--d': s.d, '--tilt': TILT[s.d] + 'deg', '--c': s.c.color || 'var(--accent)' }"
                @pointerdown="s.d === 0 && down($event)" @pointermove="move" @pointerup="up" @pointercancel="up" @animationend="entering = ''">
-        <img v-if="s.c.image" class="deck-img" :src="s.c.image" alt="" draggable="false" loading="lazy">
+        <img v-if="s.c.image" class="deck-img" :src="s.c.image" alt="" draggable="false" decoding="sync">
         <span v-else class="deck-ph" aria-hidden="true">{{ initial(s.c) }}</span>
         <span class="deck-text">
           <span v-if="s.c.tag" class="deck-tag">{{ s.c.tag }}</span>
@@ -89,7 +95,7 @@ const initial = (c: DeckCard) => (c.title || '?').trim()[0]?.toUpperCase()
       <!-- odlatująca karta (kopia nad talią) -->
       <article v-if="fly" :key="'fly' + fly.id" class="deck-card deck-fly" aria-hidden="true"
                :style="{ '--c': fly.c.color || 'var(--accent)', '--dir': fly.dir, '--fx': fly.fx + 'px', '--fr': fly.fr + 'deg' }" @animationend="flyDone(fly.id)">
-        <img v-if="fly.c.image" class="deck-img" :src="fly.c.image" alt="" draggable="false">
+        <img v-if="fly.c.image" class="deck-img" :src="fly.c.image" alt="" draggable="false" decoding="sync">
         <span v-else class="deck-ph">{{ initial(fly.c) }}</span>
         <span class="deck-text"><span v-if="fly.c.tag" class="deck-tag">{{ fly.c.tag }}</span><b>{{ fly.c.title }}</b><small v-if="fly.c.sub">{{ fly.c.sub }}</small></span>
       </article>

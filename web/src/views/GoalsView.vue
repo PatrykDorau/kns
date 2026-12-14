@@ -166,13 +166,6 @@ export default defineComponent({
       <label for="gShare">Procent (dla wszystkich, od razu)</label>
       <div class="row"><input id="gShare" v-model.number="goals.share" type="number" min="1" max="100" inputmode="numeric"><button class="primary" :disabled="busy || !(+goals.share >= 1 && +goals.share <= 100) || +goals.share === goals.status.percent" @click="saveShare">Zapisz</button></div>
     </details>
-    <details v-if="canManage" class="goal-support">
-      <summary>Dane do przelewu dziesięciny (widzą je członkowie w okienku z kwotą)</summary>
-      <label for="spAcc">Numer konta</label><input id="spAcc" v-model="supportEdit.account" inputmode="numeric" placeholder="np. 12 1020 …" autocomplete="off">
-      <label for="spName">Odbiorca</label><input id="spName" v-model="supportEdit.name" placeholder="Kościół Na Skale" autocomplete="off">
-      <label for="spTitle">Tytuł przelewu (miesiąc i imię dopiszą się same)</label><input id="spTitle" v-model="supportEdit.title" placeholder="Dziesięcina" autocomplete="off">
-      <label for="spBlik">Telefon do BLIK</label><input id="spBlik" v-model="supportEdit.blik" inputmode="tel" placeholder="np. 789 571 542" autocomplete="off">
-      <div class="row"><button class="primary" :disabled="busy" @click="saveSupport">Zapisz dane</button></div>
-    </details>
+    <button v-if="canManage" class="goal-pay" @click="openLinksAdmin"><svg class="i"><use href="#pencil"/></svg>Zmień dane do przelewu i BLIK</button>
   </template>
 </template>

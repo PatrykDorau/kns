@@ -9,8 +9,7 @@
 <meta name="description" content="Wszystkie miejsca, w których znajdziesz Kościół Na Skale.">
 <link rel="icon" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
-<!-- Wszystkie nasze linki (kod QR, bez konta). Lista: w aplikacji Więcej → Kanały KNS, zaznaczone „Publiczny”;
-     YouTube i Spotify z „Posłuchaj”, BLIK i przelew z „Cele wsparcia” (kns_links_public). -->
+<!-- Wszystkie nasze linki (kod QR, bez konta). Lista: w aplikacji Administracja → Linki i wpłaty (kns_links_public). -->
 <style>
   :root { --bg: #f3f1ec; --panel: #e9e6de; --text: #141612; --muted: #55574d; --accent: #f2a53c; color-scheme: light; }
   @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0a; --panel: #1b1a18; --text: #f4f2ec; --muted: #aca89f; color-scheme: dark; } }
@@ -40,7 +39,12 @@
   .row small { display: block; }
   .row b { font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .blik .row b { font-size: 26px; font-weight: 750; letter-spacing: -.02em; }
-  button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  h2 { display: flex; align-items: center; gap: 10px; }
+  h2 svg, button svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  h2 svg { width: 26px; height: 26px; color: var(--accent); }
+  button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--muted); cursor: pointer; }
+  button.ok { color: var(--accent); }
+  @media (hover: hover) { button:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); } }
   button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
@@ -64,15 +68,21 @@
     [/./, '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>'],
   ]
   const say = t => { app.innerHTML = '<p class="note"></p>'; app.firstChild.textContent = t }
-  // BLIK na telefon i przelew — każde pole z przyciskiem „Kopiuj”
+  // BLIK na telefon i przelew — każde pole z ikoną kopiowania
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (cls) e.className = cls; return e }
+  const svg = d => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'
+  const COPY = svg('<rect x="8.500" y="8.500" width="11.500" height="11.500" rx="2.500"/><path d="M15.500 8.500V6.500A2.500 2.500 0 0 0 13 4H6.500A2.500 2.500 0 0 0 4 6.500V13a2.500 2.500 0 0 0 2.500 2.500h2"/>'), DONE = svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>')
+  const HEART = svg('<path d="M12 20s-7.500-4.700-7.500-10.200A4.300 4.300 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.600C19.500 15.300 12 20 12 20Z"/>')
+  const live = el('p'); live.setAttribute('role', 'status'); live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'; document.body.append(live)
   function row(label, value, copy = value) {
-    const r = el('div', '', 'row'), s = el('span'), b = el('button', 'Kopiuj')
+    const r = el('div', '', 'row'), s = el('span'), b = el('button')
     s.append(el('small', label), el('b', value))
-    b.type = 'button'; b.setAttribute('aria-label', 'Kopiuj: ' + label)
+    b.type = 'button'; b.innerHTML = COPY; b.title = 'Kopiuj'; b.setAttribute('aria-label', 'Kopiuj: ' + label)
     b.onclick = async () => {
-      try { await navigator.clipboard.writeText(copy); b.textContent = 'Skopiowano' } catch { getSelection().selectAllChildren(s.lastChild); b.textContent = 'Zaznaczono' }
-      setTimeout(() => { b.textContent = 'Kopiuj' }, 1800)
+      // bez dostępu do schowka: zaznaczony tekst do skopiowania ręcznie
+      try { await navigator.clipboard.writeText(copy) } catch { getSelection().selectAllChildren(s.lastChild); return }
+      b.innerHTML = DONE; b.className = 'ok'; live.textContent = 'Skopiowano: ' + label
+      setTimeout(() => { b.innerHTML = COPY; b.className = ''; live.textContent = '' }, 1800)
     }
     r.append(s, b)
     return r
@@ -89,7 +99,8 @@
       p.append(row('Tytuł', 'Darowizna')) // tytuł z „Cele wsparcia” (dziesięcina) jest dla członków
       box.append(p)
     }
-    return [el('h2', 'Wesprzyj kościół'), box]
+    const h = el('h2', 'Wesprzyj kościół'); h.insertAdjacentHTML('afterbegin', HEART)
+    return [h, box]
   }
   try {
     // podgląd bez bazy (testy): /linki?t=test

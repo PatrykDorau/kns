@@ -10,7 +10,7 @@ import DutyInvites, { duties, loadDuties } from '@/components/DutyInvites.vue'
 import SundayLineup from '@/components/SundayLineup.vue'
 
 // HomeView
-const MINE = reactive({ av: [], surveys: [], focus: [], tasks: [], loaded: false, who: '' })
+const MINE = reactive({ av: [], surveys: [], focus: [], tasks: [], themes: [], loaded: false, who: '' })
 export default defineComponent({
   components: { SermonNotes, CardDeck, DutyInvites, SundayLineup },
   setup() {
@@ -18,12 +18,12 @@ export default defineComponent({
     // „Dla Ciebie”: grafik i dyspozycyjność w moich służbach, ankiety bez mojej odpowiedzi, modlitwa dnia/tygodnia
     // „Dla Ciebie” trzymane między wejściami na Start (moduł, nie komponent) — po powrocie od razu widać ostatnie, świeże dochodzą w tle
     const mine = MINE
-    if (mine.who !== (app.me.value?.email || '')) Object.assign(mine, { av: [], surveys: [], focus: [], tasks: [], loaded: false, who: app.me.value?.email || '' })
+    if (mine.who !== (app.me.value?.email || '')) Object.assign(mine, { av: [], surveys: [], focus: [], tasks: [], themes: [], loaded: false, who: app.me.value?.email || '' })
     async function loadMine() {
       if (!app.api.enabled || !app.ready.value) return
       mine.who = app.me.value?.email || ''
-      const [av, sv, fc, tk] = await Promise.all(['availability', 'surveys', 'prayerFocus', 'myTasks'].map(a => app.api.call(a).catch(() => null)))
-      mine.av = av || []; mine.surveys = sv?.list || (Array.isArray(sv) ? sv : []); mine.focus = fc || []; mine.tasks = tk || []; mine.loaded = true
+      const [av, sv, fc, tk, tt] = await Promise.all(['availability', 'surveys', 'prayerFocus', 'myTasks', ...(app.modOn('tygodnie') ? ['themes'] : [])].map(a => app.api.call(a).catch(() => null)))
+      mine.av = av || []; mine.surveys = sv?.list || (Array.isArray(sv) ? sv : []); mine.focus = fc || []; mine.tasks = tk || []; mine.themes = tt?.list || []; mine.loaded = true
     }
     onMounted(loadMine)
     watch(app.ready, r => { if (r && !mine.loaded) loadMine() })
@@ -63,6 +63,13 @@ export default defineComponent({
       return out
     })
     const focus = computed(() => !app.modOn('pray') ? null : mine.focus.find(f => f.scope === 'day') || mine.focus[0] || null)
+    // trwający albo najbliższy (do 2 tygodni) tydzień tematyczny
+    const theme = computed(() => {
+      const t = app.modOn('tygodnie') && (mine.themes || []).find(x => x.ends >= today() && (x.starts <= today() || soon(x.starts)))
+      if (!t) return null
+      const n = new Set(t.signups.map(s => s.name)).size, on = t.starts <= today()
+      return { title: t.title, sub: [on ? t.days[today()] || 'trwa do ' + app.shortDate(t.ends) : 'od ' + app.shortDate(t.starts), t.signups.some(s => s.mine) ? 'jesteś na liście' : n ? pl(n, 'zapisała się', 'zapisały się', 'zapisało się') + ' ' + n + ' ' + pl(n, 'osoba', 'osoby', 'osób') : 'zapisz się'].join(' · ') }
+    })
     const nextAsb = computed(() => (app.modOn('asb') && (app.asbPubUpcoming.value || [])[0]) || null)
     // Nagranie kazania z niedzieli pokazanej w karcie „Ostatnia niedziela”: wśród ostatnich filmów kanału szukamy tego z tematem
     // kazania w tytule (transmisje z aplikacji Stream mają tytuł „temat | fragment | mówca”), a gdy go nie ma — transmisji
@@ -136,6 +143,7 @@ export default defineComponent({
     })
     watch(lbPaused, lbArm)
     // przesuwanie palcem: zdjęcie idzie za palcem, sąsiednie wjeżdża z boku; dłuższe przytrzymanie tylko wstrzymuje
+    const lbRow = computed(() => [shown.value - 1, shown.value, shown.value + 1].filter(i => app.HERO_ART.value[i]))
     const lbDx = ref(0), lbSliding = ref(false), SLIDE_MS = 220
     let press = null, dragged = false, held = false
     function lbDown(e) {
@@ -156,14 +164,20 @@ export default defineComponent({
       if (!dragged) return
       const go = e.type === 'pointerup' && (Math.abs(d) > width * 0.22 || (Math.abs(d) > 30 && Math.abs(d) / ms > 0.5)) && !(shown.value === 0 && dir < 0)
       lbSliding.value = true; lbDx.value = go ? -dir * width : 0
-      setTimeout(() => { lbSliding.value = false; if (go) lbStep(dir); lbDx.value = 0 }, SLIDE_MS)
+      setTimeout(() => {
+        lbSliding.value = false
+        // sąsiednie zdjęcie już stoi na środku — staje się bieżącym od razu, także gdy jeszcze się wczytuje (inaczej wróciłoby na chwilę poprzednie)
+        if (go && app.HERO_ART.value[shown.value + dir]) shown.value += dir
+        if (go) lbStep(dir)
+        lbDx.value = 0
+      }, SLIDE_MS + 30)
     }
     // stuknięcie w pole wstecz/dalej; po przesunięciu albo przytrzymaniu przeglądarka też wysyła kliknięcie — ono nic nie robi
     const lbTap = d => { if (!dragged && !held) lbStep(d) }
     const toNotes = () => document.querySelector('.kh-web .sermon-notes, .kh-web .hm-last')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     // służby i cele do kolumny „Wspólnota” — gdyby pierwsze wczytanie (zaraz po zalogowaniu) wróciło puste
     onMounted(() => setTimeout(() => { if (app.api.enabled && app.ready.value) { if (!app.serve.list.length && !app.serve.busy) app.loadServe(); if (!app.goals.list.length && !app.goals.busy) app.loadGoals() } }, 2500))
-    return { ...app, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, photosTitle }
+    return { ...app, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, theme, lbRow, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, photosTitle }
   },
 })
 </script>
@@ -211,10 +225,9 @@ export default defineComponent({
     <div v-if="lb !== null" class="hm-story" role="dialog" aria-modal="true" aria-label="Zdjęcia z ostatniego nabożeństwa" tabindex="-1" @keydown.esc="lb = null" @keydown.left="lbStep(-1)" @keydown.right="lbStep(1)" @pointerdown="lbDown" @pointermove="lbMove" @pointerup="lbUp" @pointercancel="lbUp" @dragstart.prevent>
       <div class="hm-st-bars"><i v-for="(u, i) in HERO_ART" :key="u" :class="{ done: i < shown }"><b v-if="i === shown" :key="'b' + shown" :class="{ run: !lbPaused && shown === lb }"></b></i></div>
       <div class="hm-st-top"><b>{{ photosTitle }}</b><small v-if="photos?.date">{{ shortDate(photos.date) }}</small><button class="hm-st-x" aria-label="Zamknij" @click="lb = null"><svg class="i"><use href="#x"/></svg></button></div>
-      <div class="hm-st-track" :class="{ sliding: lbSliding }" :style="lbDx ? { transform: 'translate3d(' + lbDx + 'px, 0, 0)' } : null">
-        <img v-if="HERO_ART[shown - 1]" :key="HERO_ART[shown - 1]" class="prev" :src="HERO_ART[shown - 1]" alt="">
-        <img :key="HERO_ART[shown]" :src="HERO_ART[shown]" alt="">
-        <img v-if="HERO_ART[shown + 1]" :key="HERO_ART[shown + 1]" class="next" :src="HERO_ART[shown + 1]" alt="">
+      <div class="hm-st-track" :class="{ sliding: lbSliding }" :style="{ transform: 'translate3d(' + lbDx + 'px, 0, 0)' }">
+        <!-- jedna lista z kluczem: po przesunięciu ten sam, już narysowany obrazek zmienia miejsce (nowy element mignąłby pustką) -->
+        <img v-for="i in lbRow" :key="HERO_ART[i]" :class="{ prev: i < shown, next: i > shown }" :src="HERO_ART[i]" alt="" decoding="sync" draggable="false">
       </div>
       <button class="hm-st-tap prev" aria-label="Poprzednie zdjęcie" @click="lbTap(-1)"></button>
       <button class="hm-st-tap next" aria-label="Następne zdjęcie" @click="lbTap(1)"></button>
@@ -353,11 +366,16 @@ export default defineComponent({
           <button v-if="canSubmit" class="hw-link" title="Organizujesz coś i chcesz zaprosić ludzi z kościoła? Wpisz to do kalendarza, wszyscy zobaczą zaproszenie." @click="inviteEvent"><svg class="i"><use href="#plus"/></svg>Zaproś na swoje wydarzenie</button>
         </div>
       </section>
-      <section v-if="api.enabled && ['pray', 'goals', 'serve', 'asb'].some(modOn)" class="hw-col">
+      <section v-if="api.enabled && ['pray', 'goals', 'serve', 'asb', 'tygodnie'].some(modOn)" class="hw-col">
         <h3 class="hw-h"><span class="hw-step">5</span>Wspólnota</h3>
         <button v-if="focus" class="hm-focus" @click="openPray">
           <small>{{ focus.scope === 'week' ? 'Modlitwa na ten tydzień' : 'Modlitwa na dziś' }}</small>
           <span>{{ focus.text }}</span>
+        </button>
+        <button v-if="theme" class="hw-row" @click="openPage('tygodnie')">
+          <span class="hw-thumb"><svg class="i"><use href="#calendar"/></svg></span>
+          <span class="hw-row-text"><b>{{ theme.title }}</b><small>{{ theme.sub }}</small></span>
+          <svg class="i hw-arr"><use href="#chev"/></svg>
         </button>
         <button v-for="g in (modOn('goals') ? goals.list : []).filter(x => !x.closed).slice(0, 1)" :key="g.id" class="hw-row hw-goal" @click="openGoals(g.id)">
           <span class="hw-row-text"><b>{{ g.title }}</b><span class="hw-bar"><i :style="{ width: goalPct(g) + '%' }"></i></span><small>{{ zl(g.confirmed) }} z {{ zl(g.target) }} · {{ goalPct(g) }}%</small></span>
