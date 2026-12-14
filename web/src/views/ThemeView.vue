@@ -87,7 +87,7 @@ export default defineComponent({
       st.error = ''
       const mon = plus(st.today, ((8 - at(st.today).getDay()) % 7) || 7) // najbliższy poniedziałek
       st.form = t ? { ...t, acts: [...t.acts], days: { ...t.days }, notify: false, act: '' }
-        : { id: null, title: 'Post i modlitwa', about: '', starts: mon, ends: plus(mon, 6), acts: ['Modlitwa', 'Post'], days: {}, hours: false, hfrom: 6, hto: 22, notify: true, act: '' }
+        : { id: null, title: 'Post i modlitwa', about: '', starts: mon, ends: plus(mon, 6), acts: ['Post'], days: {}, hours: false, hfrom: 6, hto: 22, notify: true, act: '' }
       scrollTo(0, 0)
     }
     const formDays = computed(() => (st.form?.starts && st.form?.ends ? rangeOf(st.form.starts, st.form.ends) : []))

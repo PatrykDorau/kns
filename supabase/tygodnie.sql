@@ -1,6 +1,6 @@
 -- Post i modlitwa (moduł „pray”, razem z prośbami — modlitwa.sql): dzień, tydzień albo miesiąc z jednym tematem.
 -- Organizator (edycja treści, rada, administrator) ustala daty, temat na każdy dzień i to, na co się zapisujemy
--- (np. „Modlitwa”, „Post”) — albo godziny dyżurów modlitewnych. Członkowie zapisują się imiennie na wybrane dni.
+-- (domyślnie „Post”, reszta własna) — albo godziny dyżurów modlitewnych. Członkowie zapisują się imiennie na wybrane dni.
 -- Intencje są wspólne dla całej strony (modlitwa.sql). Dostęp: module_ok('pray').
 -- Grupki domowe: opis „dla kogo”, link do grupy WhatsApp (tylko dla uczestników), kilku prowadzących od razu i wiadomość do grupki.
 -- Uruchamiać po grupki.sql i sprawozdania-rady.sql (module_ok). Można wielokrotnie.
