@@ -5,9 +5,9 @@ import { useApp } from '@/composables/useApp'
 import { ask } from '@/utils/ask'
 import { cached, remember } from '@/utils/viewCache'
 
-// Kody QR: dowolny link + jak długo ma działać. Kod prowadzi przez krótki adres …/q/<kod>, dlatego po terminie przestaje
-// działać, a link i termin można zmienić bez drukowania nowego kodu. Wyżej stały kod do strony ze wszystkimi linkami (/linki).
-const LIVES = [['1', '1 dzień'], ['7', '7 dni'], ['30', '30 dni'], ['365', 'Rok'], ['date', 'Do dnia…'], ['', 'Bez terminu']]
+// Kody QR: dowolny link + jak długo ma działać. Bez terminu — w kodzie jest wprost docelowy link. Z terminem — kod prowadzi
+// przez krótki adres …/q/<kod>, dlatego po terminie przestaje działać, a link i termin można zmienić bez drukowania. Wyżej stały kod do strony ze wszystkimi linkami (/linki).
+const LIVES = [['', 'Bez terminu'], ['1', '1 dzień'], ['7', '7 dni'], ['30', '30 dni'], ['365', 'Rok'], ['date', 'Do dnia…']]
 const isoDay = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10) }
 const fmt = d => new Date(d).toLocaleString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const short = u => String(u).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
@@ -17,12 +17,14 @@ export default defineComponent({
     const app = useApp()
     const who = () => app.me.value?.email
     const st = reactive({ list: cached('qr', who()) || [], loaded: !!cached('qr', who()), busy: false, error: '', open: '', png: {} })
-    const blank = () => ({ id: '', name: '', url: '', life: '7', day: isoDay(Date.now() + 7 * 864e5), was: null })
+    const blank = () => ({ id: '', name: '', url: '', life: '', day: isoDay(Date.now() + 7 * 864e5), was: null })
     const form = ref(null)
-    // Android otwiera linki z adresu zainstalowanej aplikacji w aplikacji, zamiast przejść do celu — dlatego kody prowadzą przez drugi adres tej samej strony
+    // Android otwiera linki z adresu zainstalowanej aplikacji w aplikacji, zamiast przejść do celu — dlatego kody z terminem prowadzą przez drugi adres tej samej strony
+    // (część skanerów nie rozpoznaje „--” jako linku i prosi o dodatkowe dotknięcie, więc używamy go tylko tam, gdzie trzeba)
     const BASE = location.hostname === 'kns-nabo.netlify.app' ? 'https://main--kns-nabo.netlify.app' : location.origin
-    const linkOf = id => BASE + '/q/' + id
-    const HUB = BASE + '/linki'
+    const direct = q => !q.expires
+    const linkOf = q => (direct(q) ? q.url : BASE + '/q/' + q.id)
+    const HUB = location.origin + '/linki'
     async function load() {
       try { st.list = (await app.api.call('qrList')) || []; st.loaded = true; remember('qr', who(), st.list) } catch (e) { st.error = e.message; st.loaded = true }
     }
@@ -30,7 +32,7 @@ export default defineComponent({
     onMounted(() => { load(); draw('hub', HUB) })
     const over = q => !!q.expires && new Date(q.expires) <= new Date()
     const state = q => (over(q) ? 'Wygasł ' + fmt(q.expires) : q.expires ? 'Działa do ' + fmt(q.expires) : 'Bez terminu')
-    function toggle(q) { st.open = st.open === q.id ? '' : q.id; if (st.open) draw(q.id, linkOf(q.id)) }
+    function toggle(q) { st.open = st.open === q.id ? '' : q.id; if (st.open) draw(q.id, linkOf(q)) }
     function edit(q) {
       st.error = ''
       form.value = q ? { id: q.id, name: q.name, url: q.url, life: q.expires ? 'keep' : '', day: isoDay(q.expires || Date.now() + 7 * 864e5), was: q.expires } : blank()
@@ -50,15 +52,16 @@ export default defineComponent({
       st.busy = true; st.error = ''
       try {
         const id = await app.api.call('qrSave', { id: f.id, name: f.name.trim() || short(url).slice(0, 60), url, expires: until.value })
-        form.value = null; st.open = id; await load(); draw(id, linkOf(id))
+        form.value = null; st.open = id; await load(); delete st.png[id]
+        const q = st.list.find(x => x.id === id); if (q) draw(id, linkOf(q))
       } catch (e) { st.error = e.message } finally { st.busy = false }
     }
     async function remove(q) {
-      if (!(await ask('Kod „' + q.name + '” przestanie działać także tam, gdzie jest już wydrukowany. Tego nie da się cofnąć.', { title: 'Usunąć kod?', ok: 'Usuń', danger: true }))) return
+      if (!(await ask(direct(q) ? 'Kod „' + q.name + '” zniknie z listy. Wydrukowany kod z linkiem wpisanym wprost będzie dalej działał.' : 'Kod „' + q.name + '” przestanie działać także tam, gdzie jest już wydrukowany. Tego nie da się cofnąć.', { title: 'Usunąć kod?', ok: 'Usuń', danger: true }))) return
       try { await app.api.call('qrDelete', { id: q.id }); st.open = ''; await load() } catch (e) { st.error = e.message }
     }
     async function copy(url) { try { await navigator.clipboard.writeText(url); app.showToast('Skopiowano link') } catch { prompt('Skopiuj link:', url) } }
-    return { ...app, st, form, LIVES, HUB, linkOf, over, state, toggle, edit, save, remove, copy, short, slug, until, fmt, today: isoDay(Date.now()) }
+    return { ...app, st, form, LIVES, HUB, linkOf, direct, over, state, toggle, edit, save, remove, copy, short, slug, until, fmt, today: isoDay(Date.now()) }
   },
 })
 </script>
@@ -77,7 +80,7 @@ export default defineComponent({
         <button v-for="[v, n] in LIVES" :key="v" type="button" :class="{ on: form.life === v }" :aria-pressed="form.life === v" @click="form.life = v">{{ n }}</button>
       </div>
       <input v-if="form.life === 'date'" v-model="form.day" type="date" :min="today" aria-label="Ostatni dzień działania" required>
-      <p class="qc-until">{{ until ? 'Kod będzie działał do ' + fmt(until) + '.' : 'Kod będzie działał, dopóki go nie usuniesz.' }}</p>
+      <p class="qc-until">{{ until ? 'Kod będzie działał do ' + fmt(until) + '. Prowadzi przez adres kościoła, więc link zmienisz bez drukowania nowego kodu.' : 'Kod prowadzi od razu do tego linku. Po wydrukowaniu nie da się go zmienić ani wyłączyć.' }}</p>
     </fieldset>
     <div class="row">
       <button class="primary" :disabled="st.busy || !form.url.trim()">{{ st.busy ? 'Zapisuję…' : form.id ? 'Zapisz' : 'Utwórz kod' }}</button>
@@ -109,17 +112,17 @@ export default defineComponent({
     <p v-if="st.loaded && !st.list.length" class="qc-empty">Nie ma jeszcze żadnego kodu.</p>
     <article v-for="q in st.list" :key="q.id" class="qc-card" :class="{ over: over(q) }">
       <button class="qc-top" :aria-expanded="st.open === q.id" @click="toggle(q)">
-        <span><b>{{ q.name || short(q.url) }}</b><small>{{ state(q) }} · otwarty {{ q.opens }}×{{ q.mine ? '' : ' · ' + (q.author || 'konto usunięte') }}</small></span>
+        <span><b>{{ q.name || short(q.url) }}</b><small>{{ state(q) }} {{ direct(q) ? '' : '· otwarty ' + q.opens + '×' }}{{ q.mine ? '' : ' · ' + (q.author || 'konto usunięte') }}</small></span>
         <svg class="i qc-chev"><use href="#chev"/></svg>
       </button>
       <div v-if="st.open === q.id" class="qc-body">
         <img v-if="st.png[q.id]" :src="st.png[q.id]" :alt="'Kod QR: ' + q.name">
         <div>
-          <p class="qc-url">{{ short(linkOf(q.id)) }}</p>
-          <p class="qc-to">prowadzi do {{ short(q.url) }}</p>
+          <p class="qc-url">{{ short(linkOf(q)) }}</p>
+          <p class="qc-to">{{ direct(q) ? 'Kod prowadzi od razu do tego linku.' : 'prowadzi do ' + short(q.url) }}</p>
           <div class="qc-acts">
             <a v-if="st.png[q.id]" class="button primary" :href="st.png[q.id]" :download="'qr-' + slug(q.name) + '.png'"><svg class="i"><use href="#download"/></svg>Pobierz PNG</a>
-            <button @click="copy(linkOf(q.id))">Kopiuj link</button>
+            <button @click="copy(linkOf(q))">Kopiuj link</button>
             <button @click="edit(q)">{{ over(q) ? 'Przedłuż' : 'Zmień' }}</button>
             <button class="ghost qc-del" @click="remove(q)">Usuń</button>
           </div>
