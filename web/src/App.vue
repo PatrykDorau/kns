@@ -114,7 +114,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.53 · 14.12.2026'
+const VERSION = '4.54 · 14.12.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -1858,8 +1858,10 @@ export default defineComponent({
         if (!asb.season || !asbSeasons.value.includes(asb.season)) asb.season = asbSeasons.value.includes(seasonOf(todayStr.value)) ? seasonOf(todayStr.value) : asbSeasons.value[0] || seasonOf(todayStr.value)
       } catch (e) { asb.error = e.message } finally { asb.busy = false }
     }
+    // sam terminarz (bez prowadzenia, notatek i statystyk) otwiera każdy członek — także gdy moduł jest tylko dla rangi ASB
+    const asbOpen = computed(() => api.enabled && !(modules.value.off || []).includes('asb'))
     function openAsb() {
-      if (!api.enabled || !modOn('asb')) return Promise.resolve() // moduł ASB wyłączony albo niedostępny
+      if (!asbOpen.value) return Promise.resolve() // moduł ASB wyłączony
       loadMsgOpts()
       profileView.value = false; songView.value = false; peopleView.value = false; calView.value = false; moreView.value = false; gcalView.value = false
       annView.value = false; protoView.value = false; tplView.value = false; serveView.value = false; listenView.value = false
@@ -2203,7 +2205,7 @@ export default defineComponent({
     watch(modules, () => {
       if (page.value && page.value !== 'moduly' && !modOn(page.value)) page.value = ''
       const open = [[asbView, 'asb'], [goalsView, 'goals'], [votesView, 'votes'], [prayView, 'pray'], [listenView, 'listen'], [songView, 'songs'], [protoView, 'mats'], [tplView, 'tpl'], [bugsView, 'bugs'], [calView, 'cal'], [annView, 'anns'], [svcListView, 'svc'], [serveView, 'serve']]
-      for (const [v, m] of open) if (v.value && !modOn(m)) v.value = false
+      for (const [v, m] of open) if (v.value && !modOn(m) && !(m === 'asb' && asbOpen.value)) v.value = false
     })
     const page = ref('')
     function openPage(p) { resetViews(); page.value = p; scrollTo(0, 0) }
@@ -2829,7 +2831,7 @@ export default defineComponent({
         const [, view = '', rawId = '', mode = ''] = pathname.split('/')
         const id = decodeURIComponent(rawId), edit = mode === 'edycja'
         resetViews()
-        if ((ROUTE_MODULE[view] && !modOn(ROUTE_MODULE[view])) || (view === 'szablony' && !canEdit.value)) { await nextTick(); return }
+        if ((ROUTE_MODULE[view] && !modOn(ROUTE_MODULE[view]) && !(view === 'asb' && asbOpen.value)) || (view === 'szablony' && !canEdit.value)) { await nextTick(); return }
         if (view === 'kalendarz') openCalendar()
         else if (view === 'wydarzenie') {
           const e = [...events.value, ...pendingEvents.value].find(x => x.id === id)
@@ -2930,7 +2932,7 @@ export default defineComponent({
       openCalendar, openItem, currentEvent, pendingEvents, eventDirty, eventSavedOnce, openEvent, newEvent, typeChanged, closeEvent, saveEvent, removeEvent,
       tplView, tplType, tplDirty, openTemplates, openType, newType, closeType, saveTemplate, removeType, COLORS, cameFromCal: () => fromCal,
       AUDIENCE, announcements, canAnnounce, shortDate, activeAnns, oldAnns, importantAnns, homeAnns, annView, currentAnn, annDirty, annSavedOnce, annEditable,
-      asb, asbView, asbForm, asbPreview, canAsb, asbMember, asbSeasons, asbList, asbGroups, asbNext, asbAvg, asbPlaces, openAsb, asbEdit, asbAutoMonth, asbSave, asbDelete, asbIdeaAdd, asbIdeaDelete, asbIdeaVote, asbIdeasSorted,
+      asb, asbView, asbForm, asbPreview, canAsb, asbMember, asbOpen, asbSeasons, asbList, asbGroups, asbNext, asbAvg, asbPlaces, openAsb, asbEdit, asbAutoMonth, asbSave, asbDelete, asbIdeaAdd, asbIdeaDelete, asbIdeaVote, asbIdeasSorted,
       booting, notesService, annIsNew, newAnnCount, annQuery, annHintsOpen, shownActiveAnns, shownOldAnns, annHints, hintParts, pickHint, isActive,
       ASB_KINDS, asbWhen, asbKindName, asbMissing, asbMissingCount, asbLeaderHints, asbPubUpcoming, asbPubShown, asbPubGroups,
       msg, msgRanks, msgMinistries, canMsg, openMsg, msgToggle, sendMsg,

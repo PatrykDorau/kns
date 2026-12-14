@@ -92,7 +92,7 @@ export default defineComponent({
       <template v-else-if="!m.leader && m.mine === 'pending'"><span class="sm-state">Czeka na potwierdzenie lidera</span><button class="ghost" :disabled="busy" @click="leaveMinistry(m)">Wycofaj</button></template>
       <template v-else-if="!m.leader"><span class="sm-state ok"><svg class="i"><use href="#check"/></svg>Służysz tutaj</span><button class="ghost" :disabled="busy" @click="leaveMinistry(m)">Zrezygnuj</button></template>
       <span v-else class="sm-state ok"><svg class="i"><use href="#check"/></svg>Prowadzisz tę służbę</span>
-      <button v-if="m.id === 'asb'" class="sm-cal" @click="openAsb"><svg class="i"><use href="#calendar"/></svg>{{ asbMember ? 'Grafik spotkań' : 'Terminarz spotkań' }}</button>
+      <button v-if="m.id === 'asb' && asbOpen" class="sm-cal" @click="openAsb"><svg class="i"><use href="#calendar"/></svg>{{ asbMember ? 'Grafik spotkań' : 'Terminarz spotkań' }}</button>
       <button v-if="m.lead || m.members.length" class="sm-count" :aria-expanded="!!open[m.id]" :aria-controls="'sm-who-' + m.id" title="Kto służy" @click="open[m.id] = !open[m.id]">{{ osoby(m.lead ? m.people.length : m.members.length) }}<svg class="i"><use href="#down"/></svg></button>
     </div>
   </article>
