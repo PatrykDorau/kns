@@ -1,7 +1,7 @@
--- Tygodnie tematyczne (moduł „tygodnie”): dzień, tydzień albo miesiąc z jednym tematem, np. tydzień postu i modlitwy.
+-- Post i modlitwa (moduł „pray”, razem z prośbami — modlitwa.sql): dzień, tydzień albo miesiąc z jednym tematem.
 -- Organizator (edycja treści, rada, administrator) ustala daty, temat na każdy dzień i to, na co się zapisujemy
--- (np. „Modlitwa”, „Post”) — albo godziny dyżurów modlitewnych. Członkowie zapisują się imiennie na wybrane dni i dodają
--- intencje (mogą bez podpisu). Dostęp: module_ok('tygodnie').
+-- (np. „Modlitwa”, „Post”) — albo godziny dyżurów modlitewnych. Członkowie zapisują się imiennie na wybrane dni.
+-- Intencje są wspólne dla całej strony (modlitwa.sql). Dostęp: module_ok('pray').
 -- Grupki domowe: opis „dla kogo”, link do grupy WhatsApp (tylko dla uczestników), kilku prowadzących od razu i wiadomość do grupki.
 -- Uruchamiać po grupki.sql i sprawozdania-rady.sql (module_ok). Można wielokrotnie.
 
@@ -30,31 +30,30 @@ create table if not exists public.theme_signups (
   created timestamptz not null default now(),
   primary key (theme_id, day, slot, person)
 );
-create table if not exists public.theme_intentions (
-  id bigint generated always as identity primary key,
-  theme_id bigint not null references public.theme_times(id) on delete cascade,
-  day date,                                     -- null — na cały czas
-  text text not null check (length(text) between 3 and 1000),
-  anon boolean not null default false,
-  org boolean not null default false,           -- intencja organizatora
-  person uuid references public.people(id) on delete cascade,
-  created timestamptz not null default now()
-);
 create index if not exists theme_signups_person on public.theme_signups (person);
-create index if not exists theme_intentions_theme on public.theme_intentions (theme_id);
-create index if not exists theme_intentions_person on public.theme_intentions (person);
 create index if not exists theme_times_author on public.theme_times (author);
 alter table public.theme_times enable row level security;
 alter table public.theme_signups enable row level security;
-alter table public.theme_intentions enable row level security;
-revoke all on public.theme_times, public.theme_signups, public.theme_intentions from public, anon, authenticated;
+revoke all on public.theme_times, public.theme_signups from public, anon, authenticated;
+
+-- wersja 4.51 miała osobne intencje przy każdym terminie — przechodzą na wspólną listę (raz)
+do $$ begin
+  if to_regclass('public.theme_intentions') is not null then
+    insert into prayer_requests (text, name, share, status, person, created)
+      select i.text, case when i.anon then '' else left(coalesce(nullif(p.name, ''), split_part(p.email, '@', 1), ''), 80) end, true, 'shown', i.person, i.created
+      from theme_intentions i left join people p on p.id = i.person;
+    drop table theme_intentions;
+  end if;
+end $$;
+drop function if exists public.theme_intention_add(bigint, date, text, boolean, boolean);
+drop function if exists public.theme_intention_delete(bigint);
 
 create or replace function public.theme_today() returns date
 language sql stable set search_path to 'public' as $$ select (now() at time zone 'Europe/Warsaw')::date $$;
 
 create or replace function public.theme_can() returns boolean
 language sql stable security definer set search_path to 'public' as $$
-  select module_ok('tygodnie') and (has_flag('edit') or has_flag('council') or has_flag('manage'))
+  select module_ok('pray') and (has_flag('edit') or has_flag('council') or has_flag('manage'))
 $$;
 
 -- czy na to można się zapisać (po zmianie ustawień stare zapisy zostają w bazie, ale ich nie widać)
@@ -67,7 +66,7 @@ $$;
 create or replace function public.theme_board() returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
 begin
-  if not is_active() or not module_ok('tygodnie') then raise exception 'Nie masz dostępu do tygodni tematycznych.'; end if;
+  if not is_active() or not module_ok('pray') then raise exception 'Nie masz dostępu do „Post i modlitwa”.'; end if;
   return jsonb_build_object('can', theme_can(), 'today', theme_today(), 'list', coalesce((select jsonb_agg(jsonb_build_object(
       'id', t.id, 'title', t.title, 'about', t.about, 'starts', t.starts, 'ends', t.ends, 'days', t.days, 'acts', to_jsonb(t.acts),
       'hours', t.hours, 'hfrom', t.hfrom, 'hto', t.hto,
@@ -75,10 +74,7 @@ begin
       'signups', coalesce((select jsonb_agg(jsonb_build_object('day', s.day, 'slot', s.slot, 'mine', s.person = auth.uid(),
             'name', coalesce(nullif(p.name, ''), split_part(p.email, '@', 1))) order by s.created)
           from theme_signups s join people p on p.id = s.person and p.status = 'active'
-          where s.theme_id = t.id and theme_slot_ok(t, s.day, s.slot)), '[]'::jsonb),
-      'intentions', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'day', i.day, 'text', i.text, 'org', i.org, 'mine', coalesce(i.person = auth.uid(), false),
-            'name', case when i.anon then '' else coalesce((select coalesce(nullif(p.name, ''), split_part(p.email, '@', 1)) from people p where p.id = i.person), '') end) order by i.org desc, i.created)
-          from theme_intentions i where i.theme_id = t.id and (i.day is null or i.day between t.starts and t.ends)), '[]'::jsonb)
+          where s.theme_id = t.id and theme_slot_ok(t, s.day, s.slot)), '[]'::jsonb)
     ) order by t.starts, t.id)
     from theme_times t where t.ends > theme_today() - 120), '[]'::jsonb));
 end $$;
@@ -88,8 +84,8 @@ create or replace function public.theme_save(tid bigint, v jsonb, notify boolean
 language plpgsql security definer set search_path to 'public' as $$
 declare nid bigint; a date; b date; ac text[]; dd jsonb; h1 int; h2 int; hrs boolean := coalesce((v ->> 'hours')::boolean, false); ttl text := left(btrim(coalesce(v ->> 'title', '')), 80);
 begin
-  if not theme_can() then raise exception 'Tydzień tematyczny dodaje organizator albo rada zboru.'; end if;
-  if length(ttl) < 2 then raise exception 'Wpisz temat, np. „Tydzień postu i modlitwy”.'; end if;
+  if not theme_can() then raise exception 'Czas postu i modlitwy ogłasza organizator albo rada zboru.'; end if;
+  if length(ttl) < 2 then raise exception 'Wpisz temat, np. „30 dni postu i modlitwy”.'; end if;
   a := nullif(v ->> 'starts', '')::date; b := nullif(v ->> 'ends', '')::date;
   if a is null or b is null then raise exception 'Wybierz pierwszy i ostatni dzień.'; end if;
   if b < a then raise exception 'Ostatni dzień musi być po pierwszym.'; end if;
@@ -110,11 +106,11 @@ begin
   else
     update theme_times set title = ttl, about = left(btrim(coalesce(v ->> 'about', '')), 3000), starts = a, ends = b, days = dd, acts = ac, hours = hrs, hfrom = h1, hto = h2, updated = now()
     where id = tid returning id into nid;
-    if nid is null then raise exception 'Nie ma takiego tygodnia.'; end if;
+    if nid is null then raise exception 'Ten wpis został usunięty.'; end if;
   end if;
   if coalesce(notify, false) then
-    perform inbox_add(array(select p.id from people p where p.status = 'active' and p.id <> auth.uid() and module_ok_for('tygodnie', p.id)),
-      ttl || ' — ' || to_char(a, 'DD.MM') || case when b > a then '–' || to_char(b, 'DD.MM') else '' end, 'Zapisz się na wybrane dni i dodaj intencję.', './tygodnie');
+    perform inbox_add(array(select p.id from people p where p.status = 'active' and p.id <> auth.uid() and module_ok_for('pray', p.id)),
+      ttl || ' — ' || to_char(a, 'DD.MM') || case when b > a then '–' || to_char(b, 'DD.MM') else '' end, 'Zapisz się na wybrane dni.', './tygodnie');
   end if;
   return nid;
 end $$;
@@ -131,9 +127,9 @@ create or replace function public.theme_sign(tid bigint, ds date[], sl text, joi
 language plpgsql security definer set search_path to 'public' as $$
 declare t theme_times; n int;
 begin
-  if not is_active() or not module_ok('tygodnie') then raise exception 'Nie masz dostępu do tygodni tematycznych.'; end if;
+  if not is_active() or not module_ok('pray') then raise exception 'Nie masz dostępu do „Post i modlitwa”.'; end if;
   select * into t from theme_times where id = tid;
-  if t.id is null then raise exception 'Nie ma takiego tygodnia.'; end if;
+  if t.id is null then raise exception 'Ten wpis został usunięty.'; end if;
   if joining then
     insert into theme_signups (theme_id, day, slot, person)
       select distinct tid, d, sl, auth.uid() from unnest(ds) d where d >= theme_today() and theme_slot_ok(t, d, sl) on conflict do nothing;
@@ -145,34 +141,9 @@ begin
   return n;
 end $$;
 
-create or replace function public.theme_intention_add(tid bigint, d date, t text, hide boolean default false, as_org boolean default false) returns bigint
-language plpgsql security definer set search_path to 'public' as $$
-declare nid bigint; th theme_times;
-begin
-  if not is_active() or not module_ok('tygodnie') then raise exception 'Nie masz dostępu do tygodni tematycznych.'; end if;
-  select * into th from theme_times where id = tid;
-  if th.id is null then raise exception 'Nie ma takiego tygodnia.'; end if;
-  if d is not null and d not between th.starts and th.ends then raise exception 'Tego dnia nie ma w planie.'; end if;
-  t := btrim(coalesce(t, ''));
-  if length(t) < 3 then raise exception 'Napisz intencję.'; end if;
-  if length(t) > 1000 then raise exception 'Intencja może mieć najwyżej 1000 znaków.'; end if;
-  if (select count(*) from theme_intentions where theme_id = tid and person = auth.uid()) >= 60 then raise exception 'Masz tu już 60 intencji.'; end if;
-  insert into theme_intentions (theme_id, day, text, anon, org, person)
-  values (tid, d, t, coalesce(hide, false), coalesce(as_org, false) and theme_can(), auth.uid()) returning id into nid;
-  return nid;
-end $$;
-
-create or replace function public.theme_intention_delete(iid bigint) returns void
-language plpgsql security definer set search_path to 'public' as $$
-begin
-  delete from theme_intentions where id = iid and is_active() and (person = auth.uid() or theme_can());
-  if not found then raise exception 'Intencję może usunąć jej autor albo organizator.'; end if;
-end $$;
-
 revoke all on function public.theme_today(), public.theme_can(), public.theme_slot_ok(public.theme_times, date, text), public.theme_board(), public.theme_save(bigint, jsonb, boolean),
-  public.theme_delete(bigint), public.theme_sign(bigint, date[], text, boolean), public.theme_intention_add(bigint, date, text, boolean, boolean), public.theme_intention_delete(bigint) from public, anon, authenticated;
-grant execute on function public.theme_board(), public.theme_save(bigint, jsonb, boolean), public.theme_delete(bigint), public.theme_sign(bigint, date[], text, boolean),
-  public.theme_intention_add(bigint, date, text, boolean, boolean), public.theme_intention_delete(bigint) to authenticated;
+  public.theme_delete(bigint), public.theme_sign(bigint, date[], text, boolean) from public, anon, authenticated;
+grant execute on function public.theme_board(), public.theme_save(bigint, jsonb, boolean), public.theme_delete(bigint), public.theme_sign(bigint, date[], text, boolean) to authenticated;
 
 /* ---------- grupki domowe: osobny moduł „grupki” ---------- */
 alter table public.kns_groups add column if not exists about text not null default '';
@@ -272,7 +243,7 @@ returns text language sql immutable as $$
     when u like './dzieci%' then 'dzieci'
     when u like './zgloszenia%' then 'bugs'
     when u like './sprawozdania%' then 'sprawozdania'
-    when u like './tygodnie%' then 'tygodnie'
+    when u like './tygodnie%' then 'pray'
     when u like './grupki%' then 'grupki'
     else 'msg'
   end

@@ -19,8 +19,10 @@ export default defineComponent({
     const st = reactive({ list: cached('qr', who()) || [], loaded: !!cached('qr', who()), busy: false, error: '', open: '', png: {} })
     const blank = () => ({ id: '', name: '', url: '', life: '7', day: isoDay(Date.now() + 7 * 864e5), was: null })
     const form = ref(null)
-    const linkOf = id => location.origin + '/q/' + id
-    const HUB = location.origin + '/linki'
+    // Android otwiera linki z adresu zainstalowanej aplikacji w aplikacji, zamiast przejść do celu — dlatego kody prowadzą przez drugi adres tej samej strony
+    const BASE = location.hostname === 'kns-nabo.netlify.app' ? 'https://main--kns-nabo.netlify.app' : location.origin
+    const linkOf = id => BASE + '/q/' + id
+    const HUB = BASE + '/linki'
     async function load() {
       try { st.list = (await app.api.call('qrList')) || []; st.loaded = true; remember('qr', who(), st.list) } catch (e) { st.error = e.message; st.loaded = true }
     }

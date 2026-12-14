@@ -1,4 +1,4 @@
-// Test: tygodnie tematyczne i moduł „Grupki” (tygodnie.sql). node supabase/test-tygodnie.mjs
+// Test: post i modlitwa i moduł „Grupki” (tygodnie.sql). node supabase/test-tygodnie.mjs
 import { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -52,21 +52,20 @@ assert.equal((await board(M)).list[0].signups.filter(s => s.mine).length, 1)
 ok(await save(A, { ends: day(0), hours: false }, id)); assert.equal((await board(M)).list[0].signups.length, 1)
 ok(await save(A, {}, id)); assert.equal((await board(M)).list[0].signups.length, 3)
 
-// intencje
-const add = (c, o) => c.rpc('theme_intention_add', { tid: id, d: null, t: 'O zdrowie', hide: false, as_org: false, ...o })
-const i1 = ok(await add(M, { hide: true, as_org: true })), i2 = ok(await add(A, { t: 'O miasto', d: day(1), as_org: true }))
-err(await add(M, { t: 'a' }), /intencję/); err(await add(M, { d: day(30) }), /nie ma w planie/)
-t = (await board(B)).list[0]
-assert.deepEqual(t.intentions.map(i => [i.text, i.name, i.org, i.mine]), [['O miasto', 'szef', true, false], ['O zdrowie', '', false, false]])
-err(await B.rpc('theme_intention_delete', { iid: i1 }), /autor/)
-ok(await M.rpc('theme_intention_delete', { iid: i1 })); err(await M.rpc('theme_intention_delete', { iid: i2 }), /autor/)
+// intencje z wersji 4.51 przechodzą na wspólną listę (raz), tabela znika
+await db.exec(`create table theme_intentions (id bigint generated always as identity primary key, theme_id bigint, day date, text text, anon boolean, org boolean, person uuid, created timestamptz default now())`)
+await db.query(`insert into theme_intentions (theme_id, text, anon, org, person) values ($1, 'O zdrowie', true, false, $2), ($1, 'O miasto', false, true, $3)`, [id, mId, aId])
+for (let i = 0; i < 2; i++) await db.exec(fs.readFileSync(new URL('./tygodnie.sql', import.meta.url), 'utf8'))
+assert.deepEqual(ok(await B.rpc('prayer_board')).list.map(x => [x.text, x.name, x.status]).sort(), [['O miasto', 'szef', 'shown'], ['O zdrowie', '', 'shown']])
+assert.equal((await db.query(`select to_regclass('public.theme_intentions') t`)).rows[0].t, null)
+assert.equal('intentions' in (await board(B)).list[0], false)
 err(await M.rpc('theme_delete', { tid: id }), /uprawnień/)
 // moduł wyłączony: członek nie ma dostępu, powiadomienie nie powstaje
-await db.query(`insert into site_settings (key, value) values ('moduly', '{"off":["tygodnie","grupki"]}') on conflict (key) do update set value = excluded.value`)
+await db.query(`insert into site_settings (key, value) values ('moduly', '{"off":["pray","grupki"]}') on conflict (key) do update set value = excluded.value`)
 err(await M.rpc('theme_board'), /dostępu/); assert.deepEqual(ok(await M.rpc('kns_groups_load')), [])
 await db.query(`delete from site_settings where key = 'moduly'`)
 ok(await A.rpc('theme_delete', { tid: id })); assert.deepEqual((await board(M)).list, [])
-for (const tb of ['theme_times', 'theme_signups', 'theme_intentions']) assert.ok((await M.from(tb).select('*')).error, tb)
+for (const tb of ['theme_times', 'theme_signups']) assert.ok((await M.from(tb).select('*')).error, tb)
 
 // grupki: opis, link tylko dla uczestników, administrator wskazuje prowadzącego, wiadomość
 const gr = (c, o = {}) => c.rpc('kns_group_save', { gid: '', nm: 'Wilda', ar: 'pz:Wilda', pl: '', dy: 'wtorek', tm: '19:00', ldrs: null, ab: 'Młode małżeństwa', ln: 'https://chat.whatsapp.com/abc', ...o })

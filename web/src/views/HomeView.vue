@@ -22,7 +22,7 @@ export default defineComponent({
     async function loadMine() {
       if (!app.api.enabled || !app.ready.value) return
       mine.who = app.me.value?.email || ''
-      const [av, sv, fc, tk, tt] = await Promise.all(['availability', 'surveys', 'prayerFocus', 'myTasks', ...(app.modOn('tygodnie') ? ['themes'] : [])].map(a => app.api.call(a).catch(() => null)))
+      const [av, sv, fc, tk, tt] = await Promise.all(['availability', 'surveys', 'prayerFocus', 'myTasks', ...(app.modOn('pray') ? ['themes'] : [])].map(a => app.api.call(a).catch(() => null)))
       mine.av = av || []; mine.surveys = sv?.list || (Array.isArray(sv) ? sv : []); mine.focus = fc || []; mine.tasks = tk || []; mine.themes = tt?.list || []; mine.loaded = true
     }
     onMounted(loadMine)
@@ -63,9 +63,9 @@ export default defineComponent({
       return out
     })
     const focus = computed(() => !app.modOn('pray') ? null : mine.focus.find(f => f.scope === 'day') || mine.focus[0] || null)
-    // trwający albo najbliższy (do 2 tygodni) tydzień tematyczny
+    // trwający albo najbliższy (do 2 tygodni) czas postu i modlitwy
     const theme = computed(() => {
-      const t = app.modOn('tygodnie') && (mine.themes || []).find(x => x.ends >= today() && (x.starts <= today() || soon(x.starts)))
+      const t = app.modOn('pray') && (mine.themes || []).find(x => x.ends >= today() && (x.starts <= today() || soon(x.starts)))
       if (!t) return null
       const n = new Set(t.signups.map(s => s.name)).size, on = t.starts <= today()
       return { title: t.title, sub: [on ? t.days[today()] || 'trwa do ' + app.shortDate(t.ends) : 'od ' + app.shortDate(t.starts), t.signups.some(s => s.mine) ? 'jesteś na liście' : n ? pl(n, 'zapisała się', 'zapisały się', 'zapisało się') + ' ' + n + ' ' + pl(n, 'osoba', 'osoby', 'osób') : 'zapisz się'].join(' · ') }
@@ -197,7 +197,7 @@ export default defineComponent({
     <!-- telefon: najczęstsze rzeczy pod kciukiem -->
     <nav class="hm-quick" aria-label="Skróty">
       <button v-if="sermonService" @click="open(sermonService)"><svg class="i"><use href="#book"/></svg>Kazanie</button>
-      <button v-if="modOn('pray')" @click="openPray"><svg class="i"><use href="#heart"/></svg>Modlitwa</button>
+      <button v-if="modOn('pray')" @click="openPray"><svg class="i"><use href="#heart"/></svg>Post i modlitwa</button>
       <button @click="openAnns"><svg class="i"><use href="#megaphone"/></svg>Ogłoszenia</button>
       <button v-if="modOn('serve')" @click="openServe('mine')"><svg class="i"><use href="#serve"/></svg>Grafik</button>
     </nav>
@@ -366,13 +366,13 @@ export default defineComponent({
           <button v-if="canSubmit" class="hw-link" title="Organizujesz coś i chcesz zaprosić ludzi z kościoła? Wpisz to do kalendarza, wszyscy zobaczą zaproszenie." @click="inviteEvent"><svg class="i"><use href="#plus"/></svg>Zaproś na swoje wydarzenie</button>
         </div>
       </section>
-      <section v-if="api.enabled && ['pray', 'goals', 'serve', 'asb', 'tygodnie'].some(modOn)" class="hw-col">
+      <section v-if="api.enabled && ['pray', 'goals', 'serve', 'asb'].some(modOn)" class="hw-col">
         <h3 class="hw-h"><span class="hw-step">5</span>Wspólnota</h3>
-        <button v-if="focus" class="hm-focus" @click="openPray">
+        <button v-if="focus" class="hm-focus" @click="openPray()">
           <small>{{ focus.scope === 'week' ? 'Modlitwa na ten tydzień' : 'Modlitwa na dziś' }}</small>
           <span>{{ focus.text }}</span>
         </button>
-        <button v-if="theme" class="hw-row" @click="openPage('tygodnie')">
+        <button v-if="theme" class="hw-row" @click="openPray()">
           <span class="hw-thumb"><svg class="i"><use href="#calendar"/></svg></span>
           <span class="hw-row-text"><b>{{ theme.title }}</b><small>{{ theme.sub }}</small></span>
           <svg class="i hw-arr"><use href="#chev"/></svg>
