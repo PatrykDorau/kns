@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1a1a">
+<title>Pilot kamer — Kościół Na Skale</title>
+<!-- Pilot kamer: telefon steruje gimbalami DJI połączonymi z komputerem Streamu (aplikacja na komputer → Stream → „Gimbale DJI”
+     → „Pilot kamer na telefonie”, kod QR). Adres: /kamery?k=KLUCZ. Wszystko idzie kanałem na żywo bazy „kamery-KLUCZ”
+     (bez zapisu, bez logowania), więc telefon może być w innej sieci niż komputer — wystarczy internet.
+     Joystick wysyła kierunek co 150 ms, póki palec na nim leży; komputer sam zatrzymuje ruch, gdy polecenia przestaną
+     przychodzić (zerwane połączenie nie zostawi kręcącej się kamery). -->
+<style>
+  :root { --bg: #1a1a1a; --panel: #1f1f1f; --panel2: #262626; --panel3: #303030; --line: #333; --text: #fff; --muted: #a8a49f; --accent: #f6a836; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.4 Inter, system-ui, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { display: flex; flex-direction: column; gap: 12px; min-height: 100dvh; padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); user-select: none; overscroll-behavior: none; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header b { flex: 1; font-size: 15px; }
+  #st { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--panel2); color: var(--muted); font-size: 13px; }
+  #st i { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
+  #st.ok i { background: #5fd38d; }
+  #tabs { display: flex; gap: 8px; }
+  #tabs button { flex: 1; padding: 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: 700 15px/1.2 inherit; font-family: inherit; }
+  #tabs button.on { border-color: var(--accent); color: var(--accent); }
+  #tabs small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
+  #note { margin: 0; padding: 10px 12px; border-radius: 12px; background: #3a1b1c; color: #ff8c8f; font-size: 14px; }
+  #shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  #shots button { min-height: 58px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: 700 16px/1.2 inherit; font-family: inherit; touch-action: manipulation; }
+  #shots button.last { border-color: var(--accent); color: var(--accent); }
+  #shots button.add { border-style: dashed; color: var(--muted); font-weight: 600; }
+  #ctl { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; min-height: 220px; }
+  #stick { position: relative; justify-self: center; width: min(62vw, 280px); aspect-ratio: 1; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); touch-action: none; display: grid; place-items: center; }
+  #stick::before { content: ''; position: absolute; inset: 24%; border-radius: 50%; border: 1px dashed var(--line); }
+  #knob { width: 40%; aspect-ratio: 1; border-radius: 50%; background: var(--panel3); border: 1px solid var(--muted); box-shadow: 0 3px 10px rgba(0,0,0,.5); pointer-events: none; }
+  #stick.on { border-color: var(--accent); } #stick.on #knob { background: var(--accent); border-color: var(--accent); }
+  #side { display: flex; flex-direction: column; gap: 10px; width: 92px; }
+  #side button { padding: 14px 6px; border: 0; border-radius: 16px; background: var(--panel2); color: var(--text); font: 700 15px/1.1 inherit; font-family: inherit; touch-action: none; }
+  #side .z { font-size: 28px; padding: 10px 6px; }
+  #side small { text-align: center; color: var(--muted); font-size: 12px; }
+  #side button:active, #shots button:active { filter: brightness(1.2); transform: scale(.97); }
+  button:disabled { opacity: .4; }
+  #empty { margin: auto; max-width: 420px; padding: 22px; border-radius: 18px; background: var(--panel); text-align: center; color: var(--muted); }
+  #help { display: none; margin: auto; max-width: 420px; padding: 22px; border-radius: 18px; background: var(--panel); }
+  #help b { color: var(--accent); }
+  body.nokey > :not(#help) { display: none; }
+  body.nokey #help { display: block; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<header><span id="st"><i></i><span id="stt">Łączenie…</span></span><b>Pilot kamer</b></header>
+<div id="tabs" class="hide"></div>
+<p id="note" class="hide"></p>
+<div id="shots" class="hide"></div>
+<div id="ctl" class="hide">
+  <div id="stick" role="application" aria-label="Joystick — przeciągnij palcem"><div id="knob"></div></div>
+  <div id="side">
+    <button id="center">Środek</button>
+    <small>Focus</small>
+    <button class="z" id="zin" aria-label="Zbliż">+</button>
+    <button class="z" id="zout" aria-label="Oddal">−</button>
+  </div>
+</div>
+<div id="empty">Czekam na komputer ze Streamem…</div>
+<div id="help"><p><b>Pilot kamer</b></p><p>Zeskanuj kod QR z aplikacji na komputerze: Stream → „Gimbale DJI” → „Pilot kamer na telefonie”.</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+  const key = (new URLSearchParams(location.search).get('k') || '').replace(/[^\w-]/g, '')
+  if (!key) document.body.classList.add('nokey')
+  const $ = id => document.getElementById(id)
+  const sb = supabase.createClient('https://igkjlgdpvgdeqfqctnnf.supabase.co', 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI', { auth: { persistSession: false, autoRefreshToken: false } })
+  let ch = null, ok = false, last = 0, retry = 0, cams = [], sel = +(localStorage.getItem('kamery-sel') || 0)
+  const status = (good, text) => { $('st').classList.toggle('ok', good); $('stt').textContent = text }
+  const send = m => { if (ok) ch.send({ type: 'broadcast', event: 'm', payload: m }).catch(() => {}) }
+  const buzz = () => navigator.vibrate && navigator.vibrate(10)
+  const cam = () => cams.find(c => c.k === sel) || cams[0]
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+  function render() {
+    last = Date.now(); status(true, 'Połączono')
+    const c = cam()
+    $('empty').classList.toggle('hide', !!c)
+    $('empty').textContent = 'Komputer jest połączony, ale nie ma na nim połączonego gimbala. Połącz gimbal w Streamie.'
+    for (const id of ['tabs', 'shots', 'ctl']) $(id).classList.toggle('hide', !c)
+    if (!c) { $('note').classList.add('hide'); return }
+    sel = c.k
+    $('tabs').classList.toggle('hide', cams.length < 2)
+    $('tabs').innerHTML = cams.map(x => `<button data-k="${x.k}" class="${x.k === sel ? 'on' : ''}">${esc(x.name)}<small>${x.state !== 'on' ? 'rozłączony' : x.asleep ? 'śpi' : 'gotowy'}</small></button>`).join('')
+    const live = c.state === 'on' && !c.asleep
+    const msg = c.state !== 'on' ? 'Gimbal „' + c.name + '” jest rozłączony z komputerem.' : c.asleep ? 'Gimbal śpi — silniki wyłączone. Wybudź go przyciskiem zasilania.' : ''
+    $('note').textContent = msg; $('note').classList.toggle('hide', !msg)
+    $('shots').innerHTML = c.shots.map((n, i) => `<button data-i="${i}" class="${i === c.last ? 'last' : ''}" ${live ? '' : 'disabled'}>${esc(n)}</button>`).join('') +
+      `<button class="add" data-add="1" ${c.state === 'on' && c.pose ? '' : 'disabled'}>+ Zapisz ujęcie</button>`
+    for (const id of ['center', 'zin', 'zout']) $(id).disabled = c.state !== 'on' || (id === 'center' && c.asleep)
+    $('stick').style.opacity = live ? 1 : .4
+  }
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.k; localStorage.setItem('kamery-sel', sel); render() })
+  $('shots').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return; buzz()
+    if (b.dataset.add) send({ t: 'save', k: sel }); else send({ t: 'shot', k: sel, i: +b.dataset.i })
+  })
+  $('center').onclick = () => { buzz(); send({ t: 'center', k: sel }) }
+
+  // joystick: kierunek co 150 ms, póki palec na nim; puszczenie — stop
+  let vec = null, tick = 0, pid = -1
+  const stick = $('stick')
+  function at(e) {
+    const r = stick.getBoundingClientRect(), rad = r.width / 2
+    let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad
+    const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len }
+    $('knob').style.transform = `translate(${x * 75}%, ${y * 75}%)`
+    vec = { x: Math.round(x * 100) / 100, y: Math.round(-y * 100) / 100 }
+  }
+  stick.addEventListener('pointerdown', e => {
+    const c = cam(); if (!c || c.state !== 'on' || c.asleep) return
+    pid = e.pointerId; stick.setPointerCapture(pid); stick.classList.add('on'); at(e); buzz()
+    send({ t: 'drive', k: sel, ...vec }); clearInterval(tick); tick = setInterval(() => vec && send({ t: 'drive', k: sel, ...vec }), 150)
+  })
+  stick.addEventListener('pointermove', e => { if (e.pointerId === pid) at(e) })
+  const release = e => { if (e && e.pointerId !== pid) return; pid = -1; clearInterval(tick); vec = null; stick.classList.remove('on'); $('knob').style.transform = ''; send({ t: 'stop', k: sel }); setTimeout(() => send({ t: 'stop', k: sel }), 120) }
+  stick.addEventListener('pointerup', release); stick.addEventListener('pointercancel', release); stick.addEventListener('lostpointercapture', release)
+
+  // zoom: przytrzymanie — odświeżenie co 300 ms; puszczenie — stop
+  let zt = 0
+  function zoom(btn, d) {
+    btn.addEventListener('pointerdown', e => { if (btn.disabled) return; e.preventDefault(); btn.setPointerCapture(e.pointerId); buzz(); send({ t: 'zoom', k: sel, d }); clearInterval(zt); zt = setInterval(() => send({ t: 'zoom', k: sel, d }), 300) })
+    const end = () => { if (!zt) return; clearInterval(zt); zt = 0; send({ t: 'zoom', k: sel, d: 0 }) }
+    btn.addEventListener('pointerup', end); btn.addEventListener('pointercancel', end); btn.addEventListener('lostpointercapture', end)
+  }
+  zoom($('zin'), 1); zoom($('zout'), -1)
+
+  function open() {
+    const c = sb.channel('kamery-' + key, { config: { broadcast: { self: false } } })
+    ch = c; ok = false
+    c.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload?.t === 'state') { cams = payload.cams || []; render() } })
+    c.subscribe(s => {
+      if (ch !== c) return
+      if (s === 'SUBSCRIBED') { ok = true; retry = 0; status(false, 'Szukam komputera…'); send({ t: 'hello' }) }
+      else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') {
+        ok = false; status(false, 'Brak internetu — łączę…')
+        setTimeout(() => { const old = ch; open(); sb.removeChannel(old).catch(() => {}) }, Math.min(15000, 1000 * 2 ** retry++))
+      }
+    })
+  }
+  if (key) {
+    open()
+    setInterval(() => { send({ t: 'hello' }); if (ok && Date.now() - last > 25000) status(false, last ? 'Komputer nie odpowiada' : 'Szukam komputera…') }, 10000)
+    const wake = () => navigator.wakeLock?.request('screen').catch(() => {})
+    wake(); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); else { wake(); send({ t: 'hello' }) } })
+  }
+</script>
+</body>
+</html>

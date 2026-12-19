@@ -18,6 +18,8 @@ import DeskStart from './desk/DeskStart.vue'
 import SceneTab from './desk/SceneTab.vue'
 import DeskAirControls from './desk/DeskAirControls.vue'
 import DeskAtem from './desk/DeskAtem.vue'
+import DeskGimbal from './desk/DeskGimbal.vue'
+import DeskCams from './desk/DeskCams.vue'
 import DeskRecord from './desk/DeskRecord.vue'
 import { rec } from '@/services/studio/record'
 import DeskYouTube from './desk/DeskYouTube.vue'
@@ -82,6 +84,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
             <DeskPrepare v-if="deskMode === 'prep'" />
             <template v-else>
             <DeskScenes />
+            <DeskCams />
             <div class="desk-scene-panel"><SceneTab /></div>
             <DeskOverlays />
             <DeskAirControls />
@@ -94,6 +97,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <img v-if="liveOn && live.previewUrl" class="desk-preview" :src="live.previewUrl" alt="Podgląd — to widzą widzowie">
           <slot v-else name="preview" />
         </div>
+        <DeskCams v-if="engine !== 'studio'" />
       </section>
       </div>
 
@@ -134,6 +138,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
       <DeskYouTube />
       <DeskSettings />
       <DeskAtem />
+      <DeskGimbal />
       <DeskRecord v-if="engine === 'studio'" />
       <slot name="side" />
       </div>

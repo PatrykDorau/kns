@@ -107,6 +107,7 @@ export interface KnsApi {
   atemDisconnect: Invoke
   atemState: Invoke
   atemRun: Invoke
+  atemUsb: Invoke
   onAtemState: Listen
   ytStatus: Invoke
   ytLogin: Invoke
@@ -125,6 +126,7 @@ export interface KnsApi {
   ytPlaylists: Invoke
   ytPlaylist: Invoke
   ytpArm: Invoke
+  btSkip: Invoke
   ytpPlay: Invoke
   ytpPause: Invoke
   ytpResume: Invoke

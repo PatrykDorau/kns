@@ -11,3 +11,4 @@ skills-lock.json
 
 # natywny koder — wynik budowania (build.cmd)
 native/kns-encoder/build/
+native/atem-usb/*.exe

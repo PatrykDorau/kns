@@ -898,6 +898,21 @@ const icon = fs.existsSync(iconFile) ? { icon: iconFile } : {}
 const toControl = (channel, data?) => { if (control && !control.isDestroyed()) control.webContents.send(channel, data) }
 const toOutput = (channel, data) => { if (output && !output.isDestroyed()) output.webContents.send(channel, data) }
 
+// Bluetooth (gimbale DJI RS): zamiast okna wyboru bierze pierwsze urządzenie o nazwie „DJI RS…”, którego nie ma
+// na liście już połączonych (bt:skip — strona podaje ją przed szukaniem); gdy przez 15 s żadne się nie pojawi,
+// przerywa szukanie (strona dostaje NotFoundError).
+let btSkip: string[] = []
+function pickBluetooth(wc) {
+  const seen = new WeakMap() // wywołanie zwrotne → 'wait' | 'done' (zdarzenie przychodzi przy każdym nowym urządzeniu)
+  wc.on('select-bluetooth-device', (e, list, pick) => {
+    e.preventDefault()
+    if (seen.get(pick) === 'done') return
+    if (!seen.has(pick)) { seen.set(pick, 'wait'); setTimeout(() => { if (seen.get(pick) === 'wait') { seen.set(pick, 'done'); pick('') } }, 15000) }
+    const d = list.find(x => /^DJI RS/.test(x.deviceName || '') && !btSkip.includes(x.deviceName))
+    if (d) { seen.set(pick, 'done'); pick(d.deviceId) }
+  })
+}
+
 function createControl() {
   control = new BrowserWindow({
     width: 1360, height: 840, minWidth: 1000, minHeight: 640,
@@ -908,6 +923,7 @@ function createControl() {
   })
   load(control)
   control.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' } })
+  pickBluetooth(control.webContents)
   control.on('moved', sendDisplays)
   control.on('closed', () => { control = null; app.quit() })
 }
@@ -1096,6 +1112,7 @@ app.whenReady().then(() => {
       done(pick ? { video: pick } : {})
     } catch { done({}) }
   })
+  ipcMain.handle('bt:skip', (e, names) => { btSkip = Array.isArray(names) ? names.map(String) : [] })
   ipcMain.handle('ytp:arm', () => ytPlayer.arm())
   ipcMain.handle('ytp:play', (e, id) => ytPlayer.play(id))
   ipcMain.handle('ytp:pause', () => ytPlayer.pause())
@@ -1315,6 +1332,16 @@ app.whenReady().then(() => {
   ipcMain.handle('atem:disconnect', () => { atem.disconnect(); return atem.state })
   ipcMain.handle('atem:state', () => ({ ...atem.state, address: atem.address }))
   ipcMain.handle('atem:run', (e, name, arg) => { try { atem.run(name, arg); return { ok: true } } catch (err) { return { error: err.message } } })
+  // ATEM po USB (bez kabla sieciowego): pomocnik atem-usb.exe przez SDK Blackmagic (z ATEM Software Control) — autofocus i diagnoza
+  const atemUsbExe = () => [path.join(process.resourcesPath || '', 'atem-usb.exe'), path.join(app.getAppPath(), 'native', 'atem-usb', 'atem-usb.exe')].find(f => fs.existsSync(f))
+  const atemUsb = (args: string[]) => new Promise(res => {
+    const exe = atemUsbExe()
+    if (!exe) return res({ ok: false, error: 'Brak pomocnika ATEM USB w aplikacji.' })
+    execFile(exe, args, { timeout: 15000, windowsHide: true }, (err, out) => {
+      try { res(JSON.parse(String(out).trim().split(/\r?\n/).pop())) } catch { res({ ok: false, error: err?.message || 'Pomocnik ATEM USB nie odpowiedział.' }) }
+    })
+  })
+  ipcMain.handle('atem:usb', (e, mode, input) => atemUsb(mode === 'af' ? ['af', String(Number(input) || 1)] : ['probe']))
   const secure = safeStorage.isEncryptionAvailable()
   const youtube = createYouTube({
     dir: () => app.getPath('userData'), open: url => shell.openExternal(url),

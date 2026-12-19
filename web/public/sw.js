@@ -33,8 +33,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== location.origin) return // Google (logowanie, Dysk) — bez pośrednictwa
   if (url.pathname.startsWith('/assets/')) { event.respondWith(cacheFirst(request)); return }
   // strona: sieć, ale najwyżej 1,2 s czekania, gdy jest kopia
-  // osobne strony (napisy dla OBS, pilot, słuchanie tłumaczenia) — zawsze z sieci, nigdy jako kopia aplikacji
-  if (request.mode === 'navigate' && /^\/(napisy|pilot|sluchaj|ankieta|pytania|linki)(\.html)?$/.test(url.pathname)) return
+  // osobne strony (napisy dla OBS, pilot, pilot kamer, słuchanie tłumaczenia) — zawsze z sieci, nigdy jako kopia aplikacji
+  if (request.mode === 'navigate' && /^\/(napisy|pilot|kamery|sluchaj|ankieta|pytania|linki)(\.html)?$/.test(url.pathname)) return
   if (url.pathname.startsWith('/q/')) return // kod QR z terminem — decyduje serwer
   if (request.mode === 'navigate') {
     const net = fetch(request).then(res => save('./index.html', res))

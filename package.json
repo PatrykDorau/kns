@@ -1,6 +1,6 @@
 {
   "name": "rzutnik",
-  "version": "1.5.52",
+  "version": "1.5.53",
   "description": "Aplikacja służb Kościoła Na Skale: rzutnik, stream i organizacja nabożeństw",
   "author": "Patryk Dorau",
   "private": true,
@@ -61,6 +61,10 @@
       {
         "from": "native/kns-encoder/build/kns_encoder.node",
         "to": "kns_encoder.node"
+      },
+      {
+        "from": "native/atem-usb/atem-usb.exe",
+        "to": "atem-usb.exe"
       }
     ]
   },

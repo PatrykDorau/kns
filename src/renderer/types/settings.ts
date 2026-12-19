@@ -78,6 +78,16 @@ export interface Settings {
   studioDirect: boolean
   foldsInit?: boolean // sekcje prawej kolumny zwinięte na start (raz, potem zostaje jak ustawione)
   ytFolded: boolean
+  gimbalFolded?: boolean // sekcja „Gimbale DJI (Bluetooth)” zwinięta
+  gimbalNames?: Record<string, string> // własne nazwy gimbali („Kamera 1”) według nazwy Bluetooth
+  gimbalShots?: Record<string, { name: string, yaw: number, pitch: number, zoom: number | null, time?: number | null, thumb?: string }[]> // zapisane ujęcia (kąt + zoom) według nazwy Bluetooth gimbala
+  gimbalRemote?: boolean // pilot kamer na telefonie włączony (kanał „kamery-<klucz>”)
+  gimbalSpeed?: number // dawna wspólna szybkość joysticka, % — domyślna dla gimbalTune
+  gimbalTune?: Record<string, { speed?: number, speedX?: number, speedY?: number, smooth: number, axis?: boolean, time?: number }> // szybkość, płynność, jedna oś joysticka, czas przejścia do ujęć, osobno dla każdego gimbala
+  gimbalAtem?: Record<string, number> // wejście ATEM z kamerą na tym gimbalu (do autofocusa i podglądu ujęcia)
+  gimbalAutoFocus?: Record<string, boolean> // autofocus przez ATEM po dojechaniu do ujęcia
+  camsFolded?: boolean // pasek „Kamery” zwinięty do samych ujęć
+  gimbalRemoteKey?: string // klucz pilota kamer — stały, „Nowy kod” zmienia
   cfgFolded: boolean
   monSize?: string // rozmiar podglądu i wizji w lewej kolumnie: s | m | l
   audioFolded?: boolean // panel dźwięku pod wizją zwinięty do jednego wiersza

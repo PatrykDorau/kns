@@ -31,6 +31,13 @@ function streamService({ url, key }) {
   if (key != null) b.write(String(key), 577, 512, 'utf8')
   return b
 }
+// Sterowanie kamerą Blackmagic przez ATEM (CCmd, jak w atem-connection): kamera = numer wejścia, kategoria 0 (obiektyw),
+// parametr 1 — jednorazowy autofocus (typ „void”, bez danych). Kamera musi mieć obiektyw z AF i być podpięta do ATEM po HDMI.
+function cameraControl(source, category, parameter) {
+  const b = Buffer.alloc(24)
+  b.writeUInt8(source, 0); b.writeUInt8(category, 1); b.writeUInt8(parameter, 2)
+  return b
+}
 const onOff = on => { const b = Buffer.alloc(4); b.writeUInt8(on ? 1 : 0, 0); return b }
 const COMMANDS = {
   program: source => command('CPgI', me(source)),
@@ -40,6 +47,7 @@ const COMMANDS = {
   streamService: opts => command('CRSS', streamService(opts)),
   streaming: on => command('StrR', onOff(on)),
   recording: on => command('RcTM', onOff(on)),
+  autofocus: input => command('CCmd', cameraControl(Number(input) || 1, 0, 1)),
 }
 
 class Atem extends EventEmitter {

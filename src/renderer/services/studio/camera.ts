@@ -123,3 +123,12 @@ setInterval(() => {
 }, 1000)
 // obraz z kamery bez niczego (nagrywanie samej kamery — record.ts); null, gdy kamera nie gra
 export const cameraTrack = (): MediaStreamTrack | null => { const t = camStream?.getVideoTracks()[0]; return t && t.readyState === 'live' ? t : null }
+
+// Mała klatka z obrazu ATEM (USB) jako JPEG — podgląd ujęcia gimbala; null, gdy obraz nie płynie.
+export function cameraSnapshot(w = 240) {
+  if (!camVideo || camVideo.readyState < 2 || !camVideo.videoWidth || performance.now() - lastFrame > FROZEN_MS) return null
+  const c = document.createElement('canvas')
+  c.width = w; c.height = Math.round(w * camVideo.videoHeight / camVideo.videoWidth)
+  c.getContext('2d')!.drawImage(camVideo, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.7)
+}
