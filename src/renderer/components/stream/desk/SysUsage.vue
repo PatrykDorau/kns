@@ -14,6 +14,8 @@ const cells = computed(() => [
   { id: 'gpu', label: 'GPU', v: sys.gpu },
   { id: 'ram', label: 'RAM', v: sys.ram },
 ].filter(c => c.v != null))
+// spokojnie (wszystko poniżej 70%) — sama zielona kropka „PC”; liczby dopiero, gdy komputer zaczyna się męczyć
+const calm = computed(() => !hotCpu() && cells.value.every(c => (c.v ?? 0) < 70))
 // programy poza aplikacją, które zajmują procesor (np. przeglądarka z podglądem transmisji) — co zamknąć
 const others = computed(() => (sys.top || []).filter(p => p.v >= 2).map(p => p.n + ' ' + p.v + '%').join(', '))
 const tip = computed(() => [
@@ -29,7 +31,8 @@ const tip = computed(() => [
 <template>
   <!-- własna podpowiedź: systemowa (title) znikała przy każdym odświeżeniu liczb co 2 s -->
   <span v-if="sys.at" class="sysu" role="status" aria-label="Zużycie komputera" tabindex="0">
-    <span v-for="c in cells" :key="c.id" class="sysu-c" :class="lvl(c.v)"><small>{{ c.label }}</small><i :style="{ '--v': c.v + '%' }"></i><b>{{ c.v }}%</b><em v-if="c.id === 'cpu'" class="sysu-hot" :class="{ on: hotCpu() }" :aria-hidden="!hotCpu()" title="Procesor na granicy">!</em></span>
+    <span v-if="calm" class="sysu-c sysu-calm lv-ok"><i class="sysu-dot"></i><small>PC</small></span>
+    <span v-for="c in calm ? [] : cells" :key="c.id" class="sysu-c" :class="lvl(c.v)"><small>{{ c.label }}</small><i :style="{ '--v': c.v + '%' }"></i><b>{{ c.v }}%</b><em v-if="c.id === 'cpu'" class="sysu-hot" :class="{ on: hotCpu() }" :aria-hidden="!hotCpu()" title="Procesor na granicy">!</em></span>
     <span class="sysu-tip" role="tooltip">{{ tip }}</span>
   </span>
 </template>

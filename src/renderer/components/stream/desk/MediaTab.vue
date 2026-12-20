@@ -58,7 +58,6 @@ async function fromService() {
   <p v-if="svcMsg" class="desk-help" role="status">{{ svcMsg }}</p>
   <LibraryTrash v-if="showTrash" lib="stream" />
   <div v-if="showMats" class="desk-mats"><ChurchMaterials action="Do mediów" lib="stream" @added="showMats = false" /></div>
-  <p class="desk-help desk-help-1" title="Na ekran — materiał zamiast obrazu z kamery (scena „Materiał”). Nakładka — na obrazie z kamery albo rzutnika: w rogu albo na całym kadrze (logo PNG, napis)."><b>Na ekran</b> — zamiast kamery · <b>Nakładka</b> — na kamerze lub rzutniku</p>
   <div class="desk-media-grid">
     <div class="desk-media-it desk-media-ann" :class="{ on: annPv, live: annAir }">
       <button class="desk-media-pic" title="Ogłoszenia w pętli na cały ekran" @click="showMediaFull(ANN_MEDIA)"><Thumb v-if="annSrcItem" :item="annSrcItem" /><img v-else-if="ann.pic" :src="ann.pic" alt=""><span v-else class="desk-ann-ph"><Icon name="slides" /></span></button>
@@ -95,6 +94,6 @@ async function fromService() {
       <em v-if="onAirIds.includes(it.id)">NA WIZJI</em><em v-else-if="pvFull?.id === it.id || pvOver?.id === it.id || pipOf(it.id)" class="pv">PODGLĄD</em>
     </div>
   </div>
-  <p v-if="!mediaList.length" class="note">Biblioteka jest pusta — dodaj pliki albo napis. To ta sama Biblioteka, co w Rzutniku.</p>
+  <p v-if="!mediaList.length" class="note">Biblioteka jest pusta.</p>
   <textarea v-if="(pvOver || pvFull)?.type === 'text'" v-model="(pvOver || pvFull).text" class="desk-media-edit" rows="2" aria-label="Treść napisu" title="Zmiany widać od razu (także na wizji)"></textarea>
 </template>

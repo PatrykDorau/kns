@@ -33,12 +33,13 @@ function step(id: string, by: number) { const i = props.slides.findIndex(x => x.
   <div class="desk-slide-bar">
     <AnnSource scene="all" text="Zamiast ogłoszeń (wszystkie sceny):" />
     <label>Zmiana co <select v-model.number="settings.studioSlideSec"><option v-for="v in [5, 8, 10, 15, 20]" :key="v" :value="v">{{ v }} s</option></select></label>
-    <small class="muted">Kliknij grafikę — pokaże się teraz. Oko — w pętli albo pominięte. Tylko „dla wszystkich” z „Pokaż na nabożeństwie”.</small>
+    <span class="desk-slide-info" tabindex="0" role="note" aria-label="Jak działa pętla ogłoszeń" title="Kliknij grafikę — pokaże się teraz. Oko — w pętli albo pominięte. Przeciągnij kafelek, żeby zmienić kolejność.
+Pętla gra w Odliczaniu i na scenie Materiał (Biblioteka → „Ogłoszenia w pętli” → Na ekran). Pętla „Ogłoszenia — grafiki” z Rzutnika to osobna kopia.
+Są tu tylko ogłoszenia „dla wszystkich” z „Pokaż na nabożeństwie” — dodasz je albo wyłączysz w Ogłoszeniach. Lista zmienia się sama."><Icon name="info" /></span>
   </div>
   <div class="desk-slide-add">
     <PhotoPicker text="Dodaj grafikę…" @pick="(pic, title) => extra({ title, pic })" />
     <button class="small" :class="{ on: writing }" :aria-expanded="writing" @click="writing = !writing"><Icon name="text" />Dodaj tekst</button>
-    <small class="muted">Przeciągnij kafelek, żeby zmienić kolejność.</small>
   </div>
   <div v-if="currentSpeaker()" class="desk-slide-add">
     <small class="muted">Zdjęcie na kartę kazania: {{ currentSpeaker() }}</small>
@@ -65,5 +66,10 @@ function step(id: string, by: number) { const i = props.slides.findIndex(x => x.
       <button class="desk-slide-eye" :title="studio.hidden.includes(sl.id) ? 'Włącz do pętli' : 'Pomiń w pętli'" :aria-label="studio.hidden.includes(sl.id) ? 'Włącz do pętli' : 'Pomiń w pętli'" @click="toggleSlide(sl.id)"><Icon :name="studio.hidden.includes(sl.id) ? 'eyeoff' : 'eye'" /></button>
     </div>
   </div>
-  <p class="note">Ta pętla gra w Odliczaniu i na scenie Materiał (Biblioteka → „Ogłoszenia w pętli” → Na ekran). Pętla „Ogłoszenia — grafiki” z Rzutnika to osobna, stała kopia — tej listy nie słucha. Inne ogłoszenia dodasz albo wyłączysz w Ogłoszeniach („Pokaż na nabożeństwie”, „Dla wszystkich”). Lista zmienia się sama.</p>
 </template>
+
+<style scoped>
+.desk-slide-info { display: inline-flex; align-items: center; color: var(--muted); cursor: help; }
+.desk-slide-info:hover, .desk-slide-info:focus { color: var(--text); }
+.desk-slide-info :deep(svg) { width: 16px; height: 16px; }
+</style>

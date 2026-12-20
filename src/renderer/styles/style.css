@@ -1029,16 +1029,22 @@ main.stream > section:first-child { overflow-y: auto; }
 .prep-sync small { color: var(--muted); font-size: 12px; }
 .prep-sync-note { flex-basis: 100%; margin: 2px 0 0; color: #3ccf73; font-size: 12.5px; }
 .prep-sync-note.bad { color: #e5484d; }
-.prep-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.prep-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.prep-kinds .spacer { flex: 1; }
+.prep-sync-btn { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.prep-sync-btn.on { color: var(--text); border-color: var(--accent); }
 .prep-kinds em { font-style: normal; color: var(--muted); margin-left: 4px; }
 .prep-kinds button.on { border-color: var(--accent); color: var(--accent); }
-.prep-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; align-items: start; }
+.prep-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; align-items: start; container: prepbody / inline-size; }
+.prep { container: prep / inline-size; }
 .prep-list { display: flex; flex-direction: column; gap: 6px; }
 .prep-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
 .prep-list button.on { border-color: var(--accent); }
 .prep-list small { color: var(--muted); }
 .prep-list .prep-add { flex-direction: row; align-items: center; gap: 6px; color: var(--muted); }
 .prep-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.prep-side { display: contents; } /* wąsko: podgląd przypina się w całej edycji (sticky w .prep-main) */
+.prep-set { min-width: 0; }
 .prep-preview { position: sticky; top: -2px; z-index: 4; padding: 2px 0 8px; background: var(--panel); }
 .prep-canvas { display: block; width: min(100%, 640px, calc(36vh * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
 .prep-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
@@ -1165,7 +1171,10 @@ main.stream > section:first-child { overflow-y: auto; }
 .rail-toggle { width: 42px; height: 30px; border-color: transparent; background: transparent; color: var(--muted); }
 .rail-dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--live, #e5484d); animation: kns-pulse 1.4s ease-in-out infinite; }
 @keyframes kns-pulse { 50% { opacity: .35; } }
-.rail-cue { width: 42px; height: 34px; padding: 0; border-radius: 9px; font-weight: 800; font-size: 14px; }
+.rail-cue { width: 44px; height: 40px; padding: 0; border-radius: 9px; font-weight: 800; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.05; }
+.rail-cue b { font-size: 14px; }
+.rail-cue small { font-size: 9px; font-weight: 700; letter-spacing: .02em; }
+.rail-cue-lbl { font-size: 9px; color: var(--muted); font-weight: 700; margin-top: 4px; }
 .rail-cue.live.current { background: var(--live, #e5484d); border-color: var(--live, #e5484d); color: #fff; }
 .rail-cue.ready.current { background: #c98a00; border-color: #c98a00; color: #fff; }
 .rail-cue.off.current { border-color: var(--text); color: var(--text); }
@@ -1570,10 +1579,6 @@ select { padding-right: 36px !important; }
   .drawer-enter-active { transition: transform .28s cubic-bezier(.22, .8, .24, 1); } .drawer-leave-active { transition: transform .2s ease-in; }
   .drawer-enter-from, .drawer-leave-to { transform: translateX(100%); }
   .desk.cols .desk-right-full > * { flex-shrink: 0; } /* stała wysokość — sekcje się nie ściskają, panel się przewija */
-  /* czat przypięty: kolumna między pulpitem a paskiem po prawej */
-  .desk.cols.chat-docked .desk-main { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px) 58px; }
-  .desk.cols.chat-docked .desk-main:has(> .desk-right.rail .dh-rail) { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px) 80px; }
-  .desk-chat-dock { min-height: 0; height: 100%; padding: 0 0 0 4px; }
 }
 /* pulpit studia: wyraźne odstępy między częściami, ramki przycisków i pól (bez nich wszystko się zlewało) */
 .desk-stage-rest { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
@@ -1743,12 +1748,13 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .sgrid button:hover { border-color: color-mix(in srgb, var(--text) 28%, var(--line)); background: var(--panel3, #2a2d34); }
 .sgrid .sg-n { position: absolute; z-index: 1; top: -10px; left: -10px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px; border: 2px solid #1f1f1f; background: var(--panel3, #34373e); color: var(--text); font-size: 12.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .sgrid .sg-n.key { background: #3b2f1c; color: var(--accent); }
-.sgrid .sg-live { position: absolute; top: -8px; right: 8px; padding: 1px 7px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .03em; }
+.sgrid .sg-live { position: absolute; top: -9px; right: 8px; padding: 2px 8px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .03em; }
 /* długa zwrotka: 4 linie i „…”, całość w podpowiedzi; kafelki w rzędzie mają równą wysokość */
 .sgrid .sg-t { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; color: var(--text); }
 .sgrid button.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel2)); }
 .sgrid button.current .sg-n { background: var(--accent); color: #1a140c; }
-.sgrid button.live { border-color: #e5484d; }
+.sgrid button.live { border-color: #e5484d; box-shadow: 0 0 0 2px #e5484d; background: color-mix(in srgb, #e5484d 12%, var(--panel2)); }
+.sgrid button.live.current { box-shadow: 0 0 0 2px #e5484d, 0 0 0 5px color-mix(in srgb, var(--accent) 55%, transparent); }
 .sgrid button.live .sg-n { background: #e5484d; color: #fff; }
 .sgrid button.ice { border-color: #4cc9f0; box-shadow: 0 0 0 1px #4cc9f0; }
 .sgrid button.ice .sg-n, .sgrid .sg-live.ice { background: #4cc9f0; color: #06222c; }
@@ -1791,3 +1797,47 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .dh-head.dh-bad { background: rgba(229, 72, 77, .14); }
 .desk-batt { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px solid #e5484d; background: rgba(229, 72, 77, .14); color: #ff8a8d; font-size: 12px; font-weight: 600; }
 .desk-batt .icon { width: 14px; height: 14px; }
+
+/* licznik komputera w spokoju: sama kropka */
+.sysu-calm { gap: 5px; }
+.sysu-c i.sysu-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3fbf6a; }
+.sysu-c i.sysu-dot::after { content: none; }
+
+/* Rzutnik: kolejność w siatce slajdów — przeciąganie, ⧉ i × na kafelku (po najechaniu), „Dodaj slajd” na końcu */
+.sgrid li[draggable=true] > button { cursor: grab; }
+.sgrid li.dragging { opacity: .45; }
+.sgrid li.over > button { border-color: var(--accent); border-style: dashed; }
+.sgrid .sg-tools { position: absolute; z-index: 2; right: 6px; bottom: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+.sgrid li:hover .sg-tools, .sgrid .sg-tools:focus-within { opacity: 1; }
+.sgrid .sg-tools .iconbtn { width: 26px; height: 26px; padding: 0; border-radius: 7px; background: var(--panel3, #34373e); border: 1px solid var(--line); }
+.sgrid .sg-tools .iconbtn svg { width: 14px; height: 14px; }
+.sgrid .sg-add { display: flex; }
+.sgrid .sg-add-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--line); border-radius: 12px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.sgrid .sg-add-btn:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+.sgrid .sg-add-pick { flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 160px; padding: 6px; border: 1px dashed var(--accent); border-radius: 12px; }
+.sgrid .sg-add-pick button { justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.sgrid .sg-add-pick b { color: var(--accent); margin-right: 4px; }
+
+/* „Dwa okna”: wybór tła na całą szerokość pod polami (inline-flex ściskał listę teł do jednej kolumny obok) */
+.desk-scene-panel .desk-bgs { display: flex; width: 100%; margin-top: 10px; }
+
+/* Przygotowanie: szeroko — podgląd i nazwa presetu w kolumnie po lewej (przypięte), ustawienia obok, bez zasłaniania */
+@container prepbody (min-width: 1120px) {
+  .prep-main { display: grid; grid-template-columns: minmax(340px, 46%) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .prep-side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; z-index: 4; }
+  .prep-side .prep-preview { position: relative; top: auto; padding: 0; }
+  .prep-side .prep-canvas { width: 100%; }
+  .prep-side .prep-head label { flex-basis: 100%; }
+}
+/* wąsko: lista presetów jako pasek nad edycją — edycja dostaje całą szerokość */
+@container prep (max-width: 1100px) {
+  .prep-body { grid-template-columns: minmax(0, 1fr); }
+  .prep-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .prep-list button { flex: none; max-width: 220px; }
+}
+
+/* Przygotowanie bez transmisji: bez podglądu i wizji — cała szerokość na presety */
+@media (min-width: 1000px) {
+  .desk.cols.prep-full .desk-stage { grid-template-columns: minmax(0, 1fr) !important; }
+  .desk.cols.prep-full .desk-stage > * { grid-column: 1; }
+}

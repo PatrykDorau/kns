@@ -31,6 +31,7 @@ watch(() => JSON.stringify(preset.value?.data), () => { if (preset.value) preset
 
 // Przeniesienie wyglądów na inny komputer: Dysk Google (to samo konto) albo plik.
 const sync = ref(''), syncBad = ref(false), syncBusy = ref(false)
+const syncOpen = ref(false) // „Przenieś…”: rzadko używane — schowane za przyciskiem obok rodzajów presetów
 const say = (t: string, bad = false) => { sync.value = t; syncBad.value = bad }
 async function toDrive() {
   syncBusy.value = true; const r = await looksToDrive(); syncBusy.value = false
@@ -205,7 +206,12 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
 
 <template>
   <div class="prep">
-    <div class="prep-sync" role="group" aria-label="Przeniesienie wyglądów na inny komputer">
+    <nav class="prep-kinds" aria-label="Rodzaj presetu">
+      <button v-for="[id, name, tip] in PRESET_KINDS" :key="id" :class="{ on: prepKind === id }" :aria-pressed="prepKind === id" :title="tip" @click="prepKind = id; prepId = ''">{{ name }} <em>{{ presetsOf(id).length }}</em></button>
+      <span class="spacer"></span>
+      <button class="small prep-sync-btn" :class="{ on: syncOpen }" :aria-expanded="syncOpen" title="Przenieś wyglądy na inny komputer: Dysk Google albo plik" @click="syncOpen = !syncOpen"><Icon name="export" />Przenieś…</button>
+    </nav>
+    <div v-if="syncOpen || sync" class="prep-sync" role="group" aria-label="Przeniesienie wyglądów na inny komputer">
       <span><b>Wyglądy na inny komputer</b><small>Ustaw w domu, przenieś na laptop w kościele (to samo konto Google).</small></span>
       <button class="small" :disabled="syncBusy" @click="toDrive"><Icon name="export" />Wyślij na Dysk</button>
       <button class="small" :disabled="syncBusy" @click="fromDrive"><Icon name="import" />Pobierz z Dysku</button>
@@ -213,19 +219,17 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
       <button class="small" title="Wczytaj plik z wyglądami" @click="fromFile"><Icon name="import" />Z pliku</button>
       <p v-if="sync" class="prep-sync-note" :class="{ bad: syncBad }">{{ sync }}</p>
     </div>
-    <nav class="prep-kinds" aria-label="Rodzaj presetu">
-      <button v-for="[id, name, tip] in PRESET_KINDS" :key="id" :class="{ on: prepKind === id }" :aria-pressed="prepKind === id" :title="tip" @click="prepKind = id; prepId = ''">{{ name }} <em>{{ presetsOf(id).length }}</em></button>
-    </nav>
     <div class="prep-body">
       <aside class="prep-list" aria-label="Presety">
         <button v-for="p in list" :key="p.id" :class="{ on: preset?.id === p.id }" :aria-pressed="preset?.id === p.id" @click="prepId = p.id"><b>{{ p.name }}</b><small v-if="p.desc">{{ p.desc }}</small></button>
         <button class="prep-add" @click="add"><Icon name="plus" />Nowy preset</button>
       </aside>
       <div v-if="preset" class="prep-main">
-        <!-- podgląd przypięty u góry: przy przewijaniu ustawień zawsze widać efekt -->
+        <!-- szeroko: podgląd i nazwa w kolumnie po lewej (stoją w miejscu), ustawienia obok; wąsko — podgląd przypięty u góry -->
+        <div class="prep-side">
         <div class="prep-preview">
           <canvas ref="canvas" class="prep-canvas" width="800" height="450" tabindex="0" aria-label="Podgląd presetu — kliknij napis, żeby go przesunąć albo zmienić wygląd; prawy przycisk dodaje pole tekstowe" :style="{ cursor: hover ? 'move' : 'default' }" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @pointerleave="hover = ''" @keydown="onKey" @contextmenu="context"></canvas>
-          <p class="tx-hint">Kliknij napis: przeciągnij go (przyciąga do środka, Alt — bez) albo zmień wygląd. Prawy przycisk — nowe pole tekstowe. <button v-if="edited" class="tx-link" @click="resetAll">Przywróć wszystkie napisy</button></p>
+          <p class="tx-hint" title="Przeciągnięty napis przyciąga się do środka — z Alt bez przyciągania.">Kliknij napis — przesuń albo zmień wygląd. Prawy przycisk — nowe pole. <button v-if="edited" class="tx-link" @click="resetAll">Przywróć wszystkie napisy</button></p>
           <div v-if="menu" class="tx-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" role="menu" @pointerdown.stop>
             <button role="menuitem" @click="addText"><Icon name="plus" />Dodaj pole tekstowe</button>
           </div>
@@ -279,6 +283,8 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
           <button class="small" @click="duplicate"><Icon name="copy" />Duplikuj</button>
           <button class="small" @click="remove"><Icon name="trash" />Usuń</button>
         </div>
+        </div>
+        <div class="prep-set">
         <CountdownLook v-if="preset.kind === 'cd'" :key="preset.id" :cd="preset.data" />
         <EndLook v-else-if="preset.kind === 'end'" :key="preset.id" :en="preset.data" />
         <BannerSettings v-else-if="preset.kind === 'banner'" :key="preset.id" :preset="preset.data" />
@@ -287,6 +293,7 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
         <QrLook v-else-if="preset.kind === 'qr'" :key="preset.id" :look="preset.data" />
         <VerseLook v-else-if="preset.kind === 'verse'" :key="preset.id" :look="preset.data" />
         <PrayerLook v-else :key="preset.id" :look="preset.data" />
+        </div>
       </div>
       <p v-else class="desk-help">Dodaj pierwszy preset.</p>
     </div>

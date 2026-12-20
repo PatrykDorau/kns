@@ -95,6 +95,9 @@ export interface Settings {
   cfgFolded: boolean
   monSize?: string // rozmiar podglądu i wizji w lewej kolumnie: s | m | l
   audioFolded?: boolean // panel dźwięku pod wizją zwinięty do jednego wiersza
+  sceneDefaults?: Record<string, Record<string, any>> // domyślny wygląd sceny (dwuklik — od razu na wizję)
+  sceneThumbs?: boolean // pasek scen: miniatury (domyślnie) albo same napisy
+  ovlMore?: boolean // Nakładki: pokazane też rzadziej używane (Modlitwa, PIP, Baner, Kod QR)
   chatDock?: boolean // czat przypięty obok pulpitu (zamiast pływającego okienka)
   launchMode?: string // jak uruchamiać aplikację: 'stream' | 'display' | 'full'; puste — pytaj przy starcie
   projectorIp?: string // adres IP rzutnika Epson (połączenie ręczne w iProjection)

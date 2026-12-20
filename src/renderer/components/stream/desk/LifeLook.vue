@@ -12,7 +12,7 @@ const QRS = [['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny l
 <template>
   <div class="desk-cd" role="group" aria-label="Ramka">
     <h4 class="prep-h">Układ</h4>
-    <LayoutPick kind="life" :look="look" field="layout" fallback="side" :options="[['side', 'Boczny', 'Kamera na całą wysokość, ogłoszenia jadą z prawej i nachodzą na obraz'], ['float', 'Pływający', 'Kamera w oknie na tle, ogłoszenie nachodzi na nią z prawej, baner w rogu'], ['frame', 'Ramka', 'Kamera w oknie, ogłoszenia obok, u dołu pas z wydarzeniami'], ['column', 'Kolumna', 'Kamera w zaokrąglonym oknie, obok kolumna z wydarzeniami i kodem QR']]" />
+    <LayoutPick kind="life" :look="look" field="layout" fallback="side" :options="[['side', 'Boczny', 'Kamera na całą wysokość, ogłoszenia jadą z prawej i nachodzą na obraz'], ['float', 'Pływający', 'Kamera w oknie na tle, ogłoszenie nachodzi na nią z prawej, baner w rogu']]" />
     <h4 class="prep-h">Tło i kolory</h4>
     <LookBg :look="look" />
     <TextColor :look="look" />

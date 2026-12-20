@@ -40,6 +40,23 @@ export function change(fn) {
   if (studio.direct) toProgram(fn)
 }
 export function setScene(id) { change(l => { l.scene = id }) }
+// Domyślny wygląd sceny (nakładki, okienka, materiał, „Dwa okna”) — zapisany z podglądu; dwuklik na scenie: od razu na wizję
+// z tym wyglądem (bez domyślnego — scena z obecnymi nakładkami podglądu). Napisy pieśni i werset — bez zmian.
+const DEF_KEYS = ['lowerThird', 'endOvl', 'prayer', 'qr', 'pip', 'media', 'omedia', 'ovl', 'mpos', 'pips', 'split'] as const
+export const sceneDefault = (id: string) => settings.sceneDefaults?.[id] || null
+export function saveSceneDefault(id: string) {
+  const p = studio.preview, d: Record<string, any> = {}
+  for (const k of DEF_KEYS) d[k] = copy(p[k])
+  settings.sceneDefaults = { ...(settings.sceneDefaults || {}), [id]: d }
+}
+export function clearSceneDefault(id: string) { const all = { ...(settings.sceneDefaults || {}) }; delete all[id]; settings.sceneDefaults = all }
+// wygląd sceny do miniatury: domyślny albo obecny podgląd z tą sceną (kopia)
+export const sceneLook = (id: string): Look => ({ ...copy(studio.preview), ...copy(sceneDefault(id) || {}), scene: id })
+export function goScene(id: string) {
+  const d = sceneDefault(id)
+  change(l => { if (d) Object.assign(l, copy(d)); l.scene = id; if (l.lowerThird) l.lowerAt = performance.now() })
+  if (!studio.direct) take()
+}
 // Nakładki (pasek mówcy, modlitwa, baner, napis na cały kadr) — od razu na wizji i podglądzie (pulpit pyta wcześniej
 // o potwierdzenie); wyłączenie — od razu. PIP (kamera, materiał w rogu) — najpierw na podgląd, na wizję przyciskiem
 // „Na wizję” przy PIP (albo całym „Na wizję”); wyłączenie PIP — od razu z wizji i podglądu.

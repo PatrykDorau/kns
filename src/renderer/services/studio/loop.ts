@@ -6,7 +6,7 @@ import { H, W, frames, studio } from './state'
 import { paintOn, preload, takeFresh } from './paint'
 import { countdownLeft, slideCandidates } from './cards'
 import { syncVideos } from './media'
-import { differs, fade } from './look'
+import { differs, fade, sceneLook } from './look'
 import { SCENE_DRAW, musicTag } from './scenes'
 import { bench, encodeSlots } from './encoder'
 import { api } from '@/stores'
@@ -146,10 +146,38 @@ function frame(t: number, due: number) {
     carry = due - n; frames.owed = carry
   } else n = due
   if (wizjaMode) warmStep(t)
+  if (thumbsDirty) thumbStep(t)
   if (monCanvas?.isConnected && monNo++ % Math.max(1, Math.round(hz / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
   // ile trwa jedna klatka (rysowanie + oddanie do kodera), średnio — widać w stanie transmisji
   paintAvg = paintAvg ? paintAvg * 0.95 + (performance.now() - t) * 0.05 : performance.now() - t
   if (frameNo2 % 15 === 0) studio.paintMs = Math.round(paintAvg * 10) / 10
+}
+
+// Miniatury scen na pulpicie (pasek scen): stałe obrazki — każda rysuje się raz (gdy się pokaże albo po refreshThumbs,
+// np. po zapisaniu domyślnego wyglądu), jedna na takt, potem już nic: zero pracy procesora w czasie nabożeństwa.
+// Rysowany jest domyślny wygląd sceny albo obecny podgląd z tą sceną (kopia: animacje wejścia nakładek nie startują).
+const TH = 0.1
+const thumbs: Record<string, { cv: HTMLCanvasElement, ctx: CanvasRenderingContext2D }> = {}
+let thumbsDirty = false
+export function refreshThumbs(id?: string) { for (const k of Object.keys(thumbs)) if (!id || k === id) thumbs[k].cv.dataset.fresh = '1'; thumbsDirty = true }
+export function sceneThumb(id: string) {
+  if (!thumbs[id]) {
+    const cv = document.createElement('canvas')
+    cv.width = W * TH; cv.height = H * TH; cv.className = 'studio-canvas'
+    thumbs[id] = { cv, ctx: cv.getContext('2d', { alpha: false }) }
+  }
+  if (!thumbs[id].cv.dataset.done) { thumbs[id].cv.dataset.fresh = '1'; thumbsDirty = true } // jeszcze nie narysowana
+  return thumbs[id].cv
+}
+function thumbStep(t: number) {
+  const id = Object.keys(thumbs).find(k => thumbs[k].cv.dataset.fresh && thumbs[k].cv.isConnected)
+  if (!id) { thumbsDirty = false; return }
+  const { cv, ctx } = thumbs[id]
+  delete cv.dataset.fresh
+  // drugi i ostatni raz po 4 s — grafiki (tła, ogłoszenia) mogły się jeszcze nie wczytać przy pierwszym rysowaniu
+  if (!cv.dataset.done) { cv.dataset.done = '1'; setTimeout(() => refreshThumbs(id), 4000) }
+  ctx.setTransform(TH, 0, 0, TH, 0, 0)
+  try { draw(ctx, sceneLook(id), t) } catch (e) { drawError(e, 'miniatura ' + id) } finally { ctx.setTransform(1, 0, 0, 1, 0, 0) }
 }
 
 export function previewCanvas() {

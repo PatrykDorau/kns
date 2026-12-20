@@ -306,7 +306,7 @@ export function wrap(str, width, size, weight, max, font: Font = 'ui') {
   const out = []
   for (const para of String(str).split('\n')) {
     let line = ''
-    for (const w of para.split(/\s+/).filter(Boolean)) {
+    for (const w of para.split(/[^\S\u00a0]+/).filter(Boolean)) { // twarda spacja skleja wyrazy
       const tryLine = line ? line + ' ' + w : w
       if (g.measureText(tryLine).width > width && line) { out.push(line); line = w } else line = tryLine
     }

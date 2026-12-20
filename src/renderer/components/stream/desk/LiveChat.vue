@@ -76,7 +76,7 @@ const note = computed(() => {
       <header @pointerdown="!props.docked && down($event)" @pointermove="move" @pointerup="up" @pointercancel="up">
         <Icon name="chat" />
         <div><b>Czat na żywo</b><small v-if="chatBroadcast">{{ chatBroadcast.title }}</small></div>
-        <button class="iconbtn" :title="props.docked ? 'Odepnij — pływające okienko' : 'Przypnij obok pulpitu — zawsze widoczny'" :aria-label="props.docked ? 'Odepnij czat' : 'Przypnij czat'" @click="settings.chatDock = !props.docked"><Icon :name="props.docked ? 'expand' : 'pin'" /></button>
+        <button class="iconbtn" :title="props.docked ? 'Odepnij — pływające okienko' : 'Przypnij pod podglądem i wizją — zawsze widoczny'" :aria-label="props.docked ? 'Odepnij czat' : 'Przypnij czat'" @click="settings.chatDock = !props.docked"><Icon :name="props.docked ? 'expand' : 'pin'" /></button>
         <button class="iconbtn" title="Schowaj czat" aria-label="Schowaj czat" @click="chat.open = false"><Icon name="x" /></button>
       </header>
       <ol ref="list" aria-live="polite">

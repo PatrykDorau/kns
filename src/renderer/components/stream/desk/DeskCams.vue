@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
-import { FOCUS, TIME_MAX, TIME_MIN, motorKey, motorName, motorsOf, addGimbal, setLock, afState, atemInput, autoFocusOn, autofocus, camHooks, disconnectGimbal, setAtemInput, setAutoFocus, center, focusHeld, gimbals, goShot, label, lastShot, reconnect, scan, shotsOf, setTune, setZoom, startZoom, stopMove, stopZoom, nudgeZoom, ZOOM, afMethod, autofocusAny, mafState, stopMotorAF, afBlock, noteCamSignal, focusCal, lensFocus, setLensFocus, calState, drive, tune, type Gimbal, type ShotDraft } from '@/services/gimbal'
+import { FOCUS, TIME_MAX, TIME_MIN, motorKey, motorName, motorsOf, setLock, afState, atemInput, autoFocusOn, autofocus, camHooks, disconnectGimbal, setAtemInput, setAutoFocus, center, focusHeld, gimbals, goShot, label, lastShot, reconnect, shotsOf, setTune, setZoom, startZoom, stopMove, stopZoom, nudgeZoom, ZOOM, afMethod, autofocusAny, mafState, stopMotorAF, afBlock, noteCamSignal, focusCal, lensFocus, setLensFocus, calState, drive, tune, type Gimbal, type ShotDraft } from '@/services/gimbal'
 import GimbalStick from './GimbalStick.vue'
 import GimbalMap from './GimbalMap.vue'
 import ShotEditor from './ShotEditor.vue'
@@ -18,7 +18,8 @@ import { useAtem } from '@/composables/stream/useAtem'
 // niżej pasek ustawień (szybkość pan i tilt osobno, płynność, czas przejścia do ujęć, jedna oś / dowolny).
 // Nowe ujęcie i edycja — w oknie (ShotEditor) z obrazem kamery i sterowaniem. Zwinięte — zostaje górna linia.
 // Łączenie, nazwy gimbali, pilot na telefonie — w prawej kolumnie („Gimbale DJI”).
-const shown = computed(() => gimbals.length > 0 || Object.keys(settings.gimbalNames || {}).length > 0 || Object.values(settings.gimbalShots || {}).some(l => l.length))
+// bez połączonego gimbala karta znika — „Połącz” jest wtedy małym przyciskiem w nagłówku pulpitu (GimbalChip)
+const shown = computed(() => gimbals.length > 0)
 const editor = ref<ShotDraft | null>(null) // i = −1 — nowe ujęcie
 const edG = computed(() => editor.value ? gimbals.find(g => g.key === editor.value!.key) || null : null)
 const isEd = (g: Gimbal, i: number) => editor.value?.key === g.key && editor.value.i === i
@@ -104,11 +105,6 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
   <div v-if="shown" class="desk-ovl cams" :class="{ folded }" role="region" aria-label="Kamery (gimbale)">
     <div class="cams-line">
       <small class="desk-lbl cams-lbl"><Icon name="gimbal" />Kamery</small>
-      <template v-if="!gimbals.length">
-        <span class="cams-note">Gimbale nie są połączone.</span>
-        <button :disabled="scan.busy" @click="addGimbal"><Icon name="search" />{{ scan.busy ? 'Szukam…' : 'Połącz' }}</button>
-        <span v-if="scan.error" class="cams-note bad">{{ scan.error }}</span>
-      </template>
       <span v-for="g in gimbals" :key="g.key" class="cams-group" :class="{ dim: g.state !== 'on' }" role="group" :aria-label="'Ujęcia: ' + label(g)">
         <span v-if="onAir(g)" class="cams-air" title="Kamera z tego gimbala jest teraz na wizji ATEM">NA WIZJI</span>
         <b v-if="gimbals.length > 1 || g.state !== 'on' || g.asleep" class="cams-tag" :class="{ bad: g.state !== 'on' || g.asleep }" :title="g.name">

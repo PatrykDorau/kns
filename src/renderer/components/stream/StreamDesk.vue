@@ -29,6 +29,7 @@ import DeskSettings from './desk/DeskSettings.vue'
 import LiveChat from './desk/LiveChat.vue'
 import StreamGuide from './desk/StreamGuide.vue'
 import ProjectorAutoLink from './desk/ProjectorAutoLink.vue'
+import GimbalChip from './desk/GimbalChip.vue'
 
 // Pulpit streamu: po lewej obraz (podgląd i wizja ze scenami, nakładkami i mediami — albo kamery w trybie prostym)
 // i ATEM; po prawej YouTube i ustawienia nadawania. Stan i działania — composables/stream (useDesk w częściach).
@@ -52,11 +53,13 @@ onBeforeUnmount(() => wideMq.removeEventListener('change', onWide))
 const drawer = computed(() => settings.deskLayout === 'cols' && engine.value === 'studio' && wide.value)
 // Bateria gimbala w nagłówku (≤ 20%, nie ładuje się) — w panelu Kamery łatwo ją przeoczyć, gdy jest zwinięty
 const lowBatt = computed(() => gimbals.filter(g => g.battery && Date.now() - g.battery.at < 60000 && g.battery.pct <= 20 && !g.battery.charging))
-const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.deskLayout === 'cols' && engine.value === 'studio')
+// czat przypięty (domyślnie w układzie „kolumna”): w lewej kolumnie pod podglądem i wizją
+const prepFull = computed(() => engine.value === 'studio' && deskMode.value === 'prep' && !liveOn.value)
+const chatDocked = computed(() => settings.chatDock !== false && chat.open && settings.deskLayout === 'cols' && engine.value === 'studio' && wide.value)
 </script>
 
 <template>
-  <div class="desk" :class="{ cols: settings.deskLayout === 'cols' && engine === 'studio', 'chat-docked': chatDocked }">
+  <div class="desk" :class="{ cols: settings.deskLayout === 'cols' && engine === 'studio', 'prep-full': prepFull }">
     <div class="desk-main">
       <div class="desk-left">
       <!-- Podgląd: przed startem obraz z kamer (ATEM po USB), w trakcie — dokładnie to, co widzą widzowie -->
@@ -65,7 +68,8 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <!-- w Przygotowaniu strzałka wraca do Studia (wyjście ze służby — dopiero w Studiu) -->
           <button v-if="engine === 'studio' && deskMode === 'prep'" class="small desk-back-studio" title="Wróć do Studia" @click="deskMode = 'live'"><Icon name="left" />Studio</button>
           <slot v-else name="back" />
-          <h2>{{ liveOn ? 'To widzą widzowie' : 'Podgląd' }}</h2>
+          <!-- w Studiu bez tytułu: podgląd i wizja mają swoje podpisy, miejsce w nagłówku na stan transmisji -->
+          <h2 v-if="engine !== 'studio'">{{ liveOn ? 'To widzą widzowie' : 'Podgląd' }}</h2>
           <b v-if="liveOn" class="desk-onair" :class="live.running ? 'live' : 'wait'">{{ live.running ? '● NA ŻYWO' : 'Łączę z YouTube…' }}</b>
           <!-- zdrowie transmisji zawsze na widoku: czas, wysyłanie, klatki, widzowie -->
           <DeskHealth v-if="liveOn" head />
@@ -73,6 +77,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <b v-if="rec.on" class="rec-live" title="Nagrywanie samej kamery (sekcja „Nagrywanie” w prawej kolumnie)"><i></i>REC</b>
           <button v-else-if="liveOn && engine === 'studio'" class="rec-off" title="Transmisja trwa, ale nagranie kamery nie idzie — kliknij, żeby przejść do „Nagrywanie”" @click="showRec"><i></i>Bez nagrania</button>
           <button v-for="g in lowBatt" :key="g.key" class="desk-batt" :title="'Bateria gimbala ' + gimbalLabel(g) + ': ' + g.battery!.pct + '% — podłącz ładowanie'" @click="settings.camsFolded = false"><Icon name="gimbal" />{{ gimbals.length > 1 ? gimbalLabel(g) + ' ' : '' }}{{ g.battery!.pct }}%</button>
+          <GimbalChip v-if="engine === 'studio'" />
           <SysUsage v-if="engine === 'studio'" />
           <ReadyPop v-if="!liveOn" @guide="guideOpen = true" />
           <!-- start i koniec transmisji, gdy sekcja „Transmisja” z prawej kolumny jest schowana -->
@@ -86,7 +91,8 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
         <DeskHealth v-if="liveOn && settings.railFolded" alert />
         <template v-if="engine === 'studio'">
           <!-- 1. podgląd i wizja, „Na wizję”, sceny; 2. ustawienia wybranej sceny; 3. nakładki; 4. co gra na wizji; 5. źródła -->
-          <DeskMonitors />
+          <!-- w Przygotowaniu bez transmisji podgląd i wizja niepotrzebne — miejsce dla presetów -->
+          <DeskMonitors v-if="!prepFull" :chat="chatDocked" />
           <!-- reszta pulpitu; w układzie „kolumna” przewija się sama, podgląd i wizja stoją obok -->
           <div class="desk-stage-rest">
             <!-- Studio: tylko wybór gotowych rzeczy; Przygotowanie: cała konfiguracja plansz i nakładek (przełącznik w prawej kolumnie) -->
@@ -110,8 +116,6 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
       </section>
       </div>
 
-      <!-- czat przypięty: stała kolumna obok pulpitu (w układzie „kolumna”) -->
-      <aside v-if="chatDocked" class="desk-chat-dock"><LiveChat docked /></aside>
       <!-- Prawa kolumna: YouTube, ustawienia nadawania i (ze Stream) sygnały dla kamerzysty — sekcje zwijane -->
       <div class="desk-right" :class="{ rail: settings.railFolded || drawer }">
       <!-- zwinięta kolumna: same ikonki (transmisja, sygnały, nabożeństwo) — podgląd i wizja na całą szerokość -->

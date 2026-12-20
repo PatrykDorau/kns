@@ -10,12 +10,10 @@ import { mediaSlide, mediaUrl } from './media'
 import { BACKGROUNDS, LIGHT_BG } from './backgrounds'
 
 export const LAYOUTS = [
-  ['rock', 'Mocny napis', 'Wielki plakatowy napis i zegar z lewej, ogłoszenia w panelu'],
   ['edit', 'Elegancki', 'Elegancka typografia, data i nabożeństwo, ogłoszenie w ramce'],
   ['chat', 'Dymek', 'Logo mówi: duży dymek z napisem i zegarem, ogłoszenie jak druga wiadomość'],
   ['top', 'Klasyczny', 'Zegar u góry, w środku ogłoszenia w pętli'],
   ['center', 'Duży zegar', 'Duży zegar na środku, pod nim podpis'],
-  ['split', 'Dzielony', 'Zdjęcie z lewej z zegarem w dymku, po prawej ogłoszenia albo napis — w kolorowej ramce'],
   ['poster', 'Plakat', 'Duży napis i zegar z lewej, ogłoszenie z prawej (przechylone)'],
   ['bar', 'Pasek', 'Ogłoszenia na cały ekran, zegar w pasku u dołu'],
   ['minimal', 'Minimal', 'Cienka ramka, napis rozstrzelony u góry, sam zegar'],
@@ -155,7 +153,6 @@ function layout(L, t) {
   const foot = fill(L.foot), subText = fill(L.sub)
   const showText = L.show === 'text' && L.sub
   switch (L.layout) {
-    case 'rock': return rockLayout(L, t, accent, foot, subText)
     case 'edit': return cleanLayout(L, t, foot, subText)
     case 'chat': return chatLayout(L, t, foot, subText)
     case 'arch': return archLayout(L, t, foot, subText)
@@ -165,27 +162,6 @@ function layout(L, t) {
       const left = T(W / 2, H / 2 - 40, L.timer === 'blob' ? 1.7 : 1.5)
       if (subText) { const s = fitLine(subText, W - 240, 56, 34, 700); text(s.str, W / 2, H / 2 + 300, { size: s.size, weight: 700, align: 'center', color: ink, shadow: light ? 0 : 18 }) }
       return left
-    }
-    case 'split': {
-      // kolorowa ramka z fakturą papieru, w niej zdjęcie z lewej i jasna strona z prawej
-      g.fillStyle = accent; g.fillRect(0, 0, W, H)
-      g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.55; paper(); g.restore()
-      const m = 56, x = m, y = m, w = W - 2 * m, h = H - 2 * m, lw = Math.round(w * 0.38)
-      g.save(); rounded(x, y, w, h, 34); g.clip()
-      g.save(); g.translate(0, 0); if (L.bg === 'image') paper(); else cdBackground(L, t, false); g.restore()
-      photo(L, x, y, lw, h)
-      g.restore()
-      const rx = x + lw + 70, rw = w - lw - 140, lightR = L.bg === 'image' || light
-      if (showText) {
-        const hh = Math.min(3, wrap(L.sub.toUpperCase(), rw, 150, 700, 3, 'cond').length) * 147
-        bigText(L.sub, rx, y + h / 2 - hh / 2 + 120, rw, { size: 150, color: lightR ? '#2b2b2b' : '#fff', align: 'center', shadowPx: lightR ? 0 : 20 })
-      } else {
-        const bw = rw, bh = bw * 9 / 16
-        annBox(t, rx, y + (h - bh) / 2, bw, bh, 14)
-      }
-      const nx = foot
-      if (nx) text(nx.toUpperCase(), rx + rw / 2, y + h - 46, { size: 42, weight: 700, font: 'cond', align: 'center', color: lightR ? '#5d5146' : '#f3e3c8', spacing: 4 })
-      return L.timer === 'plain' || L.timer === 'flip' ? T(x + lw / 2, y + 250, 0.6, false) : T(x + lw * 0.72, y + 250, 0.95, false)
     }
     case 'poster': {
       cdBackground(L, t, false)
@@ -264,39 +240,6 @@ function layout(L, t) {
   }
 }
 
-// Skała: wielki napis z lewej, ogłoszenia w poszarpanym panelu, zegar z kreskami po bokach, stopka.
-function rockLayout(L, t, accent, foot, subText) {
-  cdBackground(L, t, false)
-  const onLight = LIGHT_BG.includes(L.bg), ink = L.ink || (onLight ? cleanInk(L.bg).ink : '#f4ecdf'), soft = L.ink || (onLight ? ink : '#fbe3bd')
-  if (!onLight) shade()
-  const left = countdownLeft(), ann = L.show !== 'text' && !!carousel(t), lx = 104, lw = 900
-  if (L.brand) {
-    logoAt(lx + 6, 62, 78)
-    roughText(L.brand.toUpperCase(), lx + 118, 124, { size: 50, spacing: 5, color: ink })
-    hairline(lx, 176, lw, ink)
-  }
-  // napis i zegar to jeden blok, wyśrodkowany w pionie pod nazwą
-  const head = String((left ? L.title : L.done) || '').toUpperCase(), box = showBig(L), note = !box ? subText : ''
-  const fit = titleFit(head, lw, 232, 150, 'poster'), lineH = fit.size * 1.02, titleH = fit.lines.length * lineH
-  // zegar tej samej szerokości co napis, blok na wysokości ogłoszenia
-  const plain = L.timer === 'plain', clockSize = left && plain ? clockFor(clockStr(left), textWidth(fit.lines, fit.size, 'poster'), 'poster', 400, 170, 290) : 236
-  const clockH = left ? clockSize * 0.85 : 0, noteH = note ? 66 : 0, gap = head && left ? 54 : 0
-  const top = Math.max(200, (H - titleH - gap - clockH - noteH) / 2)
-  fit.lines.forEach((l, i) => roughText(l, lx, top + i * lineH + fit.size * 0.86, { size: fit.size, color: ink }))
-  const clockTop = top + titleH + gap, clockColor = accent // kolor zegara z presetu także na jasnym tle (dawniej tam zawsze kolor tekstu)
-  if (left) { if (L.timer === 'plain') roughClock(clockStr(left), lx, clockTop + clockH, { size: clockSize, color: clockColor }); else drawTimer(L.timer, { cx: lx + 400, cy: clockTop + 100, scale: 0.95, accent: clockColor, light: onLight }) }
-  if (note) { const f = fitLine(note, lw, 46, 28, 600); text(f.str, lx + 4, clockTop + clockH + 68, { size: f.size, weight: 600, color: soft, shadow: onLight ? 0 : 14 }) }
-  // ogłoszenia wyśrodkowane po prawej
-  if (ann) {
-    glassPanel(1066, (H - 446) / 2, 758, 446)
-    annBox(t, 1088, (H - 402) / 2, 714, 402, 10)
-  } else if (box) {
-    const words = wrap(subBig(L), 760, 96, 700, 5, 'cond')
-    words.forEach((l, i) => text(l, 1445, (H - (words.length - 1) * 104 * tk()) / 2 + 30 + i * 104 * tk(), { size: 96, weight: 700, font: 'cond', align: 'center', color: ink, shadow: onLight ? 0 : 20 }))
-  }
-  if (foot) { const up = foot.toUpperCase(); roughText(up, W - 60, H - 44, { size: roughFit(up, 900, 52, 30, 'cond', 2), font: 'cond', weight: 700, align: 'right', color: soft, spacing: 2 }) }
-  return left
-}
 // Dymek: logo kościoła „mówi” — duży dymek z napisem i zegarem, ogłoszenie obok jak druga wiadomość w rozmowie.
 function bubbleShape(x, y, w, h, tipX, tipY, baseX) {
   g.beginPath(); g.roundRect(x, y, w, h, 34)

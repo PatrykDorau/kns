@@ -74,7 +74,6 @@ const LIGHT_STARTERS = (): Preset[] => [
   starter('prayer', 'Światło', 'Przygaszony obraz, napis na środku', { ...BLANK_PRAYER, style: 'glow', text: 'Módlmy się razem' }),
   starter('lower', 'Podpis', 'Bez paska, imię w szeryfie', { ...LOWER_DEFAULT, style: 'sign', color: '#e3b26b' }),
   starter('verse', 'Cytat', 'Tekst na obrazie z cudzysłowem', { ...VERSE_DEFAULT, place: 'quote' }),
-  starter('life', 'Kolumna', 'Kamera w oknie, obok wydarzenia', { ...LIFE_DEFAULT, layout: 'column', bg: 'krem', title: 'W tym tygodniu' }),
 ]
 const QR_STARTERS = (): Preset[] => [
   starter('qr', 'Karta w rogu', 'Biała karta z kodem', { ...QR_DEFAULT }),
@@ -165,7 +164,21 @@ export function ensurePresets() {
   for (const p of settings.studioPresets) { if (p.kind === 'banner') for (const b of [p.data.banner, ...(p.data.queue || [])]) noBank(b, phone); if (p.kind === 'life') noBank(p.data, '') }
   for (const b of [settings.banner, ...(settings.bannerQueue || [])]) noBank(b, phone)
   noBank(settings.lifeLook, '')
-  settings.presetsV = 12
+  if ((settings.presetsV || 0) < 13) {
+    // usunięte układy (Mocny napis i Dzielony w Odliczaniu, Mocny napis, Karta z kafelkami / Napis obok kodów / Duży napis w Końcu,
+    // Ramka i Kolumna w Życiu kościoła, Ciemny pas i Ramka w banerze) — zapisane wyglądy dostają najbliższy, który został
+    const GONE = { cd: { rock: 'edit', split: 'edit' }, end: { rock: 'edit', cards: 'edit', side: 'edit', center: 'edit' }, life: { frame: 'side', column: 'side' } }
+    const fix = (kind: string, d) => { const to = d && GONE[kind]?.[d.layout]; if (to) d.layout = to }
+    const fixB = b => { if (b && (b.style === 'rock' || b.style === 'frame')) b.style = 'band' }
+    settings.studioPresets = settings.studioPresets.filter(p => {
+      if (p.kind === 'life' && p.name === 'Kolumna' && p.data?.layout === 'column') { if (settings.presetOn?.life === p.id) settings.presetOn = { ...settings.presetOn, life: '' }; return false }
+      return true
+    })
+    for (const p of settings.studioPresets) { fix(p.kind, p.data); if (p.kind === 'banner') for (const b of [p.data?.banner, ...(p.data?.queue || [])]) fixB(b) }
+    fix('cd', settings.cdLook); fix('end', settings.endLook); fix('life', settings.lifeLook)
+    for (const b of [settings.banner, ...(settings.bannerQueue || [])]) fixB(b)
+  }
+  settings.presetsV = 13
   // każdy rodzaj ma wybrany preset (np. po usunięciu gotowych) — najlepiej „Krem”, inaczej pierwszy
   for (const [kind] of PRESET_KINDS) if (!settings.presetOn[kind] || !settings.studioPresets.some(p => p.id === settings.presetOn[kind])) {
     const pick = settings.studioPresets.find(p => p.kind === kind && p.name === 'Krem') || settings.studioPresets.find(p => p.kind === kind)

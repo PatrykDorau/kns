@@ -42,6 +42,13 @@ const pvPips = computed(() => studio.preview.pips || [])
 const pgPips = computed(() => (studio.program.pips || []))
 const SIZES = ['small', 'medium', 'large'], SIZE_NAME: Record<string, string> = { small: 'małe', medium: 'średnie', large: 'duże' }
 const nextSize = (v: string) => SIZES[(SIZES.indexOf(v || 'small') + 1) % SIZES.length]
+// „Więcej”: Modlitwa, PIP, Baner i Kod QR schowane za przyciskiem — włączona (na podglądzie albo wizji) zostaje widoczna
+const more = computed(() => !!settings.ovlMore)
+const showPr = computed(() => more.value || prOn.value)
+const showPip = computed(() => more.value || pvPips.value.length > 0 || pgPips.value.length > 0)
+const showBn = computed(() => more.value || bnOn.value)
+const showQr = computed(() => more.value || qrOn.value)
+const hidden = computed(() => [on('prayer') && !showPr.value, on('pips') && !showPip.value, on('end') && !showBn.value, on('qr') && !showQr.value].filter(Boolean).length)
 function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.value; el.value = ''; if (v) addPip(v) }
 </script>
 
@@ -55,12 +62,12 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
             title="Napisy pieśni — włączają się i wyłączają od razu na wizji (Kamera, Rzutnik, Materiał)" @click="toggleLyrics"><Icon name="music" />Napisy</button>
     <button v-if="on('lowerThird')" class="ovl-btn" :class="{ on: studio.preview.lowerThird, live: studio.program.lowerThird && air('lowerThird') }" :aria-pressed="studio.preview.lowerThird"
             title="Pasek z mówcą — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(ltOn, setLowerThird, 'lowerThird')"><Icon name="text" />Pasek mówcy</button>
-    <button v-if="on('prayer')" class="ovl-btn" :class="{ on: studio.preview.prayer, live: studio.program.prayer && air('prayer') }" :aria-pressed="!!studio.preview.prayer"
-            title="Czas modlitwy: napis u dołu obrazu — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(prOn, setPrayer, 'prayer')"><Icon name="heart" />Modlitwa</button>
     <button v-if="on('verse')" class="ovl-btn" :class="{ on: verseOpen, live: studio.program.verse && air('verse') }" :aria-pressed="verseOpen"
             title="Fragment Biblii na dolnym pasie obrazu — wybierz odnośnik i wyślij na wizję" @click="verseOpen = !verseOpen"><Icon name="book" />Werset</button>
+    <button v-if="on('prayer') && showPr" class="ovl-btn" :class="{ on: studio.preview.prayer, live: studio.program.prayer && air('prayer') }" :aria-pressed="!!studio.preview.prayer"
+            title="Czas modlitwy: napis u dołu obrazu — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(prOn, setPrayer, 'prayer')"><Icon name="heart" />Modlitwa</button>
     <!-- Okienka PIP: kamera, rzutnik, ogłoszenia albo materiał — kilka naraz, każde w swoim rogu; „Na wizję” — wszystkie razem -->
-    <span v-if="on('pips')" class="desk-ovl-media desk-pips" :class="{ on: pvPips.length, live: pgPips.length }">
+    <span v-if="on('pips') && showPip" class="desk-ovl-media desk-pips" :class="{ on: pvPips.length, live: pgPips.length }">
       <Icon name="layers" /><b class="desk-ovl-tag">PIP</b>
       <span v-for="p in pvPips" :key="p.id" class="desk-pip-row">
         <select :value="p.src" aria-label="Źródło okienka" @change="setPipBox(p.id, { src: ($event.target as HTMLSelectElement).value })">
@@ -85,9 +92,16 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
         <button class="desk-corner" title="Do okienka PIP w rogu" @click="addPip(pvFullOvl.id); setOverlayMode('off')">PIP</button>
         <button class="desk-x" title="Zdejmij nakładkę" aria-label="Zdejmij nakładkę" @click="setOverlayMode('off')"><Icon name="x" /></button>
       </template>
+
+<style scoped>
+.ovl-more { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px dashed var(--line) !important; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; }
+.ovl-more:hover { color: var(--text); }
+.ovl-more :deep(svg) { width: 13px; height: 13px; }
+</style>
     </span>
-    <button v-if="on('end')" class="ovl-btn" :class="{ on: studio.preview.endOvl, live: studio.program.endOvl && air('end') }" :aria-pressed="!!studio.preview.endOvl" title="Baner na obrazie z kamery: napis i kod QR — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(bnOn, setEndOverlay, 'endOvl')"><Icon name="image" />Baner</button>
-    <button v-if="on('qr')" class="ovl-btn" :class="{ on: studio.preview.qr, live: studio.program.qr && air('qr') }" :aria-pressed="!!studio.preview.qr" title="Kod QR z własnym linkiem — wpisz link i wyślij na wizję; wyłączenie od razu" @click="qrOn ? setQr(false) : studio.preview.qr = true"><Icon name="qr" />Kod QR</button>
+    <button v-if="on('end') && showBn" class="ovl-btn" :class="{ on: studio.preview.endOvl, live: studio.program.endOvl && air('end') }" :aria-pressed="!!studio.preview.endOvl" title="Baner na obrazie z kamery: napis i kod QR — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(bnOn, setEndOverlay, 'endOvl')"><Icon name="image" />Baner</button>
+    <button v-if="on('qr') && showQr" class="ovl-btn" :class="{ on: studio.preview.qr, live: studio.program.qr && air('qr') }" :aria-pressed="!!studio.preview.qr" title="Kod QR z własnym linkiem — wpisz link i wyślij na wizję; wyłączenie od razu" @click="qrOn ? setQr(false) : studio.preview.qr = true"><Icon name="qr" />Kod QR</button>
+    <button v-if="hidden || more" class="ovl-more" :aria-expanded="more" :title="more ? 'Schowaj rzadziej używane nakładki' : 'Modlitwa, PIP, Baner, Kod QR'" @click="settings.ovlMore = !more">{{ more ? 'Mniej' : 'Więcej' }}<Icon :name="more ? 'up' : 'down'" /></button>
   </div>
   <VersePanel v-if="anyOverlay && on('verse') && verseOpen" />
   <PresetPicker v-if="anyOverlay && on('lowerThird') && studio.preview.lowerThird" kind="lower" />

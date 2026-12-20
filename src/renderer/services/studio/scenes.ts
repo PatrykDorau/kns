@@ -40,7 +40,7 @@ export const SCENE_DRAW = {
   },
   // Koniec: tło (jak w odliczaniu), podziękowanie, najbliższe nabożeństwo i kody QR (wsparcie, YouTube, Spotify)
   // w jednym z układów: karta z kafelkami, napis obok kodów albo duży napis z kodami u dołu.
-  end(t) { const L = endLook(); withOutline(L.layout === 'cards' || L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t), L.tx || null, L.texts)); overlays(t) }, // układ „karta” stoi na jasnej karcie
+  end(t) { const L = endLook(); withOutline(L.layout === 'image' ? '' : L.outline, () => withTextScale(L.textSize, () => endBoard(L, t), L.tx || null, L.texts)); overlays(t) },
   // Życie kościoła: kamera w ramce z ogłoszeniami, wydarzeniami i kodem QR
   life(t) { drawLife(t, L => bannerQrs(L), (q, x, y, size, label) => qrTile(q, x, y, size, label), logo); overlays(t) },
   // Rzutnik — z kamerą w okienku, gdy włączona (wybrany róg, małe albo duże)
@@ -97,14 +97,11 @@ function endBoard(L, t) {
     else { paper(); text(it ? 'Wczytuję grafikę…' : 'Wybierz grafikę w ustawieniach sceny Koniec', W / 2, H / 2, { size: 40, color: '#6b6258', align: 'center' }) }
     cameraPip(); return
   }
-  cdBackground(L, t, L.layout !== 'cards')
+  cdBackground(L, t)
   if (L.layout === 'invite') { endInvite(L); cameraPip(); return }
   if (L.layout === 'panel') { endPanel(L); cameraPip(); return }
-  if (L.layout === 'rock') { endRock(L); cameraPip(); return }
-  if (L.layout === 'edit') { endClean(L); cameraPip(); return }
-  const prev = setHalo(light && L.layout !== 'cards' ? 'rgba(244,237,227,0.92)' : '')
-  try { if (L.layout === 'side') endSide(L, light); else if (L.layout === 'center') endCenter(L, light); else endCards(L) } finally { setHalo(prev) }
-  cameraPip()
+  if (L.layout === 'thanks' || L.layout === 'link' || L.layout === 'web') { endInviteTo(L); cameraPip(); return }
+  endClean(L); cameraPip()
 }
 function endTiles() {
   const e = studio.end, bank = bankQr(e), phone = String(e.phone || '').replace(/[^\d+]/g, '').replace(/^(\+?48)?(\d{3})(\d{3})(\d{3})$/, '$2 $3 $4')
@@ -141,35 +138,49 @@ function endClean(L) {
     y += q + gap
   }
 }
-// Koniec „Skała”: wielki napis z lewej, kody QR w poszarpanym panelu z prawej.
-function endRock(L) {
-  const onLight = LIGHT_BG.includes(L.bg), ink = L.ink || (onLight ? cleanInk(L.bg).ink : '#f4ecdf')
-  if (!onLight) shade()
-  const lx = 104, lw = 900
-  if (L.brand) {
-    logo(lx + 6, 62, 78, true)
-    roughText(L.brand.toUpperCase(), lx + 118, 124, { size: 50, spacing: 5, color: ink })
-    hairline(lx, 176, lw, ink)
+// Koniec bez kodów („thanks”), z jednym kodem do wybranego linku, np. Linktree („link”),
+// albo zaproszenie na stronę: duży adres („web”). Napis w szeryfie z lewej; z prawej zostaje rysunek gór z tła.
+const shortUrl = (v: string) => String(v || '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')
+function endInviteTo(L) {
+  const onLight = LIGHT_BG.includes(L.bg), { ink: autoInk, accent: autoAccent = '#f6a836' } = cleanInk(L.bg) as { ink: string, accent?: string }
+  const ink = L.ink || autoInk, accent = L.accent || (onLight ? autoAccent : '#f6a836'), sh = onLight ? 0 : 20
+  if (!onLight && L.bg !== 'czern') shade(0.6, 0.8)
+  const halo = setHalo(onLight ? 'rgba(244,237,227,0.92)' : '')
+  try { inviteText(L, onLight, ink, accent, sh) } finally { setHalo(halo) }
+}
+const glue = (s: string) => s.replace(/(^|\s)([aiouwzAIOUWZ]) /g, '$1$2\u00a0') // „w”, „z”, „i” nie zostają same na końcu linii
+function inviteText(L, onLight: boolean, ink: string, accent: string, sh: number) {
+  const raw = L.link || (isDemo() ? (L.layout === 'web' ? 'naszastrona.pl' : 'linktr.ee/naszkosciol') : '') // na miniaturze przykładowy adres
+  const link = qrText(raw), card = L.layout === 'link' && !!link, web = L.layout === 'web', url = shortUrl(raw)
+  const lx = 130, lw = card ? 1000 : web ? 1150 : 1050
+  logo(lx, 110, 72, !onLight)
+  if (L.brand) caps(L.brand, lx + 96, 156, 700, 24, ink)
+  const title = glue(String(L.title || ''))
+  let size = web ? 120 : 150, lines = wrap(title, lw, size, 400, 3, 'display')
+  while (lines.length > 2 && size > 96) { size -= 10; lines = wrap(title, lw, size, 400, 3, 'display') }
+  const lh = size * 1.05 * tk(), sub = wrap(fill(L.sub), lw, 36, 700, 2, 'sans')
+  const urlFit = web && url ? fitLine(url, lw, 96, 48, 700, 'sans') : null
+  const block = lines.length * lh + 50 + (urlFit ? 70 + urlFit.size * tk() : 0) + sub.length * 48 * tk()
+  let y = (H - block) / 2 + 10
+  lines.forEach((l, i) => text(l, lx, y + (i + 0.82) * lh, { size, weight: 400, font: 'display', color: ink, shadow: sh }))
+  y += lines.length * lh + 30
+  g.fillStyle = accent; g.fillRect(lx + 2, y, 110, 8); y += 20
+  if (urlFit) {
+    if (L.linkLabel) caps(L.linkLabel, lx + 2, y + 56, lw, 26, ink, 'left', 0.16)
+    text(urlFit.str, lx - 2, y + 70 + urlFit.size * 0.86 * tk(), { size: urlFit.size, weight: 700, font: 'sans', color: onLight ? accent : '#fff', shadow: sh }); y += 70 + urlFit.size * tk() + 10
   }
-  const head = String(L.title || '').toUpperCase(), lines = wrap(head, lw, 176, 400, 4, 'poster')
-  lines.forEach((l, i) => roughText(l, lx, 360 + i * 182, { size: Math.min(176, roughFit(l, lw, 176)), color: ink }))
-  const sub = fill(L.sub)
-  if (sub) wrap(sub, lw, 44, 600, 2).forEach((l, i) => text(l, lx + 4, 360 + (lines.length - 1) * 182 * tk() + 86 + i * 56 * tk(), { size: 44, weight: 600, color: L.ink || (onLight ? ink : '#fbe3bd'), shadow: onLight ? 0 : 14 }))
-  const tiles = endTiles()
-  if (!tiles.length) return
-  const tw = 700, th = 268, gap = 26, x = W - tw - 90, total = tiles.length * th + (tiles.length - 1) * gap
-  let y = (H - total) / 2
-  glassPanel(x - 36, y - 36, tw + 72, total + 72)
-  const prevOutline = setOutline('')
-  for (const tl of tiles) {
-    if (tl.qr) { rounded(x, y, th, th, 10); g.fillStyle = '#fff'; g.fill(); qr(tl.qr, x + 14, y + 14, th - 28) }
-    const tx = tl.qr ? x + th + 34 : x + 10, mid = y + th / 2
-    roughText(tl.head.toUpperCase(), tx, mid - 18, { size: roughFit(tl.head.toUpperCase(), x + tw - tx, 64, 36), color: L.accent || '#f6a836' })
-    if (tl.qr) tl.lines.forEach((l, k) => { const f = fitLine(l, x + tw - tx, 30, 20, 500); text(f.str, tx, mid + 32 + k * 40 * tk(), { size: f.size, weight: k ? 700 : 500, color: '#f4ecdf' }) })
-    else { text('BLIK na numer', tx, mid + 26, { size: 32, weight: 600, color: '#f4ecdf' }); roughText(tl.phone, tx, mid + 100, { size: 70, color: L.accent || '#f6a836' }) }
-    y += th + gap
-  }
-  setOutline(prevOutline)
+  sub.forEach((l, i) => text(l, lx + 4, y + 44 + i * 48 * tk(), { size: 36, weight: 700, font: 'sans', color: ink, alpha: 0.82, shadow: sh }))
+  if (!card) return
+  // jeden duży kod na białej karcie, pod nim opis i krótki adres
+  const q = 380, pw = q + 104, ph = q + 230, px = W - 150 - pw, py = (H - ph) / 2
+  const prev = setOutline(''), noHalo = setHalo('')
+  shadowBox(px, py, pw, ph, 30, '#ffffff', 50, 18, 'rgba(26,42,154,0.16)')
+  qr(link, px + 52, py + 52, q)
+  const lab = fitLine(String(L.linkLabel || ''), pw - 80, 40, 26, 400, 'display')
+  if (lab.str) text(lab.str, px + pw / 2, py + q + 124, { size: lab.size, weight: 400, font: 'display', color: '#1f2b3a', align: 'center' })
+  const u = fitLine(url, pw - 80, 26, 18, 700, 'sans')
+  text(u.str, px + pw / 2, py + q + (lab.str ? 172 : 140), { size: u.size, weight: 700, font: 'sans', color: onCard(accent, '#b5653a'), align: 'center' })
+  setOutline(prev); setHalo(noHalo)
 }
 function logo(x, y, size, ring = false) {
   if (ring) { const rr = size / 2 + 14; shadowBox(x + size / 2 - rr, y + size / 2 - rr, rr * 2, rr * 2, rr, '#fff', 30, 0, 'rgba(0,0,0,0.35)') }
@@ -178,51 +189,6 @@ function logo(x, y, size, ring = false) {
 function tileCard(x, y, tw, th) {
   shadowBox(x, y, tw, th, 22, '#f3eee6', 30, 8, 'rgba(20,15,10,0.25)')
   g.fillStyle = '#f6a836'; rounded(x, y, tw, 8, 4); g.fill()
-}
-// karta na środku (jak grafiki ogłoszeń), kafelki obok siebie
-function endCards(L) {
-  g.fillStyle = L.bg === 'paper' ? 'rgba(38, 30, 22, 0.55)' : 'rgba(0, 0, 0, 0.3)'; g.fillRect(0, 0, W, H) // przyciemnione tło
-  shadowBox(CARD.x, CARD.y, CARD.w, CARD.h, 22, '#e6ddcf', 40, 12, 'rgba(0,0,0,0.35)')
-  logo(W / 2 - 85, 110, 170)
-  const t = fitLine(L.title || '', CARD.w - 120, 80, 50, 800)
-  text(t.str, W / 2, 375, { size: t.size, weight: 800, color: L.ink || '#d9862a', align: 'center' })
-  const nx = fill(L.sub)
-  if (nx) { const n = fitLine(nx, CARD.w - 120, 38, 26, 600); text(n.str, W / 2, 445, { size: n.size, weight: 600, color: L.ink || '#2b2b2b', align: 'center' }) }
-  const tiles = endTiles()
-  if (!tiles.length) return
-  const tw = 470, th = 440, gap = 60, x0 = (W - tiles.length * tw - (tiles.length - 1) * gap) / 2, y = 500
-  tiles.forEach((tl, i) => {
-    const x = x0 + i * (tw + gap)
-    tileCard(x, y, tw, th)
-    text(tl.head, x + tw / 2, y + 66, { size: 40, weight: 800, color: '#2b2b2b', align: 'center' })
-    if (tl.qr) { qr(tl.qr, x + (tw - 250) / 2, y + 92, 250); tl.lines.forEach((l, k) => text(l, x + tw / 2, y + 385 + k * 38 * tk(), { size: k ? 30 : 27, weight: k ? 800 : 500, color: k ? '#2b2b2b' : '#6b6258', align: 'center' })) }
-    else { text('Przelew BLIK na numer', x + tw / 2, y + 180, { size: 34, weight: 600, color: '#6b6258', align: 'center' }); text(tl.phone, x + tw / 2, y + 265, { size: 64, weight: 800, color: '#e8952f', align: 'center' }); text('Dziękujemy za każde wsparcie!', x + tw / 2, y + 360, { size: 28, weight: 500, color: '#6b6258', align: 'center' }) }
-  })
-}
-// po lewej logo, podziękowanie i najbliższe nabożeństwo; po prawej kody QR jeden pod drugim
-function endSide(L, light) {
-  const soft = L.ink || (light ? '#5d5146' : '#efe6da'), sh = light ? 0 : 20
-  logo(150, 150, 200, !light)
-  const lines = wrap(L.title || '', 860, 92, 800, 3)
-  lines.forEach((l, i) => text(l, 140, 500 + i * 108 * tk(), { size: 92, weight: 800, color: L.ink || (light ? '#d9862a' : '#f6a836'), shadow: sh }))
-  let y = 500 + (lines.length - 1) * 108 + 90
-  for (const l of [fill(L.sub)].filter(Boolean)) { wrap(l, 860, 40, 600, 2).forEach(x => { text(x, 140, y, { size: 40, weight: 600, color: soft, shadow: sh }); y += 54 }); y += 14 }
-  const tiles = endTiles()
-  if (!tiles.length) return
-  const tw = 720, gap = 30, th = Math.min(290, (H - 160 - (tiles.length - 1) * gap) / tiles.length), x = W - tw - 110
-  let ty = (H - (tiles.length * th + (tiles.length - 1) * gap)) / 2
-  const prevOutline = setOutline('')
-  for (const tl of tiles) {
-    tileCard(x, ty, tw, th)
-    const q = th - 56
-    if (tl.qr) qr(tl.qr, x + 28, ty + 32, q)
-    const tx = tl.qr ? x + q + 64 : x + 40, mid = ty + th / 2
-    text(tl.head, tx, mid - 30, { size: 44, weight: 800, color: '#2b2b2b' })
-    if (tl.qr) tl.lines.forEach((l, k) => { const f = fitLine(l, x + tw - tx - 30, k ? 32 : 30, 22, k ? 800 : 500); text(f.str, tx, mid + 26 + k * 46 * tk(), { size: f.size, weight: k ? 800 : 500, color: k ? '#e8952f' : '#6b6258' }) })
-    else { text('BLIK na numer', tx, mid + 22, { size: 32, weight: 600, color: '#6b6258' }); text(tl.phone, tx, mid + 96, { size: 64, weight: 800, color: '#e8952f' }) }
-    ty += th + gap
-  }
-  setOutline(prevOutline)
 }
 // Baner (nakładka na Kamerze i Rzutniku): obraz zostaje, u dołu napis i kod QR — w ramce, w pasku
 // albo w karcie w rogu; kolor, napisy, dopisek i kod QR ustawia się w „Nakładkach”.
@@ -374,19 +340,6 @@ function bannerOn(B) {
     qs.forEach((q, i) => { if (q.qr) qr(q.qr, tx0 + i * (tw + gap), y + 34, tw); else { const cx = tx0 + i * (tw + gap) + tw / 2; text('BLIK', cx, y + 104, { size: 30, weight: 700, font: 'sans', color: color, align: 'center' }); text(q.phone, cx, y + 150, { size: 38, weight: 700, font: 'sans', color: ink, align: 'center' }) } })
     return
   }
-  if (B.style === 'rock') {
-    // poszarpany pas u dołu: logo, wielki napis, kody QR po prawej
-    const bh = 280, y = H - bh, tw = 190, gap = 24, qrW = qs.length * tw + Math.max(0, qs.length - 1) * gap, tx0 = W - 70 - qrW
-    bottomBand(y, 'rgba(16,10,6,0.92)', color)
-    logo(70, y + 60, 130, true)
-    // długi tytuł schodzi na dwie linie, żeby nie wejść pod kody QR
-    const maxT = tx0 - 320, big = title.toUpperCase(), fits = roughFit(big, maxT, 104, 56), two = big && fits <= 56, heads = two ? wrap(big, maxT, 62, 400, 2, 'poster') : [big]
-    heads.forEach((l, i) => roughText(l, 260, y + (two ? 92 + i * 66 * tk() : sub || note ? 124 : 164), { size: two ? Math.min(62, roughFit(l, maxT, 62, 30)) : fits, color: B.ink || color }))
-    let ly = y + (two ? 92 + 120 * tk() : 186)
-    for (const l of [sub, note].filter(Boolean)) { const f = fitLine(l, maxT, 36, 24, 600); text(f.str, 262, ly, { size: f.size, weight: 600, color: B.ink || '#f4ecdf', shadow: 10 }); ly += 46 }
-    qs.forEach((q, i) => qrTile(q, tx0 + i * (tw + gap), y + 26, tw - 10, q.head === 'Wesprzyj kościół' ? 'Wsparcie' : q.head))
-    return
-  }
   if (B.style === 'card') {
     // karta w prawym dolnym rogu
     const w = 820, h = 300, x = W - w - 60, y = H - h - 60, q = qs[0], qw = q ? 230 : 0, tw = w - qw - (q ? 110 : 80)
@@ -400,7 +353,7 @@ function bannerOn(B) {
     if (q) { if (q.qr) qr(q.qr, x + w - qw - 35, y + (h - qw) / 2, qw); else { text('BLIK', x + w - 150, y + 130, { size: 40, weight: 700, font: 'cond', color: '#6b5d50', align: 'center' }); text(q.phone, x + w - 150, y + 190, { size: 46, weight: 700, font: 'cond', color, align: 'center' }) } }
     return
   }
-  if (B.style === 'band') {
+  {
     // ciemny pasek przechodzący w przezroczystość, logo, napis, kody QR po prawej
     const bh = 330, y = H - bh
     const gr = g.createLinearGradient(0, y - 160, 0, H); gr.addColorStop(0, 'rgba(10,10,12,0)'); gr.addColorStop(0.35, 'rgba(10,10,12,0.72)'); gr.addColorStop(1, 'rgba(10,10,12,0.9)')
@@ -416,44 +369,6 @@ function bannerOn(B) {
     qs.forEach((q, i) => qrTile(q, tx0 + i * (tw + gap), y + 40, tw, q.head === 'Wesprzyj kościół' ? 'Wsparcie' : q.head))
     return
   }
-  // ramka: zaokrąglony baner w kolorze, duży napis wąską czcionką, z prawej dopisek i kod QR
-  const m = 40, h = 240, x = m, y = H - h - m, w = W - 2 * m
-  shadowBox(x, y, w, h, 30, 'rgba(16,14,12,0.84)', 30, 0, 'rgba(0,0,0,0.5)')
-  g.save(); g.lineWidth = 8; g.strokeStyle = color; rounded(x + 4, y + 4, w - 8, h - 8, 27); g.stroke(); g.restore()
-  const many = qs.length > 1, qsz = many ? 160 : 186, qgap = 34
-  const qrW = qs.length ? qs.length * qsz + (qs.length - 1) * qgap : 0
-  let rx = x + w - 44 - qrW
-  if (many) qs.forEach((q, i) => qrTile(q, rx + i * (qsz + qgap), y + 22, qsz, q.head === 'Wesprzyj kościół' ? 'Wsparcie' : q.head))
-  else if (qs[0]) qrTile(qs[0], rx, y + (h - qsz) / 2, qsz)
-  let noteW = 0
-  if (note && !many) {
-    noteW = 420
-    const nl = wrap(note.toUpperCase(), noteW, 30, 700, 4, 'cond')
-    nl.forEach((l, i) => text(l, rx - 34, y + h / 2 - (nl.length - 1) * 17 * tk() + i * 34 * tk() + 10, { size: 30, weight: 700, font: 'cond', color: color, align: 'right' }))
-  }
-  const maxT = rx - (noteW ? noteW + 70 : 50) - (x + 60)
-  const t = fitLine(title.toUpperCase(), maxT, 112, 56, 700, 'cond')
-  text(t.str, x + 60, y + (sub ? 128 : 150), { size: t.size, weight: 700, font: 'cond', color: B.ink || color })
-  if (sub) { const f = fitLine(sub.toUpperCase(), maxT, 54, 32, 700, 'cond'); text(f.str, x + 62, y + 196, { size: f.size, weight: 700, font: 'cond', color: B.ink || '#fff' }) }
-}
-// duży napis na środku, pod nim nabożeństwo; kody QR małe, w pasku u dołu
-function endCenter(L, light) {
-  const sh = light ? 0 : 24, tiles = endTiles(), top = tiles.length ? 90 : 200
-  logo(W / 2 - 90, top, 180, !light)
-  const lines = wrap(L.title || '', W - 300, 104, 800, 2)
-  lines.forEach((l, i) => text(l, W / 2, top + 330 + i * 120 * tk(), { size: 104, weight: 800, color: L.ink || (light ? '#d9862a' : '#fff'), align: 'center', shadow: sh }))
-  let y = top + 330 + (lines.length - 1) * 120 + 80
-  for (const l of [fill(L.sub)].filter(Boolean)) { const f = fitLine(l, W - 300, 42, 28, 600); text(f.str, W / 2, y, { size: f.size, weight: 600, color: L.ink || (light ? '#5d5146' : '#f3e3c8'), align: 'center', shadow: sh }); y += 58 }
-  if (!tiles.length) return
-  const tw = 440, th = 230, gap = 40, x0 = (W - tiles.length * tw - (tiles.length - 1) * gap) / 2, ty = H - th - 60
-  const prevOutline = setOutline('')
-  tiles.forEach((tl, i) => {
-    const x = x0 + i * (tw + gap)
-    tileCard(x, ty, tw, th)
-    if (tl.qr) { qr(tl.qr, x + 24, ty + 30, 176); const hd = fitLine(tl.head, tw - 244, 32, 22, 800); text(hd.str, x + 222, ty + 100, { size: hd.size, weight: 800, color: '#2b2b2b' }); wrap(tl.lines[0], tw - 244, 24, 500, 3).forEach((s2, j) => text(s2, x + 222, ty + 140 + j * 30 * tk(), { size: 24, weight: 500, color: '#6b6258' })) }
-    else { text(tl.head, x + tw / 2, ty + 76, { size: 34, weight: 800, color: '#2b2b2b', align: 'center' }); text('BLIK na numer', x + tw / 2, ty + 124, { size: 28, weight: 600, color: '#6b6258', align: 'center' }); text(tl.phone, x + tw / 2, ty + 192, { size: 54, weight: 800, color: '#e8952f', align: 'center' }) }
-  })
-  setOutline(prevOutline)
 }
 // Napisy pieśni: biały tekst, miękki cień, przenikanie przy zmianie zwrotki.
 function lyrics(t) {

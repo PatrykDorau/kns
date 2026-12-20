@@ -40,7 +40,7 @@ function setLayout(id) { settings.camLayout = id; before = null }
 
 // Sygnały dla kamerzysty: jego telefon (ze słuchawką) ma otwarty ekran „Kamera” w aplikacji na telefon
 // (przez internet) albo stronę z tego komputera (ta sama sieć) i dostaje sygnał dźwiękowy przy każdej zmianie stanu.
-const CUES = [['live', 'NA WIZJI', '1'], ['ready', 'PRZYGOTUJ SIĘ', '2'], ['off', 'POZA WIZJĄ', '3']]
+const CUES = [['live', 'NA WIZJI', '1', 'wizja'], ['ready', 'PRZYGOTUJ SIĘ', '2', 'uwaga'], ['off', 'POZA WIZJĄ', '3', 'poza']]
 const cueUrl = ref('')
 const cueError = ref('')
 const cueClients = ref(0)
@@ -208,7 +208,8 @@ onBeforeUnmount(() => {
             </div>
           </template>
           <template #rail="{ open }">
-            <button v-for="[state, text, key] in settings.cue ? CUES : []" :key="state" class="rail-cue" :class="[state, { current: cueState === state }]" :title="text + ' (klawisz ' + key + ')'" :aria-label="text" :aria-pressed="cueState === state" @click="sendCue(state)">{{ key }}</button>
+            <small v-if="settings.cue" class="rail-cue-lbl">Sygnał</small>
+            <button v-for="[state, text, key, short] in settings.cue ? CUES : []" :key="state" class="rail-cue" :class="[state, { current: cueState === state }]" :title="'Sygnał dla kamerzysty: ' + text + ' (klawisz ' + key + ')'" :aria-label="'Sygnał: ' + text" :aria-pressed="cueState === state" @click="sendCue(state)"><b>{{ key }}</b><small>{{ short }}</small></button>
           </template>
           <template #side>
           <section class="desk-ctrl cue" :class="{ folded: settings.cueFolded }">

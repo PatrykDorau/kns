@@ -23,7 +23,7 @@ import BiblePopup from '@/components/display/BiblePopup.vue'
 import {
   bibleOpen, view, addFiles, api, busy, canGo, displayId, displays, followStep, frozen, frozenAt, frozenLabel, goLive, jumpToKey, role, loopPlaying, loopStep, selectedStep, stepLoop, hidden, init, label, liveId, liveIsVideo, liveItem, liveView,
   managerOpen, mirroring, notice, output, selected, selectedId, selectedIndex, selectedView, previewVideo, selectedFrozen, sendText, serviceList, serviceModal, startRename, stepBy, tab, textPopup, toggleFrozen, toggleHidden,
-  textDirty, toggleOutput, verses, video, savedOrder, songOrder, useSongOrder, setVerse, verseKey, songIndex, lyricsParts, streamPart,
+  textDirty, toggleOutput, verses, video, savedOrder, songOrder, useSongOrder, setSongOrder, rawVerses, rawVerseKey, settings, setVerse, verseKey, songIndex, lyricsParts, streamPart,
 } from '@/stores'
 
 const previewStage = ref(null)
@@ -54,6 +54,22 @@ const sgrid = ref<HTMLElement | null>(null)
 // co naprawdę widać na rzutniku: zamrożony — slajd z chwili zamrożenia (a nie ten, po którym się przesuwasz), ukryty — nic
 const iceAt = (i: number) => frozen.value && frozenAt.value?.id === selected.value?.id && frozenAt.value?.index === i
 const onAir = (i: number) => !frozen.value && !hidden.value && selected.value?.id === liveId.value && i === songIndex.value
+// Kolejność na to nabożeństwo — w samej siatce: przeciągnij kafelek, ⧉ powtarza slajd (np. refren), × usuwa, „+” dodaje.
+// Działa, gdy pieśń jest w nabożeństwie. Przy zapisanej kolejności z próby i widoku „Jak w tekście” — najpierw przełącz na „Z próby”.
+const inService = computed(() => selected.value?.type === 'song' && settings.service.some(e => e.songId === selected.value.id))
+const canOrder = computed(() => inService.value && (!!songOrder(selected.value) || !savedOrder(selected.value)))
+const baseOrder = () => songOrder(selected.value)?.slice() || rawVerses(selected.value).map((_, i) => i)
+const gdrag = ref<number | null>(null), gover = ref<number | null>(null), addOpen = ref(false)
+watch(() => selected.value?.id, () => { addOpen.value = false })
+function gridDrop(to: number) {
+  const from = gdrag.value; gdrag.value = gover.value = null
+  if (from == null || from === to) return
+  const l = baseOrder(); l.splice(to, 0, ...l.splice(from, 1)); setSongOrder(selected.value, l)
+}
+function gridDup(k: number) { const l = baseOrder(); l.splice(k + 1, 0, l[k]); setSongOrder(selected.value, l) }
+function gridDel(k: number) { const l = baseOrder(); if (l.length < 2) return; l.splice(k, 1); setSongOrder(selected.value, l) }
+function gridAdd(i: number) { setSongOrder(selected.value, [...baseOrder(), i]); addOpen.value = false }
+const firstOf = (i: number) => (rawVerses(selected.value)[i] || '').split('\n')[0]
 // (przewija tylko siatkę — scrollIntoView przesuwał też ukryte przewijanie okna wyżej)
 watch([selectedIndex, songGrid], () => requestAnimationFrame(() => {
   const box = sgrid.value, cur = box?.children[selectedIndex.value] as HTMLElement | undefined
@@ -288,11 +304,23 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
         </div>
 
         <ol v-if="songGrid" ref="sgrid" class="sgrid" aria-label="Slajdy pieśni — kliknij, aby pokazać">
-          <li v-for="(v, i) in verses(selected)" :key="i">
+          <li v-for="(v, i) in verses(selected)" :key="i" :draggable="canOrder" :class="{ dragging: gdrag === i, over: gover === i && gdrag !== null && gdrag !== i }"
+              @dragstart="gdrag = i" @dragend="gdrag = gover = null" @dragover.prevent="canOrder && (gover = i)" @drop.prevent="gridDrop(i)">
             <button :class="{ current: i === selectedIndex, live: onAir(i), ice: iceAt(i) }" :aria-current="i === selectedIndex ? 'step' : undefined" :title="v + (i < 9 ? '\n\n(klawisz ' + (i + 1) + ')' : '')" @click="setVerse(i)">
-              <span class="sg-n" :class="{ key: verseKey(selected, i) !== String(i + 1) }" :aria-label="'Slajd ' + verseKey(selected, i)">{{ verseKey(selected, i) }}</span><span v-if="onAir(i) || iceAt(i)" class="sg-live" :class="{ ice: iceAt(i) }">{{ iceAt(i) ? 'zamrożone na rzutniku' : 'na rzutniku' }}</span><span class="sg-t">{{ v }}</span>
+              <span class="sg-n" :class="{ key: verseKey(selected, i) !== String(i + 1) }" :aria-label="'Slajd ' + verseKey(selected, i)">{{ verseKey(selected, i) }}</span><span v-if="onAir(i) || iceAt(i)" class="sg-live" :class="{ ice: iceAt(i) }">{{ iceAt(i) ? 'ZAMROŻONE NA EKRANIE' : 'NA EKRANIE' }}</span><span class="sg-t">{{ v }}</span>
               <em v-if="onAir(i) && lyricsParts.length > 1" class="vpart" title="Ta część zwrotki jest teraz w napisach na streamie">stream {{ streamPart + 1 }}/{{ lyricsParts.length }}</em>
             </button>
+            <span v-if="canOrder" class="sg-tools">
+              <button class="iconbtn" title="Powtórz ten slajd zaraz po nim (np. refren)" aria-label="Powtórz slajd" @click="gridDup(i)"><Icon name="copy" /></button>
+              <button v-if="verses(selected).length > 1" class="iconbtn" title="Usuń ten slajd z kolejności na to nabożeństwo (tekst pieśni zostaje)" aria-label="Usuń slajd z kolejności" @click="gridDel(i)"><Icon name="x" /></button>
+            </span>
+          </li>
+          <li v-if="canOrder" class="sg-add">
+            <button v-if="!addOpen" class="sg-add-btn" title="Dodaj slajd na koniec kolejności" @click="addOpen = true"><Icon name="plus" />Dodaj slajd</button>
+            <div v-else class="sg-add-pick" role="group" aria-label="Dodaj slajd na koniec">
+              <button v-for="(t, i) in rawVerses(selected)" :key="i" class="small" :title="t" @click="gridAdd(i)"><b>{{ rawVerseKey(selected, i) }}</b> {{ firstOf(i) }}</button>
+              <button class="small" @click="addOpen = false">Anuluj</button>
+            </div>
           </li>
         </ol>
         <div v-if="nextSlot" class="nextslide">

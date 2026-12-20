@@ -11,6 +11,9 @@ import type { Look } from '@/types'
 // rzutnik widać na tym wyglądzie (scena „Rzutnik” albo okienko z rzutnikiem) — wtedy stan łącza z rzutnikiem obok
 const showsProj = (L: Look) => L.scene === 'projector' || (L.omedia === PROJ_MEDIA && L.ovl !== 'off' && L.scene !== 'media')
 import AudioMeter from './AudioMeter.vue'
+import LiveChat from './LiveChat.vue'
+// chat — czat na żywo przypięty w tej kolumnie, pod dźwiękiem (układ „kolumna”)
+const props = defineProps<{ chat?: boolean }>()
 import { SCENE_NAME } from '@/composables/stream/useStreamDesk'
 
 // Studio: podgląd i wizja (płótna rysowane przez moduł studio) i „Na wizję”; „Od razu na wizję” — w Ustawieniach nadawania.
@@ -59,7 +62,9 @@ function fit() {
   // (gdy treść jest niższa niż kolumna, scrollHeight = wysokość kolumny i M nigdy nie rosło ponad obecny rozmiar)
   const used = scrs.reduce((a, e) => a + e.offsetHeight, 0)
   const last = c.lastElementChild as HTMLElement | null
-  const content = last ? last.getBoundingClientRect().bottom - c.getBoundingClientRect().top + c.scrollTop : c.scrollHeight
+  // przypięty czat rozciąga się na wolne miejsce — liczy się tylko jego najmniejsza wysokość (inaczej ekrany malały do minimum)
+  const chatEl = c.querySelector<HTMLElement>('.mons-chat'), chatExtra = chatEl ? Math.max(0, chatEl.offsetHeight - (parseFloat(getComputedStyle(chatEl).minHeight) || 200)) : 0
+  const content = (last ? last.getBoundingClientRect().bottom - c.getBoundingClientRect().top + c.scrollTop : c.scrollHeight) - chatExtra
   const per = Math.max(90, (c.clientHeight - (content - used) - 8) / scrs.length)
   const w = Math.min(Math.floor(per * 16 / 9), c.clientWidth) // M: tyle, ile się zmieści bez przewijania (i nie szerzej niż kolumna)
   if (Math.abs(w - fitW.value) > 2) fitW.value = w
@@ -68,7 +73,7 @@ function fit() {
 let ro: ResizeObserver | null = null
 onMounted(() => { ro = new ResizeObserver(() => requestAnimationFrame(() => { fit(); if (docked.value) place() })); if (col.value) ro.observe(col.value); setTimeout(fit, 200) })
 onBeforeUnmount(() => ro?.disconnect())
-watch(() => [studio.direct, settings.monSize, settings.audioFolded, settings.deskLayout], () => requestAnimationFrame(fit))
+watch(() => [studio.direct, settings.monSize, settings.audioFolded, settings.deskLayout, props.chat], () => requestAnimationFrame(() => requestAnimationFrame(fit)))
 const monW = computed(() => {
   // w układzie „kolumna” rozmiar zmienia szerokość samej kolumny (style.css) — ekrany wypełniają ją, ile pozwala wysokość
   const k = settings.deskLayout === 'cols' && (settings.monSize || 'l') !== 'l' ? 1 : SIZES.find(s => s[0] === (settings.monSize || 'l'))?.[2] ?? 0
@@ -169,10 +174,13 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
   <AudioMeter />
   </div>
   </div>
+  <div v-if="chat" class="mons-chat"><LiveChat docked /></div>
   </div>
 </template>
 
 <style scoped>
+.desk-mons-col:has(> .mons-chat) { display: flex; flex-direction: column; }
+.mons-chat { flex: 1 0 auto; min-height: clamp(200px, 30vh, 300px); margin-top: 12px; }
 .mons-size { display: flex; align-items: center; gap: 2px; margin: 0 0 6px; font-size: 11px; color: var(--muted); }
 .mons-size span { margin-right: 6px; }
 .mons-size span.mons-lay { margin-left: 14px; }
