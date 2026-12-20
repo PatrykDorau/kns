@@ -28,6 +28,12 @@ export async function listCameras() {
   const all = await navigator.mediaDevices.enumerateDevices()
   return { video: all.filter(d => d.kind === 'videoinput'), audio: all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications') }
 }
+// Która kamera gra sama: zawsze ATEM/Blackmagic, gdy jest podłączony; potem zapamiętana (byle nie wirtualna OBS —
+// bez działającego OBS nie daje obrazu i pokazuje „kamera zajęta przez inny program”); na końcu pierwsza prawdziwa.
+const isBm = (l: string) => /blackmagic|atem/i.test(l), isVirtual = (l: string) => /obs|virtual/i.test(l)
+export function pickCamera<T extends { label: string }>(list: T[], saved = ''): T | null {
+  return list.find(d => isBm(d.label)) || list.find(d => d.label === saved && !isVirtual(d.label)) || list.find(d => !isVirtual(d.label)) || null
+}
 function release() {
   studio.cameraLabel = ''
   camStream?.getTracks().forEach(tr => tr.stop())
@@ -88,7 +94,7 @@ navigator.mediaDevices?.addEventListener('devicechange', () => { if (wanted && !
 // Tryb prosty: obraz bierze FFmpeg, więc kamery nie trzymamy.
 async function holdCamera() {
   if (wanted || settings.streamEngine === 'simple') return
-  const d = (await listCameras()).video.find(x => x.label === settings.studioCamera || /blackmagic|atem/i.test(x.label))
+  const d = pickCamera((await listCameras()).video, settings.studioCamera)
   if (d && !wanted && settings.streamEngine !== 'simple') setCamera(d.deviceId)
 }
 let holding = false
@@ -131,4 +137,66 @@ export function cameraSnapshot(w = 240) {
   c.width = w; c.height = Math.round(w * camVideo.videoHeight / camVideo.videoWidth)
   c.getContext('2d')!.drawImage(camVideo, 0, 0, c.width, c.height)
   return c.toDataURL('image/jpeg', 0.7)
+}
+
+// Ostrość obrazu (autofocus silnikiem F): środek kadru (40%) zmniejszony do 384×216, suma kwadratów różnic jasności
+// sąsiednich pikseli (Tenengrad) na piksel — im ostrzej, tym więcej. Czeka na nową klatkę; null, gdy obraz nie płynie.
+let sharpC: HTMLCanvasElement | null = null, sharpX: CanvasRenderingContext2D | null = null
+export async function cameraSharpness(): Promise<number | null> {
+  const v = camVideo
+  if (!v || v.readyState < 2 || !v.videoWidth || performance.now() - lastFrame > FROZEN_MS) return null
+  await new Promise<void>(r => { const t = setTimeout(r, 200); v.requestVideoFrameCallback(() => { clearTimeout(t); r() }) })
+  const W2 = 384, H2 = 216
+  if (!sharpC) { sharpC = document.createElement('canvas'); sharpC.width = W2; sharpC.height = H2; sharpX = sharpC.getContext('2d', { willReadFrequently: true }) }
+  const vw = v.videoWidth, vh = v.videoHeight, rw = vw * 0.4, rh = vh * 0.4
+  sharpX!.drawImage(v, (vw - rw) / 2, (vh - rh) / 2, rw, rh, 0, 0, W2, H2)
+  const d = sharpX!.getImageData(0, 0, W2, H2).data
+  const lum = new Float32Array(W2 * H2)
+  for (let i = 0, p = 0; i < lum.length; i++, p += 4) lum[i] = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114
+  let s = 0
+  for (let y = 1; y < H2 - 1; y++) for (let x = 1; x < W2 - 1; x++) {
+    const i = y * W2 + x, gx = lum[i + 1] - lum[i - 1], gy = lum[i + W2] - lum[i - W2]
+    s += gx * gx + gy * gy
+  }
+  return s / ((W2 - 2) * (H2 - 2))
+}
+
+// Czy z ATEM płynie prawdziwy obraz kamery: 'none' — obraz nie płynie, 'black' — czarny / jednolity (kamera wyłączona,
+// brak sygnału HDMI), 'ok' — jest obraz. Szybko: cały kadr 64×36, średnia i rozrzut jasności.
+let sigC: HTMLCanvasElement | null = null, sigX: CanvasRenderingContext2D | null = null
+// liczby z ostatniego sprawdzenia obrazu (diagnostyka)
+export const signalStats = { mean: 0, sd: 0, w: 0, h: 0, age: 0 }
+export function cameraSignal(): 'none' | 'black' | 'ok' {
+  const v = camVideo
+  if (!v || v.readyState < 2 || !v.videoWidth || performance.now() - lastFrame > FROZEN_MS) return 'none'
+  if (!sigC) { sigC = document.createElement('canvas'); sigC.width = 64; sigC.height = 36; sigX = sigC.getContext('2d', { willReadFrequently: true }) }
+  sigX!.drawImage(v, 0, 0, 64, 36)
+  const d = sigX!.getImageData(0, 0, 64, 36).data
+  let s = 0, s2 = 0
+  const n = d.length / 4
+  for (let p = 0; p < d.length; p += 4) { const l = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114; s += l; s2 += l * l }
+  const mean = s / n, sd = Math.sqrt(Math.max(0, s2 / n - mean * mean))
+  Object.assign(signalStats, { mean: Math.round(mean * 10) / 10, sd: Math.round(sd * 10) / 10, w: v.videoWidth, h: v.videoHeight, age: Math.round(performance.now() - lastFrame) })
+  return mean < 12 && sd < 4 ? 'black' : sd < 1.5 ? 'black' : 'ok'
+}
+
+// Zmiana obrazu (kalibracja silnika F): średnia różnica jasności między tą a poprzednią próbką, cały kadr 160×90.
+// Obiektyw „bez końca” (focus-by-wire): gdy dojdzie do końca zakresu, dalsze kręcenie nic nie zmienia — różnica spada do szumu.
+// reset — zaczyna od nowa (pierwsza próbka zwraca 0). null — obraz nie płynie.
+let diffC: HTMLCanvasElement | null = null, diffX: CanvasRenderingContext2D | null = null, diffPrev: Float32Array | null = null
+export async function cameraChange(reset = false): Promise<number | null> {
+  const v = camVideo
+  if (!v || v.readyState < 2 || !v.videoWidth || performance.now() - lastFrame > FROZEN_MS) return null
+  await new Promise<void>(r => { const t = setTimeout(r, 200); v.requestVideoFrameCallback(() => { clearTimeout(t); r() }) })
+  const W2 = 160, H2 = 90
+  if (!diffC) { diffC = document.createElement('canvas'); diffC.width = W2; diffC.height = H2; diffX = diffC.getContext('2d', { willReadFrequently: true }) }
+  diffX!.drawImage(v, 0, 0, W2, H2)
+  const d = diffX!.getImageData(0, 0, W2, H2).data, cur = new Float32Array(W2 * H2)
+  for (let i = 0, p = 0; i < cur.length; i++, p += 4) cur[i] = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114
+  const prev = reset ? null : diffPrev
+  diffPrev = cur
+  if (!prev) return 0
+  let s = 0
+  for (let i = 0; i < cur.length; i++) s += Math.abs(cur[i] - prev[i])
+  return s / cur.length
 }

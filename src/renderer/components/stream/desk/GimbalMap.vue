@@ -1,20 +1,34 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { addShotAt, goShot, goTo, lastShot, shotsOf, type Gimbal } from '@/services/gimbal'
+import { addShotAt, bigMove, goShot, goTo, lastShot, shotsOf, type Gimbal } from '@/services/gimbal'
 import ShotPeek from './ShotPeek.vue'
 
 // Mapa położeń gimbala: w poziomie obrót (pan) −180…180°, w pionie pochylenie (tilt) −90…90°.
 // Kliknięcie w mapę — kamera jedzie w to miejsce (w czasie przejścia), kliknięcie w punkt ujęcia — jak przycisk ujęcia,
 // najechanie na punkt — podgląd ujęcia (klatka z kamery i opcje), prawy klik na mapie — kamera jedzie tam i zapisuje nowe ujęcie.
+// Daleki ruch (duży obrót, pochylenie albo powrót przechyłu — kable od kamery) czeka na potwierdzenie „Jedź” nad mapą.
 // Kropka z obwódką — gdzie kamera jest teraz; punkty — zapisane ujęcia (edytowane — przerywana obwódka).
 const props = defineProps<{ g: Gimbal, disabled?: boolean, edit?: number, draft?: { yaw: number, pitch: number } | null }>()
 const emit = defineEmits<{ edit: [i: number] }>()
 const adding = ref(false)
+// potwierdzenie dalekiego ruchu: co zrobić po „Jedź”; samo znika po 6 s
+const ask = ref<{ text: string, at: { yaw: number, pitch: number }, run: () => void } | null>(null)
+let askTimer: any
+function guard(t: { yaw: number, pitch: number }, run: () => void) {
+  clearTimeout(askTimer)
+  const big = bigMove(props.g, t)
+  if (!big) { ask.value = null; run(); return }
+  ask.value = { text: big, at: t, run }
+  askTimer = setTimeout(() => { ask.value = null }, 6000)
+}
+function confirmGo() { const a = ask.value; clearTimeout(askTimer); ask.value = null; a?.run() }
 async function addHere(e: PointerEvent) {
   if (props.disabled || adding.value) return
   const p = at(e)
-  adding.value = true; aim.value = p
-  try { await addShotAt(props.g, p.yaw, p.pitch) } finally { adding.value = false }
+  guard(p, async () => {
+    adding.value = true; aim.value = p
+    try { await addShotAt(props.g, p.yaw, p.pitch) } finally { adding.value = false }
+  })
 }
 const W = 360, H = 180
 const px = (yaw: number) => ((Math.max(-180, Math.min(180, yaw)) + 180) / 360) * W
@@ -33,13 +47,16 @@ function at(e: PointerEvent) {
 function click(e: PointerEvent) {
   if (props.disabled) return
   const p = at(e)
-  aim.value = p; clearTimeout(aimTimer); aimTimer = setTimeout(() => { aim.value = null }, 12000)
-  goTo(props.g, { ...p, zoom: null })
+  guard(p, () => {
+    aim.value = p; clearTimeout(aimTimer); aimTimer = setTimeout(() => { aim.value = null }, 12000)
+    goTo(props.g, { ...p, zoom: null })
+  })
 }
 function shot(i: number) {
   if (props.disabled) return
-  aim.value = null
-  goShot(props.g, i)
+  const s = shotsOf(props.g)[i]
+  if (!s) return
+  guard(s, () => { aim.value = null; goShot(props.g, i) })
 }
 const shots = computed(() => shotsOf(props.g))
 const pose = computed(() => props.g.pose)
@@ -68,6 +85,12 @@ const GRID_Y = [-60, -30, 0, 30, 60]
     <i v-if="pose" class="gmap-now" :style="{ left: px(pose.yaw) / W * 100 + '%', top: py(pose.pitch) / H * 100 + '%' }" title="Tu jest kamera"></i>
     <span class="gmap-axis l">−180°</span><span class="gmap-axis c">przód 0°</span><span class="gmap-axis r">+180°</span>
     <span class="gmap-axis t">góra</span><span class="gmap-axis b">dół</span>
+    <i v-if="ask" class="gmap-ask-at" :style="{ left: px(ask.at.yaw) / W * 100 + '%', top: py(ask.at.pitch) / H * 100 + '%' }"></i>
+    <div v-if="ask" class="gmap-ask" role="alertdialog" aria-label="Potwierdź daleki ruch" @click.stop @contextmenu.prevent.stop>
+      <span>Daleki ruch: <b>{{ ask.text }}</b>. Uważaj na kable.</span>
+      <button type="button" class="small primary" @click="confirmGo">Jedź</button>
+      <button type="button" class="small" @click="ask = null">Anuluj</button>
+    </div>
     <span v-if="adding" class="gmap-read">Jadę i zapisuję ujęcie…</span>
     <span v-else-if="hover && !disabled" class="gmap-read">pan {{ deg(hover.yaw) }} · tilt {{ deg(hover.pitch) }} · prawy klik — nowe ujęcie</span>
   </div>
@@ -97,4 +120,7 @@ const GRID_Y = [-60, -30, 0, 30, 60]
 .gmap-axis.l { left: 4px; bottom: 2px; } .gmap-axis.r { right: 4px; bottom: 2px; } .gmap-axis.c { left: 50%; bottom: 2px; transform: translateX(4px); }
 .gmap-axis.t { left: 4px; top: 2px; } .gmap-axis.b { left: 4px; bottom: 14px; }
 .gmap-read { position: absolute; right: 6px; top: 4px; font-size: 11px; color: var(--text); background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 1px 6px; border-radius: 6px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.gmap-ask { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 16px); padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid #f5b342; box-shadow: 0 6px 20px rgba(0,0,0,.45); font-size: 12px; color: var(--text); cursor: default; }
+.gmap-ask b { color: #f5b342; }
+.gmap-ask-at { position: absolute; width: 14px; height: 14px; border: 2px solid #f5b342; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; }
 </style>

@@ -46,8 +46,10 @@ const camTip = computed(() => studio.cameraLabel ? 'Obraz z: ' + studio.cameraLa
 
 // Układ klasyczny (podgląd i wizja u góry, obok siebie): L — cała szerokość, M i S — mniejsze, a „Na wizję” i dźwięk obok.
 // Układ „Kolumna”: L — cała szerokość kolumny (kolumna się przewija), M — wszystko (z dźwiękiem) bez przewijania, S — mniejsze.
-const col = ref<HTMLElement | null>(null), fitW = ref(0)
-const SIZES = [['s', 'S', 0.6], ['m', 'M', 1], ['l', 'L', 0]] as const // L (0) — cała szerokość kolumny
+const col = ref<HTMLElement | null>(null), fitW = ref(0), colW = ref(0)
+// [id, napis, część szerokości kolumny]: L — cała, M — do 78% (i bez przewijania), S — do 55%.
+// Samo „bez przewijania” nie wystarczało: na wysokim ekranie wszystko się mieściło i M było równe L.
+const SIZES = [['s', 'S', 0.55], ['m', 'M', 0.78], ['l', 'L', 0]] as const
 function fit() {
   const c = col.value
   if (!c || !c.clientHeight) return
@@ -61,12 +63,19 @@ function fit() {
   const per = Math.max(90, (c.clientHeight - (content - used) - 8) / scrs.length)
   const w = Math.min(Math.floor(per * 16 / 9), c.clientWidth) // M: tyle, ile się zmieści bez przewijania (i nie szerzej niż kolumna)
   if (Math.abs(w - fitW.value) > 2) fitW.value = w
+  if (Math.abs(c.clientWidth - colW.value) > 2) colW.value = c.clientWidth
 }
 let ro: ResizeObserver | null = null
 onMounted(() => { ro = new ResizeObserver(() => requestAnimationFrame(() => { fit(); if (docked.value) place() })); if (col.value) ro.observe(col.value); setTimeout(fit, 200) })
 onBeforeUnmount(() => ro?.disconnect())
 watch(() => [studio.direct, settings.monSize, settings.audioFolded, settings.deskLayout], () => requestAnimationFrame(fit))
-const monW = computed(() => { const k = SIZES.find(s => s[0] === (settings.monSize || 'l'))?.[2] ?? 0; return !k ? '100%' : fitW.value ? Math.max(160, Math.round(fitW.value * k)) + 'px' : '' })
+const monW = computed(() => {
+  // w układzie „kolumna” rozmiar zmienia szerokość samej kolumny (style.css) — ekrany wypełniają ją, ile pozwala wysokość
+  const k = settings.deskLayout === 'cols' && (settings.monSize || 'l') !== 'l' ? 1 : SIZES.find(s => s[0] === (settings.monSize || 'l'))?.[2] ?? 0
+  if (!k) return '100%'
+  if (!fitW.value || !colW.value) return ''
+  return Math.max(160, Math.round(Math.min(fitW.value, colW.value * k))) + 'px'
+})
 const musicName = computed(() => settings.musicList.find(x => x.id === music.current)?.name || '')
 
 // Przewinięte niżej (ustawienia, biblioteka): podgląd i wizja przypinają się pomniejszone u góry, przy prawej krawędzi

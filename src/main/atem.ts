@@ -31,11 +31,27 @@ function streamService({ url, key }) {
   if (key != null) b.write(String(key), 577, 512, 'utf8')
   return b
 }
-// Sterowanie kamerą Blackmagic przez ATEM (CCmd, jak w atem-connection): kamera = numer wejścia, kategoria 0 (obiektyw),
-// parametr 1 — jednorazowy autofocus (typ „void”, bez danych). Kamera musi mieć obiektyw z AF i być podpięta do ATEM po HDMI.
-function cameraControl(source, category, parameter) {
-  const b = Buffer.alloc(24)
-  b.writeUInt8(source, 0); b.writeUInt8(category, 1); b.writeUInt8(parameter, 2)
+// Sterowanie kamerą Blackmagic przez ATEM (CCmd, układ jak w atem-connection): kamera = numer wejścia, kategoria, parametr,
+// typ danych i wartości. Nagłówek 16 bajtów: 0 wejście, 1 kategoria, 2 parametr, 3 względna (0), 4 typ; liczby wartości:
+// 6–7 (flagi/int8), 8–9 (int16 i liczby 5.11), 10–11 (int32), 12–13 (int64); od 16 — wartości (big-endian), dopełnione do 8 bajtów.
+// Typy: 0 flagi, 1 int8, 2 int16, 3 int32, 4 int64, 128 liczba (5.11, np. przysłona 0–1). Autofocus: kategoria 0, parametr 1, bez wartości.
+const CC_SIZE = { 0: 1, 1: 1, 2: 2, 3: 4, 4: 8, 128: 2 }, CC_COUNT = { 0: 6, 1: 6, 2: 8, 3: 10, 4: 12, 128: 8 }
+function cameraControl(source, category, parameter, type = 0, values: number[] = []) {
+  const size = CC_SIZE[type]
+  if (!size) throw new Error('Nieznany typ sterowania kamerą: ' + type)
+  const len = values.length * size
+  const b = Buffer.alloc(16 + Math.ceil(len / 8) * 8)
+  b.writeUInt8(source, 0); b.writeUInt8(category, 1); b.writeUInt8(parameter, 2); b.writeUInt8(0, 3); b.writeUInt8(type, 4)
+  b.writeUInt16BE(values.length, CC_COUNT[type])
+  values.forEach((v, i) => {
+    const at = 16 + i * size, n = Number(v) || 0
+    if (type === 0) b.writeUInt8(n ? 1 : 0, at)
+    else if (type === 1) b.writeInt8(Math.round(n), at)
+    else if (type === 2) b.writeInt16BE(Math.round(n), at)
+    else if (type === 3) b.writeInt32BE(Math.round(n), at)
+    else if (type === 4) b.writeBigInt64BE(BigInt(Math.round(n)), at)
+    else b.writeInt16BE(Math.max(-32768, Math.min(32767, Math.round(n * 2048))), at)
+  })
   return b
 }
 const onOff = on => { const b = Buffer.alloc(4); b.writeUInt8(on ? 1 : 0, 0); return b }
@@ -48,6 +64,7 @@ const COMMANDS = {
   streaming: on => command('StrR', onOff(on)),
   recording: on => command('RcTM', onOff(on)),
   autofocus: input => command('CCmd', cameraControl(Number(input) || 1, 0, 1)),
+  camera: ({ input, cat, param, type, values }) => command('CCmd', cameraControl(Number(input) || 1, Number(cat) || 0, Number(param) || 0, Number(type) || 0, values || [])),
 }
 
 class Atem extends EventEmitter {
@@ -68,7 +85,7 @@ class Atem extends EventEmitter {
     this.lastHeard = 0
     this.inFlight = []
     this.ready = false
-    this.state = { connected: false, address: this.address, model: '', inputs: [], program: null, preview: null, streaming: '', recording: '', service: null }
+    this.state = { connected: false, address: this.address, model: '', inputs: [], program: null, preview: null, streaming: '', recording: '', service: null, cc: {} }
   }
   emitState() { this.emit('state', { ...this.state, address: this.address }) }
 
@@ -154,6 +171,9 @@ class Atem extends EventEmitter {
       else if (name === 'RTMS') { const raw = d.readUInt16BE(0); s.recording = raw & 128 ? 'stopping' : raw & 1 ? 'recording' : 'idle' }
       else if (name === 'SRSU') s.service = { name: text(d, 0, 64), url: text(d, 64, 512), hasKey: !!text(d, 576, 512) }
       else if (name === 'InCm') { this.ready = true; s.connected = true }
+      // stan sterowania kamerą (CCdP) — kamera Blackmagic odsyła przez ATEM swoje ustawienia (obiektyw, przysłona, ostrość…);
+      // tylko do diagnostyki: wejście:kategoria:parametr → surowe bajty. Nie wysyła stanu (zmienia się często).
+      else if (name === 'CCdP' && d.length >= 3) { s.cc = s.cc || {}; s.cc[d.readUInt8(0) + ':' + d.readUInt8(1) + ':' + d.readUInt8(2)] = { hex: d.toString('hex'), at: Date.now() }; continue }
       else continue
       changed = true
     }

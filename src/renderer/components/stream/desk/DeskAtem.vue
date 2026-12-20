@@ -3,7 +3,7 @@ import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 
-// ATEM: przełączanie kamer z aplikacji (opcjonalnie, kabel sieciowy) — sekcja w prawej kolumnie, zwijana.
+// ATEM: przełączanie kamer z aplikacji — po USB (sam, gdy jest ATEM Software Control) albo po sieci; sekcja zwijana.
 const { atem, address, atemError, connecting, cameras, others, connect, disconnect, run, pick } = useDesk()
 </script>
 
@@ -16,11 +16,11 @@ const { atem, address, atemError, connecting, cameras, others, connect, disconne
       <span class="spacer"></span>
     </div>
     <template v-if="!settings.atemFolded">
-    <small class="muted desk-atem-state">{{ atem.connected ? (atem.model || 'połączono') + ' · ' + atem.address : connecting ? 'łączę z ' + atem.address + '… (sprawdź kabel sieciowy i adres)' : 'przełączanie kamer z aplikacji — niepołączony' }}</small>
+    <small class="muted desk-atem-state">{{ atem.connected ? (atem.model || 'połączono') + ' · ' + (atem.via === 'usb' ? 'po USB' : atem.address) : connecting ? 'łączę z ' + atem.address + '… (sprawdź kabel sieciowy i adres)' : 'przełączanie kamer z aplikacji — niepołączony' }}</small>
     <div class="desk-atem-row">
       <template v-if="atem.connected || connecting">
         <label class="check" title="Kliknięcie kamery od razu wysyła ją na wizję (bez podglądu)"><input v-model="settings.atemDirect" type="checkbox"> Od razu na wizję</label>
-        <button class="small" @click="disconnect">Rozłącz</button>
+        <button v-if="atem.via !== 'usb'" class="small" @click="disconnect">Rozłącz</button>
       </template>
       <template v-else>
         <input v-model="address" class="desk-ip" placeholder="np. 192.168.10.240" aria-label="Adres IP miksera ATEM" inputmode="decimal" @keydown.enter="connect">
@@ -30,6 +30,8 @@ const { atem, address, atemError, connecting, cameras, others, connect, disconne
     <p v-if="atemError" class="note bad">{{ atemError }}</p>
     <details v-if="!atem.connected && !connecting" class="desk-help">
       <summary>Jak podłączyć (opcjonalnie — przyciski na mikserze działają bez tego)</summary>
+      <p><b>Po USB</b> (ten sam kabel co obraz): zainstaluj <b>ATEM Software Control</b> ze strony Blackmagic — aplikacja połączy się sama w ciągu minuty (program nie musi być włączony).<template v-if="atem.usb?.error"> Teraz: {{ atem.usb.error }}</template></p>
+      <p><b>Po sieci:</b></p>
       <ol>
         <li>Kabel sieciowy: gniazdo <b>ETHERNET</b> w ATEM ↔ gniazdo sieciowe laptopa (albo przejściówka USB → Ethernet). USB-C zostaje na obraz.</li>
         <li><b>ATEM Setup</b> (mikser po USB): Configure → Network → adres stały <b>192.168.10.240</b>, maska 255.255.255.0 → Save.</li>

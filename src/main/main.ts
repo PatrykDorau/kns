@@ -8,6 +8,7 @@ import { Readable } from 'node:stream'
 import { execFile } from 'node:child_process'
 import createGoogleDrive from './gdrive'
 import { Atem } from './atem'
+import { AtemUsb } from './atemUsb'
 import createYouTube from './youtube'
 import createYtPlayer from './ytPlayer'
 import { createKidsOverlay } from './kidsOverlay'
@@ -1327,13 +1328,26 @@ app.whenReady().then(() => {
 
   /* ---------- pulpit streamu: ATEM (sieć) i YouTube ---------- */
   const atem = new Atem()
-  atem.on('state', st => toControl('atem:state', st))
-  ipcMain.handle('atem:connect', (e, address) => { atem.connect(typeof address === 'string' ? address : ''); return atem.state })
-  ipcMain.handle('atem:disconnect', () => { atem.disconnect(); return atem.state })
-  ipcMain.handle('atem:state', () => ({ ...atem.state, address: atem.address }))
-  ipcMain.handle('atem:run', (e, name, arg) => { try { atem.run(name, arg); return { ok: true } } catch (err) { return { error: err.message } } })
-  // ATEM po USB (bez kabla sieciowego): pomocnik atem-usb.exe przez SDK Blackmagic (z ATEM Software Control) — autofocus i diagnoza
+  // ATEM po USB (bez kabla sieciowego): pomocnik atem-usb.exe przez SDK Blackmagic (z ATEM Software Control) — stan miksera,
+  // przełączanie, autofocus i ustawienia kamery. Gdy ATEM po sieci nie jest połączony, aplikacja widzi stan z USB
+  // (address 'USB', via 'usb') i tam wysyła polecenia — dla reszty aplikacji to ten sam ATEM.
   const atemUsbExe = () => [path.join(process.resourcesPath || '', 'atem-usb.exe'), path.join(app.getAppPath(), 'native', 'atem-usb', 'atem-usb.exe')].find(f => fs.existsSync(f))
+  const usb = new AtemUsb(atemUsbExe)
+  const atemNow = () => {
+    if (atem.state.connected || !usb.state.connected) return { ...atem.state, address: atem.address, usb: { connected: usb.state.connected, error: usb.state.error } }
+    const u = usb.state
+    return { connected: true, via: 'usb', address: 'USB', model: u.product, inputs: u.inputs, program: u.program, preview: u.preview, streaming: '', recording: '', service: null, usb: { connected: true, error: '' } }
+  }
+  atem.on('state', () => toControl('atem:state', atemNow()))
+  usb.on('state', () => toControl('atem:state', atemNow()))
+  ipcMain.handle('atem:connect', (e, address) => { atem.connect(typeof address === 'string' ? address : ''); return atemNow() })
+  ipcMain.handle('atem:disconnect', () => { atem.disconnect(); return atemNow() })
+  ipcMain.handle('atem:state', () => { usb.start(); return atemNow() })
+  ipcMain.handle('atem:run', async (e, name, arg) => {
+    if (!atem.state.connected && usb.state.connected) { const r = await usb.run(name, arg); return r.ok ? { ok: true } : { error: r.error } }
+    try { atem.run(name, arg); return { ok: true } } catch (err) { return { error: err.message } }
+  })
+  app.on('will-quit', () => usb.stop())
   const atemUsb = (args: string[]) => new Promise(res => {
     const exe = atemUsbExe()
     if (!exe) return res({ ok: false, error: 'Brak pomocnika ATEM USB w aplikacji.' })
@@ -1341,7 +1355,14 @@ app.whenReady().then(() => {
       try { res(JSON.parse(String(out).trim().split(/\r?\n/).pop())) } catch { res({ ok: false, error: err?.message || 'Pomocnik ATEM USB nie odpowiedział.' }) }
     })
   })
-  ipcMain.handle('atem:usb', (e, mode, input) => atemUsb(mode === 'af' ? ['af', String(Number(input) || 1)] : ['probe']))
+  // diagnoza („Sprawdź połączenie”): jednorazowy pomocnik zajmuje USB, więc stały na chwilę się zatrzymuje i wraca
+  ipcMain.handle('atem:usb', async (e, mode, input) => {
+    if (mode === 'af' && usb.state.connected) return usb.run('autofocus', input)
+    usb.stop()
+    const r = await atemUsb(mode === 'af' ? ['af', String(Number(input) || 1)] : ['probe'])
+    usb.start()
+    return r
+  })
   const secure = safeStorage.isEncryptionAvailable()
   const youtube = createYouTube({
     dir: () => app.getPath('userData'), open: url => shell.openExternal(url),

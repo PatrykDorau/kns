@@ -9,6 +9,7 @@ import type { Service } from '@/types'
 import DeskHealth from './desk/DeskHealth.vue'
 import SysUsage from './desk/SysUsage.vue'
 import ReadyPop from './desk/ReadyPop.vue'
+import DeskGoLive from './desk/DeskGoLive.vue'
 import DeskMonitors from './desk/DeskMonitors.vue'
 import DeskOverlays from './desk/DeskOverlays.vue'
 import DeskScenes from './desk/DeskScenes.vue'
@@ -22,10 +23,12 @@ import DeskGimbal from './desk/DeskGimbal.vue'
 import DeskCams from './desk/DeskCams.vue'
 import DeskRecord from './desk/DeskRecord.vue'
 import { rec } from '@/services/studio/record'
+import { gimbals, label as gimbalLabel } from '@/services/gimbal'
 import DeskYouTube from './desk/DeskYouTube.vue'
 import DeskSettings from './desk/DeskSettings.vue'
 import LiveChat from './desk/LiveChat.vue'
 import StreamGuide from './desk/StreamGuide.vue'
+import ProjectorAutoLink from './desk/ProjectorAutoLink.vue'
 
 // Pulpit streamu: po lewej obraz (podgląd i wizja ze scenami, nakładkami i mediami — albo kamery w trybie prostym)
 // i ATEM; po prawej YouTube i ustawienia nadawania. Stan i działania — composables/stream (useDesk w częściach).
@@ -47,6 +50,8 @@ const onWide = () => { wide.value = wideMq.matches }
 wideMq.addEventListener('change', onWide)
 onBeforeUnmount(() => wideMq.removeEventListener('change', onWide))
 const drawer = computed(() => settings.deskLayout === 'cols' && engine.value === 'studio' && wide.value)
+// Bateria gimbala w nagłówku (≤ 20%, nie ładuje się) — w panelu Kamery łatwo ją przeoczyć, gdy jest zwinięty
+const lowBatt = computed(() => gimbals.filter(g => g.battery && Date.now() - g.battery.at < 60000 && g.battery.pct <= 20 && !g.battery.charging))
 const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.deskLayout === 'cols' && engine.value === 'studio')
 </script>
 
@@ -62,12 +67,16 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
           <slot v-else name="back" />
           <h2>{{ liveOn ? 'To widzą widzowie' : 'Podgląd' }}</h2>
           <b v-if="liveOn" class="desk-onair" :class="live.running ? 'live' : 'wait'">{{ live.running ? '● NA ŻYWO' : 'Łączę z YouTube…' }}</b>
-          <span v-if="liveOn && live.time" class="desk-clock">{{ live.time }}</span>
+          <!-- zdrowie transmisji zawsze na widoku: czas, wysyłanie, klatki, widzowie -->
+          <DeskHealth v-if="liveOn" head />
           <span class="spacer"></span>
           <b v-if="rec.on" class="rec-live" title="Nagrywanie samej kamery (sekcja „Nagrywanie” w prawej kolumnie)"><i></i>REC</b>
           <button v-else-if="liveOn && engine === 'studio'" class="rec-off" title="Transmisja trwa, ale nagranie kamery nie idzie — kliknij, żeby przejść do „Nagrywanie”" @click="showRec"><i></i>Bez nagrania</button>
+          <button v-for="g in lowBatt" :key="g.key" class="desk-batt" :title="'Bateria gimbala ' + gimbalLabel(g) + ': ' + g.battery!.pct + '% — podłącz ładowanie'" @click="settings.camsFolded = false"><Icon name="gimbal" />{{ gimbals.length > 1 ? gimbalLabel(g) + ' ' : '' }}{{ g.battery!.pct }}%</button>
           <SysUsage v-if="engine === 'studio'" />
           <ReadyPop v-if="!liveOn" @guide="guideOpen = true" />
+          <!-- start i koniec transmisji, gdy sekcja „Transmisja” z prawej kolumny jest schowana -->
+          <DeskGoLive v-if="engine === 'studio' && (settings.railFolded || drawer)" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>
           <slot name="actions" />
@@ -148,5 +157,7 @@ const chatDocked = computed(() => !!settings.chatDock && chat.open && settings.d
 
     <LiveChat v-if="!chatDocked" />
     <StreamGuide v-if="guideOpen" @close="guideOpen = false" />
+    <!-- laptop z rzutnikiem się zgłosił — „Połącz” (obraz i napisy naraz) -->
+    <ProjectorAutoLink />
   </div>
 </template>

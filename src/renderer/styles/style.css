@@ -542,7 +542,7 @@ button[aria-pressed=true].small { border-color: var(--accent); color: var(--acce
 .center { container-type: size; }
 .center .frame { flex: 0 0 auto; display: block; container-type: normal; }
 .center .preview { width: min(100cqw, calc((100cqh - var(--reserve, 220px)) * 16 / 9)); min-width: 240px; margin: 0 auto; }
-.center > .bar { width: min(100cqw, calc((100cqh - var(--reserve, 220px)) * 16 / 9)); min-width: 240px; margin: 0 auto; }
+.center > .bar, .center .toprow > .bar, .center .topleft > .bar { width: min(100cqw, calc((100cqh - var(--reserve, 220px)) * 16 / 9)); min-width: 240px; margin: 0 auto; }
 .center .keys { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); column-gap: 14px; row-gap: 6px; }
 .center .keys span { display: inline-flex; align-items: center; gap: 5px; }
 .keys kbd { margin-left: 0; }
@@ -1545,7 +1545,7 @@ select { padding-right: 36px !important; }
    sceny, nakładki i biblioteka obok; prawa kolumna (YouTube, ustawienia) wysuwa się jako nakładka nad ustawieniami */
 @media (min-width: 1000px) {
   /* przewija się tylko prawa część; podgląd i wizja stoją w miejscu */
-  main.stream > section:first-child:has(.desk.cols) { overflow: hidden; display: flex; flex-direction: column; }
+  main.stream > section:first-child:has(.desk.cols) { overflow: clip; display: flex; flex-direction: column; } /* clip, nie hidden: hidden da się przesunąć programowo (fokus pola, przewinięcie do elementu) i górna część pulpitu znikała bez możliwości powrotu */
   .desk.cols { flex: 1; min-height: 0; margin-bottom: 0; }
   .desk.cols .desk-main { flex: 1; min-height: 0; height: 100%; grid-template-columns: minmax(0, 1fr) 58px; }
   .desk.cols .desk-left { height: 100%; min-height: 0; }
@@ -1556,6 +1556,9 @@ select { padding-right: 36px !important; }
   .desk.cols .desk-stage > * { grid-column: 2; }
   .desk.cols .desk-stage > .desk-stage-head { grid-row: 1; }
   .desk.cols .desk-stage > .dh-alert-solo { grid-row: 2; }
+  /* rozmiar S / M / L zmienia szerokość całej lewej kolumny (reszta pulpitu dostaje więcej miejsca), ekrany ją wypełniają */
+  .desk.cols .desk-stage:has(> .desk-mons-col.ms-m) { grid-template-columns: minmax(250px, 28%) minmax(0, 1fr); }
+  .desk.cols .desk-stage:has(> .desk-mons-col.ms-s) { grid-template-columns: minmax(220px, 21%) minmax(0, 1fr); }
   .desk.cols .desk-stage > .desk-mons-col { grid-column: 1; grid-row: 1 / -1; min-height: 0; overflow-y: auto; padding-right: 18px; border-right: 1px solid var(--line); }
   .desk.cols .desk-stage-rest { grid-row: 3; min-height: 0; overflow-y: auto; padding: 2px 6px 16px 2px; }
   .desk.cols .studio-mons { grid-template-columns: 1fr; gap: 14px; }
@@ -1704,3 +1707,87 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .desk-pip-row select { max-width: 220px; }
 .desk-pip-add { max-width: 170px; }
 .bar .ordtgl.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+
+/* Stream pod laptopa (1280–1600 px): sceny w jednym rzędzie, zwarte paski Kamer i Nakładek, lżejszy nagłówek —
+   więcej Biblioteki na pierwszym ekranie bez przewijania */
+.desk-scenes { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+.desk-stage-rest .desk-scenes button { padding: 7px 6px; }
+.desk-stage-rest .desk-scene-panel, .desk-stage-rest .desk-ovl { padding: 8px 10px !important; }
+.desk-stage-rest { gap: 10px; }
+.desk-stage-rest .desk-ovl { gap: 6px 8px; }
+.desk-ovl > button, .desk-ovl .desk-pip-add { min-height: 0; padding: 6px 11px; font-size: 13px; }
+.desk-ovl .desk-ovl-media { padding: 2px 4px 2px 6px; }
+.desk-tabs { margin-top: 4px; }
+.desk-tabs button { padding: 7px 12px; }
+.desk-stage-head { margin-bottom: 6px; }
+@media (max-width: 1600px) {
+  .scene-key { display: none; } /* klawisz — w podpowiedzi przycisku */
+  .sysu-c i { display: none; } /* same procenty; paski przy szerszym oknie */
+  .sysu { gap: 8px; }
+  .desk-media-bar { gap: 6px; }
+  .desk-media-bar > button, .desk-media-bar .desk-media-txt { padding: 5px 10px; font-size: 12.5px; }
+}
+@media (max-height: 820px) {
+  .mons-size { margin-bottom: 4px; }
+  .desk.cols .studio-mons { gap: 8px; }
+  .desk.cols .desk-take { margin-top: 8px; }
+  .desk.cols .desk-take .desk-take-btn { padding: 9px; }
+}
+@media (max-width: 1600px) { .lbl-wide { display: none; } } /* krótsze napisy na przyciskach przy oknie laptopa (pełny — w podpowiedzi) */
+
+/* Rzutnik: slajdy pieśni w środku, pod podglądem — duże, czytelne, w kilku kolumnach (wcześniej wąska lista w prawym panelu) */
+.sgrid { position: relative; flex: 1 1 0; min-height: 90px; overflow-y: auto; list-style: none; margin: 0; padding: 10px 4px 4px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: 1fr; gap: 14px 12px; }
+.sgrid li { position: relative; min-width: 0; }
+/* numer slajdu: plakietka na lewym górnym rogu, wystaje poza kafelek — tekst ma całą szerokość */
+.sgrid li > button { position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; height: 100%; min-height: 0; padding: 10px 12px 9px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); text-align: left; font-size: 12.5px; font-weight: 400; line-height: 1.35; transition: border-color .12s, background .12s; }
+.sgrid button:hover { border-color: color-mix(in srgb, var(--text) 28%, var(--line)); background: var(--panel3, #2a2d34); }
+.sgrid .sg-n { position: absolute; z-index: 1; top: -10px; left: -10px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px; border: 2px solid #1f1f1f; background: var(--panel3, #34373e); color: var(--text); font-size: 12.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.sgrid .sg-n.key { background: #3b2f1c; color: var(--accent); }
+.sgrid .sg-live { position: absolute; top: -8px; right: 8px; padding: 1px 7px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .03em; }
+/* długa zwrotka: 4 linie i „…”, całość w podpowiedzi; kafelki w rzędzie mają równą wysokość */
+.sgrid .sg-t { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; color: var(--text); }
+.sgrid button.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel2)); }
+.sgrid button.current .sg-n { background: var(--accent); color: #1a140c; }
+.sgrid button.live { border-color: #e5484d; }
+.sgrid button.live .sg-n { background: #e5484d; color: #fff; }
+.sgrid button.ice { border-color: #4cc9f0; box-shadow: 0 0 0 1px #4cc9f0; }
+.sgrid button.ice .sg-n, .sgrid .sg-live.ice { background: #4cc9f0; color: #06222c; }
+.sgrid .vpart { position: absolute; right: 8px; bottom: 6px; }
+@media (max-height: 820px) { .center .keys { display: none; } } /* skróty — w podpowiedziach przycisków; na laptopie miejsce dla slajdów */
+
+/* Rzutnik pod laptopa: niższe przyciski „dodaj” (więcej miejsca na listę), lżejszy nagłówek;
+   „Rozpocznij wyświetlanie” wyróżnione, dopóki rzutnik nie działa — to pierwszy krok przed nabożeństwem */
+.power:not(.on):not(.waiting) { border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); }
+.power:not(.on):not(.waiting) .dot { background: var(--accent); }
+@media (max-width: 1600px), (max-height: 820px) {
+  .add.four { gap: 6px; margin-bottom: 10px; }
+  .add.four button { min-height: 0; padding: 6px 10px; font-size: 12.5px; }
+  .add.four .icon { width: 18px; height: 18px; }
+}
+@media (max-width: 1600px) { .guidebtn { padding: 8px 10px; } .screen select { max-width: 250px; } }
+
+/* Rzutnik — pieśń: podgląd (ok. 38% wysokości) i przyciski w kolumnie obok; pod spodem siatka slajdów na całą resztę.
+   Inne materiały: .toprow / .topleft / .navgrp nie zmieniają układu (display: contents). */
+.center .toprow, .center .topleft, .bar .navgrp { display: contents; }
+.center.song .toprow { display: flex; justify-content: center; align-items: flex-start; gap: 16px; flex: none; }
+.center.song .topleft { display: flex; flex-direction: column; gap: 10px; flex: 0 1 auto; min-width: 0; width: min(calc(100cqw - 236px), calc(38cqh * 16 / 9)); }
+.center.song .topleft .preview, .center.song .topleft > .bar { width: 100%; min-width: 0; margin: 0; }
+.center.song .toprow > .ctl { flex: none; width: 220px; margin: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8px; }
+.center.song .ctl > .go, .center.song .ctl > .navgrp, .center.song .ctl > .ordtgl, .center.song .ctl > .notice { grid-column: 1 / -1; }
+.center.song .ctl > .go { justify-content: center; }
+.center.song .ctl > button { justify-content: center; }
+.center.song .ctl .navgrp { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.center.song .ctl .notice:empty { display: none; }
+.center.song .keys { display: none; }
+.center.song .sgrid { flex: 1 1 0; }
+
+/* Stream — zdrowie transmisji w nagłówku (zawsze widoczne w trakcie) */
+.dh-head { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 999px; background: var(--panel2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dh-head .dh-led { width: 8px; height: 8px; }
+.dh-head-t { color: var(--text); font-weight: 600; }
+.dh-head-c { color: var(--muted); }
+.dh-head-c.s-warn { color: #ffb36b; }
+.dh-head-c.s-bad { color: #ff6b70; font-weight: 600; }
+.dh-head.dh-bad { background: rgba(229, 72, 77, .14); }
+.desk-batt { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px solid #e5484d; background: rgba(229, 72, 77, .14); color: #ff8a8d; font-size: 12px; font-weight: 600; }
+.desk-batt .icon { width: 14px; height: 14px; }

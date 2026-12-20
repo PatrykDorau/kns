@@ -49,11 +49,11 @@ async function fromService() {
 <template>
   <div class="desk-media-bar">
     <button class="small" :disabled="!!busy" title="Zdjęcie, film, PDF albo PowerPoint (prezentacja — jako slajdy)" @click="addFiles"><Icon name="plus" />{{ busy || 'Dodaj pliki' }}</button>
-    <input v-model="newText" class="desk-media-txt" placeholder="Napis na transmisję, np. „Zbiórka na remont — BLIK 789 571 542”" aria-label="Nowy napis" @keydown.enter="addMediaText">
-    <button class="small" :disabled="!newText.trim()" @click="addMediaText"><Icon name="text" />Dodaj napis</button>
+    <input v-model="newText" class="desk-media-txt" placeholder="Nowy napis, np. „Zbiórka na remont — BLIK …”" aria-label="Nowy napis" @keydown.enter="addMediaText">
+    <button class="small" :disabled="!newText.trim()" @click="addMediaText"><Icon name="text" />Dodaj<span class="lbl-wide"> napis</span></button>
     <button class="small" :aria-pressed="showMats" title="Pliki z „Materiałów” w aplikacji" @click="showMats = !showMats"><Icon name="folder" />Z materiałów</button>
     <button class="small" :disabled="!!busy || !svc?.files?.length" :title="!svc ? 'Brak zaplanowanego nabożeństwa' : !svc.files?.length ? 'Nabożeństwo ' + prettyDate(svc.date) + ' nie ma załączników' : 'Załączniki nabożeństwa ' + prettyDate(svc.date) + ' (' + svc.files.length + ') — do Biblioteki Streamu' + (svcLeft ? '' : ' (już są)')" @click="fromService"><Icon name="calendar" />Z nabożeństwa<template v-if="svcLeft"> ({{ svcLeft }})</template></button>
-    <button class="small" :aria-pressed="showTrash" title="Usunięte materiały — można je przywrócić" @click="showTrash = !showTrash"><Icon name="trash" />Kosz<template v-if="trashFor('stream').length"> ({{ trashFor('stream').length }})</template></button>
+    <button class="small" :aria-pressed="showTrash" aria-label="Kosz" title="Kosz — usunięte materiały, można je przywrócić" @click="showTrash = !showTrash"><Icon name="trash" /><span class="lbl-wide">Kosz</span><template v-if="trashFor('stream').length"> ({{ trashFor('stream').length }})</template></button>
   </div>
   <p v-if="svcMsg" class="desk-help" role="status">{{ svcMsg }}</p>
   <LibraryTrash v-if="showTrash" lib="stream" />

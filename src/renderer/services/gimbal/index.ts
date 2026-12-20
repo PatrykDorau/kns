@@ -2,6 +2,7 @@
 // Urządzenie wybiera proces główny (select-bluetooth-device): pierwsze „DJI RS…”, którego nazwy nie ma na liście już połączonych.
 // Ramki i polecenia — ./duml.ts. Gimbal przyjmuje jedno połączenie naraz: aplikacja Ronin na telefonie musi być zamknięta.
 import { reactive } from 'vue'
+import { diagLog } from '@/services/diagLog'
 import { api, settings } from '@/stores'
 import { CMD, FOCUS_MOTORS, build, centerData, modeData, createParser, focusData, gotoData, hex, readFocus, readPose, readStatus, speedData, type Frame } from './duml'
 
@@ -9,6 +10,14 @@ const SVC = 0xfff0, NOTIFY = 0xfff4, WRITE = 0xfff5
 const GIMBAL = 0x04, TICK = 100 // ruch przytrzymaniem: ramka prędkości co 100 ms
 
 export interface Pose { yaw: number, roll: number, pitch: number }
+// Silniki na pierścieniach obiektywu (do dwóch naraz). Adres zależy od trybu ustawionego przyciskiem na silniku:
+// F (ostrość) — 0xBF, Z (zoom) — 0xDF (sprawdzone na RS 4 z dwoma silnikami). Każdy ma swój stan i swój suwak.
+export interface Motor { addr: number, seen: boolean, calibrated: boolean, pos: number | null, mode?: number } // mode: 0 F, 1 I, 2 Z
+export const FOCUS = 0xbf, ZOOM = 0xdf
+export const motorName = (m: Motor) => m.mode === 1 ? 'Iris' : m.addr === ZOOM ? 'Zoom' : 'Focus'
+// silniki, które odpowiadają (Focus przed Zoom)
+export const motorsOf = (g: Gimbal) => FOCUS_MOTORS.map(a => g.motors[a]).filter(m => m?.seen)
+export interface Battery { pct: number, volt: number, temp: number, charging: boolean, at: number }
 export interface Gimbal {
   key: number
   state: 'connecting' | 'on' | 'off'
@@ -17,7 +26,8 @@ export interface Gimbal {
   asleep: boolean // silniki wyłączone (uśpiony, złożony albo niewyważony)
   locked: boolean
   pose: Pose | null // położenie z gimbala (ok. raz na sekundę)
-  zoom: { addr: number, seen: boolean, calibrated: boolean, pos: number | null, mode?: number } // mode: 0 F, 1 I, 2 Z (diody na silniku)
+  motors: Record<number, Motor> // silnik F (0xBF) i Z (0xDF)
+  battery: Battery | null // bateria gimbala (gimbal podaje sama co kilka sekund)
   ping: number // ms ostatniej odpowiedzi na „Sprawdź”
   moving: string // kierunek ruchu przytrzymaniem ('' — stoi)
   reconnects?: number // ile razy połączenie wróciło samo
@@ -25,7 +35,7 @@ export interface Gimbal {
   log: string[]
 }
 
-interface Link { device: any, writer: any, focusBusy?: boolean, notifier?: any, onNote?: (ev: any) => void, seq: number, manual: boolean, chain: Promise<unknown>, waiting: Map<number, (f: Frame | null) => void>, timer: any, zoomTimer: any }
+interface Link { device: any, writer: any, focusBusy?: Set<number>, notifier?: any, onNote?: (ev: any) => void, seq: number, manual: boolean, chain: Promise<unknown>, waiting: Map<number, (f: Frame | null) => void>, timer: any, zoomTimer: any }
 
 export const gimbals = reactive<Gimbal[]>([])
 export const scan = reactive({ busy: false, error: '' })
@@ -47,12 +57,20 @@ function answer(link: Link, f: Frame) {
 function onFrame(g: Gimbal, link: Link, f: Frame) {
   if ((f.attr & 0x40) && !(f.attr & 0x80) && f.dst === 0x02) answer(link, f)
   if (f.attr & 0x80) { const done = link.waiting.get(f.seq); if (done) { link.waiting.delete(f.seq); done(f) } }
+  // bateria (zestaw 0x0D, 0x02 — od modułu zasilania): napięcie mV, prąd mA (+ ładowanie), pojemność, temperatura 0,1°C, procent
+  if (f.set === 0x0d && f.id === 0x02 && f.data.length >= 21 && f.data[0] === 0) {
+    const dv = new DataView(f.data.buffer, f.data.byteOffset, f.data.byteLength)
+    g.battery = { pct: Math.min(100, f.data[20]), volt: dv.getUint32(1, true) / 1000, temp: dv.getInt16(17, true) / 10, charging: dv.getInt32(5, true) > 50, at: Date.now() }
+  }
   if (f.set !== 0x04) return
   if (f.id === CMD.status && !(f.attr & 0x80)) { const s = readStatus(f.data); if (s) { g.asleep = s.asleep; g.locked = s.locked } }
   else if (f.id === CMD.pose) g.pose = readPose(f.data)
   // stan focus motora — tylko z ramek stanu (09 …); adres silnika bierzemy stąd (z 0xDF też przychodzą inne ramki — przez nie
   // aplikacja przełączała się na zły adres i silnik ruszał tylko raz)
-  else if (f.id === CMD.focus && FOCUS_MOTORS.includes(f.src) && !(f.attr & 0x80)) { const z = readFocus(f.data); if (z) { g.zoom.addr = f.src; g.zoom.seen = true; g.zoom.calibrated = z.calibrated; g.zoom.mode = z.mode; if (z.pos !== null && !focusRun.has(g.key) && !focusHeld.has(g.key) && Date.now() > (focusQuiet.get(g.key) || 0)) g.zoom.pos = z.pos } }
+  else if (f.id === CMD.focus && FOCUS_MOTORS.includes(f.src) && !(f.attr & 0x80)) {
+    const z = readFocus(f.data), m = g.motors[f.src], k = mk(g, f.src)
+    if (z && m) { m.seen = true; m.calibrated = z.calibrated; m.mode = z.mode; if (z.pos !== null && !focusRun.has(k) && !focusHeld.has(k) && Date.now() > (focusQuiet.get(k) || 0)) m.pos = z.pos }
+  }
 }
 
 async function attach(g: Gimbal, link: Link) {
@@ -81,7 +99,7 @@ async function attachRetry(g: Gimbal, link: Link) {
   try { await attach(g, link) } catch { await new Promise(r => setTimeout(r, 1500)); await attach(g, link) }
 }
 
-const fresh = (name: string): Gimbal => reactive({ key: nextKey++, state: 'connecting', name, error: '', asleep: false, locked: false, pose: null, zoom: { addr: FOCUS_MOTORS[0], seen: false, calibrated: false, pos: null }, ping: 0, moving: '', log: [] }) as Gimbal
+const fresh = (name: string): Gimbal => reactive({ key: nextKey++, state: 'connecting', name, error: '', asleep: false, locked: false, pose: null, motors: Object.fromEntries(FOCUS_MOTORS.map(a => [a, { addr: a, seen: false, calibrated: false, pos: null }])), battery: null, ping: 0, moving: '', log: [] }) as Gimbal
 
 // Dodaje gimbal: szuka (do 15 s) włączonego „DJI RS…”, którego jeszcze nie ma na liście, i łączy się z nim.
 export async function addGimbal() {
@@ -206,14 +224,20 @@ const STALE = 600
 // axis — ruch w jednej osi: oś wybiera pierwsze wyraźne wychylenie (w bok — sam obrót, w górę/dół — samo pochylenie), aż do puszczenia.
 // time — domyślny czas przejazdu do ujęcia w sekundach (ujęcie może mieć własny).
 // speedX / speedY — szybkość obrotu (pan) i pochylenia (tilt) osobno, % pełnej.
-export interface Tune { speedX: number, speedY: number, smooth: number, axis: boolean, time: number }
+// stepF / stepZ — o ile przesuwa silnik F / Z jedno kliknięcie −/+ (jednostki 0–4095); hold — szybkość przy przytrzymaniu −/+ (jednostki na sekundę).
+// afMin / afMax — zakres, w którym autofocus silnikiem może ruszać pierścień ostrości (bez dojeżdżania do ograniczników obiektywu)
+export interface Tune { speedX: number, speedY: number, smooth: number, axis: boolean, time: number, stepF: number, stepZ: number, hold: number, afMin: number, afMax: number }
 export const TIME_MIN = 0.5, TIME_MAX = 10
+export const STEP_MIN = 10, STEP_MAX = 600, HOLD_MIN = 200, HOLD_MAX = 3000
 export function tune(g: Gimbal): Tune {
   const t = settings.gimbalTune?.[g.name]
   const sp = (v: number | undefined) => Math.max(5, Math.min(100, v ?? t?.speed ?? settings.gimbalSpeed ?? 50))
+  const st = (v: number | undefined) => Math.max(STEP_MIN, Math.min(STEP_MAX, v ?? 80))
   return {
     speedX: sp(t?.speedX), speedY: sp(t?.speedY), smooth: Math.max(0, Math.min(100, t?.smooth ?? 30)),
     axis: t?.axis ?? true, time: Math.max(TIME_MIN, Math.min(TIME_MAX, t?.time ?? 2)),
+    stepF: st(t?.stepF), stepZ: st(t?.stepZ), hold: Math.max(HOLD_MIN, Math.min(HOLD_MAX, t?.hold ?? 1200)),
+    afMin: Math.max(0, Math.min(4000, t?.afMin ?? 150)), afMax: Math.max(95, Math.min(4095, t?.afMax ?? 3945)),
   }
 }
 export function setTune(g: Gimbal, patch: Partial<Tune> & { speed?: number }) {
@@ -292,10 +316,24 @@ export const shotTime = (g: Gimbal, shot: { time?: number | null }) => Math.max(
 // Kliknięcie ujęcia czasem „nie działało”: (1) w trakcie samoczynnego ponownego łączenia (gimbal na chwilę bez połączenia) —
 // teraz ujęcie czeka i rusza zaraz po połączeniu (do 10 s); (2) joystick jeszcze wyhamowywał (płynność) i ramki prędkości
 // zagłuszały polecenie — teraz najpierw zatrzymanie; (3) zgubione potwierdzenie — do 3 prób.
-type Target = { yaw: number, pitch: number, zoom?: number | null, time?: number | null }
+// focusMode: go — ostrość z ujęcia, af — autofocus po dojechaniu, keep — nie ruszaj (ręcznie); zoomMode: go / keep
+export type FocusMode = 'go' | 'af' | 'keep'
+export type ZoomMode = 'go' | 'keep'
+type Target = { yaw: number, pitch: number, zoom?: number | null, zoom2?: number | null, time?: number | null, focusMode?: FocusMode, zoomMode?: ZoomMode, fu?: number | null, lens?: number | null }
 const pendingGo = new Map<number, { shot: Target, at: number }>()
 const afSeq = new Map<number, number>()
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+// Daleki, gwałtowny ruch (np. kliknięcie w drugi koniec mapy): obrót > 90°, pochylenie > 45° albo powrót przechyłu (roll)
+// o > 15° — przejazd do ujęcia zawsze ustawia roll na 0, a od kamery idą kable. Zwraca opis ruchu albo null.
+export const BIG = { yaw: 90, pitch: 45, roll: 15 }
+export function bigMove(g: Gimbal, t: { yaw: number, pitch: number }): string | null {
+  const p = g.pose
+  if (!p) return null
+  const dy = Math.abs(t.yaw - p.yaw), dp = Math.abs(t.pitch - p.pitch), dr = Math.abs(p.roll)
+  if (dy <= BIG.yaw && dp <= BIG.pitch && dr <= BIG.roll) return null
+  const r = (n: number) => Math.round(n) + '°'
+  return [dy > BIG.yaw && 'obrót o ' + r(dy), dp > BIG.pitch && 'pochylenie o ' + r(dp), dr > BIG.roll && 'roll z ' + r(p.roll) + ' do 0°'].filter(Boolean).join(', ')
+}
 export async function goTo(g: Gimbal, shot: Target) {
   g.error = ''
   const link = links.get(g.key)
@@ -307,16 +345,69 @@ export async function goTo(g: Gimbal, shot: Target) {
   for (let i = 0; i < 3 && !f; i++) { f = await send(g, 0x04, CMD.goto, gotoData(shot.yaw, 0, shot.pitch, seconds)).catch(() => null); if (!f) await sleep(200) }
   refused(g, f, 'ujęcie')
   if (!f || f.data[0] !== 0) return
-  if (shot.zoom != null) { const from = g.zoom.pos ?? shot.zoom; setZoom(g, shot.zoom, Math.max(150, Math.abs(shot.zoom - from) / seconds)) }
-  // autofocus przez ATEM, gdy kamera dojedzie (kolejne kliknięcie ujęcia odwołuje poprzedni)
+  const fMode: FocusMode = shot.focusMode ?? (autoFocusOn(g) && !afBlock(g) ? 'af' : 'go'), zMode: ZoomMode = shot.zoomMode ?? 'go'
+  const cal = focusCal(g), fGoal = cal && shot.fu != null ? cal.o + shot.fu * cal.L : null // silnik F — tylko po kalibracji
+  if (fMode === 'go' && shot.lens != null && atemInput(g)) setLensFocus(g, shot.lens, true)
+  for (const [addr, goal] of [[FOCUS, fGoal], [ZOOM, shot.zoom2]] as const) {
+    if (goal == null || !g.motors[addr]?.seen) continue
+    if (addr === FOCUS ? fMode === 'keep' : zMode === 'keep') continue
+    const from = g.motors[addr].pos ?? goal
+    setZoom(g, goal, Math.max(150, Math.abs(goal - from) / seconds), addr)
+  }
+  // autofocus, gdy kamera dojedzie (kolejne kliknięcie ujęcia odwołuje poprzedni); silnikiem — od ostrości z ujęcia
   const n = (afSeq.get(g.key) || 0) + 1; afSeq.set(g.key, n)
-  if (autoFocusOn(g)) setTimeout(() => { if (afSeq.get(g.key) === n) autofocus(g) }, seconds * 1000 + 400)
+  if (fMode === 'af') setTimeout(() => { if (afSeq.get(g.key) === n && !afBlock(g)) autofocusAny(g, shot.zoom ?? undefined) }, seconds * 1000 + 400)
 }
 
 /* ---------- autofocus kamery Blackmagic przez ATEM (sterowanie kamerą po HDMI) ---------- */
 export const atemInput = (g: Gimbal) => settings.gimbalAtem?.[g.name] || 0
 export function setAtemInput(g: Gimbal, input: number) { settings.gimbalAtem = { ...(settings.gimbalAtem || {}), [g.name]: input } }
-export const autoFocusOn = (g: Gimbal) => !!settings.gimbalAutoFocus?.[g.name] && !!atemInput(g)
+// autofocus po ujęciu — domyślnie włączony (działa tylko, gdy jest kamera; inaczej po cichu pomijany)
+export const autoFocusOn = (g: Gimbal) => (settings.gimbalAutoFocus?.[g.name] ?? true) && afMethod(g) !== null
+
+/* ---------- czy kamera jest podłączona (obraz z ATEM po USB) ---------- */
+// Obraz z ATEM to wizja miksera. ATEM nie mówi, czy kamera na innym wejściu ma sygnał — więc kamerę „widzimy”, gdy była
+// na wizji z prawdziwym obrazem; gdy na wizji jest czarny obraz albo obraz przestał płynąć — kamera znika.
+// state i program ustawia pulpit (DeskCams) co ok. 1,5 s; program null — nie wiadomo, co jest na wizji (ATEM tylko po USB).
+export const camSignal = reactive({ state: 'none' as 'none' | 'black' | 'ok', program: null as number | null, seen: {} as Record<number, boolean> })
+export function noteCamSignal(state: 'none' | 'black' | 'ok', program: number | null) {
+  if (state !== camSignal.state || program !== camSignal.program) diagLog('obraz', 'obraz z ATEM: ' + ({ none: 'nie płynie', black: 'czarny / jednolity', ok: 'jest' })[state] + ', na wizji wejście ' + (program ?? '?'))
+  camSignal.state = state; camSignal.program = program
+  if (state === 'none') { camSignal.seen = {}; return } // ATEM odłączony — nic nie wiadomo
+  const key = program ?? 0 // 0 — „to, co jest na wizji”, gdy nie znamy wejścia
+  camSignal.seen = { ...camSignal.seen, [key]: state === 'ok' }
+}
+const onAir = (g: Gimbal) => { const i = atemInput(g); return camSignal.program == null || !i || camSignal.program === i }
+// obraz tej kamery jest teraz na wizji (autofocus silnikiem i kalibracja tego potrzebują)
+export const camNow = (g: Gimbal) => camSignal.state === 'ok' && onAir(g)
+// kamera podłączona (przez ATEM autofocus działa także, gdy kamera jest na podglądzie)
+export const camThere = (g: Gimbal) => { const i = atemInput(g); return camNow(g) || !!(i && camSignal.seen[i]) || (!!i && camSignal.program == null && !!camSignal.seen[0]) }
+// dlaczego autofocus teraz nie zadziała ('' — zadziała)
+export function afBlock(g: Gimbal, m = afMethod(g)): string {
+  if (!m) return 'Wybierz kamerę w ATEM albo skalibruj silnik F (zębatka obok)'
+  if (camSignal.state === 'none') return 'Brak obrazu z ATEM — podłącz mikser po USB'
+  if (m === 'atem') return camThere(g) ? '' : 'Nie widzę kamery — włącz ją i daj raz na wizję ATEM'
+  if (!onAir(g)) return 'Kamera nie jest na wizji — silnik ustawia ostrość z obrazu wizji'
+  return camNow(g) ? '' : 'Nie widzę obrazu kamery — włącz ją (na wizji jest czarny obraz)'
+}
+// czym robić autofocus: silnikiem F (obraz z ATEM po USB) albo kamerą przez ATEM; null — nie ma czym
+export type AfMethod = 'motor' | 'atem'
+const motorOk = (g: Gimbal) => !!g.motors[FOCUS]?.seen && !!g.motors[FOCUS]?.calibrated && !!focusCal(g)
+export function afMethod(g: Gimbal): AfMethod | null {
+  const want = settings.gimbalAfMethod?.[g.name]
+  if (want === 'atem' && atemInput(g)) return 'atem'
+  if (want === 'motor' && motorOk(g)) return 'motor'
+  return atemInput(g) ? 'atem' : motorOk(g) ? 'motor' : null // domyślnie kamera przez ATEM
+}
+export function setAfMethod(g: Gimbal, m: AfMethod) { settings.gimbalAfMethod = { ...(settings.gimbalAfMethod || {}), [g.name]: m } }
+export function autofocusAny(g: Gimbal, from?: number) {
+  const m = afMethod(g), why = afBlock(g, m)
+  if (why) { if (m) g.error = 'Autofocus: ' + why; return Promise.resolve(false) }
+  if (m === 'motor') return motorAF(g, from)
+  if (m === 'atem') return autofocus(g)
+  g.error = 'Autofocus: podłącz i skalibruj silnik F albo wybierz kamerę w ATEM (zębatka przy „Autofocus”).'
+  return Promise.resolve(false)
+}
 export function setAutoFocus(g: Gimbal, on: boolean) { settings.gimbalAutoFocus = { ...(settings.gimbalAutoFocus || {}), [g.name]: on } }
 export const afState = reactive<Record<number, number>>({}) // kiedy ostatnio wysłano autofocus (do mignięcia przycisku)
 export async function autofocus(g: Gimbal) {
@@ -328,6 +419,7 @@ export async function autofocus(g: Gimbal) {
   const res = usb
     ? await api.atemUsb?.('af', input).catch((e: any) => ({ ok: false, error: e?.message || String(e) }))
     : await api.atemRun?.('autofocus', input).catch((e: any) => ({ error: e?.message || String(e) }))
+  diagLog('af', 'autofocus ATEM → wejście ' + input + ' przez ' + (usb ? 'USB' : 'sieć'), res)
   if (res?.error || (usb && !res?.ok)) { g.error = 'Autofocus' + (usb ? ' (ATEM po USB)' : '') + ': ' + (res?.error || 'brak odpowiedzi'); return false }
   afState[g.key] = Date.now(); note(g, 'autofocus (ATEM ' + (usb ? 'USB' : 'sieć') + ', wejście ' + input + ')')
   return true
@@ -335,7 +427,81 @@ export async function autofocus(g: Gimbal) {
 
 /* ---------- podgląd ujęcia: klatka z obrazu ATEM (USB) ---------- */
 // Klatkę daje pulpit (camHooks.snapshot). Obraz z USB to wizja ATEM — gdy znamy wejście tej kamery, a na wizji jest inna, podglądu nie robimy.
-export const camHooks = { snapshot: null as null | (() => string | null) }
+export const camHooks = { snapshot: null as null | (() => string | null), sharpness: null as null | (() => Promise<number | null>), change: null as null | ((reset?: boolean) => Promise<number | null>) }
+
+/* ---------- autofocus silnikiem F: szukanie najostrzejszego obrazu (kontrast, jak AF w aparacie) ---------- */
+// Obraz z ATEM po USB to wizja miksera — gdy znamy wejście tej kamery, a na wizji jest inna, autofocus nie ma czego mierzyć.
+// Zawsze w zakresie afMin–afMax (ustawiany w „Ustawieniach gimbala”, domyślnie z marginesem od końców — na końcach pierścień
+// obiektywu stoi na ograniczniku i silnik buczy) i spokojnie (2000 j./s). Szuka wokół obecnej ostrości (albo ostrości z ujęcia):
+// najpierw ±600 co 200, potem dokładniej; cały zakres — tylko gdy obraz w okolicy jest równo nieostry.
+// Ruch suwakiem albo −/+ w trakcie — przerywa.
+export const mafState = reactive<Record<number, { busy: boolean, text: string, at: number }>>({})
+const mafSeq = new Map<number, number>()
+export function stopMotorAF(g: Gimbal) { mafSeq.set(g.key, (mafSeq.get(g.key) || 0) + 1); if (mafState[g.key]?.busy) mafState[g.key] = { busy: false, text: 'przerwano', at: Date.now() } }
+export async function motorAF(g: Gimbal, from?: number): Promise<boolean> {
+  const m = g.motors[FOCUS], k = mk(g, FOCUS)
+  const fail = (t: string) => { diagLog('af', 'autofocus silnikiem: ' + t); mafState[g.key] = { busy: false, text: t, at: Date.now() }; g.error = 'Autofocus silnikiem: ' + t; return false }
+  if (!m?.seen || !m.calibrated) return fail('silnik F nie odpowiada albo nie jest skalibrowany')
+  if (!focusCal(g)) return fail('najpierw skalibruj silnik F (Ustawienia gimbala)')
+  if (!camHooks.sharpness) return fail('brak obrazu z kamery (otwórz Stream)')
+  const input = atemInput(g)
+  if (input) { const st = await api.atemState?.().catch(() => null); if (st?.connected && st.program !== input) return fail('ta kamera nie jest na wizji ATEM — autofocus widzi tylko obraz z wizji') }
+  const seq = (mafSeq.get(g.key) || 0) + 1; mafSeq.set(g.key, seq)
+  const gone = () => mafSeq.get(g.key) !== seq || focusHeld.has(k) || zoomDir.has(k)
+  mafState[g.key] = { busy: true, text: 'szukam ostrości…', at: Date.now() }
+  const tn = tune(g), cw = focusCal(g)
+  const lo = cw ? cw.o : Math.min(tn.afMin, tn.afMax), hi = cw ? cw.o + cw.L : Math.max(tn.afMin, tn.afMax)
+  const clamp = (v: number) => Math.max(lo, Math.min(hi, Math.round(v)))
+  const cache = new Map<number, number>()
+  const score = async (pos: number) => {
+    pos = clamp(pos)
+    if (cache.has(pos)) return cache.get(pos)!
+    setZoom(g, pos, 2000, FOCUS)
+    const t0 = Date.now()
+    while (Date.now() - t0 < 4000 && g.motors[FOCUS].pos !== pos && !gone()) await sleep(15)
+    await sleep(120) // obraz z ATEM spóźnia się o kilka klatek
+    let sum = 0, n = 0
+    for (let i = 0; i < 2 && !gone(); i++) { const v = await camHooks.sharpness!(); if (v != null) { sum += v; n++ } }
+    const v = n ? sum / n : -1
+    cache.set(pos, v); return v
+  }
+  const start = clamp(from ?? m.pos ?? 2048)
+  let best = start, bestV = -1
+  // Bez obrazu (kamera wyłączona — ATEM daje czarny obraz albo planszę) ostrość się nie zmienia: wtedy nic nie ustawiamy
+  // i silnik wraca tam, skąd zaczął. Obraz „martwy”: bardzo mało detali albo różnica między pozycjami < 6%.
+  const dead = () => { const v = [...cache.values()].filter(x => x >= 0); return !v.length || Math.max(...v) < 4 || Math.max(...v) < Math.min(...v) * 1.06 }
+  const noPicture = () => { setZoom(g, start, 2000, FOCUS); return fail('obraz z kamery się nie zmienia (kamera wyłączona, czarny obraz albo jednolita ściana) — ostrość bez zmian') }
+  // 1) okolica: ±600 co 200 (7 punktów, od najbliższego)
+  for (const d of [0, -200, 200, -400, 400, -600, 600]) {
+    const v = await score(best + d); if (gone()) return fail('przerwano')
+    if (v > bestV) { bestV = v; best = clamp(best + d) }
+  }
+  if (bestV < 0) return fail('brak obrazu z kamery')
+  if (Math.max(...[...cache.values()]) < 4) return noPicture()
+  // 2) gdy w okolicy wszystko podobnie nieostre (różnica < 8%) — przegląd całego zakresu (7 punktów)
+  const near = [...cache.values()].filter(v => v >= 0)
+  if (near.length && Math.max(...near) < Math.min(...near) * 1.08) {
+    for (let i = 0; i < 7; i++) { const p = lo + (hi - lo) * i / 6, v = await score(p); if (gone()) return fail('przerwano'); if (v > bestV) { bestV = v; best = clamp(p) } }
+  }
+  // 3) dokładnie: krok 128 → 16
+  for (let step = 128; step >= 16; ) {
+    if (gone()) return fail('przerwano')
+    let moved = false
+    for (const p of [best + step, best - step]) {
+      if (clamp(p) !== Math.round(p)) continue
+      const v = await score(p)
+      if (v > bestV * 1.01) { bestV = v; best = clamp(p); moved = true; break }
+    }
+    if (!moved) step = Math.round(step / 2)
+  }
+  if (gone()) return fail('przerwano')
+  if (dead()) return noPicture()
+  setZoom(g, best, 2000, FOCUS)
+  mafState[g.key] = { busy: false, text: 'ostrość ustawiona', at: Date.now() }
+  diagLog('af', 'autofocus silnikiem: ustawiono ' + best, { ostrosc: [...cache.entries()].map(([p, v]) => [p, Math.round(v * 10) / 10]) })
+  afState[g.key] = Date.now(); note(g, 'autofocus silnikiem F: ' + best)
+  return true
+}
 async function thumbNow(g: Gimbal) {
   if (!camHooks.snapshot) return null
   const input = atemInput(g)
@@ -350,7 +516,7 @@ export async function refreshThumb(g: Gimbal, i: number) {
 // Prawy klik na mapie: kamera jedzie w to miejsce, a po dojechaniu zapisuje się ujęcie z domyślną nazwą (z podglądem).
 export async function addShotAt(g: Gimbal, yaw: number, pitch: number) {
   const list = shotsOf(g)
-  const shot: Shot = { name: 'Ujęcie ' + (list.length + 1), yaw, pitch, zoom: g.zoom.seen ? g.zoom.pos : null }
+  const shot: Shot = { name: 'Ujęcie ' + (list.length + 1), yaw, pitch, ...motorPos(g) }
   putShots(g, [...list, shot])
   const i = list.length
   await goTo(g, shot)
@@ -363,54 +529,85 @@ export async function addShotAt(g: Gimbal, yaw: number, pitch: number) {
 // (sprawdzone na RS 4: pojedyncza ramka jest przyjmowana, ale silnik stoi). Jak w DJI-RONIN-ESP32C6: ramka co 10 ms, ruch od
 // pozycji podanej przez silnik, krokami do celu (bez skoku), na końcu jeszcze 300 ms z pozycją końcową. Silnik musi być w trybie F. Pozycję silnik podaje sam (stan 0x2F: 09 00 03 + pozycja), więc suwak pokazuje, gdzie naprawdę jest.
 const FOCUS_TICK = 10, FOCUS_HOLD = 300, FOCUS_QUIET = 800
+const mk = (g: Gimbal, addr: number) => g.key * 256 + addr // klucz silnika (gimbal + adres)
 const focusQuiet = new Map<number, number>() // do kiedy odczyt z silnika nie nadpisuje suwaka (opóźniony stan „cofał” suwak)
-export const focusHeld = new Set<number>() // suwak trzymany myszą
+export const focusHeld = new Set<number>() // suwaki trzymane myszą (klucz: motorKey)
+export const motorKey = mk
 const focusRun = new Map<number, { goal: number, pos: number, rate: number, until: number }>()
+// jeden zegar na gimbal; w każdym takcie ramka dla każdego jadącego silnika (F i Z mogą jechać razem, np. przy ujęciu)
 function focusPump(g: Gimbal) {
   const link = links.get(g.key)
   if (!link?.writer) return
   if (link.zoomTimer) return
+  link.focusBusy ??= new Set()
   const tick = () => {
-    const r = focusRun.get(g.key)
-    if (!r || !link.writer) { clearInterval(link.zoomTimer); link.zoomTimer = null; return }
-    const step = r.rate * FOCUS_TICK / 1000
-    r.pos = Math.abs(r.goal - r.pos) <= step ? r.goal : r.pos + Math.sign(r.goal - r.pos) * step
-    if (r.pos === r.goal && Date.now() > r.until) { focusRun.delete(g.key); focusQuiet.set(g.key, Date.now() + FOCUS_QUIET); clearInterval(link.zoomTimer); link.zoomTimer = null; return }
-    if (r.pos !== r.goal) r.until = Date.now() + FOCUS_HOLD
-    g.zoom.pos = Math.round(r.pos)
-    // Bluetooth nie zawsze nadąży co 10 ms — gdy poprzednia ramka jeszcze idzie, ta jest pomijana (bez kolejki i opóźnień)
-    if (link.focusBusy) return
-    link.focusBusy = true
-    write(link, build(0x04, CMD.focus, focusData(r.pos), link.seq = (link.seq % 0xfffe) + 1, 0x00, 0x02, g.zoom.addr)).catch(() => {}).finally(() => { link.focusBusy = false })
+    let any = false
+    for (const addr of FOCUS_MOTORS) {
+      const k = mk(g, addr), r = focusRun.get(k), m = g.motors[addr]
+      if (!r || !m) continue
+      if (!link.writer) { focusRun.delete(k); continue }
+      const step = r.rate * FOCUS_TICK / 1000
+      r.pos = Math.abs(r.goal - r.pos) <= step ? r.goal : r.pos + Math.sign(r.goal - r.pos) * step
+      if (r.pos === r.goal && Date.now() > r.until) { focusRun.delete(k); focusQuiet.set(k, Date.now() + FOCUS_QUIET); continue }
+      any = true
+      if (r.pos !== r.goal) r.until = Date.now() + FOCUS_HOLD
+      m.pos = Math.round(r.pos)
+      // Bluetooth nie zawsze nadąży co 10 ms — gdy poprzednia ramka do tego silnika jeszcze idzie, ta jest pomijana
+      if (link.focusBusy!.has(addr)) continue
+      link.focusBusy!.add(addr)
+      write(link, build(0x04, CMD.focus, focusData(r.pos), link.seq = (link.seq % 0xfffe) + 1, 0x00, 0x02, addr)).catch(() => {}).finally(() => { link.focusBusy!.delete(addr) })
+    }
+    if (!any) { clearInterval(link.zoomTimer); link.zoomTimer = null }
   }
-  tick(); link.zoomTimer = setInterval(tick, FOCUS_TICK)
+  link.zoomTimer = setInterval(tick, FOCUS_TICK); tick()
 }
-// jazda silnika do pozycji (ujęcia, suwak); rate — jednostki na sekundę (domyślnie cały zakres w ok. 1,5 s)
-export function setZoom(g: Gimbal, pos: number, rate = 3000) {
-  const p = Math.max(0, Math.min(4095, Math.round(pos)))
-  const from = focusRun.get(g.key)?.pos ?? g.zoom.pos ?? p
-  focusRun.set(g.key, { goal: p, pos: from, rate, until: Date.now() + FOCUS_HOLD })
+// jazda silnika do pozycji (ujęcia, suwak); rate — jednostki na sekundę (domyślnie cały zakres w ok. 1,5 s); addr — FOCUS albo ZOOM
+// Silnik F po kalibracji (obiektyw bez ograniczników): zawsze ta sama szybkość i tylko w oknie kalibracji — wtedy pozycja
+// silnika = ta sama ostrość. raw — z pominięciem (sama kalibracja i wyrównanie).
+export function setZoom(g: Gimbal, pos: number, rate = 3000, addr = FOCUS, raw = false) {
+  const cal = addr === FOCUS && !raw ? focusCal(g) : null
+  if (addr === FOCUS && !raw && !cal) return // silnik F działa dopiero po kalibracji (obiektyw bez ograniczników)
+  if (cal) { rate = cal.rate; pos = Math.max(cal.o, Math.min(cal.o + cal.L, pos)) }
+  const p = Math.max(0, Math.min(4095, Math.round(pos))), k = mk(g, addr)
+  const from = focusRun.get(k)?.pos ?? g.motors[addr]?.pos ?? p
+  focusRun.set(k, { goal: p, pos: from, rate, until: Date.now() + FOCUS_HOLD })
   focusPump(g)
 }
 const zoomDir = new Map<number, number>()
 // przytrzymanie −/+: silnik jedzie w jedną stronę, póki przycisk wciśnięty; rate — jednostki na sekundę
-export function startZoom(g: Gimbal, dir: number, rate = 1200) {
-  if (zoomDir.get(g.key) === dir) return
-  zoomDir.set(g.key, dir)
-  const from = focusRun.get(g.key)?.pos ?? g.zoom.pos ?? 2048
-  focusRun.set(g.key, { goal: dir > 0 ? 4095 : 0, pos: from, rate, until: Date.now() + FOCUS_HOLD })
+export function startZoom(g: Gimbal, dir: number, addr = FOCUS, rate = 1200, raw = false) {
+  const k = mk(g, addr)
+  const cal = addr === FOCUS && !raw ? focusCal(g) : null
+  if (addr === FOCUS && !raw && !cal) return
+  if (zoomDir.get(k) === dir) return
+  zoomDir.set(k, dir)
+  const from = focusRun.get(k)?.pos ?? g.motors[addr]?.pos ?? 2048
+  const goal = cal ? (dir > 0 ? cal.o + cal.L : cal.o) : dir > 0 ? 4095 : 0
+  focusRun.set(k, { goal, pos: from, rate: cal ? cal.rate : rate, until: Date.now() + FOCUS_HOLD })
   focusPump(g)
 }
-export function stopZoom(g: Gimbal) {
-  zoomDir.delete(g.key)
-  const r = focusRun.get(g.key)
+// jedno kliknięcie −/+: skok o tune(g).stepF / stepZ; kolejne kliknięcia w trakcie jazdy dodają się do celu
+export function nudgeZoom(g: Gimbal, dir: number, addr = FOCUS) {
+  const k = mk(g, addr), t = tune(g)
+  const base = focusRun.get(k)?.goal ?? g.motors[addr]?.pos ?? 2048
+  setZoom(g, base + dir * (addr === ZOOM ? t.stepZ : t.stepF), 2400, addr)
+}
+export function stopZoom(g: Gimbal, addr = FOCUS) {
+  const k = mk(g, addr)
+  zoomDir.delete(k)
+  const r = focusRun.get(k)
   if (r) { r.goal = Math.round(r.pos); r.until = Date.now() + FOCUS_HOLD }
 }
 
 /* ---------- ujęcia i nazwy (zapamiętane według nazwy Bluetooth gimbala) ---------- */
 // szkic w edytorze ujęcia (i = −1 — nowe ujęcie; pose — nowe położenie, jeszcze niezapisane)
-export interface ShotDraft { key: number, i: number, name: string, time: number | null, pose: { yaw: number, pitch: number, zoom: number | null } | null }
-export interface Shot { name: string, yaw: number, pitch: number, zoom: number | null, time?: number | null, thumb?: string } // time — własny czas przejścia (s), brak — domyślny; thumb — klatka z kamery (JPEG)
+export interface ShotDraft { key: number, i: number, name: string, time: number | null, focusMode?: FocusMode, zoomMode?: ZoomMode, pose: { yaw: number, pitch: number, zoom: number | null, zoom2?: number | null, fu?: number | null, lens?: number | null } | null }
+// pozycje silników do ujęcia: zoom — silnik F (ostrość; nazwa z czasów jednego silnika), zoom2 — silnik Z
+export const motorPos = (g: Gimbal) => {
+  const f = g.motors[FOCUS]?.seen ? g.motors[FOCUS].pos : null, cal = focusCal(g)
+  return { zoom: f, zoom2: g.motors[ZOOM]?.seen ? g.motors[ZOOM].pos : null, fu: cal && f != null ? Math.max(0, Math.min(1, (f - cal.o) / cal.L)) : null, lens: atemInput(g) ? lensFocus(g) : null }
+}
+export interface Shot { name: string, yaw: number, pitch: number, zoom: number | null, zoom2?: number | null, time?: number | null, thumb?: string, focusMode?: FocusMode, zoomMode?: ZoomMode, fu?: number | null, lens?: number | null } // fu — ostrość silnikiem F po kalibracji (0–1 w oknie), lens — ostrość przez ATEM (0–1) // time — własny czas przejścia (s), brak — domyślny; thumb — klatka z kamery (JPEG)
 export const label = (g: Gimbal) => settings.gimbalNames?.[g.name] || g.name
 export function rename(g: Gimbal, v: string) { settings.gimbalNames = { ...(settings.gimbalNames || {}), [g.name]: v.trim().slice(0, 24) } }
 export const shotsOf = (g: Gimbal): Shot[] => settings.gimbalShots?.[g.name] || []
@@ -419,14 +616,15 @@ const putShots = (g: Gimbal, list: Shot[]) => { settings.gimbalShots = { ...(set
 export function saveShot(g: Gimbal, name = '') {
   if (!g.pose) return false
   const list = shotsOf(g)
-  putShots(g, [...list, { name: name.trim().slice(0, 20) || 'Ujęcie ' + (list.length + 1), yaw: g.pose.yaw, pitch: g.pose.pitch, zoom: g.zoom.seen ? g.zoom.pos : null }])
+  putShots(g, [...list, { name: name.trim().slice(0, 20) || 'Ujęcie ' + (list.length + 1), yaw: g.pose.yaw, pitch: g.pose.pitch, ...motorPos(g) }])
   refreshThumb(g, list.length)
   return true
 }
 export function updateShot(g: Gimbal, i: number) {
   if (!g.pose) return false
   const list = shotsOf(g).slice(); if (!list[i]) return false
-  list[i] = { ...list[i], yaw: g.pose.yaw, pitch: g.pose.pitch, zoom: g.zoom.seen ? g.zoom.pos : list[i].zoom }
+  const mp = motorPos(g)
+  list[i] = { ...list[i], yaw: g.pose.yaw, pitch: g.pose.pitch, zoom: mp.zoom ?? list[i].zoom, zoom2: mp.zoom2 ?? list[i].zoom2 ?? null, fu: mp.fu ?? list[i].fu ?? null, lens: mp.lens ?? list[i].lens ?? null }
   putShots(g, list); return true
 }
 // zmiany z edytora ujęcia naraz (nazwa, czas przejścia, nowe położenie)
@@ -442,3 +640,144 @@ export function moveShot(g: Gimbal, i: number, d: number) { const list = shotsOf
 export function dropShot(g: Gimbal, i: number) { const list = shotsOf(g).slice(); list.splice(i, 1); putShots(g, list) }
 export const lastShot = reactive<Record<number, number>>({}) // ostatnio wybrane ujęcie (podświetlenie przycisku)
 export function goShot(g: Gimbal, i: number) { const s = shotsOf(g)[i]; if (!s) return; lastShot[g.key] = i; return goTo(g, s) }
+
+
+/* ---------- ostrość przez ATEM (obiektyw elektroniczny w kamerze Blackmagic) ---------- */
+// Wartość bezwzględna 0–1 (blisko ↔ nieskończoność), jak suwak „Focus” w ATEM Software Control. Kamera nie odsyła
+// stanu, więc pamiętamy ostatnio wysłaną (lensNow; zapis do ustawień po chwili spokoju). Wysyłka nie częściej niż co 80 ms.
+export const lensNow = reactive<Record<string, number>>({})
+export const lensFocus = (g: Gimbal): number | null => lensNow[g.name] ?? settings.gimbalLens?.[g.name] ?? null
+let lensT = 0, lensSave = 0, lensQ: { input: number, v: number } | null = null
+export function setLensFocus(g: Gimbal, v: number, now = false) {
+  const input = atemInput(g)
+  if (!input) return
+  v = Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000
+  lensNow[g.name] = v
+  clearTimeout(lensSave); lensSave = window.setTimeout(() => { settings.gimbalLens = { ...(settings.gimbalLens || {}), [g.name]: v } }, 1500)
+  lensQ = { input, v }
+  const fire = () => { lensT = 0; const q = lensQ; lensQ = null; if (q) api.atemRun?.('camera', { input: q.input, cat: 0, param: 0, type: 128, values: [q.v] }).then((r: any) => { diagLog('ostrość', 'ostrość ATEM ' + q.v + ' → wejście ' + q.input, r); if (r?.error) g.error = 'Ostrość przez ATEM: ' + r.error }).catch(() => {}) }
+  if (now) { clearTimeout(lensT); fire() } else if (!lensT) lensT = window.setTimeout(fire, 80)
+}
+
+/* ---------- kalibracja silnika F na obiektywie „bez końca” (focus-by-wire) ---------- */
+// Pierścień takiego obiektywu kręci się bez oporu, a ostrość zmienia elektronika obiektywu. Koniec zakresu widać tylko
+// w obrazie: silnik dalej kręci, a obraz przestaje się zmieniać. Kalibracja:
+//   1) szum obrazu w bezruchu, 2) jazda w dół, aż obraz stanie (obiektyw na bliskim końcu), 3) jazda w górę ze stałą
+//   szybkością, aż obraz znów stanie — tyle jednostek silnika (L) zajmuje cały zakres ostrości.
+// Okno [o, o + L]: pozycja w nim = ta sama ostrość, póki silnik jeździ z tą samą szybkością (rate) i nie wychodzi z okna.
+// Gdy obraz się „rozjedzie” (ktoś pokręcił pierścieniem, kamera się zrestartowała) — wyrównanie: dociśnięcie do końca.
+export interface FocusCal { rate: number, L: number, o: number, at: number }
+export const focusCal = (g: Gimbal): FocusCal | null => settings.gimbalFocusCal?.[g.name] || null
+const putCal = (g: Gimbal, c: FocusCal | null) => { const all = { ...(settings.gimbalFocusCal || {}) }; if (c) all[g.name] = c; else delete all[g.name]; settings.gimbalFocusCal = all }
+export function clearFocusCal(g: Gimbal) { putCal(g, null) }
+export const calState = reactive<Record<number, { busy: boolean, text: string, pct: number, ok?: boolean }>>({})
+const calSeq = new Map<number, number>()
+export function stopFocusCal(g: Gimbal) { calSeq.set(g.key, (calSeq.get(g.key) || 0) + 1) }
+// jazda surowa (bez okna) do pozycji ze stałą szybkością; czeka, aż silnik dojedzie
+async function rawTo(g: Gimbal, pos: number, rate: number, alive: () => boolean) {
+  setZoom(g, pos, rate, FOCUS, true)
+  const goal = Math.max(0, Math.min(4095, Math.round(pos))), t0 = Date.now(), max = Math.abs(goal - (g.motors[FOCUS].pos ?? goal)) / rate * 1000 + 3000
+  while (Date.now() - t0 < max && g.motors[FOCUS].pos !== goal && alive()) await sleep(15)
+}
+export async function calibrateFocus(g: Gimbal): Promise<boolean> {
+  const m = g.motors[FOCUS]
+  const set = (text: string, pct: number, busy = true, ok?: boolean) => { calState[g.key] = { busy, text, pct, ok } }
+  if (!m?.seen || !m.calibrated) { set('Silnik F nie odpowiada albo nie jest skalibrowany na gimbalu (dwa razy ○ na silniku).', 0, false, false); return false }
+  if (!camHooks.change) { set('Brak obrazu z kamery — otwórz Stream.', 0, false, false); return false }
+  const input = atemInput(g)
+  if (input) { const st = await api.atemState?.().catch(() => null); if (st?.connected && st.program !== input) { set('Ta kamera nie jest na wizji ATEM — kalibracja widzi tylko obraz z wizji.', 0, false, false); return false } }
+  const seq = (calSeq.get(g.key) || 0) + 1; calSeq.set(g.key, seq)
+  const alive = () => calSeq.get(g.key) === seq
+  const quit = () => { set('Przerwano.', 0, false, false); return false }
+  const STEP = 100, STILL = 4
+  // 1) szum: kilka próbek bez ruchu
+  set('Mierzę obraz w bezruchu…', 3)
+  await camHooks.change(true); const noise: number[] = []
+  for (let i = 0; i < 6 && alive(); i++) { const v = await camHooks.change(); if (v != null) noise.push(v) }
+  if (!alive()) return quit()
+  if (noise.length < 3) { set('Brak obrazu z kamery.', 0, false, false); return false }
+  noise.sort((a, b) => a - b)
+  const tol = Math.max(0.35, noise[Math.floor(noise.length * 0.7)] * 2.2)
+  // jazda krokami w jedną stronę: zwraca pozycję, od której obraz stoi (STILL kroków bez zmiany), albo null — dojechał do końca silnika
+  const walk = async (dir: number, rate: number, pct0: number, pct1: number, label: string) => {
+    let still = 0, firstStill: number | null = null, moved = false
+    await camHooks.change!(true)
+    for (let pos = g.motors[FOCUS].pos ?? 2048; alive(); ) {
+      const next = Math.max(0, Math.min(4095, pos + dir * STEP))
+      if (next === pos) return { end: null, moved }
+      await rawTo(g, next, rate, alive); pos = next
+      await sleep(140)
+      const d = await camHooks.change!()
+      if (d == null) return { end: null, moved, noImage: true }
+      if (d <= tol) { if (!still) firstStill = pos; still++ } else { still = 0; firstStill = null; moved = true }
+      set(label, Math.round(pct0 + (pct1 - pct0) * (dir > 0 ? pos / 4095 : 1 - pos / 4095)))
+      if (still >= STILL && moved) return { end: firstStill!, moved }
+      if (still >= STILL * 3 && !moved) return { end: firstStill!, moved } // od początku nic się nie zmienia — już na końcu
+    }
+    return { end: null, moved }
+  }
+  let rate = 1200
+  for (let attempt = 0; attempt < 4 && alive(); attempt++) {
+    // 2) w dół do bliskiego końca obiektywu (jeśli silnik dojdzie do 0 przed końcem obiektywu — od góry jeszcze raz)
+    let down = await walk(-1, rate, 5, 40, 'Szukam bliskiego końca ostrości…')
+    if (!alive()) return quit()
+    if ((down as any).noImage) { set('Obraz z kamery przestał płynąć.', 0, false, false); return false }
+    if (down.end == null) {
+      await rawTo(g, 4095, rate, alive)
+      down = await walk(-1, rate, 5, 40, 'Szukam bliskiego końca ostrości (drugi przejazd)…')
+      if (!alive()) return quit()
+      if (down.end == null) { rate = Math.min(6000, rate * 2); set('Zakres obiektywu dłuższy niż silnik — szybciej…', 10); continue }
+    }
+    // obiektyw stoi na bliskim końcu; dociśnięcie do 0 nic nie zmienia (dalej koniec), a daje start od zera
+    await rawTo(g, 0, rate, alive)
+    // 3) w górę do dalekiego końca — długość zakresu L
+    const up = await walk(1, rate, 45, 95, 'Szukam dalekiego końca ostrości…')
+    if (!alive()) return quit()
+    if (up.end == null) { rate = Math.min(6000, rate * 2); set('Zakres obiektywu dłuższy niż silnik — szybciej…', 10); continue }
+    const L = up.end
+    if (L > 2600 && rate < 6000) { rate = Math.min(6000, Math.round(rate * L / 1800)); set('Zakres za długi — poprawiam szybkość…', 10); continue }
+    if (L < 300) { set('Obraz prawie się nie zmienia — skieruj kamerę na coś z detalami (blisko i daleko) i spróbuj jeszcze raz.', 0, false, false); return false }
+    // obiektyw stoi na dalekim końcu, silnik — za nim (pos); okno kończy się tutaj
+    const pos = g.motors[FOCUS].pos ?? up.end
+    putCal(g, { rate, L, o: Math.max(0, pos - L), at: Date.now() })
+    set('Gotowe: zakres ostrości = ' + L + ' jednostek silnika przy ' + rate + ' j./s.', 100, false, true)
+    note(g, 'kalibracja ostrości: L=' + L + ', rate=' + rate)
+    return true
+  }
+  if (!alive()) return quit()
+  set('Nie znalazłem końców zakresu ostrości. Skieruj kamerę na scenę z detalami i spróbuj jeszcze raz.', 0, false, false)
+  return false
+}
+// Wyrównanie: dociska obiektyw do końca z większym zapasem (silnik idzie za koniec okna), ustawia okno od nowa
+// i wraca do tej samej ostrości (część okna) co przed wyrównaniem.
+export async function realignFocus(g: Gimbal) {
+  const cal = focusCal(g), m = g.motors[FOCUS]
+  if (!cal || !m?.seen) return false
+  const seq = (calSeq.get(g.key) || 0) + 1; calSeq.set(g.key, seq)
+  const alive = () => calSeq.get(g.key) === seq
+  const u = Math.max(0, Math.min(1, ((m.pos ?? cal.o) - cal.o) / cal.L))
+  calState[g.key] = { busy: true, text: 'Wyrównuję ostrość…', pct: 30 }
+  const downRoom = cal.o, upRoom = 4095 - (cal.o + cal.L)
+  if (downRoom >= upRoom) { await rawTo(g, 0, cal.rate, alive); putCal(g, { ...cal, o: 0 }) }
+  else { await rawTo(g, 4095, cal.rate, alive); putCal(g, { ...cal, o: 4095 - cal.L }) }
+  if (!alive()) { calState[g.key] = { busy: false, text: 'Przerwano.', pct: 0, ok: false }; return false }
+  const c2 = focusCal(g)!
+  await rawTo(g, c2.o + u * c2.L, c2.rate, alive)
+  calState[g.key] = { busy: false, text: 'Wyrównane.', pct: 100, ok: true }
+  return true
+}
+
+// Kalibracja ręczna: użytkownik kręci silnikiem (stała szybkość) i sam mówi, gdzie obraz przestaje się zmieniać — a i b to
+// pozycje silnika na obu końcach (w kolejności, w jakiej je wskazał); zapas — ile jednostek odjąć przed każdym końcem.
+// Silnik stoi na drugim końcu (b); po zapisie wjeżdża na brzeg okna (o zapas od b) — tą samą szybkością.
+export async function saveManualCal(g: Gimbal, a: number, b: number, rate: number, keepA: number, keepB: number) {
+  const lo = Math.min(a, b), hi = Math.max(a, b)
+  const tLo = a < b ? keepA : keepB, tHi = a < b ? keepB : keepA
+  const L = hi - lo - tLo - tHi
+  if (L < 100) return 'Zakres po odjęciu zapasu jest za mały (' + L + ' j.). Zmniejsz zapas albo kalibruj szybciej.'
+  putCal(g, { rate, L, o: lo + tLo, at: Date.now() })
+  const edge = b > a ? hi - tHi : lo + tLo
+  await rawTo(g, edge, rate, () => true)
+  note(g, 'kalibracja ręczna ostrości: L=' + L + ', rate=' + rate)
+  return ''
+}

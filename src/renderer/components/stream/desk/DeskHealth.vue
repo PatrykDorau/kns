@@ -10,7 +10,9 @@ import HealthTip from './HealthTip.vue'
 // (miernik i zmiana źródła w trakcie); na dole podpowiedź przy najważniejszym problemie.
 // vertical — w prawej kolumnie, jedna pod drugą; da się zwinąć do samej oceny (settings.healthFolded).
 // rail — w zwiniętej kolumnie pod przyciskami: ikonka i wartość (opis w podpowiedzi); alert — sama podpowiedź o problemie.
-const props = defineProps<{ vertical?: boolean, rail?: boolean, alert?: boolean }>()
+// head — w nagłówku pulpitu, zawsze widoczne: czas, wysyłanie, klatki (zgubione), widzowie; kolor = stan
+const props = defineProps<{ vertical?: boolean, rail?: boolean, alert?: boolean, head?: boolean }>()
+const headChips = computed(() => health.value.chips.filter(c => c.id === 'rate' || c.id === 'fps' || c.id === 'view'))
 const { live, health, liveBc, engine, studioDevices, devices, chooseAudio, switchSimpleAudio, rateHistory, sparkPoints, sparkTarget } = useDesk()
 // dymek: która komórka i gdzie (w zwiniętej kolumnie — z lewej, inaczej pod komórką)
 const tipId = ref(''), tipAt = ref<{ x: number, y: number, side: 'left' | 'below' } | null>(null)
@@ -25,6 +27,10 @@ function tipOff() { tipId.value = ''; tipAt.value = null }
 
 <template>
   <p v-if="props.alert" v-show="health.alert" class="dh-alert dh-alert-solo" :class="health.alert?.cls" role="status"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{{ health.alert?.text }}</p>
+  <span v-else-if="props.head" class="dh-head" :class="'dh-' + health.level" role="group" aria-label="Stan transmisji" :title="health.title + (health.alert ? ' — ' + health.alert.text : '')">
+    <i class="dh-led"></i><b class="dh-head-t">{{ live.time || '…' }}</b>
+    <span v-for="c in headChips" :key="c.id" class="dh-head-c" :class="'s-' + (c.cls || 'none')" :title="c.label + ': ' + c.value">{{ c.id === 'view' ? c.value + ' ogl.' : c.value }}</span>
+  </span>
   <div v-else-if="props.rail" class="dh-rail" :class="'dh-' + health.level" role="group" aria-label="Stan transmisji">
     <span class="dh-rail-sum" :title="health.title + (liveBc?.viewers != null ? ' · ' + liveBc.viewers + ' ogląda' : '')"><i class="dh-led"></i><small>{{ live.time || '…' }}</small><small v-if="liveBc?.viewers != null">{{ liveBc.viewers }} ogl.</small></span>
     <span v-for="c in health.chips" :key="c.id" class="dh-rail-cell" :class="'s-' + (c.cls || 'none')" tabindex="0" :aria-label="c.label + ': ' + c.value" @mouseenter="tipOn(c.id, $event)" @mouseleave="tipOff" @focus="tipOn(c.id, $event as any)" @blur="tipOff">

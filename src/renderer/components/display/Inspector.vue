@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, nextTick, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import Thumb from '@/components/common/Thumb.vue'
 import TextStyle from '@/components/display/TextStyle.vue'
@@ -7,8 +7,7 @@ import ColorAlpha from '@/components/common/ColorAlpha.vue'
 import qrcode from 'qrcode-generator'
 import { openPilot, pilot } from '@/services/preacherPilot'
 import {
-  lyricsParts, songIndex, streamPart,
-  COUNTDOWN, liveId, nextServiceStart, sendText, KIND, entrySlide, frozenAt, itemById, items, label, pickFiles, removeEntry, selected, selectedIndex, selectedStep, setLoopStep, setVerse, settings, textPopup, uid, verseKey, verses,
+  COUNTDOWN, liveId, nextServiceStart, sendText, KIND, entrySlide, frozenAt, itemById, items, label, pickFiles, removeEntry, selected, selectedStep, setLoopStep, settings, textPopup, uid,
   rawVerseKey, rawVerses, savedOrder, setSongOrder, songOrder, useSongOrder,
 } from '@/stores'
 
@@ -37,6 +36,13 @@ const ordering = ref(false)
 watch(() => selected.value?.id, () => { ordering.value = false })
 const orderAdd = (i: number) => setSongOrder(selected.value, [...order.value, i])
 const orderDrop = (at: number) => setSongOrder(selected.value, order.value.filter((_, k) => k !== at))
+// przeciąganie i strzałki w edytorze kolejności
+const odrag = ref<number | null>(null), oover = ref<number | null>(null)
+function orderMove(from: number, to: number) {
+  if (to < 0 || to >= order.value.length) return
+  const l = [...order.value]; l.splice(to, 0, ...l.splice(from, 1)); setSongOrder(selected.value, l)
+}
+function orderDropAt(k: number) { if (odrag.value != null && odrag.value !== k) orderMove(odrag.value, k); odrag.value = oover.value = null }
 // nowa kolejność zaczyna się od tekstu z refrenem po każdej zwrotce (najczęstszy układ), gdy pieśń ma refren [R]
 function orderStart() {
   ordering.value = true
@@ -72,15 +78,6 @@ function dropEntry(i) {
   if (dragFrom.value != null && dragFrom.value !== i) moveEntry(dragFrom.value, i)
   dragFrom.value = dragTo.value = null
 }
-// Lista slajdów idzie za bieżącym: widać go zawsze, a następny, gdy oba się mieszczą.
-watch(selectedIndex, i => nextTick(() => {
-  const cur = document.querySelector('.verses')?.children[i], box = cur?.closest('.props-body')
-  if (!box) return
-  const view = box.getBoundingClientRect(), now = cur.getBoundingClientRect(), last = (cur.nextElementSibling || cur).getBoundingClientRect(), gap = 12
-  const above = now.top - view.top - gap, below = last.bottom - view.bottom + gap
-  const by = above < 0 ? above : below > 0 ? Math.min(below, above) : 0
-  if (by) box.scrollBy({ top: by, behavior: 'smooth' })
-}))
 </script>
 
 <template>
@@ -122,7 +119,6 @@ watch(selectedIndex, i => nextTick(() => {
         <label>Kolejność na to nabożeństwo</label>
         <button v-if="!order.length" class="small" title="Np. ustalona na próbie: refren dwa razy, inna kolejność zwrotek" @click="orderStart"><Icon name="sort" />Ustaw z próby</button>
         <button v-else-if="!ordering" class="small" title="Zmień kolejność z próby" @click="orderStart"><Icon name="pencil" />Zmień</button>
-        <button v-else class="small primary" @click="ordering = false"><Icon name="check" />Gotowe</button>
       </div>
       <div v-if="order.length && !ordering" class="seg" role="radiogroup" aria-label="Kolejność slajdów">
         <button role="radio" :aria-checked="!orderOn" :class="{ on: !orderOn }" title="Każda zwrotka i refren raz, jak w tekście pieśni" @click="useSongOrder(selected, false)">Jak w tekście</button>
@@ -131,26 +127,27 @@ watch(selectedIndex, i => nextTick(() => {
         </button>
       </div>
       <template v-if="ordering">
-        <p class="note">Kliknij slajd poniżej, żeby dopisać go na koniec; kliknij w kolejności, żeby go z niej usunąć.</p>
-        <div class="sorder-seq edit">
-          <button v-for="(i, k) in order" :key="k" class="vnum key" :title="'Usuń: ' + firstOf(i)" @click="orderDrop(k)">{{ rawVerseKey(selected, i) }}<Icon name="x" /></button>
-          <span v-if="!order.length" class="note">Pusto — dodaj slajdy poniżej.</span>
+        <p class="note">Przeciągnij, żeby zmienić kolejność. Ten sam slajd może być kilka razy (np. refren).</p>
+        <ol class="ord-list" aria-label="Kolejność z próby">
+          <li v-for="(i, k) in order" :key="k" draggable="true" :class="{ dragging: odrag === k, over: oover === k && odrag !== null && odrag !== k }"
+              @dragstart="odrag = k" @dragend="odrag = oover = null" @dragover.prevent="oover = k" @drop.prevent="orderDropAt(k)">
+            <span class="ord-grip" aria-hidden="true">⋮⋮</span>
+            <span class="vnum key">{{ rawVerseKey(selected, i) }}</span>
+            <span class="ord-t" :title="rawVerses(selected)[i]">{{ firstOf(i) }}</span>
+            <button class="iconbtn ord-mv" :disabled="k === 0" title="Wyżej" aria-label="Przesuń wyżej" @click="orderMove(k, k - 1)"><Icon name="up" /></button>
+            <button class="iconbtn ord-mv" :disabled="k === order.length - 1" title="Niżej" aria-label="Przesuń niżej" @click="orderMove(k, k + 1)"><Icon name="down" /></button>
+            <button class="iconbtn danger" title="Usuń z kolejności" aria-label="Usuń z kolejności" @click="orderDrop(k)"><Icon name="x" /></button>
+          </li>
+          <li v-if="!order.length" class="ord-empty">Pusto — dodaj slajdy poniżej.</li>
+        </ol>
+        <span class="ord-add-l">Dodaj na koniec</span>
+        <div class="ord-add">
+          <button v-for="(v, i) in rawVerses(selected)" :key="i" class="small" :title="'Dodaj na koniec: ' + v" @click="orderAdd(i)"><Icon name="plus" /><span class="vnum key">{{ rawVerseKey(selected, i) }}</span><span class="ord-t">{{ firstOf(i) }}</span></button>
         </div>
-        <div class="sorder-add">
-          <button v-for="(v, i) in rawVerses(selected)" :key="i" class="small" :title="v" @click="orderAdd(i)"><Icon name="plus" /><b>{{ rawVerseKey(selected, i) }}</b><span>{{ firstOf(i) }}</span></button>
-        </div>
-        <div class="sorder-h"><button class="small" @click="orderDelete"><Icon name="trash" />Usuń kolejność z próby</button></div>
+        <div class="sorder-h"><button class="small" @click="orderDelete"><Icon name="trash" />Usuń kolejność</button><span class="spacer"></span><button class="small primary" @click="ordering = false"><Icon name="check" />Gotowe</button></div>
       </template>
     </div>
-    <label>Slajdy — kliknij, aby pokazać</label>
-    <ol class="verses">
-      <li v-for="(v, i) in verses(selected)" :key="i">
-        <button :class="{ current: i === selectedIndex, ice: frozenAt?.id === selected.id && frozenAt.index === i }" @click="setVerse(i)">
-          <span class="vnum" :class="{ key: verseKey(selected, i) !== String(i + 1) }">{{ verseKey(selected, i) }}</span>{{ v }}<em v-if="selected.id === liveId && i === songIndex && lyricsParts.length > 1" class="vpart" title="Ta część zwrotki jest teraz w napisach na streamie">stream {{ streamPart + 1 }}/{{ lyricsParts.length }}</em>
-          <span v-if="frozenAt?.id === selected.id && frozenAt.index === i" class="badge ice" title="Ten slajd widać teraz na zamrożonym rzutniku"><Icon name="freeze" />NA RZUTNIKU</span>
-        </button>
-      </li>
-    </ol>
+    <!-- slajdy pieśni — w środku, pod podglądem (Control.vue: .sgrid) -->
     <details class="fold">
       <summary><Icon name="pencil" />Edytuj tekst pieśni<Icon name="down" class="fold-arrow" /></summary>
       <div class="labelrow">
@@ -256,11 +253,23 @@ watch(selectedIndex, i => nextTick(() => {
 .sorder-h label { margin: 0 auto 0 0; }
 .sorder-seq { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .sorder-seq .vnum { margin: 0; }
-.sorder-seq.edit button { display: inline-flex; align-items: center; gap: 2px; min-height: 0; height: auto; padding: 1px 5px; border: 0; cursor: pointer; }
-.sorder-seq.edit button :deep(svg) { width: 11px; height: 11px; opacity: .7; }
-.sorder-add { display: grid; gap: 3px; }
-.sorder-add button { justify-content: flex-start; gap: 6px; text-align: left; min-width: 0; }
-.sorder-add button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 400; }
+.ord-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ord-list li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); cursor: grab; font-size: 13px; }
+.ord-list li.dragging { opacity: .4; }
+.ord-list li.over { border-color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+.ord-list li.ord-empty { cursor: default; color: var(--muted); justify-content: center; border-style: dashed; }
+.ord-list .iconbtn { width: 26px; height: 26px; flex: none; }
+.ord-list .iconbtn :deep(svg) { width: 14px; height: 14px; }
+.ord-grip { flex: none; color: var(--muted); font-size: 11px; letter-spacing: -2px; opacity: .6; }
+.ord-list .ord-mv { display: none; } /* strzałki (bez myszy: klawiatura) — po najechaniu albo fokusie; zwykle wystarczy przeciągnąć */
+.ord-list li:hover .ord-mv, .ord-list li:focus-within .ord-mv { display: inline-grid; }
+.ord-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ord-add-l { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.ord-add { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ord-add button { justify-content: flex-start; gap: 5px; min-width: 0; padding: 4px 8px; text-align: left; font-weight: 400; }
+.ord-add button :deep(svg) { width: 12px; height: 12px; flex: none; color: var(--accent); }
+.ord-add .ord-t { color: var(--muted); font-size: 12px; }
+.sorder-h .spacer { flex: 1; }
 .sorder .note { margin: 0; }
 .sorder.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .seg { display: grid; grid-template-columns: auto 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--text) 7%, transparent); }

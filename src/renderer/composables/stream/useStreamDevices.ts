@@ -1,7 +1,7 @@
 // Skąd obraz i dźwięk: tryb studio (kamera i dźwięk z przeglądarki — ATEM po USB) albo prosty (urządzenia FFmpeg).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, settings } from '@/stores'
-import { checkHardware, listCameras, setAudio, setCamera, studio } from '@/services/studio'
+import { checkHardware, listCameras, pickCamera, setAudio, setCamera, studio } from '@/services/studio'
 
 interface MediaDevice { deviceId: string; label: string }
 
@@ -14,9 +14,9 @@ export function useStreamDevices() {
   async function loadStudioDevices() {
     studioDevices.value = await listCameras()
     const pick = (list: MediaDevice[], saved: string) => list.find(d => d.label === saved) || list.find(d => /blackmagic|atem/i.test(d.label)) || null
-    // awaryjnie pierwsza prawdziwa kamera — nie wirtualna kamera OBS (bez działającego OBS nie daje obrazu)
-    const cam = pick(studioDevices.value.video, settings.studioCamera) || studioDevices.value.video.find(d => !/obs|virtual/i.test(d.label)) || studioDevices.value.video[0]
-    // zapamiętany wybór (np. ATEM) zostaje, nawet gdy chwilowo go nie ma — po podłączeniu wróci sam
+    // ATEM/Blackmagic zawsze pierwszy; nigdy sama z siebie wirtualna kamera OBS
+    const cam = pickCamera(studioDevices.value.video, settings.studioCamera)
+    // zapamiętany wybór zostaje, nawet gdy chwilowo go nie ma — po podłączeniu wróci sam
     if (cam) { if (!settings.studioCamera || cam.label === settings.studioCamera || /blackmagic|atem/i.test(cam.label)) settings.studioCamera = cam.label; if (engine.value === 'studio') setCamera(cam.deviceId) }
     const mic = pick(studioDevices.value.audio, settings.studioAudio)
     if (mic) { settings.studioAudio = mic.label; setAudio(mic.deviceId) }
@@ -39,8 +39,8 @@ export function useStreamDevices() {
   async function onDeviceChange() {
     const list = await listCameras()
     studioDevices.value = list
-    const saved = list.video.find(d => d.label === settings.studioCamera) || list.video.find(d => /blackmagic|atem/i.test(d.label))
-    if (saved && saved.deviceId !== studio.camera && engine.value === 'studio') setCamera(saved.deviceId)
+    const saved = pickCamera(list.video, settings.studioCamera)
+    if (saved && saved.deviceId !== studio.camera && engine.value === 'studio') { if (/blackmagic|atem/i.test(saved.label)) settings.studioCamera = saved.label; setCamera(saved.deviceId) }
   }
   // tryb prosty: obraz bierze FFmpeg — kamera musi być wolna; powrót do Studio — otwieramy ją znowu
   watch(engine, e => { if (e === 'simple') setCamera(''); else loadStudioDevices() })

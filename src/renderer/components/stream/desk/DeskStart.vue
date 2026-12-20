@@ -4,14 +4,15 @@ import Icon from '@/components/common/Icon.vue'
 import { nearestService, settings } from '@/stores'
 import { sermonThumb } from '@/services/studio/cards'
 import ReadyList from './ReadyList.vue'
-import { ask } from '@/utils/ask'
+import GoLiveModal from './GoLiveModal.vue'
+import { cancelStart, leftText, planned } from './plannedStart'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { PRIVACY, when } from '@/composables/stream/useYouTube'
 
 // Start transmisji: co nadajemy, gotowość, start i koniec. Lista sprawdza się sama i pokazuje to, co wymaga uwagi;
 // własne punkty odhacza się ręcznie, a następnego dnia wracają puste. Konto i klucz YouTube są w osobnej sekcji.
-const { yt, ytBusy, upcoming, chosenId, chosen, newTitle, nextTitle, privacy, live, liveOn, liveError, liveBroadcast, goLive, stopLive, engine, readiness, lyricsInfo, readyCount, readyTotal, service, thumbBusy, thumbError, thumbKey, thumbOf, askThumb } = useDesk()
-const all = ref(false)
+const { yt, ytBusy, upcoming, chosenId, chosen, newTitle, nextTitle, privacy, live, liveOn, liveError, liveBroadcast, stopLive, engine, lyricsInfo, readyCount, readyTotal, service, thumbBusy, thumbError, thumbKey, thumbOf, askThumb } = useDesk()
+const all = ref(false), modal = ref(false)
 const svc = computed(() => service.value || nearestService.value)
 // podgląd miniatury z planu (karta kazania) — odświeżany po zmianie planu albo zdjęcia
 const thumb = ref(''), thumbBig = ref(false)
@@ -26,12 +27,6 @@ watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.valu
   if (!svc.value || !yt.value.loggedIn || liveOn.value) return
   thumbTimer = window.setTimeout(async () => { thumb.value = await sermonThumb(svc.value) }, 300)
 }, { immediate: true, deep: true })
-// poważne braki nie blokują startu, ale trzeba je świadomie zaakceptować
-async function start() {
-  const bad = readiness.value.filter(r => r.cls === 'bad').map(r => r.k + ': ' + r.v)
-  if (bad.length && !(await ask('Przed startem brakuje:\n\n' + bad.join('\n') + '\n\nRozpocząć mimo to?'))) return
-  goLive()
-}
 </script>
 
 <template>
@@ -60,7 +55,9 @@ async function start() {
         <b>Gotowość {{ readyCount }} z {{ readyTotal }}</b><span>{{ all ? 'Zwiń' : 'Pokaż listę' }}</span><Icon :name="all ? 'up' : 'down'" />
       </button>
       <ReadyList v-if="all" all />
-      <button class="desk-golive" :disabled="ytBusy || (engine === 'simple' && !settings.streamVideo)" :title="'Rozpocznij: ' + nextTitle" @click="start"><i></i>Rozpocznij transmisję</button>
+      <button v-if="planned.at" class="desk-golive" title="Zaplanowany start — kliknij, żeby anulować" @click="cancelStart"><i></i>Start za {{ leftText() }} · anuluj</button>
+      <button v-else class="desk-golive" :disabled="ytBusy || (engine === 'simple' && !settings.streamVideo)" :title="'Rozpocznij: ' + nextTitle" @click="modal = true"><i></i>Rozpocznij transmisję…</button>
+      <GoLiveModal v-if="modal" @close="modal = false" />
       <p v-if="liveError" class="note bad">{{ liveError }}</p>
     </template>
     <template v-else>

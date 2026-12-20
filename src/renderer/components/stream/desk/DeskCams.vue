@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
-import { api, settings } from '@/stores'
-import { TIME_MAX, TIME_MIN, addGimbal, setLock, afState, atemInput, autoFocusOn, autofocus, camHooks, disconnectGimbal, setAtemInput, setAutoFocus, center, focusHeld, gimbals, goShot, label, lastShot, reconnect, scan, shotsOf, setTune, setZoom, startZoom, stopMove, stopZoom, drive, tune, type Gimbal, type ShotDraft } from '@/services/gimbal'
+import { settings } from '@/stores'
+import { FOCUS, TIME_MAX, TIME_MIN, motorKey, motorName, motorsOf, addGimbal, setLock, afState, atemInput, autoFocusOn, autofocus, camHooks, disconnectGimbal, setAtemInput, setAutoFocus, center, focusHeld, gimbals, goShot, label, lastShot, reconnect, scan, shotsOf, setTune, setZoom, startZoom, stopMove, stopZoom, nudgeZoom, ZOOM, afMethod, autofocusAny, mafState, stopMotorAF, afBlock, noteCamSignal, focusCal, lensFocus, setLensFocus, calState, drive, tune, type Gimbal, type ShotDraft } from '@/services/gimbal'
 import GimbalStick from './GimbalStick.vue'
 import GimbalMap from './GimbalMap.vue'
 import ShotEditor from './ShotEditor.vue'
 import ShotPeek from './ShotPeek.vue'
-import { cameraSnapshot } from '@/services/studio/camera'
+import CameraSettings from './CameraSettings.vue'
+import LensSettings from './LensSettings.vue'
+import { cameraChange, cameraSharpness, cameraSignal, cameraSnapshot } from '@/services/studio/camera'
 import { useAtem } from '@/composables/stream/useAtem'
 
 // Pasek „Kamery” w Studiu (pod scenami), w stylu „Nakładek”.
 // Górna linia: ujęcia jednym kliknięciem (ołówek — edycja), „+ Ujęcie”, zwijanie.
 // Pod spodem dla każdej kamery: joystick (+ środek, roll) | mapa położeń (klik — jazda, punkty — ujęcia) | focus motor,
-// niżej pasek ustawień (szybkość pan i tilt osobno, płynność, czas przejścia do ujęć, jedna oś / dowolny), a pod nim edytor ujęcia.
-// Zwinięte — zostaje górna linia (edytor wtedy pod nią).
+// niżej pasek ustawień (szybkość pan i tilt osobno, płynność, czas przejścia do ujęć, jedna oś / dowolny).
+// Nowe ujęcie i edycja — w oknie (ShotEditor) z obrazem kamery i sterowaniem. Zwinięte — zostaje górna linia.
 // Łączenie, nazwy gimbali, pilot na telefonie — w prawej kolumnie („Gimbale DJI”).
 const shown = computed(() => gimbals.length > 0 || Object.keys(settings.gimbalNames || {}).length > 0 || Object.values(settings.gimbalShots || {}).some(l => l.length))
 const editor = ref<ShotDraft | null>(null) // i = −1 — nowe ujęcie
@@ -24,15 +26,17 @@ function openNew(g: Gimbal) { if (isEd(g, -1)) { editor.value = null; return } e
 function openEdit(g: Gimbal, i: number) {
   if (isEd(g, i)) { editor.value = null; return }
   const s = shotsOf(g)[i]
-  editor.value = { key: g.key, i, name: s?.name || '', time: s?.time ?? null, pose: null }
+  editor.value = { key: g.key, i, name: s?.name || '', time: s?.time ?? null, focusMode: s?.focusMode, zoomMode: s?.zoomMode, pose: null }
 }
 const fmt = (p: { yaw: number, pitch: number } | null | undefined, z: number | null | undefined) =>
   p ? `Pan ${deg(p.yaw)} · Tilt ${deg(p.pitch)}${z != null ? ' · Focus ' + z : ''}` : 'brak położenia'
-// suwak focus motora: póki trzymany, pokazuje wartość z ręki (nie z silnika — to „cofało” suwak)
+// suwaki silników (F — ostrość, Z — zoom): póki trzymany, pokazuje wartość z ręki (nie z silnika — to „cofało” suwak)
 const drag = ref<Record<number, number>>({})
-function focusDown(g: Gimbal) { focusHeld.add(g.key); const up = () => { focusHeld.delete(g.key); delete drag.value[g.key]; window.removeEventListener('pointerup', up) }; window.addEventListener('pointerup', up) }
-function focusInput(g: Gimbal, v: number) { drag.value[g.key] = v; setZoom(g, v) }
-const zoomHold = (g: Gimbal, dir: number) => startZoom(g, dir)
+function focusDown(g: Gimbal, addr: number) { const k = motorKey(g, addr); focusHeld.add(k); const up = () => { focusHeld.delete(k); delete drag.value[k]; window.removeEventListener('pointerup', up) }; window.addEventListener('pointerup', up) }
+function focusInput(g: Gimbal, addr: number, v: number) { drag.value[motorKey(g, addr)] = v; setZoom(g, v, undefined, addr) }
+// silniki do pokazania: te, które odpowiadają; gdy żaden — jeden pusty (podpowiedź, żeby podłączyć)
+const motorsShown = (g: Gimbal) => { const l = motorsOf(g); return l.length ? l : [g.motors[FOCUS]] }
+const batt = (g: Gimbal) => g.battery && Date.now() - g.battery.at < 60000 ? g.battery : null
 const folded = computed(() => !!settings.camsFolded && gimbals.length > 0)
 // przechył (roll) przyciskiem — póki trzymany
 const rollHold = (g: Gimbal, dir: number) => drive(g, 0, 0, undefined, false, dir * 0.6)
@@ -42,18 +46,56 @@ const live = (g: Gimbal) => g.state === 'on' && !g.asleep
 const val = (e: Event) => +(e.target as HTMLInputElement).value
 // podgląd ujęć: klatka z obrazu ATEM po USB (ten sam, który idzie do streamu)
 camHooks.snapshot = () => cameraSnapshot()
-onBeforeUnmount(() => { camHooks.snapshot = null })
+camHooks.sharpness = cameraSharpness // autofocus silnikiem F
+camHooks.change = cameraChange // kalibracja silnika F
+// czy kamera jest podłączona — z obrazu ATEM (autofocus działa tylko z kamerą)
+const sigTimer = window.setInterval(() => noteCamSignal(cameraSignal(), atem.value.connected ? atem.value.program ?? null : null), 1500)
+onBeforeUnmount(() => { camHooks.snapshot = null; camHooks.sharpness = null; camHooks.change = null; clearInterval(sigTimer) })
+// silnik F po kalibracji: suwak tylko w oknie ostrości, wartość w % (blisko → daleko)
+const win = (g: Gimbal, addr: number) => addr === FOCUS ? focusCal(g) : null
+const locked = (g: Gimbal, m: { addr: number, seen: boolean, calibrated: boolean }) => m.addr === FOCUS && m.seen && m.calibrated && !focusCal(g)
+const motorShown = (g: Gimbal, m: { addr: number, pos: number | null }) => {
+  const v = drag.value[motorKey(g, m.addr)] ?? m.pos, c = win(g, m.addr)
+  return v == null ? '—' : c ? Math.round(Math.max(0, Math.min(1, (v - c.o) / c.L)) * 100) + '%' : v
+}
+// ostrość przez ATEM (obiektyw elektroniczny): suwak 0–100%, −/+ o 1%
+const lensDrag = ref<Record<string, number>>({})
+const lensVal = (g: Gimbal) => lensDrag.value[g.name] ?? lensFocus(g) ?? 0.5
+function lensInput(g: Gimbal, v: number) { lensDrag.value[g.name] = v / 1000; setLensFocus(g, v / 1000) }
+function lensUp(g: Gimbal) { delete lensDrag.value[g.name] }
+function lensStep(g: Gimbal, d: number) { setLensFocus(g, lensVal(g) + d * 0.01, true) }
+// Autofocus: silnikiem F (szuka najostrzejszego obrazu) albo kamerą przez ATEM; w trakcie szukania — drugi klik przerywa
+function afClick(g: Gimbal) {
+  if (mafState[g.key]?.busy) return stopMotorAF(g)
+  if (!afMethod(g)) { lensOpen.value = g; return }
+  if (afBlock(g)) return
+  autofocusAny(g)
+}
+const afTip = (g: Gimbal) => { const m = afMethod(g), why = m && afBlock(g); if (why) return why; return m === 'motor' ? 'Autofocus silnikiem F: szuka najostrzejszego obrazu (środek kadru, obraz z wizji ATEM)' : m === 'atem' ? 'Autofocus kamery przez ATEM (wejście ' + atemInput(g) + ')' : 'Podłącz silnik F albo wybierz kamerę w ATEM (zębatka obok)' }
 // autofocus Blackmagic przez ATEM: które wejście ATEM to kamera na tym gimbalu
 const { atem } = useAtem()
-// ATEM po USB: diagnoza pomocnika (czy SDK z ATEM Software Control jest i czy łączy się z mikserem)
-const usbProbe = ref<{ busy: boolean, text: string, ok?: boolean }>({ busy: false, text: '' })
-async function probeUsb() {
-  usbProbe.value = { busy: true, text: 'Sprawdzam…' }
-  const r: any = await api.atemUsb?.('probe').catch((e: any) => ({ ok: false, error: String(e?.message || e) }))
-  usbProbe.value = { busy: false, ok: !!r?.ok, text: r?.ok ? 'ATEM po USB: ' + (r.product || 'połączono') : (r?.error || 'brak odpowiedzi') }
-  console.log('[atem-usb]', r)
+// −/+ przy silniku: krótkie kliknięcie — skok o ustawioną wartość, przytrzymanie (ponad 250 ms) — jazda płynna
+const press = new Map<number, { t: number, held: boolean, dir: number }>()
+const stepOf = (g: Gimbal, addr: number) => addr === ZOOM ? tune(g).stepZ : tune(g).stepF
+function motorDown(g: Gimbal, dir: number, addr: number) {
+  const k = motorKey(g, addr)
+  clearTimeout(press.get(k)?.t)
+  const p = { t: 0, held: false, dir }
+  p.t = window.setTimeout(() => { p.held = true; startZoom(g, dir, addr, tune(g).hold) }, 250)
+  press.set(k, p)
 }
-const afInputs = computed(() => atem.value.connected ? atem.value.inputs.filter(x => x.camera).map(x => ({ id: x.id, name: x.id + ' · ' + x.name })) : [1, 2, 3, 4, 5, 6, 7, 8].map(id => ({ id, name: 'Kamera ' + id })))
+function motorUp(g: Gimbal, addr: number, cancel = false) {
+  const k = motorKey(g, addr), p = press.get(k)
+  if (!p) return
+  press.delete(k); clearTimeout(p.t)
+  if (p.held) stopZoom(g, addr)
+  else if (!cancel) nudgeZoom(g, p.dir, addr)
+}
+onBeforeUnmount(() => press.forEach(p => clearTimeout(p.t)))
+const lensOpen = ref<Gimbal | null>(null) // okno „Kamera i obiektyw”
+const camOpen = ref<{ input: number, title: string } | null>(null) // okno ustawień kamery Blackmagic
+// gimbal, którego kamera jest teraz na wizji ATEM (po USB albo po sieci)
+const onAir = (g: Gimbal) => !!atemInput(g) && atem.value.connected && atem.value.program === atemInput(g)
 const afFlash = (g: Gimbal) => Date.now() - (afState[g.key] || 0) < 1500
 const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onBeforeUnmount(() => clearInterval(tickTimer))
 </script>
@@ -68,10 +110,12 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
         <span v-if="scan.error" class="cams-note bad">{{ scan.error }}</span>
       </template>
       <span v-for="g in gimbals" :key="g.key" class="cams-group" :class="{ dim: g.state !== 'on' }" role="group" :aria-label="'Ujęcia: ' + label(g)">
+        <span v-if="onAir(g)" class="cams-air" title="Kamera z tego gimbala jest teraz na wizji ATEM">NA WIZJI</span>
         <b v-if="gimbals.length > 1 || g.state !== 'on' || g.asleep" class="cams-tag" :class="{ bad: g.state !== 'on' || g.asleep }" :title="g.name">
           {{ label(g) }}<template v-if="g.state !== 'on' || g.asleep"> · {{ g.state === 'connecting' ? (g.reconnects !== undefined || g.log[0]?.includes('ponownie') ? 'łączę ponownie…' : 'łączę…') : g.state === 'off' ? 'rozłączony' : 'śpi' }}</template>
         </b>
         <button v-if="g.state === 'off'" @click="reconnect(g)"><Icon name="refresh" />Połącz</button>
+        <span v-if="batt(g) && batt(g)!.pct <= 15 && !batt(g)!.charging" class="cams-note bad" title="Bateria gimbala prawie pusta">bateria {{ batt(g)!.pct }}%</span>
         <span v-for="(s, i) in shotsOf(g)" :key="i" class="cams-shot" :class="{ on: lastShot[g.key] === i, edit: isEd(g, i) }">
           <ShotPeek :g="g" :i="i" @edit="openEdit(g, i)" />
           <button class="cams-go" :disabled="!live(g) && g.state !== 'connecting'" @click="goShot(g, i)"><Icon name="camera" />{{ s.name }}</button>
@@ -84,12 +128,14 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
       </span>
     </div>
 
-    <ShotEditor v-if="editor && edG && folded" class="cams-ed" :ed="editor" :g="edG" @close="editor = null" />
+    <ShotEditor v-if="editor && edG" :ed="editor" :g="edG" @close="editor = null" />
 
     <div v-if="!folded && gimbals.length" class="cams-pads">
       <section v-for="g in gimbals" :key="g.key" class="cams-pad" :class="{ dim: !live(g) }" :aria-label="'Sterowanie: ' + label(g)">
         <header class="cams-pad-head">
           <b class="cams-tag">{{ label(g) }}</b>
+          <span v-if="onAir(g)" class="cams-air" title="Kamera z tego gimbala jest teraz na wizji ATEM">NA WIZJI</span>
+          <span v-if="batt(g)" class="cams-batt" :class="{ low: batt(g)!.pct <= 20 && !batt(g)!.charging }" :title="'Bateria gimbala: ' + batt(g)!.volt.toFixed(2).replace('.', ',') + ' V, ' + batt(g)!.temp.toFixed(0) + ' °C' + (batt(g)!.charging ? ', ładuje się' : '')"><i :style="{ width: batt(g)!.pct + '%' }"></i><b>{{ batt(g)!.pct }}%</b><template v-if="batt(g)!.charging"> ⚡</template></span>
           <span class="cams-pose" title="Położenie z gimbala: obrót (pan), pochylenie (tilt), przechył (roll)">
             <span>Pan <b>{{ deg(g.pose?.yaw) }}</b></span><span>Tilt <b>{{ deg(g.pose?.pitch) }}</b></span><span>Roll <b>{{ deg(g.pose?.roll) }}</b></span>
           </span>
@@ -119,65 +165,47 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
             <GimbalMap :g="g" :disabled="!live(g)" @edit="i => openEdit(g, i)" :edit="editor?.key === g.key ? editor.i : undefined" :draft="editor?.key === g.key ? editor.pose : null" />
           </div>
 
-          <div class="cams-col cams-focus" :class="{ off: !g.zoom.seen }" :title="g.zoom.seen ? (g.zoom.calibrated ? 'Focus motor — przeciągnij suwak albo przytrzymaj −/+' : 'Focus motor nie jest skalibrowany') : 'Focus motor nie odpowiada — podłącz go do gimbala'">
-            <span class="cams-sub"><Icon name="zoomIn" />Focus motor <b>{{ g.zoom.seen ? (g.zoom.calibrated ? (drag[g.key] ?? g.zoom.pos ?? '—') : 'bez kalibracji') : 'brak' }}</b></span>
-            <span v-if="g.zoom.seen && g.zoom.mode" class="cams-note bad">Przełącz silnik na F (przycisk ○ na silniku) — w trybie {{ g.zoom.mode === 1 ? 'I' : 'Z' }} rusza tylko raz.</span>
-            <span v-else-if="g.zoom.seen && !g.zoom.calibrated" class="cams-note bad">Skalibruj: dwa razy ○ na silniku.</span>
-            <input type="range" min="0" max="4095" step="1" :value="drag[g.key] ?? g.zoom.pos ?? 0" :disabled="g.state !== 'on' || !g.zoom.calibrated" aria-label="Pozycja focus motora" @pointerdown="focusDown(g)" @input="focusInput(g, val($event))">
-            <span class="cams-row">
-              <button class="small" :disabled="g.state !== 'on' || !g.zoom.calibrated" aria-label="Focus motor w stronę 0 (przytrzymaj)" @pointerdown.prevent="zoomHold(g, -1)" @pointerup="stopZoom(g)" @pointerleave="stopZoom(g)" @pointercancel="stopZoom(g)">−</button>
-              <span class="cams-note">przytrzymaj</span>
-              <button class="small" :disabled="g.state !== 'on' || !g.zoom.calibrated" aria-label="Focus motor w stronę 4095 (przytrzymaj)" @pointerdown.prevent="zoomHold(g, 1)" @pointerup="stopZoom(g)" @pointerleave="stopZoom(g)" @pointercancel="stopZoom(g)">+</button>
-            </span>
-            <div class="cams-af" title="Autofocus kamery Blackmagic (np. Pocket 4K) przez ATEM — kamera po HDMI, obiektyw z AF">
-              <span class="cams-sub"><Icon name="target" />Autofocus kamery</span>
-              <span class="cams-af-row">
-                <select :value="atemInput(g)" aria-label="Wejście ATEM z tą kamerą" title="Na którym wejściu ATEM jest kamera na tym gimbalu" @change="setAtemInput(g, val($event))">
-                  <option :value="0">Kamera w ATEM…</option>
-                  <option v-for="inp in afInputs" :key="inp.id" :value="inp.id">{{ inp.name }}</option>
-                </select>
-                <button class="small" :class="{ on: tick >= 0 && afFlash(g) }" :disabled="!atemInput(g)" @click="autofocus(g)">{{ tick >= 0 && afFlash(g) ? 'Wysłano' : 'AF' }}</button>
+          <div class="cams-col cams-focus">
+            <div v-for="m in motorsShown(g)" :key="m.addr" class="cams-motor" :class="{ off: !m.seen }" :title="m.seen ? (m.calibrated ? motorName(m) + ' — przeciągnij suwak albo przytrzymaj −/+' : 'Silnik nie jest skalibrowany') : 'Silnik nie odpowiada — podłącz go do gimbala'">
+              <span class="cams-sub"><Icon name="zoomIn" />{{ m.seen ? motorName(m) : 'Silnik' }} <small>{{ m.seen ? (m.mode === 2 ? 'Z' : m.mode === 1 ? 'I' : 'F') : '' }}</small> <b>{{ m.seen ? (m.calibrated ? motorShown(g, m) : 'bez kalibracji') : 'brak' }}</b><em v-if="m.addr === FOCUS && calState[g.key]?.busy" class="cams-cal">kalibracja…</em></span>
+              <span v-if="m.seen && !m.calibrated" class="cams-note bad">Skalibruj: dwa razy ○ na silniku.</span>
+              <button v-if="locked(g, m)" class="small cams-calbtn" title="Obiektyw bez ograniczników: silnik F działa dopiero po kalibracji" @click="lensOpen = g"><Icon name="gear" />Skalibruj silnik F</button>
+              <template v-else>
+              <input type="range" :min="win(g, m.addr)?.o ?? 0" :max="win(g, m.addr) ? win(g, m.addr)!.o + win(g, m.addr)!.L : 4095" step="1" :value="drag[motorKey(g, m.addr)] ?? m.pos ?? 0" :disabled="g.state !== 'on' || !m.calibrated || !!calState[g.key]?.busy" :aria-label="'Pozycja silnika ' + motorName(m)" @pointerdown="focusDown(g, m.addr)" @input="focusInput(g, m.addr, val($event))">
+              <span class="cams-row cams-step">
+                <button v-for="d in [-1, 1]" :key="d" class="small" :disabled="g.state !== 'on' || !m.calibrated" :aria-label="motorName(m) + (d < 0 ? ' w stronę 0' : ' w stronę 4095')" :title="'Kliknij — o ' + stepOf(g, m.addr) + ', przytrzymaj — płynnie'" @pointerdown.prevent="motorDown(g, d, m.addr)" @pointerup="motorUp(g, m.addr)" @pointerleave="motorUp(g, m.addr, true)" @pointercancel="motorUp(g, m.addr, true)">{{ d < 0 ? '−' : '+' }}</button>
               </span>
-              <label class="cams-check"><input type="checkbox" :checked="autoFocusOn(g)" :disabled="!atemInput(g)" @change="setAutoFocus(g, ($event.target as HTMLInputElement).checked)"><span>Po każdym ujęciu</span></label>
-              <span v-if="!atem.connected" class="cams-note">Przez USB — potrzebny zainstalowany ATEM Software Control. <button class="linkbtn" :disabled="usbProbe.busy" @click="probeUsb">Sprawdź połączenie</button></span>
-              <span v-if="usbProbe.text" class="cams-note" :class="{ bad: usbProbe.ok === false, okc: usbProbe.ok }">{{ usbProbe.text }}</span>
+              </template>
+            </div>
+            <div v-if="atemInput(g)" class="cams-motor" title="Ostrość obiektywu przez ATEM (wartość bezwzględna, jak w ATEM Software Control)">
+              <span class="cams-sub"><Icon name="target" />Ostrość <small>ATEM</small> <b>{{ Math.round(lensVal(g) * 100) }}%</b></span>
+              <input type="range" min="0" max="1000" step="1" :value="Math.round(lensVal(g) * 1000)" aria-label="Ostrość przez ATEM: w lewo bliżej, w prawo dalej" @input="lensInput(g, val($event))" @change="lensUp(g)">
+              <span class="cams-row cams-step">
+                <button class="small" aria-label="Ostrość bliżej" title="Bliżej o 1%" @click="lensStep(g, -1)">−</button>
+                <button class="small" aria-label="Ostrość dalej" title="Dalej o 1%" @click="lensStep(g, 1)">+</button>
+              </span>
+            </div>
+            <div class="cams-af">
+              <button class="cams-af-btn" :class="{ on: tick >= 0 && afFlash(g), busy: mafState[g.key]?.busy, off: !!afMethod(g) && !!afBlock(g) && !mafState[g.key]?.busy }" :aria-disabled="!!afMethod(g) && !!afBlock(g)" :title="afTip(g)" @click="afClick(g)"><Icon name="target" />{{ mafState[g.key]?.busy ? 'Szukam… (stop)' : tick >= 0 && afFlash(g) ? 'Ostro' : 'Autofocus' }}<small v-if="autoFocusOn(g)" class="cams-af-auto" title="Autofocus robi się też sam po każdym ujęciu">auto</small></button>
+              <button class="iconbtn cams-af-set" :class="{ warn: !afMethod(g) }" title="Ustawienia gimbala: autofocus, skok −/+, szybkość, płynność, joystick, obraz kamery" aria-label="Ustawienia kamery i obiektywu" @click="lensOpen = g"><Icon name="gear" /></button>
             </div>
           </div>
         </div>
 
-        <div class="cams-tune" role="group" aria-label="Ustawienia ruchu">
-          <label title="Szybkość obrotu w poziomie (pan) przy pełnym wychyleniu joysticka, także z telefonu. Shift — wolniej.">
-            <span>Szybkość pan</span>
-            <input type="range" min="5" max="100" step="5" :value="tune(g).speedX" @input="setTune(g, { speedX: val($event) })">
-            <b>{{ tune(g).speedX }}%</b>
-          </label>
-          <label title="Szybkość pochylenia (tilt) przy pełnym wychyleniu joysticka.">
-            <span>Szybkość tilt</span>
-            <input type="range" min="5" max="100" step="5" :value="tune(g).speedY" @input="setTune(g, { speedY: val($event) })">
-            <b>{{ tune(g).speedY }}%</b>
-          </label>
-          <label title="Jak łagodnie kamera rusza i hamuje przy joysticku. 0 — od razu, więcej — miękko.">
-            <span>Płynność</span>
-            <input type="range" min="0" max="100" step="10" :value="tune(g).smooth" @input="setTune(g, { smooth: val($event) })">
-            <b>{{ tune(g).smooth }}%</b>
-          </label>
-          <label title="Ile trwa przejazd do ujęcia i do miejsca klikniętego na mapie (kamera i focus motor razem). Ujęcie może mieć własny czas.">
+        <div class="cams-tune" role="group" aria-label="Przejście do ujęć">
+          <label title="Ile trwa przejazd do ujęcia i do miejsca klikniętego na mapie (kamera i silniki razem). Ujęcie może mieć własny czas.">
             <span>Przejście do ujęć</span>
             <input type="range" :min="TIME_MIN" :max="TIME_MAX" step="0.5" :value="tune(g).time" @input="setTune(g, { time: val($event) })">
             <b>{{ sec(tune(g).time) }}</b>
           </label>
-          <div class="cams-tune-seg" title="Jedna oś: w bok — sam obrót, w górę/dół — samo pochylenie (oś wybiera pierwszy ruch, do puszczenia). Dowolny — także po skosie.">
-            <span>Joystick</span>
-            <span class="cams-seg" role="group" aria-label="Ruch joysticka">
-              <button type="button" class="small" :class="{ on: tune(g).axis }" :aria-pressed="tune(g).axis" @click="setTune(g, { axis: true })">Jedna oś</button>
-              <button type="button" class="small" :class="{ on: !tune(g).axis }" :aria-pressed="!tune(g).axis" @click="setTune(g, { axis: false })">Dowolny</button>
-            </span>
-          </div>
+          <span class="cams-tune-sum">Pan {{ tune(g).speedX }}% · Tilt {{ tune(g).speedY }}% · płynność {{ tune(g).smooth }}% · {{ tune(g).axis ? 'jedna oś' : 'dowolny' }}</span>
+          <button class="small cams-tune-more" title="Szybkość pan i tilt, płynność, joystick, autofocus, skok −/+" @click="lensOpen = g"><Icon name="gear" />Ustawienia gimbala</button>
         </div>
 
-        <ShotEditor v-if="editor && edG === g" :ed="editor" :g="g" @close="editor = null" />
       </section>
     </div>
+    <LensSettings v-if="lensOpen" :g="lensOpen" @close="lensOpen = null" @camera="camOpen = { input: atemInput(lensOpen!), title: label(lensOpen!) }; lensOpen = null" />
+    <CameraSettings v-if="camOpen" :input="camOpen.input" :title="camOpen.title" @close="camOpen = null" />
     <p v-for="g in gimbals.filter(x => x.error)" :key="'e' + g.key" class="cams-note bad cams-err">{{ gimbals.length > 1 ? label(g) + ': ' : '' }}{{ g.error }}</p>
   </div>
 </template>
@@ -195,8 +223,8 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 .cams-tag.bad { color: #ff8a8d; }
 .cams-shot { position: relative; display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 12px; background: var(--panel3, #262626); }
 .cams-shot > button { border: 0 !important; background: transparent; display: inline-flex; align-items: center; gap: 6px; }
-.cams-go { padding: 8px 6px 8px 14px; border-radius: 12px 0 0 12px; font-size: 14px; }
-.cams-pen { padding: 0 10px; border-radius: 0 12px 12px 0; color: var(--muted); border-left: 1px solid var(--line) !important; }
+.cams-go { padding: 6px 4px 6px 11px; border-radius: 12px 0 0 12px; font-size: 13px; }
+.cams-pen { padding: 0 8px; border-radius: 0 12px 12px 0; color: var(--muted); border-left: 1px solid var(--line) !important; }
 .cams-pen:hover:not(:disabled) { color: var(--text); }
 .cams-shot:hover :deep(.peek), .cams-shot:focus-within :deep(.peek) { display: block; }
 .cams-shot:hover { z-index: 20; }
@@ -218,14 +246,18 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 .cams-pose { display: inline-flex; gap: 14px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cams-pose b { color: var(--text); font-weight: 600; display: inline-block; min-width: 44px; }
 .cams-conn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
-.cams-af { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
-.cams-af-row { display: flex; gap: 6px; }
-.cams-note.okc { color: #3ccf73; }
-.cams-af-row select { flex: 1; min-width: 0; }
-.cams-af-row button { flex: none; min-width: 44px; }
-.cams-af button.on { border-color: #3ccf73; color: #3ccf73; }
-.cams-check { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-size: 12px; color: var(--text); cursor: pointer; }
-.cams-check input { width: 16px !important; height: 16px; margin: 0; flex: none; accent-color: var(--accent); }
+.cams-af { display: flex; gap: 6px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cams-af-btn { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.cams-af-btn.on { border-color: #3ccf73; color: #3ccf73; }
+.cams-calbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-color: var(--accent); color: var(--accent); }
+.cams-cal { font-style: normal; font-size: 11px; color: var(--accent); }
+.cams-af-btn.off { opacity: .45; cursor: not-allowed; }
+.cams-af-btn.busy { border-color: var(--accent); color: var(--accent); }
+.cams-tune-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cams-tune-more { display: inline-flex; align-items: center; gap: 6px; }
+.cams-af-auto { padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); font-size: 10.5px; font-weight: 700; }
+.cams-af-set { flex: none; }
+.cams-af-set.warn { color: var(--accent); }
 .cams-save { display: inline-flex; align-items: center; gap: 6px; }
 
 .cams-main { display: grid; grid-template-columns: auto minmax(280px, 1fr) minmax(170px, 220px); gap: 18px; align-items: start; }
@@ -243,7 +275,16 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 .cams-sub { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .cams-sub b { color: var(--text); font-variant-numeric: tabular-nums; }
 .cams-focus { padding-left: 18px; border-left: 1px solid var(--line); }
-.cams-focus.off { opacity: .6; }
+.cams-motor { display: flex; flex-direction: column; gap: 8px; }
+.cams-motor + .cams-motor { padding-top: 10px; border-top: 1px solid var(--line); }
+.cams-motor.off { opacity: .6; }
+.cams-motor small { color: var(--muted); font-size: 11px; }
+.cams-air { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: #fff; background: #e5484d; border-radius: 4px; padding: 2px 6px; }
+.cams-batt { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.cams-batt i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, #3ccf73 22%, transparent); z-index: 0; }
+.cams-batt b { position: relative; color: var(--text); font-weight: 600; }
+.cams-batt.low { border-color: #e5484d; }
+.cams-batt.low i { background: rgba(229, 72, 77, .3); }
 .cams-focus input { width: 100%; accent-color: var(--accent); }
 .cams-focus .cams-row { justify-content: space-between; }
 .cams-focus .cams-row button { min-width: 40px; font-size: 16px; font-weight: 700; }

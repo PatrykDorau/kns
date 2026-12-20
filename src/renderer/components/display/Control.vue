@@ -23,7 +23,7 @@ import BiblePopup from '@/components/display/BiblePopup.vue'
 import {
   bibleOpen, view, addFiles, api, busy, canGo, displayId, displays, followStep, frozen, frozenAt, frozenLabel, goLive, jumpToKey, role, loopPlaying, loopStep, selectedStep, stepLoop, hidden, init, label, liveId, liveIsVideo, liveItem, liveView,
   managerOpen, mirroring, notice, output, selected, selectedId, selectedIndex, selectedView, previewVideo, selectedFrozen, sendText, serviceList, serviceModal, startRename, stepBy, tab, textPopup, toggleFrozen, toggleHidden,
-  textDirty, toggleOutput, verses, video, savedOrder, songOrder, useSongOrder,
+  textDirty, toggleOutput, verses, video, savedOrder, songOrder, useSongOrder, setVerse, verseKey, songIndex, lyricsParts, streamPart,
 } from '@/stores'
 
 const previewStage = ref(null)
@@ -32,7 +32,9 @@ const guideOpen = ref(false) // „Krok po kroku”: przygotowanie do nabożeńs
 const stageOpen = ref(false) // „Ekran sceny”: kaznodzieja i zespół — adres, czas kazania, wiadomości
 const noticeOpen = ref(false) // „Powiadomienia”: wezwania z Kids Club i ekran pytań — ręcznie, na żądanie
 // Wysokość elementów pod dużym podglądem: nagłówek, przyciski i skróty (220), pasek filmu, „wyślij zmiany”, następny slajd.
-const reserve = computed(() => `calc(${170 + (bar.value ? 56 : 0) + (textDirty.value ? 56 : 0) + (nextSlot.value ? 34 : 0)}px${nextSlot.value ? ' + var(--mini)' : ''})`)
+// Pieśń: pod podglądem siatka wszystkich slajdów (ok. 40% wysokości) — zamiast małego „następnego slajdu”.
+const songGrid = computed(() => selected.value?.type === 'song' && canGo.value)
+const reserve = computed(() => `calc(${170 + (bar.value ? 56 : 0) + (textDirty.value ? 56 : 0) + (nextSlot.value ? 34 : 0)}px${nextSlot.value ? ' + var(--mini)' : ''}${songGrid.value ? ' + 40cqh' : ''})`)
 // Następny slajd pieśni albo pętli — mały podgląd pod przyciskami, żeby wiedzieć, co będzie dalej.
 const nextView = computed(() => {
   const it = selected.value
@@ -45,8 +47,21 @@ const nextView = computed(() => {
   return null
 })
 // Miejsce na następny slajd zostaje też na ostatnim slajdzie — duży podgląd nie zmienia wtedy rozmiaru.
-const nextSlot = computed(() => { const it = selected.value; return !!it && canGo.value && (it.type === 'song' ? verses(it).length > 1 : it.type === 'scene' && (selectedView.value?.slides?.length || 0) > 1) })
+const nextSlot = computed(() => { const it = selected.value; return !!it && canGo.value && (it.type === 'scene' && (selectedView.value?.slides?.length || 0) > 1) })
 const dragging = ref(false)
+// siatka slajdów idzie za bieżącym slajdem (strzałki, klawisze 1–9)
+const sgrid = ref<HTMLElement | null>(null)
+// co naprawdę widać na rzutniku: zamrożony — slajd z chwili zamrożenia (a nie ten, po którym się przesuwasz), ukryty — nic
+const iceAt = (i: number) => frozen.value && frozenAt.value?.id === selected.value?.id && frozenAt.value?.index === i
+const onAir = (i: number) => !frozen.value && !hidden.value && selected.value?.id === liveId.value && i === songIndex.value
+// (przewija tylko siatkę — scrollIntoView przesuwał też ukryte przewijanie okna wyżej)
+watch([selectedIndex, songGrid], () => requestAnimationFrame(() => {
+  const box = sgrid.value, cur = box?.children[selectedIndex.value] as HTMLElement | undefined
+  if (!box || !cur) return
+  const top = cur.offsetTop, gap = 6 // .sgrid ma position: relative
+  if (top < box.scrollTop) box.scrollTo({ top: top - gap, behavior: 'smooth' })
+  else if (top + cur.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTo({ top: top + cur.offsetHeight - box.clientHeight + gap, behavior: 'smooth' })
+}))
 
 const displayLabel = d => `${d.label} — ${d.width}×${d.height}${d.current ? ' (ten ekran)' : ''}`
 
@@ -166,7 +181,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
       <MirrorStatus />
       <span class="spacer"></span>
       <label v-if="displays.length > 1" class="screen">
-        Wyświetlaj na
+        <span class="lbl-wide">Wyświetlaj na</span>
         <select v-model="displayId" :disabled="output.open" title="Ekran (rzutnik), na którym pojawi się obraz">
           <option v-for="d in displays" :key="d.id" :value="d.id">{{ displayLabel(d) }}</option>
         </select>
@@ -176,7 +191,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
         <span class="dot"></span>
         {{ output.waiting ? 'Czekam na rzutnik… (anuluj)' : output.open ? 'Zakończ wyświetlanie' : 'Rozpocznij wyświetlanie' }}
       </button>
-      <button class="guidebtn" :class="{ on: guideOpen }" :aria-pressed="guideOpen" title="Przeprowadzi Cię przez wszystko, co trzeba zrobić przed nabożeństwem" @click="guideOpen = !guideOpen"><Icon name="route" />Krok po kroku</button>
+      <button class="guidebtn" :class="{ on: guideOpen }" :aria-pressed="guideOpen" aria-label="Krok po kroku" title="Przeprowadzi Cię przez wszystko, co trzeba zrobić przed nabożeństwem" @click="guideOpen = !guideOpen"><Icon name="route" /><span class="lbl-wide">Krok po kroku</span></button>
       <span class="np-wrap">
         <button class="iconbtn" :class="{ on: stageOpen || stage.msg || stage.timer || stage.win }" title="Ekran sceny — dla kaznodziei i zespołu: co na rzutniku i co dalej, czas kazania, wiadomości" aria-label="Ekran sceny" :aria-expanded="stageOpen" @click="stageOpen = !stageOpen; noticeOpen = false"><Icon name="stage" /></button>
         <StagePanel v-if="stageOpen" @close="stageOpen = false" />
@@ -212,8 +227,11 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
       </section>
 
       <!-- Duży podgląd zostawia miejsce na wszystko, co jest pod nim (przyciski, film, następny slajd). -->
-      <section class="center" :style="{ '--reserve': reserve }">
+      <section class="center" :class="{ song: songGrid }" :style="{ '--reserve': reserve }">
         <h2>Podgląd<span v-if="selected" class="h2name"> · {{ label(selected) }}</span></h2>
+        <!-- pieśń: podgląd i przyciski obok siebie u góry, a cała reszta wysokości — siatka slajdów -->
+        <div class="toprow">
+        <div class="topleft">
         <div class="frame">
           <div class="preview" :class="{ hiddenlive: liveId && hidden, frozenlive: liveId && frozen }">
             <div v-if="liveId && (hidden || frozen)" class="state" role="status">
@@ -240,13 +258,16 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
           <span>Zmiany w tekście nie są jeszcze na rzutniku.</span>
           <button class="primary" @click="sendText"><Icon name="check" />Wyślij zmiany</button>
         </div>
+        </div>
 
-        <div class="bar">
+        <div class="bar ctl">
           <button class="go" :disabled="!canGo" @click="goLive"><Icon name="monitor" />Wyświetl</button>
           <template v-if="selected?.type === 'song' && canGo">
+            <span class="navgrp">
             <button class="iconbtn solid" title="Poprzedni slajd (strzałka w lewo lub w górę)" aria-label="Poprzedni slajd" :disabled="selectedIndex === 0" @click="stepBy(-1)"><Icon name="left" /></button>
             <span class="time">{{ selectedIndex + 1 }} / {{ verses(selected).length }}</span>
             <button class="iconbtn solid" title="Następny slajd (strzałka w prawo lub w dół)" aria-label="Następny slajd" :disabled="selectedIndex >= verses(selected).length - 1" @click="stepBy(1)"><Icon name="right" /></button>
+            </span>
             <button v-if="savedOrder(selected)" class="small ordtgl" :class="{ on: !!songOrder(selected) }" :aria-pressed="!!songOrder(selected)" :title="songOrder(selected) ? 'Teraz kolejność z próby — kliknij, żeby pokazać każdą zwrotkę raz, jak w tekście' : 'Teraz jak w tekście — kliknij, żeby wrócić do kolejności z próby'" @click="useSongOrder(selected, !songOrder(selected))"><Icon name="sort" />{{ songOrder(selected) ? 'Z próby' : 'Jak w tekście' }}</button>
           </template>
           <template v-if="selected?.type === 'scene' && canGo">
@@ -264,7 +285,16 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
           </button>
           <span class="notice" role="status">{{ busy || notice }}</span>
         </div>
+        </div>
 
+        <ol v-if="songGrid" ref="sgrid" class="sgrid" aria-label="Slajdy pieśni — kliknij, aby pokazać">
+          <li v-for="(v, i) in verses(selected)" :key="i">
+            <button :class="{ current: i === selectedIndex, live: onAir(i), ice: iceAt(i) }" :aria-current="i === selectedIndex ? 'step' : undefined" :title="v + (i < 9 ? '\n\n(klawisz ' + (i + 1) + ')' : '')" @click="setVerse(i)">
+              <span class="sg-n" :class="{ key: verseKey(selected, i) !== String(i + 1) }" :aria-label="'Slajd ' + verseKey(selected, i)">{{ verseKey(selected, i) }}</span><span v-if="onAir(i) || iceAt(i)" class="sg-live" :class="{ ice: iceAt(i) }">{{ iceAt(i) ? 'zamrożone na rzutniku' : 'na rzutniku' }}</span><span class="sg-t">{{ v }}</span>
+              <em v-if="onAir(i) && lyricsParts.length > 1" class="vpart" title="Ta część zwrotki jest teraz w napisach na streamie">stream {{ streamPart + 1 }}/{{ lyricsParts.length }}</em>
+            </button>
+          </li>
+        </ol>
         <div v-if="nextSlot" class="nextslide">
           <span class="nl">Następny slajd</span>
           <div class="mini"><Stage v-if="nextView" :item="nextView" /><span v-else class="mini-end">Ostatni slajd</span></div>

@@ -9,6 +9,9 @@
 <!-- Pilot kamer: telefon steruje gimbalami DJI połączonymi z komputerem Streamu (aplikacja na komputer → Stream → „Gimbale DJI”
      → „Pilot kamer na telefonie”, kod QR). Adres: /kamery?k=KLUCZ. Wszystko idzie kanałem na żywo bazy „kamery-KLUCZ”
      (bez zapisu, bez logowania), więc telefon może być w innej sieci niż komputer — wystarczy internet.
+     Podgląd: obraz z komputera (ATEM po USB — to, co jest na wizji) bezpośrednio przez WebRTC; kanał bazy tylko zestawia
+     połączenie. Każdy operator wybiera swoją kamerę (zapamiętane po nazwie gimbala); gdy jest na wizji — czerwona ramka,
+     gdy nie — w rogu jej ostatnia klatka z wizji.
      Joystick wysyła kierunek co 150 ms, póki palec na nim leży; komputer sam zatrzymuje ruch, gdy polecenia przestaną
      przychodzić (zerwane połączenie nie zostawi kręcącej się kamery). -->
 <style>
@@ -25,17 +28,29 @@
   #tabs button { flex: 1; padding: 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: 700 15px/1.2 inherit; font-family: inherit; }
   #tabs button.on { border-color: var(--accent); color: var(--accent); }
   #tabs small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
+  #view { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; border: 3px solid var(--line); flex: none; }
+  #view.air { border-color: #e5484d; }
+  #view video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #vmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); font-size: 14px; }
+  #badge { position: absolute; left: 8px; top: 8px; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.65); font-size: 13px; font-weight: 600; }
+  #view.air #badge { background: #e5484d; color: #fff; letter-spacing: .04em; }
+  #pip { position: absolute; right: 8px; bottom: 8px; width: 34%; border-radius: 8px; overflow: hidden; border: 2px solid var(--accent); background: #000; }
+  #pip img { width: 100%; display: block; }
+  #pip span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px; background: rgba(0,0,0,.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #vbtn { flex: none; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2); color: var(--muted); font: 600 13px/1 inherit; font-family: inherit; }
+  #vbtn.on { color: var(--accent); border-color: var(--accent); }
+  #side .row { display: flex; gap: 6px; } #side .row button { flex: 1; }
   #note { margin: 0; padding: 10px 12px; border-radius: 12px; background: #3a1b1c; color: #ff8c8f; font-size: 14px; }
   #shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
   #shots button { min-height: 58px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: 700 16px/1.2 inherit; font-family: inherit; touch-action: manipulation; }
   #shots button.last { border-color: var(--accent); color: var(--accent); }
   #shots button.add { border-style: dashed; color: var(--muted); font-weight: 600; }
-  #ctl { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; min-height: 220px; }
-  #stick { position: relative; justify-self: center; width: min(62vw, 280px); aspect-ratio: 1; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); touch-action: none; display: grid; place-items: center; }
+  #ctl { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 220px; }
+  #stick { position: relative; justify-self: center; width: min(56vw, 280px); aspect-ratio: 1; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); touch-action: none; display: grid; place-items: center; }
   #stick::before { content: ''; position: absolute; inset: 24%; border-radius: 50%; border: 1px dashed var(--line); }
   #knob { width: 40%; aspect-ratio: 1; border-radius: 50%; background: var(--panel3); border: 1px solid var(--muted); box-shadow: 0 3px 10px rgba(0,0,0,.5); pointer-events: none; }
   #stick.on { border-color: var(--accent); } #stick.on #knob { background: var(--accent); border-color: var(--accent); }
-  #side { display: flex; flex-direction: column; gap: 10px; width: 92px; }
+  #side { display: flex; flex-direction: column; gap: 8px; width: 112px; }
   #side button { padding: 14px 6px; border: 0; border-radius: 16px; background: var(--panel2); color: var(--text); font: 700 15px/1.1 inherit; font-family: inherit; touch-action: none; }
   #side .z { font-size: 28px; padding: 10px 6px; }
   #side small { text-align: center; color: var(--muted); font-size: 12px; }
@@ -50,8 +65,9 @@
 </style>
 </head>
 <body>
-<header><span id="st"><i></i><span id="stt">Łączenie…</span></span><b>Pilot kamer</b></header>
+<header><span id="st"><i></i><span id="stt">Łączenie…</span></span><b>Pilot kamer</b><button id="vbtn" class="on" aria-pressed="true">Podgląd</button></header>
 <div id="tabs" class="hide"></div>
+<div id="view" class="hide"><video id="vid" muted playsinline autoplay></video><div id="vmsg">Łączę podgląd…</div><span id="badge" class="hide"></span><div id="pip" class="hide"><img id="pipimg" alt=""><span id="piptxt"></span></div></div>
 <p id="note" class="hide"></p>
 <div id="shots" class="hide"></div>
 <div id="ctl" class="hide">
@@ -59,8 +75,9 @@
   <div id="side">
     <button id="center">Środek</button>
     <small>Focus</small>
-    <button class="z" id="zin" aria-label="Zbliż">+</button>
-    <button class="z" id="zout" aria-label="Oddal">−</button>
+    <div class="row"><button class="z" id="fout" aria-label="Focus w stronę 0">−</button><button class="z" id="fin" aria-label="Focus w stronę 4095">+</button></div>
+    <small id="zlbl">Zoom</small>
+    <div class="row" id="zrow"><button class="z" id="zout" aria-label="Zoom w stronę 0">−</button><button class="z" id="zin" aria-label="Zoom w stronę 4095">+</button></div>
   </div>
 </div>
 <div id="empty">Czekam na komputer ze Streamem…</div>
@@ -71,11 +88,13 @@
   if (!key) document.body.classList.add('nokey')
   const $ = id => document.getElementById(id)
   const sb = supabase.createClient('https://igkjlgdpvgdeqfqctnnf.supabase.co', 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI', { auth: { persistSession: false, autoRefreshToken: false } })
-  let ch = null, ok = false, last = 0, retry = 0, cams = [], sel = +(localStorage.getItem('kamery-sel') || 0)
+  let ch = null, ok = false, last = 0, retry = 0, cams = [], sel = 0, prog = ''
+  let myName = localStorage.getItem('kamery-cam') || '' // moja kamera — po nazwie gimbala (numery zmieniają się po restarcie komputera)
+  const snaps = {} // k → { img, at }
   const status = (good, text) => { $('st').classList.toggle('ok', good); $('stt').textContent = text }
   const send = m => { if (ok) ch.send({ type: 'broadcast', event: 'm', payload: m }).catch(() => {}) }
   const buzz = () => navigator.vibrate && navigator.vibrate(10)
-  const cam = () => cams.find(c => c.k === sel) || cams[0]
+  const cam = () => cams.find(c => c.name === myName) || cams.find(c => c.k === sel) || cams[0]
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   function render() {
@@ -84,19 +103,30 @@
     $('empty').classList.toggle('hide', !!c)
     $('empty').textContent = 'Komputer jest połączony, ale nie ma na nim połączonego gimbala. Połącz gimbal w Streamie.'
     for (const id of ['tabs', 'shots', 'ctl']) $(id).classList.toggle('hide', !c)
+    $('view').classList.toggle('hide', !videoOn)
     if (!c) { $('note').classList.add('hide'); return }
     sel = c.k
+    // podgląd: moja kamera na wizji — czerwona ramka; nie — co jest na wizji i w rogu moja ostatnia klatka
+    $('view').classList.toggle('air', !!c.air)
+    $('badge').textContent = c.air ? 'TWOJA KAMERA NA WIZJI' : prog ? 'Na wizji: ' + prog : ''
+    $('badge').classList.toggle('hide', !c.air && !prog)
+    const sn = !c.air && snaps[c.k]
+    $('pip').classList.toggle('hide', !sn)
+    if (sn) { $('pipimg').src = sn.img; $('piptxt').textContent = 'twoja kamera · ' + ago(sn.at) }
+    const mot = c.motors || ['f']
+    $('zlbl').classList.toggle('hide', !mot.includes('z')); $('zrow').classList.toggle('hide', !mot.includes('z'))
     $('tabs').classList.toggle('hide', cams.length < 2)
-    $('tabs').innerHTML = cams.map(x => `<button data-k="${x.k}" class="${x.k === sel ? 'on' : ''}">${esc(x.name)}<small>${x.state !== 'on' ? 'rozłączony' : x.asleep ? 'śpi' : 'gotowy'}</small></button>`).join('')
+    $('tabs').innerHTML = cams.map(x => `<button data-k="${x.k}" class="${x.k === sel ? 'on' : ''}">${esc(x.name)}<small>${x.air ? 'NA WIZJI' : x.state !== 'on' ? 'rozłączony' : x.asleep ? 'śpi' : 'gotowy'}</small></button>`).join('')
     const live = c.state === 'on' && !c.asleep
     const msg = c.state !== 'on' ? 'Gimbal „' + c.name + '” jest rozłączony z komputerem.' : c.asleep ? 'Gimbal śpi — silniki wyłączone. Wybudź go przyciskiem zasilania.' : ''
     $('note').textContent = msg; $('note').classList.toggle('hide', !msg)
     $('shots').innerHTML = c.shots.map((n, i) => `<button data-i="${i}" class="${i === c.last ? 'last' : ''}" ${live ? '' : 'disabled'}>${esc(n)}</button>`).join('') +
       `<button class="add" data-add="1" ${c.state === 'on' && c.pose ? '' : 'disabled'}>+ Zapisz ujęcie</button>`
-    for (const id of ['center', 'zin', 'zout']) $(id).disabled = c.state !== 'on' || (id === 'center' && c.asleep)
+    for (const id of ['center', 'zin', 'zout', 'fin', 'fout']) $(id).disabled = c.state !== 'on' || (id === 'center' && c.asleep)
     $('stick').style.opacity = live ? 1 : .4
   }
-  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.k; localStorage.setItem('kamery-sel', sel); render() })
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.k; myName = (cams.find(c => c.k === sel) || {}).name || ''; localStorage.setItem('kamery-cam', myName); render() })
+  const ago = at => { const s = Math.max(0, Math.round((Date.now() - at) / 1000)); return s < 60 ? s + ' s temu' : Math.round(s / 60) + ' min temu' }
   $('shots').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; buzz()
     if (b.dataset.add) send({ t: 'save', k: sel }); else send({ t: 'shot', k: sel, i: +b.dataset.i })
@@ -124,20 +154,53 @@
 
   // zoom: przytrzymanie — odświeżenie co 300 ms; puszczenie — stop
   let zt = 0
-  function zoom(btn, d) {
-    btn.addEventListener('pointerdown', e => { if (btn.disabled) return; e.preventDefault(); btn.setPointerCapture(e.pointerId); buzz(); send({ t: 'zoom', k: sel, d }); clearInterval(zt); zt = setInterval(() => send({ t: 'zoom', k: sel, d }), 300) })
-    const end = () => { if (!zt) return; clearInterval(zt); zt = 0; send({ t: 'zoom', k: sel, d: 0 }) }
+  function zoom(btn, d, m) {
+    btn.addEventListener('pointerdown', e => { if (btn.disabled) return; e.preventDefault(); btn.setPointerCapture(e.pointerId); buzz(); send({ t: 'zoom', k: sel, d, m }); clearInterval(zt); zt = setInterval(() => send({ t: 'zoom', k: sel, d, m }), 300) })
+    const end = () => { if (!zt) return; clearInterval(zt); zt = 0; send({ t: 'zoom', k: sel, d: 0, m }) }
     btn.addEventListener('pointerup', end); btn.addEventListener('pointercancel', end); btn.addEventListener('lostpointercapture', end)
   }
-  zoom($('zin'), 1); zoom($('zout'), -1)
+  zoom($('fin'), 1, 'f'); zoom($('fout'), -1, 'f'); zoom($('zin'), 1, 'z'); zoom($('zout'), -1, 'z')
+
+  // podgląd wideo (WebRTC): prośba „want”, komputer odsyła ofertę, telefon odpowiada; obraz idzie bezpośrednio
+  const me = Math.random().toString(36).slice(2, 12)
+  const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
+  let videoOn = localStorage.getItem('kamery-video') !== '0', pc = null, askedAt = 0, gotFrame = false
+  const vmsg = t => { $('vmsg').textContent = t; $('vmsg').classList.toggle('hide', !t) }
+  function closePc(tell) { if (pc) { pc.close(); pc = null } if (tell) send({ t: 'bye', id: me }); $('vid').srcObject = null; gotFrame = false }
+  function want() { if (!videoOn || !ok) return; closePc(false); askedAt = Date.now(); vmsg('Łączę podgląd…'); send({ t: 'want', id: me }) }
+  async function onOffer(sdp) {
+    closePc(false)
+    const p = pc = new RTCPeerConnection({ iceServers: ICE })
+    p.ontrack = e => { $('vid').srcObject = e.streams[0] || new MediaStream([e.track]); $('vid').play().catch(() => {}) }
+    p.onicecandidate = e => { if (e.candidate) send({ t: 'ice', from: me, c: e.candidate.toJSON() }) }
+    p.onconnectionstatechange = () => { if (p !== pc) return; if (p.connectionState === 'failed') { vmsg('Podgląd nie połączył się — telefon i komputer najlepiej w tej samej sieci Wi-Fi. Ponawiam…'); setTimeout(want, 5000) } }
+    await p.setRemoteDescription({ type: 'offer', sdp })
+    await p.setLocalDescription(await p.createAnswer())
+    send({ t: 'answer', id: me, sdp: p.localDescription.sdp })
+  }
+  $('vid').addEventListener('playing', () => { gotFrame = true; vmsg('') })
+  $('vid').addEventListener('resize', () => { gotFrame = true; vmsg('') })
+  $('vbtn').onclick = () => {
+    videoOn = !videoOn; localStorage.setItem('kamery-video', videoOn ? '1' : '0')
+    $('vbtn').classList.toggle('on', videoOn); $('vbtn').setAttribute('aria-pressed', videoOn)
+    if (videoOn) want(); else closePc(true)
+    render()
+  }
+  $('vbtn').classList.toggle('on', videoOn); $('vbtn').setAttribute('aria-pressed', videoOn)
+  function onMsg(p) {
+    if (p.t === 'state') { cams = p.cams || []; prog = p.prog || ''; render(); if (videoOn && !pc && Date.now() - askedAt > 8000) want() }
+    else if (p.t === 'snap') { snaps[p.k] = { img: p.img, at: p.at }; if (cams.length) render() }
+    else if (p.t === 'offer' && p.to === me) onOffer(p.sdp).catch(e => vmsg('Podgląd: ' + e.message))
+    else if (p.t === 'ice' && p.to === me && pc) pc.addIceCandidate(p.c).catch(() => {})
+  }
 
   function open() {
     const c = sb.channel('kamery-' + key, { config: { broadcast: { self: false } } })
     ch = c; ok = false
-    c.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload?.t === 'state') { cams = payload.cams || []; render() } })
+    c.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload) onMsg(payload) })
     c.subscribe(s => {
       if (ch !== c) return
-      if (s === 'SUBSCRIBED') { ok = true; retry = 0; status(false, 'Szukam komputera…'); send({ t: 'hello' }) }
+      if (s === 'SUBSCRIBED') { ok = true; retry = 0; status(false, 'Szukam komputera…'); send({ t: 'hello' }); want() }
       else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') {
         ok = false; status(false, 'Brak internetu — łączę…')
         setTimeout(() => { const old = ch; open(); sb.removeChannel(old).catch(() => {}) }, Math.min(15000, 1000 * 2 ** retry++))
@@ -146,9 +209,16 @@
   }
   if (key) {
     open()
-    setInterval(() => { send({ t: 'hello' }); if (ok && Date.now() - last > 25000) status(false, last ? 'Komputer nie odpowiada' : 'Szukam komputera…') }, 10000)
+    setInterval(() => {
+      send({ t: 'hello' }); if (ok && Date.now() - last > 25000) status(false, last ? 'Komputer nie odpowiada' : 'Szukam komputera…')
+      // podgląd: brak obrazu przez dłuższą chwilę — prośba od nowa (np. komputer uruchomiony ponownie)
+      if (videoOn && !gotFrame && Date.now() - askedAt > 15000) want()
+      if (!gotFrame && videoOn && pc && pc.connectionState === 'connected') vmsg('Brak obrazu z komputera — kamera (ATEM po USB) nie gra w Streamie.')
+      if (cams.length) render()
+    }, 10000)
     const wake = () => navigator.wakeLock?.request('screen').catch(() => {})
-    wake(); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); else { wake(); send({ t: 'hello' }) } })
+    wake(); document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); closePc(true) } else { wake(); send({ t: 'hello' }); want() } })
+    window.addEventListener('pagehide', () => closePc(true))
   }
 </script>
 </body>

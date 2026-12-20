@@ -20,7 +20,7 @@ async function snap() { shooting.value = true; await refreshThumb(props.g, props
       <img v-if="s.thumb" :src="s.thumb" alt="" class="peek-img">
       <div v-else class="peek-img none">Brak podglądu — „Nowy podgląd” zrobi klatkę z obecnego obrazu ATEM</div>
       <b class="peek-name">{{ s.name }}</b>
-      <span class="peek-meta">Pan {{ deg(s.yaw) }} · Tilt {{ deg(s.pitch) }}<template v-if="s.zoom != null"> · Focus {{ s.zoom }}</template> · przejście {{ String(shotTime(g, s)).replace('.', ',') }} s{{ s.time == null ? ' (domyślne)' : '' }}</span>
+      <span class="peek-meta">Pan {{ deg(s.yaw) }} · Tilt {{ deg(s.pitch) }}<template v-if="s.zoom != null"> · Focus {{ s.zoom }}</template><template v-if="s.zoom2 != null"> · Zoom {{ s.zoom2 }}</template> · przejście {{ String(shotTime(g, s)).replace('.', ',') }} s{{ s.time == null ? ' (domyślne)' : '' }}</span>
       <span class="peek-btns">
         <button class="small primary" :disabled="!live" @click="goShot(g, i)"><Icon name="camera" />Jedź</button>
         <button class="small" @click="emit('edit')"><Icon name="pencil" />Edytuj</button>

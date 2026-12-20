@@ -32,7 +32,8 @@ export function startProjectorFeed() {
     publishProjector({ id: settings.deviceId, name: host, key: settings.lyricsKey, screen: !!settings.screenShare })
     if (!timer) timer = window.setInterval(() => { if (settings.lyricsOnline || settings.screenShare || settings.mirrorStream) publishProjector({ id: settings.deviceId, name: host, key: settings.lyricsKey, screen: !!settings.screenShare }) }, 600000)
   }
-  watch([() => settings.lyricsOnline, () => settings.screenShare, () => settings.lyricsKey], announce, { immediate: true })
+  // także gdy okno rzutnika się otwiera — Stream na innym komputerze od razu zaproponuje połączenie
+  watch([() => settings.lyricsOnline, () => settings.screenShare, () => settings.lyricsKey, () => output.value.open], announce, { immediate: true })
   // laptop przy rzutniku: udostępnia ekran rzutnika (klucz — ten sam co napisy przez internet)
   // tylko gdy rzutnik naprawdę wyświetla (okno rzutnika otwarte) — inaczej to byłby zwykły pulpit tego ekranu
   watch([() => settings.screenShare, () => settings.lyricsKey, displayId, () => output.value.open], ([on, key, disp, open]) => { if (on && key && open) startShare(key, disp); else stopShare() }, { immediate: true })

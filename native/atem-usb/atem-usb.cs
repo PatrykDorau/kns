@@ -6,6 +6,12 @@
 //   atem-usb.exe probe              — co SDK oferuje (DLL, interfejsy, metody łączenia i sterowania kamerą)
 //   atem-usb.exe af <wejście>       — autofocus kamery Blackmagic na danym wejściu ATEM (1–8)
 //   atem-usb.exe af <wejście> <adres> — jak wyżej, z podanym adresem do ConnectTo (np. do prób)
+//   atem-usb.exe serve              — praca ciągła dla aplikacji: na stdout linie JSON ze stanem miksera (co jest na wizji
+//                                     i w podglądzie, wejścia), ze stdin polecenia, po jednym w linii:
+//                                       program <id> | preview <id> | cut | auto | af <wejście>
+//                                       cc <wejście> <kategoria> <parametr> <typ> <wartości po przecinku>
+//                                     typ jak w protokole: 0 flagi, 1 int8, 2 int16, 3 int32, 4 int64, 128 liczby (float).
+//                                     Odpowiedź: {"type":"reply","cmd":…,"ok":…}. Koniec stdin — koniec pracy.
 //
 // Kompilacja (.NET Framework 4, jest w każdym Windows 10/11):
 //   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -platform:x64 -out:atem-usb.exe atem-usb.cs
@@ -17,6 +23,8 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Collections.Concurrent;
 using Microsoft.Win32;
 
 static class AtemUsb
@@ -143,6 +151,162 @@ static class AtemUsb
         throw new Exception("autofocus nie przeszedł: " + (last == null ? "brak metod" : last.Message));
     }
 
+    /* ---------- wywołania przez tablicę metod COM (wskaźniki na wartości, których refleksja nie przekaże) ---------- */
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int SetVals(IntPtr self, uint dest, uint cat, uint param, uint count, IntPtr values);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int CreateIter(IntPtr self, ref Guid iid, out IntPtr ppv);
+
+    static T Slot<T>(object obj, Type itf, string name, out IntPtr self) where T : class
+    {
+        var m = itf.GetMethods().FirstOrDefault(x => x.Name == name);
+        if (m == null) throw new Exception("brak metody " + itf.Name + "." + name);
+        self = Marshal.GetComInterfaceForObject(obj, itf);
+        var vtbl = Marshal.ReadIntPtr(self);
+        var fn = Marshal.ReadIntPtr(vtbl, Marshal.GetComSlotForMethodInfo(m) * IntPtr.Size);
+        return Marshal.GetDelegateForFunctionPointer(fn, typeof(T)) as T;
+    }
+
+    // Sterowanie kamerą (jak CCmd w protokole sieciowym): typ 0 — BOOL (int32 w COM), 1 int8, 2 int16, 3 int32, 4 int64, 128 — double.
+    static void CameraControl(Assembly a, object sw, uint input, uint cat, uint param, int type, string[] vals)
+    {
+        var cc = Find(a, t => t.IsInterface && t.Name == "IBMDSwitcherCameraControl");
+        if (cc == null) throw new Exception("SDK bez IBMDSwitcherCameraControl");
+        string name; int size;
+        switch (type)
+        {
+            case 0: name = "SetFlags"; size = 4; break;
+            case 1: name = "SetInt8s"; size = 1; break;
+            case 2: name = "SetInt16s"; size = 2; break;
+            case 3: name = "SetInt32s"; size = 4; break;
+            case 4: name = "SetInt64s"; size = 8; break;
+            case 128: name = "SetFloats"; size = 8; break;
+            default: throw new Exception("nieznany typ " + type);
+        }
+        var buf = vals.Length == 0 ? IntPtr.Zero : Marshal.AllocHGlobal(size * vals.Length);
+        try
+        {
+            for (int i = 0; i < vals.Length; i++)
+            {
+                var v = vals[i].Trim(); var at = IntPtr.Add(buf, i * size);
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                if (type == 0 || type == 3) Marshal.WriteInt32(at, (int)double.Parse(v, inv));
+                else if (type == 1) Marshal.WriteByte(at, unchecked((byte)(sbyte)double.Parse(v, inv)));
+                else if (type == 2) Marshal.WriteInt16(at, (short)double.Parse(v, inv));
+                else if (type == 4) Marshal.WriteInt64(at, (long)double.Parse(v, inv));
+                else Marshal.WriteInt64(at, BitConverter.DoubleToInt64Bits(double.Parse(v, inv)));
+            }
+            IntPtr self;
+            var fn = Slot<SetVals>(sw, cc, name, out self);
+            try { var hr = fn(self, input, cat, param, (uint)vals.Length, buf); if (hr < 0) throw new Exception(name + ": błąd 0x" + hr.ToString("X8")); }
+            finally { Marshal.Release(self); }
+        }
+        finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
+    }
+
+    // Lista obiektów z iteratora SDK: IBMDSwitcher.CreateIterator(IID iteratora) → Next(out obiekt) aż do końca.
+    static List<object> Iterate(Assembly a, object sw, string iterName)
+    {
+        var isw = Find(a, t => t.IsInterface && t.Name == "IBMDSwitcher");
+        var it = Find(a, t => t.IsInterface && t.Name == iterName);
+        if (isw == null || it == null) throw new Exception("SDK bez " + iterName);
+        IntPtr self, ppv; var iid = it.GUID;
+        var fn = Slot<CreateIter>(sw, isw, "CreateIterator", out self);
+        try { var hr = fn(self, ref iid, out ppv); if (hr < 0 || ppv == IntPtr.Zero) throw new Exception("CreateIterator(" + iterName + "): 0x" + hr.ToString("X8")); }
+        finally { Marshal.Release(self); }
+        var iter = Marshal.GetObjectForIUnknown(ppv); Marshal.Release(ppv);
+        var next = it.GetMethods().First(x => x.Name == "Next");
+        var list = new List<object>();
+        for (int i = 0; i < 100; i++)
+        {
+            var args = new object[1];
+            try { next.Invoke(iter, args); } catch { break; }
+            if (args[0] == null) break;
+            list.Add(args[0]);
+        }
+        return list;
+    }
+
+    static object Call(Type itf, object obj, string name, params object[] args)
+    {
+        var m = itf.GetMethods().FirstOrDefault(x => x.Name == name);
+        if (m == null) throw new Exception("brak " + itf.Name + "." + name);
+        var ps = m.GetParameters(); var full = new object[ps.Length];
+        for (int i = 0; i < ps.Length; i++) full[i] = i < args.Length ? Convert.ChangeType(args[i], ps[i].ParameterType.IsByRef ? ps[i].ParameterType.GetElementType() : ps[i].ParameterType) : null;
+        try { m.Invoke(obj, full); } catch (TargetInvocationException e) { throw e.InnerException ?? e; }
+        return full.Length > args.Length ? full[args.Length] : null; // pierwszy parametr „out”
+    }
+
+    static void Serve(Assembly a, string address)
+    {
+        var cmds = new BlockingCollection<string>();
+        var reader = new Thread(() => { string l; while ((l = Console.ReadLine()) != null) cmds.Add(l); cmds.CompleteAdding(); }) { IsBackground = true };
+        reader.Start();
+        var tMe = Find(a, t => t.IsInterface && t.Name == "IBMDSwitcherMixEffectBlock");
+        var tIn = Find(a, t => t.IsInterface && t.Name == "IBMDSwitcherInput");
+        var tSw = Find(a, t => t.IsInterface && t.Name == "IBMDSwitcher");
+        object sw = null, me = null; string lastState = null, lastErr = null; long prog = -1, prev = -1;
+        string product = "", inputs = "[]";
+        while (!cmds.IsCompleted)
+        {
+            if (sw == null)
+            {
+                try
+                {
+                    log.Clear();
+                    sw = Connect(a, address);
+                    product = Convert.ToString(Call(tSw, sw, "GetProductName"));
+                    me = Iterate(a, sw, "IBMDSwitcherMixEffectBlockIterator").FirstOrDefault();
+                    var ins = new List<string>();
+                    foreach (var inp in Iterate(a, sw, "IBMDSwitcherInputIterator"))
+                    {
+                        try
+                        {
+                            var id = Convert.ToInt64(Call(tIn, inp, "GetInputId"));
+                            var nm = Convert.ToString(Call(tIn, inp, "GetLongName"));
+                            var port = Convert.ToString(Call(tIn, inp, "GetPortType"));
+                            ins.Add("{\"id\":" + id + ",\"name\":\"" + Esc(nm) + "\",\"camera\":" + (port.IndexOf("External", StringComparison.OrdinalIgnoreCase) >= 0 ? "true" : "false") + "}");
+                        }
+                        catch { }
+                    }
+                    inputs = "[" + string.Join(",", ins) + "]";
+                    lastState = null; lastErr = null;
+                }
+                catch (Exception e)
+                {
+                    sw = null; me = null;
+                    var err = e.Message;
+                    if (err != lastErr) { lastErr = err; Console.WriteLine("{\"type\":\"state\",\"connected\":false,\"error\":\"" + Esc(err) + "\",\"log\":[" + string.Join(",", log.Select(l => "\"" + Esc(l) + "\"")) + "]}"); }
+                    string c0; if (cmds.TryTake(out c0, 3000)) Console.WriteLine("{\"type\":\"reply\",\"cmd\":\"" + Esc(c0) + "\",\"ok\":false,\"error\":\"ATEM po USB niepołączony\"}");
+                    continue;
+                }
+            }
+            try
+            {
+                if (me != null) { prog = Convert.ToInt64(Call(tMe, me, "GetProgramInput")); prev = Convert.ToInt64(Call(tMe, me, "GetPreviewInput")); }
+                var st = "{\"type\":\"state\",\"connected\":true,\"product\":\"" + Esc(product) + "\",\"program\":" + prog + ",\"preview\":" + prev + ",\"inputs\":" + inputs + "}";
+                if (st != lastState) { lastState = st; Console.WriteLine(st); }
+            }
+            catch (Exception e) { Console.WriteLine("{\"type\":\"state\",\"connected\":false,\"error\":\"" + Esc("połączenie przerwane: " + e.Message) + "\"}"); sw = null; me = null; lastErr = null; continue; }
+            string cmd;
+            if (!cmds.TryTake(out cmd, 250)) continue;
+            var p = cmd.Trim().Split(' ');
+            try
+            {
+                switch (p[0])
+                {
+                    case "program": Call(tMe, me, "SetProgramInput", long.Parse(p[1])); break;
+                    case "preview": Call(tMe, me, "SetPreviewInput", long.Parse(p[1])); break;
+                    case "cut": Call(tMe, me, "PerformCut"); break;
+                    case "auto": Call(tMe, me, "PerformAutoTransition"); break;
+                    case "af": CameraControl(a, sw, uint.Parse(p[1]), 0, 1, 0, new string[0]); break;
+                    case "cc": CameraControl(a, sw, uint.Parse(p[1]), uint.Parse(p[2]), uint.Parse(p[3]), int.Parse(p[4]), p.Length > 5 && p[5].Length > 0 ? p[5].Split(',') : new string[0]); break;
+                    default: throw new Exception("nieznane polecenie");
+                }
+                Console.WriteLine("{\"type\":\"reply\",\"cmd\":\"" + Esc(cmd) + "\",\"ok\":true}");
+            }
+            catch (Exception e) { Console.WriteLine("{\"type\":\"reply\",\"cmd\":\"" + Esc(cmd) + "\",\"ok\":false,\"error\":\"" + Esc(e.Message) + "\"}"); }
+        }
+    }
+
     static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -153,6 +317,7 @@ static class AtemUsb
             if (dll == null) { Out(false, "Nie znaleziono SDK ATEM — zainstaluj ATEM Software Control (Blackmagic).", null); return 2; }
             log.Add("SDK: " + dll);
             var a = Import(dll);
+            if (mode == "serve") { Serve(a, args.Length > 1 ? args[1] : null); return 0; }
             if (mode == "probe")
             {
                 var disc = Find(a, t => t.IsInterface && t.Name == "IBMDSwitcherDiscovery");
@@ -176,7 +341,8 @@ static class AtemUsb
             {
                 uint input = args.Length > 1 ? uint.Parse(args[1]) : 1;
                 var sw = Connect(a, args.Length > 2 ? args[2] : null);
-                Autofocus(a, sw, input);
+                try { CameraControl(a, sw, input, 0, 1, 0, new string[0]); log.Add("wysłano autofocus (SetFlags)"); }
+                catch (Exception e) { log.Add("SetFlags przez tablicę metod: " + e.Message); Autofocus(a, sw, input); }
                 Out(true, null, "\"input\":" + input);
                 return 0;
             }

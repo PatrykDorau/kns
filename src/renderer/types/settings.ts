@@ -80,11 +80,15 @@ export interface Settings {
   ytFolded: boolean
   gimbalFolded?: boolean // sekcja „Gimbale DJI (Bluetooth)” zwinięta
   gimbalNames?: Record<string, string> // własne nazwy gimbali („Kamera 1”) według nazwy Bluetooth
-  gimbalShots?: Record<string, { name: string, yaw: number, pitch: number, zoom: number | null, time?: number | null, thumb?: string }[]> // zapisane ujęcia (kąt + zoom) według nazwy Bluetooth gimbala
+  gimbalShots?: Record<string, { name: string, yaw: number, pitch: number, zoom: number | null, zoom2?: number | null, time?: number | null, thumb?: string, focusMode?: 'go' | 'af' | 'keep', zoomMode?: 'go' | 'keep', fu?: number | null, lens?: number | null }[]> // zapisane ujęcia (kąt + zoom) według nazwy Bluetooth gimbala
   gimbalRemote?: boolean // pilot kamer na telefonie włączony (kanał „kamery-<klucz>”)
   gimbalSpeed?: number // dawna wspólna szybkość joysticka, % — domyślna dla gimbalTune
-  gimbalTune?: Record<string, { speed?: number, speedX?: number, speedY?: number, smooth: number, axis?: boolean, time?: number }> // szybkość, płynność, jedna oś joysticka, czas przejścia do ujęć, osobno dla każdego gimbala
+  gimbalAfMethod?: Record<string, 'motor' | 'atem'> // autofocus: silnikiem F (obraz z ATEM po USB) albo kamerą przez ATEM
+  gimbalFocusCal?: Record<string, { rate: number, L: number, o: number, at: number }> // kalibracja silnika F na obiektywie bez ograniczników (okno ostrości)
+  gimbalLens?: Record<string, number> // ostatnio wysłana ostrość przez ATEM (0–1)
+  gimbalTune?: Record<string, { speed?: number, speedX?: number, speedY?: number, smooth: number, axis?: boolean, time?: number, stepF?: number, stepZ?: number, hold?: number, afMin?: number, afMax?: number }> // szybkość, płynność, jedna oś joysticka, czas przejścia do ujęć, osobno dla każdego gimbala
   gimbalAtem?: Record<string, number> // wejście ATEM z kamerą na tym gimbalu (do autofocusa i podglądu ujęcia)
+  camCtl?: Record<number, { iris?: number, iso?: number, kelvin?: number, tint?: number, shutter?: number, gain?: number }> // ostatnio wysłane ustawienia kamery Blackmagic (według wejścia ATEM)
   gimbalAutoFocus?: Record<string, boolean> // autofocus przez ATEM po dojechaniu do ujęcia
   camsFolded?: boolean // pasek „Kamery” zwinięty do samych ujęć
   gimbalRemoteKey?: string // klucz pilota kamer — stały, „Nowy kod” zmienia

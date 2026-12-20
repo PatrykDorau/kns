@@ -79,4 +79,6 @@ export interface AtemState {
   recording: string
   service?: { name: string; url: string; hasKey: boolean } | null
   error?: string
+  via?: 'usb' // ATEM po USB (pomocnik z SDK Blackmagic) zamiast sieci
+  usb?: { connected: boolean; error: string }
 }
