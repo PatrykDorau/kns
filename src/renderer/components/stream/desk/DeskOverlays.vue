@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import Thumb from '@/components/common/Thumb.vue'
 import { label, settings } from '@/stores'
-import { OVERLAYS, addPip, previewOverlay, removePip, setEndOverlay, toggleMusicTag, setLowerThird, setOverlayMode, setPipBox, setPrayer, setQr, studio, toggleLyrics, verseOff } from '@/services/studio'
+import { OVERLAYS, lowerCovered, addPip, previewOverlay, removePip, setEndOverlay, toggleMusicTag, setLowerThird, setOverlayMode, setPipBox, setPrayer, setQr, studio, toggleLyrics, verseOff } from '@/services/studio'
 import { CORNERS, useDesk } from '@/composables/stream/useStreamDesk'
 import { mediaKind } from '@/composables/stream/useStudioMedia'
 
@@ -22,6 +22,8 @@ function toggleOverlay(now: boolean, set: (v: boolean) => void, key: 'lowerThird
 const vsOn = computed(() => verseOpen.value || !!studio.program.verse)
 function toggleVerse() { if (vsOn.value) { verseOpen.value = false; verseOff() } else verseOpen.value = true }
 const ltOn = computed(() => studio.program.lowerThird || studio.preview.lowerThird)
+// pasek mówcy ustępuje wersetowi i napisom pieśni
+const ltHid = computed(() => studio.preview.lowerThird && lowerCovered(studio.preview))
 const prOn = computed(() => !!(studio.program.prayer || studio.preview.prayer))
 const qrOn = computed(() => !!(studio.program.qr || studio.preview.qr))
 const bnOn = computed(() => !!(studio.program.endOvl || studio.preview.endOvl))
@@ -49,6 +51,7 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
             title="Napisy pieśni — włączają się i wyłączają od razu na wizji (Kamera, Rzutnik, Materiał)" @click="toggleLyrics"><Icon name="music" />Napisy</button>
     <button v-if="on('lowerThird')" class="ovl-btn" :class="{ on: studio.preview.lowerThird, live: studio.program.lowerThird && air('lowerThird') }" :aria-pressed="studio.preview.lowerThird"
             title="Pasek z mówcą — na podgląd; drugi klik zdejmuje od razu" @click="toggleOverlay(ltOn, setLowerThird, 'lowerThird')"><Icon name="text" />Pasek mówcy</button>
+    <small v-if="ltHid" class="muted" role="status">Pasek mówcy schowany: u dołu {{ studio.preview.verse ? 'jest werset' : 'są napisy pieśni' }}.</small>
     <button v-if="on('verse')" class="ovl-btn" :class="{ on: vsOn, live: studio.program.verse && air('verse') }" :aria-pressed="vsOn"
             title="Fragment Biblii na dolnym pasie obrazu — na podgląd; drugi klik zdejmuje od razu" @click="toggleVerse"><Icon name="book" />Werset</button>
     <button v-if="on('prayer') && showPr" class="ovl-btn" :class="{ on: studio.preview.prayer, live: studio.program.prayer && air('prayer') }" :aria-pressed="!!studio.preview.prayer"

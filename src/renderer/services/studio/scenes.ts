@@ -12,7 +12,7 @@ import { LIGHT_BG } from './backgrounds'
 import { drawCamera } from './camera'
 import { drawMedia, drawSlideOf, drawSplit, mediaOverlay, mediaSlide, mediaUrl } from './media'
 import { projectorFrame } from './projector'
-import { toProgram } from './look'
+import { lowerCovered, toProgram } from './look'
 import { drawBreak, drawDuo, drawPoints, drawReply, drawSupper, drawTitle } from './boards'
 import type { Look } from '@/types'
 
@@ -25,7 +25,7 @@ function splitBackground(t) {
   if (!L?.bg || L.bg === 'dark') { background(t); return }
   cdBackground({ c1: '#1d2a44', c2: '#4a3524', image: '', dim: 0, ...L }, t, false)
 }
-function overlays(t) { mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); qrOverlay(); lowerThird(t); lyrics(t) }
+function overlays(t) { mediaOverlay(); prayerOverlay(); verseOverlay(); endOverlay(); qrOverlay(); if (!(S.lowerThird && lowerCovered(S))) lowerThird(t); lyrics(t) }
 export const SCENE_DRAW = {
   camera(t) { drawCamera(); overlays(t) },
   // „Zaraz zaczynamy”: układ, styl zegara, tło i treść — w Studio → Odliczanie (countdown.ts)

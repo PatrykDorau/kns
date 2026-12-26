@@ -1,5 +1,6 @@
 // Podgląd → wizja: zmiany (scena, pasek mówcy, okienko, materiały) najpierw na podglądzie, na wizję po „Na wizję”
 // (z przenikaniem) — chyba że włączone „Od razu na wizję”.
+import { effectScope, watch } from 'vue'
 import { itemById, settings } from '@/stores'
 import type { Look, MyScene, SceneText, TextScene } from '@/types'
 import { hasText, sameText, sceneText, textCopy } from './sceneText'
@@ -152,6 +153,15 @@ const lt = v => l => { if (v) l.lowerAt = performance.now(); else if (l.lowerThi
 export function setLowerThird(v: boolean) {
   both(lt(v))
   if (v) { studio.program.lowerLook = lowerSet(); onAirPreset('lower') }
+}
+// Pasek mówcy stoi u dołu po lewej — tam, gdzie werset (poza układami „Z boku” po prawej i „Okienko”) i napisy pieśni.
+// Gdy jedno z nich wchodzi, pasek znika: rysowanie go pomija, a z wizji zdejmuje się na stałe (watchLower).
+export const lowerCovered = (l: Look) => l.scene !== 'break' && ((!!l.verse && !['right', 'window'].includes(l.verse.look?.place || 'bottom')) || (l.lyricsOn && !!studio.lyrics.trim()))
+let lowerWatch = false
+export function watchLower() {
+  if (lowerWatch) return
+  lowerWatch = true
+  effectScope(true).run(() => watch(() => studio.program.lowerThird && lowerCovered(studio.program), hit => { if (hit) setLowerThird(false) }))
 }
 // pasek mówcy: wizja dostaje kopię z chwili wysłania
 const lowerSet = () => JSON.parse(JSON.stringify(lowerNow()))

@@ -5,7 +5,7 @@ import type { PresetKind } from '@/types'
 import { items, loadListen, nearestService, settings, songs, today, uid } from '@/stores'
 import { lyricsFeed, lyricsKey, startLyricsFeed } from '@/services/lyricsFeed'
 import { remote as remoteScreen } from '@/services/screenShare'
-import { SCENES, initLook, pauseIdle, setFps, setPip, studio } from '@/services/studio'
+import { SCENES, initLook, pauseIdle, setFps, setPip, studio, watchLower } from '@/services/studio'
 import { TEXT_SCENES } from '@/services/studio/sceneText'
 import { cardPic, speakerPic } from '@/services/studio/cards'
 import type { Pip, Service } from '@/types'
@@ -25,6 +25,7 @@ export type InfoTab = 'scene' | 'lower' | 'verse' | 'prayer' | 'banner' | 'qr' /
 export type DeskTab = BaseTab | InfoTab
 
 function createDesk(service: Ref<Service | null>) {
+  watchLower()
   const atem = useAtem()
   const youtube = useYouTube(service)
   const liveChat = useLiveChat(youtube)
