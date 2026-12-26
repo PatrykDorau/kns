@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Stage from '@/components/display/Stage.vue'
 import Icon from '@/components/common/Icon.vue'
+import { ask } from '@/utils/ask'
 import Brand from '@/components/common/Brand.vue'
 import MaterialsPanel from '@/components/display/MaterialsPanel.vue'
 import ChurchMaterials from '@/components/display/ChurchMaterials.vue'
@@ -48,6 +49,28 @@ const nextView = computed(() => {
 })
 // Miejsce na następny slajd zostaje też na ostatnim slajdzie — duży podgląd nie zmienia wtedy rozmiaru.
 const nextSlot = computed(() => { const it = selected.value; return !!it && canGo.value && (it.type === 'scene' && (selectedView.value?.slides?.length || 0) > 1) })
+// Co widzi sala — zawsze w tym samym miejscu, także gdy podgląd pokazuje co innego
+const wall = computed(() => {
+  if (!output.value.open) return { cls: 'off', text: output.value.waiting ? 'czekam na rzutnik' : 'wyświetlanie wyłączone' }
+  if (!liveId.value) return { cls: 'empty', text: 'nic' }
+  if (hidden.value) return { cls: 'empty', text: 'ukryte' }
+  if (frozen.value) return { cls: 'ice', text: 'zamrożone: ' + frozenLabel.value }
+  const it = liveItem.value
+  return { cls: 'on', text: label(it) + (it?.type === 'song' ? ' · ' + (songIndex.value + 1) + '/' + verses(it).length : '') }
+})
+// to, co wybrane, już jest na rzutniku — czerwone „Wyświetl” nie ma wtedy nic do zrobienia
+const shownNow = computed(() => selectedLive.value && output.value.open && !hidden.value && !frozen.value && (selected.value?.type !== 'song' || selectedIndex.value === songIndex.value) && !textDirty.value)
+// Ostatni slajd pieśni: jedno kliknięcie ustawia na podglądzie następną z listy (na rzutnik dalej „Wyświetl”)
+const nextSong = computed(() => {
+  const l = serviceList.value, i = l.findIndex(e => e.song.id === selected.value?.id)
+  return selected.value?.type === 'song' && i >= 0 ? l[i + 1]?.song || null : null
+})
+const songEnd = computed(() => selected.value?.type === 'song' && selectedIndex.value >= verses(selected.value).length - 1)
+// zamknięcie okna rzutnika w trakcie gasi obraz całej sali — najpierw pytanie
+async function power() {
+  if (output.value.open && liveId.value && !hidden.value && !(await ask('Zakończyć wyświetlanie? Z rzutnika zniknie: ' + label(liveItem.value) + '.'))) return
+  toggleOutput()
+}
 const dragging = ref(false)
 // siatka slajdów idzie za bieżącym slajdem (strzałki, klawisze 1–9)
 const sgrid = ref<HTMLElement | null>(null)
@@ -202,7 +225,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
           <option v-for="d in displays" :key="d.id" :value="d.id">{{ displayLabel(d) }}</option>
         </select>
       </label>
-      <button class="power" :class="{ on: output.open, waiting: output.waiting }" @click="toggleOutput"
+      <button class="power" :class="{ on: output.open, waiting: output.waiting }" @click="power"
               :title="output.open || output.waiting ? 'Zamyka okno z obrazem na wybranym ekranie' : 'Otwiera okno z obrazem na wybranym ekranie'">
         <span class="dot"></span>
         {{ output.waiting ? 'Czekam na rzutnik… (anuluj)' : output.open ? 'Zakończ wyświetlanie' : 'Rozpocznij wyświetlanie' }}
@@ -229,10 +252,9 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
       Do tego czasu obraz otworzy się w zwykłym oknie.</span>
     </p>
 
-    <main>
+    <main class="display" :class="{ wide: settings.propsFolded }">
       <section>
-        <!-- zakładki: nieaktywne — sama ikonka (nazwa w podpowiedzi), aktywna — z nazwą -->
-        <div class="tabs tabs-icons" role="tablist">
+        <div class="tabs tabs-names" role="tablist">
           <button role="tab" :aria-selected="tab === 'materials'" title="Biblioteka" aria-label="Biblioteka" @click="tab = 'materials'"><Icon name="image" /><span class="tl">Biblioteka</span></button>
           <button role="tab" :aria-selected="tab === 'songs'" title="Pieśni na to nabożeństwo" aria-label="Pieśni" @click="tab = 'songs'"><Icon name="music" /><span class="tl">Pieśni</span><span v-if="serviceList.length" class="pill">{{ serviceList.length }}</span></button>
           <button role="tab" :aria-selected="tab === 'church'" title="Materiały — pliki z „Materiałów” w aplikacji (protokoły, instrukcje, pliki pomocnicze)" aria-label="Materiały" @click="tab = 'church'"><Icon name="folder" /><span class="tl">Materiały</span></button>
@@ -243,8 +265,8 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
       </section>
 
       <!-- Duży podgląd zostawia miejsce na wszystko, co jest pod nim (przyciski, film, następny slajd). -->
-      <section class="center" :class="{ song: songGrid }" :style="{ '--reserve': reserve }">
-        <h2>Podgląd<span v-if="selected" class="h2name"> · {{ label(selected) }}</span></h2>
+      <section class="center" :class="{ song: songGrid, few: songGrid && verses(selected).length <= 4 }" :style="{ '--reserve': reserve }">
+        <div class="chead"><h2>Podgląd<span v-if="selected" class="h2name"> · {{ label(selected) }}</span></h2><button class="wall" :class="wall.cls" :disabled="!liveId || selectedLive" :title="liveId && !selectedLive ? 'Wróć do tego, co jest na rzutniku' : 'Co teraz widzi sala'" @click="selectedId = liveId"><i></i><span>Na rzutniku: <b>{{ wall.text }}</b></span></button></div>
         <!-- pieśń: podgląd i przyciski obok siebie u góry, a cała reszta wysokości — siatka slajdów -->
         <div class="toprow">
         <div class="topleft">
@@ -277,7 +299,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
         </div>
 
         <div class="bar ctl">
-          <button class="go" :disabled="!canGo" @click="goLive"><Icon name="monitor" />Wyświetl</button>
+          <button class="go" :class="{ done: shownNow }" :disabled="!canGo" :title="shownNow ? 'To jest już na rzutniku' : 'Pokaż na rzutniku (Enter)'" @click="goLive"><Icon :name="shownNow ? 'check' : 'monitor'" />{{ shownNow ? 'Na rzutniku' : 'Wyświetl' }}</button>
           <template v-if="selected?.type === 'song' && canGo">
             <span class="navgrp">
             <button class="iconbtn solid" title="Poprzedni slajd (strzałka w lewo lub w górę)" aria-label="Poprzedni slajd" :disabled="selectedIndex === 0" @click="stepBy(-1)"><Icon name="left" /></button>
@@ -299,6 +321,7 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
                   :title="selectedFrozen ? 'Odmraża rzutnik (F)' : 'Zatrzymuje rzutnik na tym, co jest teraz wyświetlane (F)'" @click="toggleFrozen">
             <Icon name="freeze" />{{ selectedFrozen ? 'Odmroź' : 'Zamroź' }}
           </button>
+          <button v-if="nextSong" class="nextsong" :class="{ now: songEnd && shownNow }" :title="'Na podgląd: ' + label(nextSong)" @click="selectedId = nextSong.id"><span><small>Następna pieśń</small><b>{{ label(nextSong) }}</b></span><Icon name="right" /></button>
           <span class="notice" role="status">{{ busy || notice }}</span>
         </div>
         </div>
@@ -334,9 +357,12 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
         </p>
       </section>
 
-      <section class="props fixed-head">
-        <h2>Ustawienia</h2>
+      <section class="props fixed-head" :class="{ folded: settings.propsFolded }">
+        <button v-if="settings.propsFolded" class="iconbtn props-open" title="Pokaż ustawienia materiału" aria-label="Pokaż ustawienia materiału" aria-expanded="false" @click="settings.propsFolded = false"><Icon name="left" /></button>
+        <template v-else>
+        <div class="props-h"><h2>Ustawienia materiału</h2><button class="iconbtn" title="Zwiń — więcej miejsca na podgląd i slajdy" aria-label="Zwiń ustawienia" aria-expanded="true" @click="settings.propsFolded = true"><Icon name="right" /></button></div>
         <div class="props-body"><Inspector /></div>
+        </template>
       </section>
     </main>
 

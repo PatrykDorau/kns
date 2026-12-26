@@ -1779,7 +1779,7 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .center.song .topleft { display: flex; flex-direction: column; gap: 10px; flex: 0 1 auto; min-width: 0; width: min(calc(100cqw - 236px), calc(38cqh * 16 / 9)); }
 .center.song .topleft .preview, .center.song .topleft > .bar { width: 100%; min-width: 0; margin: 0; }
 .center.song .toprow > .ctl { flex: none; width: 220px; margin: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8px; }
-.center.song .ctl > .go, .center.song .ctl > .navgrp, .center.song .ctl > .ordtgl, .center.song .ctl > .notice { grid-column: 1 / -1; }
+.center.song .ctl > .go, .center.song .ctl > .nextsong, .center.song .ctl > .navgrp, .center.song .ctl > .ordtgl, .center.song .ctl > .notice { grid-column: 1 / -1; }
 .center.song .ctl > .go { justify-content: center; }
 .center.song .ctl > button { justify-content: center; }
 .center.song .ctl .navgrp { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1875,3 +1875,45 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
   /* niskie okno: ekrany oddają trochę miejsca paskowi przebiegu, żeby kolumna się nie przewijała */
   .desk.cols .mon-scr { max-width: calc((100vh - 325px) / 2 * 16 / 9); }
 }
+
+/* Rzutnik pod prowadzenie: nazwy zakładek, stan sali zawsze widoczny, prawy panel do zwinięcia, czytelne slajdy pieśni */
+.tabs.tabs-names button { min-width: 0; gap: 6px; padding-left: 6px; padding-right: 6px; font-size: 13px; white-space: nowrap; }
+.tabs.tabs-names .icon { width: 16px; height: 16px; flex: none; }
+.chead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; min-width: 0; }
+.chead h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wall { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; height: 28px; min-height: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.wall:disabled { opacity: 1; cursor: default; }
+.wall span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wall b { color: var(--text); font-weight: 600; }
+.wall i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.wall.on { border-color: color-mix(in srgb, #e5484d 60%, transparent); } .wall.on i { background: #e5484d; }
+.wall.ice i { background: #4cc9f0; } .wall.ice { border-color: color-mix(in srgb, #4cc9f0 55%, transparent); }
+.wall.empty b, .wall.off b { color: var(--muted); }
+.go.done { background: transparent; color: #ff8a8d; box-shadow: inset 0 0 0 2px color-mix(in srgb, #e5484d 55%, transparent); }
+.go.done:hover:not(:disabled) { background: color-mix(in srgb, #e5484d 12%, transparent); }
+.nextsong { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }
+.nextsong span { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.nextsong small { color: var(--muted); font-size: 11.5px; }
+.nextsong b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.nextsong.now { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.center.song .ctl > .nextsong { justify-content: space-between; }
+main.display.wide { grid-template-columns: clamp(270px, 22vw, 340px) minmax(0, 1fr) 46px; }
+section.props.folded { align-items: center; padding: 8px 4px; }
+.props-h { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
+.props-h h2 { margin: 0; }
+/* slajdy pieśni: tekst da się przeczytać z odległości ręki, kafelki nie rosną w puste pola */
+.sgrid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: minmax(104px, max-content); align-content: start; }
+.sgrid li > button { font-size: 15.5px; line-height: 1.4; }
+.center.song.few .topleft { width: min(calc(100cqw - 236px), calc(50cqh * 16 / 9)); } /* krótka pieśń: większy podgląd zamiast pustego dołu */
+
+/* węższa kolumna list (okno ok. 1366 px): zakładki bez ikon, wyszukiwarka dostaje resztę wiersza */
+@media (max-width: 1450px) {
+  .tabs.tabs-names .icon { display: none; }
+  .searchrow { gap: 6px; }
+  .searchrow > button.small { min-width: 36px; padding: 0 8px; }
+  .searchrow .addbtn { padding-left: 10px; padding-right: 12px; }
+  .searchrow .searchbox { flex: 1; min-width: 0; }
+  .searchrow .searchbox input { padding-right: 6px; }
+}
+.searchrow .searchbox { gap: 6px; }
+.searchrow .searchbox input { padding-left: 0 !important; padding-right: 0 !important; }

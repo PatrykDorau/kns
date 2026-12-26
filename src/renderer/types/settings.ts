@@ -111,6 +111,7 @@ export interface Settings {
   sceneThumbs?: boolean // pasek scen: miniatury (domyślnie) albo same napisy
   ovlMore?: boolean // Nakładki: pokazane też rzadziej używane (Modlitwa, PIP, Baner, Kod QR)
   chatDock?: boolean // czat przypięty obok pulpitu (zamiast pływającego okienka)
+  propsFolded?: boolean // Rzutnik: prawy panel ustawień zwinięty — więcej miejsca na podgląd i slajdy
   launchMode?: string // jak uruchamiać aplikację: 'stream' | 'display' | 'full'; puste — pytaj przy starcie
   projectorIp?: string // adres IP rzutnika Epson (połączenie ręczne w iProjection)
   cfgTab?: string // otwarta zakładka Ustawień nadawania

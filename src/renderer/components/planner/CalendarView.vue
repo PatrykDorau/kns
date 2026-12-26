@@ -42,6 +42,9 @@ const days = computed(() => {
   return out
 })
 const dayItems = computed(() => items.value.filter(it => it.date === day.value))
+// nic nie wybrane — zamiast pustej strony najbliższe wydarzenia, do otwarcia jednym kliknięciem
+const upcoming = computed(() => items.value.filter(it => it.date >= today()).slice(0, 8))
+const inDays = (date: string) => { const n = Math.round((+asDate(date) - +asDate(today())) / 864e5); return n === 0 ? 'dziś' : n === 1 ? 'jutro' : 'za ' + n + ' dni' }
 
 // Wybrane: nabożeństwo albo wydarzenie — zawsze najpierw podgląd; wydarzenie edytuje się po „Edytuj” (na kopii roboczej).
 const picked = ref(null) // { kind, id }
@@ -235,7 +238,15 @@ onMounted(() => {
           </div>
         </template>
 
-        <div v-else class="empty">Wybierz dzień i wydarzenie w kalendarzu{{ canEdit ? ' albo dodaj nowe' : '' }}.</div>
+        <div v-else-if="upcoming.length" class="cal-next">
+          <h2>Najbliższe</h2>
+          <button v-for="it in upcoming" :key="it.kind + it.id" class="cm-item cn-item" :style="{ '--c': typeOf(it.type).color }" @click="pick(it)">
+            <span class="cn-when"><b>{{ asDate(it.date).getDate() }}</b><small>{{ asDate(it.date).toLocaleDateString('pl', { month: 'short' }) }}</small></span>
+            <span class="cn-what">{{ it.title }}<small>{{ [asDate(it.date).toLocaleDateString('pl', { weekday: 'long' }), it.time, it.place].filter(Boolean).join(' · ') }}</small></span>
+            <small class="cn-in">{{ inDays(it.date) }}</small>
+          </button>
+        </div>
+        <div v-else class="empty">Nie ma nic zaplanowanego{{ canEdit ? ' — dodaj wydarzenie u góry' : '' }}.</div>
       </section>
     </main>
   </div>
@@ -246,7 +257,7 @@ onMounted(() => {
 .cal-month { overflow-y: auto; padding: 14px; border-radius: var(--radius); background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
 .cm-head { display: flex; align-items: center; gap: 8px; }
 .cm-head b { font-size: 17px; text-transform: capitalize; min-width: 180px; text-align: center; }
-.cm-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cm-grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(86px, 1fr); gap: 4px; } /* miesiąc wypełnia wysokość okna */
 .cm-wd { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; padding: 2px 0; }
 .cm-day { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; min-height: 86px; padding: 6px; border-radius: 10px; background: var(--panel2); border-color: transparent; text-align: left; overflow: hidden; }
 .cm-day.out { opacity: .45; }
@@ -263,6 +274,12 @@ onMounted(() => {
 .cm-item span { display: flex; flex-direction: column; }
 .cm-item small { color: var(--muted); font-size: 12px; }
 .cal-side { overflow-y: auto; }
+.cal-next { display: grid; gap: 6px; }
+.cn-item { width: 100%; padding: 10px 14px 10px 12px; }
+.cn-item .cn-when { flex: none; width: 44px; align-items: center; line-height: 1.1; }
+.cn-item .cn-when b { width: auto; font-size: 19px; }
+.cn-item .cn-what { flex: 1; min-width: 0; }
+.cn-item .cn-in { flex: none; }
 .cal-detail .big { font-size: 16px; }
 .ev-tag { align-self: flex-start; display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
 .ev-desc { white-space: pre-wrap; }

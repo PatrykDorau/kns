@@ -3,7 +3,7 @@ import { ask } from '@/utils/ask'
 import { computed, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import Brand from '@/components/common/Brand.vue'
-import { access, loadPeople, role, setPerson } from '@/stores'
+import { access, googleExpired, loadPeople, loginGoogle, role, setPerson } from '@/stores'
 
 // Osoby (administrator): zatwierdzanie nowych kont, rangi, odbieranie dostępu — to samo co na telefonie (Więcej → Osoby).
 const people = ref([])
@@ -19,11 +19,15 @@ async function load() {
   people.value = res.people.map(withDraft); ranks.value = res.ranks
 }
 onMounted(load)
+const relogin = async () => { await loginGoogle(); await load() }
+const q = ref('')
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/gi, 'l').toLowerCase()
+const hits = computed(() => { const w = plain(q.value.trim()); return w ? people.value.filter(p => plain((p.name || '') + ' ' + p.email).includes(w)) : people.value })
 
 const groups = computed(() => [
-  { id: 'pending', title: 'Czekają na zatwierdzenie', list: people.value.filter(p => p.status === 'pending').sort((a, b) => String(b.requested).localeCompare(String(a.requested))) },
-  { id: 'active', title: 'Członkowie', list: people.value.filter(p => p.status === 'active').sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'pl')) },
-  { id: 'rejected', title: 'Bez dostępu', list: people.value.filter(p => p.status === 'rejected') },
+  { id: 'pending', title: 'Czekają na zatwierdzenie', list: hits.value.filter(p => p.status === 'pending').sort((a, b) => String(b.requested).localeCompare(String(a.requested))) },
+  { id: 'active', title: 'Członkowie', list: hits.value.filter(p => p.status === 'active').sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'pl')) },
+  { id: 'rejected', title: 'Bez dostępu', list: hits.value.filter(p => p.status === 'rejected') },
 ].filter(g => g.list.length))
 const initials = p => (p.name || p.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')
 const ago = t => { const h = Math.round((Date.now() - +new Date(t)) / 3600e3); return h < 1 ? 'przed chwilą' : h < 24 ? h + ' godz. temu' : Math.round(h / 24) + ' dni temu' }
@@ -46,12 +50,14 @@ async function save(p, status?) {
       <Brand />
       <h1>Osoby</h1>
       <span class="spacer"></span>
+      <label v-if="people.length" class="searchbox pp-search"><Icon name="search" /><input v-model="q" type="search" placeholder="Szukaj osoby" aria-label="Szukaj osoby"></label>
       <button :disabled="busy" @click="load"><Icon name="refresh" />Odśwież</button>
     </header>
     <main class="people-page">
       <p v-if="!access.manage" class="empty">Osobami zarządza administrator.</p>
-      <p v-else-if="error" class="warnline">{{ error }}</p>
+      <div v-else-if="error" class="empty pp-err"><span>{{ error }}</span><button v-if="googleExpired || /zaloguj/i.test(error)" class="primary" @click="relogin">Zaloguj kontem Google</button><button v-else @click="load">Spróbuj ponownie</button></div>
       <p v-else-if="busy && !people.length" class="empty">Wczytuję listę osób…</p>
+      <p v-else-if="q.trim() && !hits.length" class="empty">Nie ma osoby pasującej do „{{ q.trim() }}”.</p>
       <template v-for="g in groups" :key="g.id">
         <h2>{{ g.title }} · {{ g.list.length }}</h2>
         <div class="people-grid">
@@ -83,6 +89,8 @@ async function save(p, status?) {
 </template>
 
 <style scoped>
+.pp-search { width: 260px; margin: 0; }
+.pp-err { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .people-page { display: block; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 24px; }
 .people-page h2 { margin: 18px 0 10px; }
 .people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }

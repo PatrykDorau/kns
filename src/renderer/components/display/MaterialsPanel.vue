@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { focusEl } from '@/utils/dom'
 import Icon from '@/components/common/Icon.vue'
 import Thumb from '@/components/common/Thumb.vue'
@@ -14,6 +14,20 @@ const streamable = it => !!settings.mirrorStream && !!settings.lyricsKey && !it.
 
 // Tryb zaznaczania: pola wyboru przy wierszach i jedno usunięcie dla wielu naraz.
 const picking = ref(false)
+const ADD: [string, string, string, () => void][] = [
+  ['image', 'Zdjęcie albo film', 'plik z komputera', () => pickFiles(null)],
+  ['slides', 'Prezentacja', 'PowerPoint albo PDF', pickDeck],
+  ['text', 'Tekst', 'własny napis', addText],
+  ['book', 'Biblia', 'fragment jako slajdy', () => { bibleOpen.value = true }],
+  ['timer', 'Odliczanie', 'do nabożeństwa albo o minuty', addCountdown],
+  ['loop', 'Pętla', 'slajdy zmieniają się same', addLoop],
+  ['link', 'Strona internetowa', 'adres, powiększenie', addWeb],
+]
+const addOpen = ref(false), addBox = ref<HTMLElement | null>(null)
+const away = (e: Event) => { if (addOpen.value && !addBox.value?.contains(e.target as Node)) addOpen.value = false }
+const esc = (e: KeyboardEvent) => { if (addOpen.value && e.key === 'Escape') { e.stopPropagation(); addOpen.value = false } } // Esc nie ukrywa wtedy rzutnika
+onMounted(() => { addEventListener('pointerdown', away, true); addEventListener('keydown', esc, true) })
+onBeforeUnmount(() => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc, true) })
 const picked = ref(new Set())
 const confirmBulk = ref(false)
 const showTrash = ref(false) // kosz: usunięte materiały do przywrócenia
@@ -43,21 +57,19 @@ function drop(it) {
 </script>
 
 <template>
-  <div class="add four">
-    <button @click="pickFiles(null)"><Icon name="image" />Zdjęcie / film</button>
-    <button title="PowerPoint lub PDF — każdy slajd osobno, przełączane ręcznie" @click="pickDeck"><Icon name="slides" />Prezentacja</button>
-    <button @click="addText"><Icon name="text" />Tekst</button>
-    <button title="Odliczanie do nabożeństwa albo przez podaną liczbę minut" @click="addCountdown"><Icon name="timer" />Odliczanie</button>
-    <button title="Fragment Biblii jako slajdy, np. J 3,16–21" @click="bibleOpen = true"><Icon name="book" />Biblia</button>
-    <button title="Strona internetowa na rzutniku — adres, powiększenie, przewijanie" @click="addWeb"><Icon name="link" />Strona</button>
-    <button @click="addLoop"><Icon name="loop" />Pętla</button>
-  </div>
+  <!-- dodawanie rzadko się przydaje w trakcie: siedem przycisków jest pod jednym, a lista zaczyna się wyżej -->
   <div class="searchrow">
+    <span ref="addBox" class="addmenu">
+      <button class="small addbtn" :aria-expanded="addOpen" aria-haspopup="menu" title="Dodaj zdjęcie, film, prezentację, tekst…" @click="addOpen = !addOpen"><Icon name="plus" />Dodaj</button>
+      <div v-if="addOpen" class="addpop" role="menu" @click="addOpen = false" @keydown.esc.stop="addOpen = false">
+        <button v-for="[icon, name, desc, run] in ADD" :key="name" role="menuitem" @click="run()"><Icon :name="icon" /><span><b>{{ name }}</b><small>{{ desc }}</small></span></button>
+      </div>
+    </span>
     <label class="searchbox">
       <Icon name="search" />
-      <input v-model="search.materials" type="search" placeholder="Szukaj w Bibliotece" aria-label="Szukaj w Bibliotece">
+      <input v-model="search.materials" type="search" placeholder="Szukaj" aria-label="Szukaj w Bibliotece">
     </label>
-    <button class="small" :aria-pressed="picking" title="Zaznaczanie wielu pozycji naraz" :disabled="!visibleItems.length" @click="picking ? stopPicking() : (picking = true)">{{ picking ? 'Gotowe' : 'Zaznacz' }}</button>
+    <button class="small" :aria-pressed="picking" title="Zaznaczanie wielu pozycji naraz" :disabled="!visibleItems.length" :aria-label="picking ? 'Gotowe' : 'Zaznacz kilka'" @click="picking ? stopPicking() : (picking = true)"><Icon :name="picking ? 'check' : 'select'" /></button>
     <button class="small" :aria-pressed="showTrash" title="Usunięte materiały — można je przywrócić" @click="showTrash = !showTrash"><Icon name="trash" /><template v-if="trashFor('').length">{{ trashFor('').length }}</template></button>
   </div>
   <LibraryTrash v-if="showTrash" />
@@ -110,3 +122,15 @@ function drop(it) {
     </li>
   </ul>
 </template>
+
+<style scoped>
+.addmenu { position: relative; flex: none; }
+.addbtn { display: inline-flex; align-items: center; gap: 6px; height: 38px; font-weight: 600; }
+.addbtn :deep(svg) { color: var(--accent); }
+.addpop { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 290px; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
+.addpop button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 8px 10px; border: 0; background: transparent; text-align: left; }
+.addpop button:hover, .addpop button:focus-visible { background: var(--panel3); }
+.addpop span { display: grid; line-height: 1.25; }
+.addpop b { font-size: 13.5px; font-weight: 600; } .addpop small { color: var(--muted); font-size: 12px; }
+.addpop :deep(svg) { flex: none; width: 20px; height: 20px; color: var(--accent); }
+</style>
