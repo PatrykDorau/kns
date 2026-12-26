@@ -114,6 +114,10 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
             <button :class="{ on: settings.streamLyrics === 'off' }" @click="settings.streamLyrics = 'off'">Brak</button>
           </div>
         </div>
+        <div v-if="settings.streamLyrics !== 'off'" class="st-row">
+          <span class="st-txt"><b>Napisy pieśni w dwóch liniach</b><small>Łączy krótkie wersy, żeby nie zasłaniały obrazu.</small></span>
+          <input :checked="!settings.lyricsWhole" class="sw" type="checkbox" aria-label="Napisy pieśni w dwóch liniach" @change="settings.lyricsWhole = !($event.target as HTMLInputElement).checked">
+        </div>
         <template v-if="settings.streamLyrics === 'remote'">
           <div class="st-stack">
             <span class="st-lbl">Laptop z rzutnikiem</span>

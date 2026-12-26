@@ -5,7 +5,7 @@ import { api, settings } from '@/stores'
 import { ensurePresets } from './presets'
 
 const KEYS = ['studioPresets', 'presetOn', 'presetsV', 'cdLook', 'endLook', 'lifeLook', 'lowerLook', 'verseLook', 'qrLook', 'banner', 'bannerQueue', 'bannerCycle', 'bannerSec',
-  'prayerInk', 'prayerOutline', 'prayerStyle', 'prayerHead', 'prayerText', 'prayerSub', 'prayerLink', 'prayerLinkLabel', 'prayerTextSize', 'prayerTx', 'prayerTexts', 'studioHidden', 'studioSlideSec'] as const
+  'prayerInk', 'prayerOutline', 'prayerStyle', 'prayerHead', 'prayerText', 'prayerSub', 'prayerLink', 'prayerLinkLabel', 'prayerTextSize', 'prayerTx', 'prayerTexts', 'studioHidden', 'studioSlideSec', 'myScenes', 'sceneBar', 'boardLook', 'splitLook'] as const
 const KIND = 'kns-wyglady-streamu'
 
 export function packLooks() {

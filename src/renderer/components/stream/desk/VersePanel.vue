@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import { splitVerse } from '@/services/studio/verseSplit'
 import { parseRef, passage, refLabel, sup, toSlides } from '@/services/bible'
 import BiblePick from '@/components/common/BiblePick.vue'
 import { bibleOwn, bibles, importBible, loadBible, nearestService, settings } from '@/stores'
@@ -24,9 +25,11 @@ const verses = computed(() => (parsed.value && book.value ? passage(book.value, 
 const look = computed(() => ({ ...VERSE_DEFAULT, ...settings.verseLook }))
 const side = computed(() => look.value.place !== 'bottom')
 const slides = computed(() => (verses.value.length ? toSlides(parsed.value.book, verses.value, per.value, look.value.place === 'bottom' ? 320 : look.value.place === 'window' ? 500 : 900) : []))
+// na dolnym pasie najwyżej trzy linie — dłuższy werset dzieli się na części, każda z tym samym odnośnikiem
+const parts = computed(() => slides.value.flatMap(s => { const t = s.verses.map(v => sup(v.verse) + ' ' + v.text).join(side.value ? '\n' : ' '); return (side.value ? [t] : splitVerse(t, look.value.textSize)).map(text => ({ verses: s.verses, text })) }))
 const payload = computed(() => {
-  const s = slides.value[at.value]
-  return s ? { text: s.verses.map(v => sup(v.verse) + ' ' + v.text).join(side.value ? '\n' : ' '), ref: refLabel(parsed.value.book, s.verses), tr: book.value.name, look: look.value } : null
+  const s = parts.value[at.value]
+  return s ? { text: s.text, ref: refLabel(parsed.value.book, s.verses), tr: book.value.name, look: look.value } : null
 })
 const hint = computed(() => {
   if (!refText.value.trim()) return ''
@@ -42,7 +45,7 @@ watch(refText, t => { if (t.trim().length > 2 && !parseRef(t)) open.value = true
 // podgląd idzie za wyborem; na wizji zmienia się tylko slajd tego samego fragmentu
 watch(payload, v => { setVerse(v, !!v && (studio.direct || (onAir.value && moved))); moved = false }, { immediate: true })
 
-function go(d: number) { moved = true; at.value = Math.max(0, Math.min(slides.value.length - 1, at.value + d)) }
+function go(d: number) { moved = true; at.value = Math.max(0, Math.min(parts.value.length - 1, at.value + d)) }
 async function load() {
   error.value = ''
   try { const d = await importBible(bibleOwn.value[0] ? 1 : 0); if (d) settings.bibleName = d.name } catch (e) { error.value = e.message }
@@ -69,8 +72,8 @@ async function load() {
     <blockquote v-if="payload">{{ payload.text }}<cite>{{ payload.ref }} · {{ payload.tr }}</cite></blockquote>
     <div class="verse-row">
       <button class="iconbtn" :disabled="at <= 0" title="Poprzedni" aria-label="Poprzedni werset" @click="go(-1)"><Icon name="left" /></button>
-      <small v-if="slides.length" class="muted">{{ at + 1 }} / {{ slides.length }}</small>
-      <button class="iconbtn" :disabled="at >= slides.length - 1" title="Następny" aria-label="Następny werset" @click="go(1)"><Icon name="right" /></button>
+      <small v-if="parts.length" class="muted">{{ at + 1 }} / {{ parts.length }}</small>
+      <button class="iconbtn" :disabled="at >= parts.length - 1" title="Następny" aria-label="Następny werset" @click="go(1)"><Icon name="right" /></button>
       <span class="spacer"></span>
       <small v-if="book?.note" class="muted verse-src">{{ book.note }}</small>
       <button v-if="!bibleOwn[1]" class="small" title="Np. Biblia Warszawska. Plik OpenSong albo Zefania XML, zostaje na tym komputerze." @click="load"><Icon name="import" />Własny przekład…</button>

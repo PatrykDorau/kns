@@ -6,6 +6,8 @@ import { remote as remoteScreen } from '@/services/screenShare'
 import { ANN_MEDIA, addCountdown, setCountdown, setSplit, studio } from '@/services/studio'
 import PresetPicker from './PresetPicker.vue'
 import LookBg from './LookBg.vue'
+import SceneText from './SceneText.vue'
+import { TEXT_SCENES } from '@/services/studio/sceneText'
 import ProjLinkStatus from './ProjLinkStatus.vue'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { fetchAllProjFiles, projFiles } from '@/services/projectorMirror'
@@ -49,6 +51,7 @@ const projectorNote = computed(() => remoteScreen.state === 'on' ? '● obraz z 
     <small class="desk-left-time">{{ countdownInfo }}</small>
     <label class="check" title="Po zerze 3 s „Zaraz zaczynamy”, potem sama przełącza na Kamerę"><input v-model="settings.studioAutoCamera" type="checkbox"> po zerze Kamera</label>
   </div>
+  <SceneText v-if="TEXT_SCENES.includes(studio.preview.scene)" :key="studio.preview.scene" />
   <!-- plansze: wybór gotowego presetu; wygląd ustawia się w „Przygotowaniu” -->
   <PresetPicker v-if="studio.preview.scene === 'countdown'" kind="cd" />
   <PresetPicker v-if="studio.preview.scene === 'end'" kind="end" />

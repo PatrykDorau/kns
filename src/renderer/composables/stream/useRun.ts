@@ -5,7 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { DEFAULT_TIME, now, settings, today } from '@/stores'
 import { CATEGORIES, DEFAULT_TYPES, addMinutes, categoryName } from '@web/services/church'
-import { SCENES, change, differs, sceneDefault, showsCamera, studio, takeHooks, toggleLyrics } from '@/services/studio'
+import { change, differs, goScene, myScene, sceneDefault, sceneName, setText, showsCamera, studio, takeHooks, toggleLyrics } from '@/services/studio'
 import { gimbals, goShot, shotsOf } from '@/services/gimbal'
 import { logMark } from '@/services/studio/liveLog'
 import type { Service } from '@/types'
@@ -22,9 +22,9 @@ export function setRunLook(cat: string, patch: Partial<RunLook>) { settings.runL
 // ujęcia do wyboru: nazwa, bo numer zmienia się po przestawieniu kolejności
 export const shotNames = () => [...new Set(gimbals.flatMap(g => shotsOf(g).map(s => s.name)))]
 export function lookText(l: RunLook) {
-  return [SCENES.find(s => s[0] === l.scene)?.[1], l.shot && 'ujęcie ' + l.shot, l.lower && 'pasek mówcy', l.prayer && 'modlitwa', l.lyrics && 'napisy'].filter(Boolean).join(' · ')
+  return [sceneName(l.scene), l.shot && 'ujęcie ' + l.shot, l.lower && 'pasek mówcy', l.prayer && 'modlitwa', l.lyrics && 'napisy'].filter(Boolean).join(' · ')
 }
-function toShot(name?: string) {
+export function toShot(name?: string) {
   if (!name) return
   for (const g of gimbals) { const i = shotsOf(g).findIndex(s => s.name === name); if (i >= 0 && g.state === 'on') { goShot(g, i); return } }
 }
@@ -64,13 +64,18 @@ export function useRun(service: Ref<Service | null>) {
   function prepare(step: RunStep) {
     const l = runLook(step.cat), def = sceneDefault(l.scene)
     prepared.value = step.key; waitShot.value = ''
+    // plansza „Tytuł części” sama bierze nazwę i tytuł z tego punktu
+    if (l.scene === 'title') setText('title', { head: step.name, title: step.cat === 'kazanie' ? '' : step.detail, sub: '' })
+    const own = myScene(l.scene), shot = l.shot || own?.shot
+    if (own) goScene(l.scene)
     change(p => {
+      if (own) { if (l.lower && !p.lowerThird) p.lowerAt = performance.now(); Object.assign(p, { lowerThird: !!l.lower || p.lowerThird, prayer: !!l.prayer || p.prayer, verse: null }); return }
       if (def) Object.assign(p, JSON.parse(JSON.stringify(def)))
       else Object.assign(p, { endOvl: false, qr: false, ovl: 'off', pips: [] })
       if (l.lower && !p.lowerThird) p.lowerAt = performance.now()
-      Object.assign(p, { scene: l.scene, lowerThird: !!l.lower, prayer: !!l.prayer, verse: null })
+      Object.assign(p, { scene: l.scene, my: '', sc: null, lowerThird: !!l.lower, prayer: !!l.prayer, verse: null })
     })
-    if (l.shot) { if (showsCamera(studio.program)) waitShot.value = l.shot; else toShot(l.shot) }
+    if (shot) { if (showsCamera(studio.program)) waitShot.value = shot; else toShot(shot) }
     if (studio.direct || !differs()) commit() // obraz już taki jest — nie ma czego wysyłać
   }
   function commit() {

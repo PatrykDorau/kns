@@ -6,6 +6,7 @@ import { items, loadListen, nearestService, settings, songs, today, uid } from '
 import { lyricsFeed, lyricsKey, startLyricsFeed } from '@/services/lyricsFeed'
 import { remote as remoteScreen } from '@/services/screenShare'
 import { SCENES, initLook, pauseIdle, setFps, setPip, studio } from '@/services/studio'
+import { TEXT_SCENES } from '@/services/studio/sceneText'
 import { cardPic, speakerPic } from '@/services/studio/cards'
 import type { Pip, Service } from '@/types'
 import { useAtem } from './useAtem'
@@ -62,7 +63,7 @@ function createDesk(service: Ref<Service | null>) {
   let baseTab: BaseTab = 'media'
   const infoTabs = computed<InfoTab[]>(() => {
     const p = studio.preview, l: InfoTab[] = []
-    if (['countdown', 'end', 'life', 'split', 'projector'].includes(p.scene) || studio.program.scene === 'countdown') l.push('scene')
+    if (['countdown', 'end', 'life', 'split', 'projector', ...TEXT_SCENES].includes(p.scene) || studio.program.scene === 'countdown') l.push('scene')
     if (p.lowerThird) l.push('lower')
     if (verseOpen.value) l.push('verse')
     if (p.prayer) l.push('prayer')
@@ -79,7 +80,7 @@ function createDesk(service: Ref<Service | null>) {
   })
   watch(() => studio.preview.scene, sc => {
     if (sc === 'media') deskTab.value = 'media'
-    else if (['countdown', 'end', 'life', 'split'].includes(sc)) deskTab.value = 'scene'
+    else if (['countdown', 'end', 'life', 'split', ...TEXT_SCENES].includes(sc)) deskTab.value = 'scene'
     else if (deskTab.value === 'scene') deskTab.value = baseTab
   })
 

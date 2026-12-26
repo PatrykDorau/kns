@@ -1,4 +1,5 @@
 // Dźwięk: ATEM + filmy ze scen → PCM 48 kHz do FFmpeg; miernik poziomu i wykrywanie ciszy.
+import { watch } from 'vue'
 import { api, settings } from '@/stores'
 import { studio } from './state'
 
@@ -55,7 +56,9 @@ export async function audioGraph() {
   await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })))
   worklet = new AudioWorkletNode(ac, 'pcm', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' })
   worklet.port.onmessage = e => { if (studio.live) api.studioAudio(new Uint8Array(e.data)) }
-  out = limiter(mix); out.connect(worklet)
+  // wyjście na transmisję (i odsłuch): wyciszone na scenie „Przerwa”; miernik i nagranie kamery — bez zmian
+  const air = ac.createGain(); limiter(mix).connect(air); air.connect(worklet); out = air
+  watch(() => studio.program.scene === 'break', off => air.gain.setTargetAtTime(off ? 0 : 1, ac.currentTime, 0.05), { immediate: true })
   // poziom dźwięku (miernik na pulpicie i ostrzeżenie o ciszy)
   meter = ac.createAnalyser(); meter.fftSize = 1024; mix.connect(meter)
   // stereo: osobno lewy i prawy kanał (miernik L/P na pulpicie)

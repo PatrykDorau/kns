@@ -8,7 +8,7 @@
 //   poza      — reszta. Po cięciu ATEM sam wstawia poprzednią kamerę do podglądu — to nie jest „przygotuj się”.
 import { reactive, watch } from 'vue'
 import { api, liveChannel, settings, uid } from '@/stores'
-import { showsCamera, studio } from '@/services/studio'
+import { sceneKey, sceneName, showsCamera, studio } from '@/services/studio'
 import { videoHost } from '@/services/videoHost'
 import type { AtemState } from '@/types'
 
@@ -20,10 +20,9 @@ let ch: { send: (m: unknown) => void, close: () => void } | null = null
 let chKey = ''
 const seen = new Map<string, number>()
 const host = videoHost(m => ch?.send(m), n => { camView.video = n })
-const SCENES_PL: Record<string, string> = { camera: 'Kamera', projector: 'Rzutnik', countdown: 'Odliczanie', media: 'Materiał', life: 'Życie kościoła', end: 'Koniec', split: 'Dwa okna' }
 
 const inputName = (id: number | null | undefined) => { const i = camView.atem?.inputs.find(x => x.id === id); return i?.name || (id != null ? 'wejście ' + id : '') }
-const message = () => ({ t: 'state', state: camView.state, scene: SCENES_PL[studio.program.scene] || '', cam: showsCamera(studio.program), prog: camView.atem?.connected ? inputName(camView.atem.program) : '', auto: camView.auto })
+const message = () => ({ t: 'state', state: camView.state, scene: sceneName(sceneKey(studio.program)), cam: showsCamera(studio.program), prog: camView.atem?.connected ? inputName(camView.atem.program) : '', auto: camView.auto })
 const push = () => ch?.send(message())
 
 // stan ręczny (przyciski 1 2 3) albo z ATEM — ostatni wygrywa, aż do następnej zmiany

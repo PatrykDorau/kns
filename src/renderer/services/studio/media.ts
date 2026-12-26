@@ -1,5 +1,6 @@
 // Media: materiały z biblioteki (zdjęcia, filmy, napisy, prezentacje) na całym ekranie, w okienku albo jako nakładka;
 // filmy grają tylko na wizji (dźwięk w transmisji), prezentacje mogą same zmieniać slajdy.
+import { sceneText } from './sceneText'
 import { itemById } from '@/stores'
 import type { MediaSlide } from '@/types'
 import { ANN_MEDIA, CAM_SRC, H, PROJ_MEDIA, W, studio } from './state'
@@ -134,7 +135,7 @@ export function airMedia(L = studio.program) {
   const src = where ? annSource(where, L) : ''
   if (src && !ids.includes(src)) ids.push(src)
   // okienka PIP i „Dwa okna”: materiały z Biblioteki (filmy grają, prezentacje same zmieniają slajdy)
-  const boxes = [...(L.pips || []).filter(p => !sameAsScene(p.src, L)).map(p => p.src), ...(L.scene === 'split' ? [L.split?.a, L.split?.b] : [])]
+  const boxes = [...(L.pips || []).filter(p => !sameAsScene(p.src, L)).map(p => p.src), ...(L.scene === 'split' ? [L.split?.a, L.split?.b] : []), ...(L.scene === 'duo' ? [sceneText('duo', L).src] : [])]
   for (const id of boxes) if (id && id !== CAM_SRC && id !== PROJ_MEDIA && id !== ANN_MEDIA && !ids.includes(id)) ids.push(id)
   return ids
 }

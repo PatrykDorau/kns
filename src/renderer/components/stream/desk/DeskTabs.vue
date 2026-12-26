@@ -2,9 +2,9 @@
 import { computed } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
-import { music, slideCandidates, studio } from '@/services/studio'
+import { music, sceneKey, sceneName, slideCandidates, studio } from '@/services/studio'
 import { fetchProjFile, projAsk, projFiles } from '@/services/projectorMirror'
-import { SCENE_NAME, useDesk, type InfoTab } from '@/composables/stream/useStreamDesk'
+import { useDesk, type InfoTab } from '@/composables/stream/useStreamDesk'
 import SceneTab from './SceneTab.vue'
 import PresetPicker from './PresetPicker.vue'
 import VersePanel from './VersePanel.vue'
@@ -19,7 +19,7 @@ import ProjectorFiles from './ProjectorFiles.vue'
 // Ogłoszenia (pętla w odliczaniu) i Muzyka (podkład na każdej scenie). Przed nimi — ustawienia sceny i włączonych nakładek.
 const { deskTab, mediaList, infoTabs, verseOpen } = useDesk()
 const INFO: Record<InfoTab, [string, string]> = { scene: ['', 'gear'], lower: ['Pasek mówcy', 'text'], verse: ['Werset', 'book'], prayer: ['Modlitwa', 'heart'], banner: ['Baner', 'image'], qr: ['Kod QR', 'qr'] }
-const infoName = (t: InfoTab) => t === 'scene' ? (studio.preview.scene === 'camera' || studio.preview.scene === 'media' ? 'Odliczanie' : SCENE_NAME[studio.preview.scene]) : INFO[t][0]
+const infoName = (t: InfoTab) => t === 'scene' ? (studio.preview.scene === 'camera' || studio.preview.scene === 'media' ? 'Odliczanie' : sceneName(sceneKey(studio.preview))) : INFO[t][0]
 const slideList = computed(() => slideCandidates())
 const projWaiting = computed(() => projFiles.list.filter(f => f.state !== 'done').length) // czeka albo właśnie się pobiera
 // pliki od rzutnika czekające na „Przyjmij” — zakładka świeci i miga, a nad źródłami pasek (z każdej zakładki)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { settings } from '@/stores'
-import { differs, pendingWhat, music, previewCanvas, programMonitor, reconnectCamera, setFps, stopMusic, studio, take } from '@/services/studio'
+import { breakOff, breakOn, sceneKey, sceneName, differs, pendingWhat, music, previewCanvas, programMonitor, reconnectCamera, setFps, stopMusic, studio, take } from '@/services/studio'
 import { api } from '@/stores'
 import Icon from '@/components/common/Icon.vue'
 import MusicEq from './MusicEq.vue'
@@ -15,7 +15,6 @@ import RunBar from './RunBar.vue'
 import LiveChat from './LiveChat.vue'
 // chat — czat na żywo przypięty w tej kolumnie, pod dźwiękiem (układ „kolumna”)
 const props = defineProps<{ chat?: boolean }>()
-import { SCENE_NAME } from '@/composables/stream/useStreamDesk'
 
 // Studio: podgląd i wizja (płótna rysowane przez moduł studio) i „Na wizję”; „Od razu na wizję” — w Ustawieniach nadawania.
 const stageEl = ref<HTMLElement | null>(null)
@@ -151,11 +150,11 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
   <div ref="dockEl" class="studio-mons" :class="{ single: studio.direct, docked, dragging }" :style="dockStyle" @pointerdown="dragDown" @pointermove="dragMove" @pointerup="dragUp" @pointercancel="dragUp" @dblclick="dragReset">
     <span v-if="docked" class="mons-grip" title="Przeciągnij, żeby przesunąć. Dwa kliknięcia — wraca na swoje miejsce"></span>
     <figure v-if="!studio.direct" class="mon pvw">
-      <figcaption><span class="mon-t">Podgląd</span><small>{{ SCENE_NAME[studio.preview.scene] }}</small><ProjLinkStatus v-if="showsProj(studio.preview) && !showsProj(studio.program)" compact /></figcaption>
+      <figcaption><span class="mon-t">Podgląd</span><small>{{ sceneName(sceneKey(studio.preview)) }}</small><ProjLinkStatus v-if="showsProj(studio.preview) && !showsProj(studio.program)" compact /></figcaption>
       <div class="mon-scr"><div ref="pvEl" class="studio-host"></div></div>
     </figure>
     <figure class="mon pgm">
-      <figcaption><span class="mon-t">Na wizji</span><small>{{ SCENE_NAME[studio.program.scene] }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="camClick"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
+      <figcaption><span class="mon-t">Na wizji</span><small>{{ sceneName(sceneKey(studio.program)) }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="camClick"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
       <div class="mon-scr"><div ref="stageEl" class="studio-host"></div></div>
       <p v-if="camMsg" class="mon-cam-msg" role="status">{{ camMsg }}</p>
     </figure>
@@ -170,6 +169,8 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
   <div class="desk-take">
     <button class="desk-take-btn" :class="{ ready: pending }" :disabled="studio.direct || !pending" :title="pending ? 'Widzowie zobaczą: ' + (whatAll || 'podgląd') : 'Podgląd i wizja są takie same'" @click="take"><b>Na wizję ▸</b><small v-if="what">{{ what }}</small></button>
     <small v-if="studio.direct" class="muted">Zmiany idą od razu na wizję</small>
+    <button class="desk-brk" :class="{ on: studio.program.scene === 'break' }" :aria-pressed="studio.program.scene === 'break'" :title="studio.program.scene === 'break' ? 'Obraz i dźwięk wracają do tego, co było' : 'Od razu na wizję: plansza „Zaraz wracamy”, dźwięk wyciszony'" @click="studio.program.scene === 'break' ? breakOff() : breakOn()"><Icon :name="studio.program.scene === 'break' ? 'play' : 'pause'" />{{ studio.program.scene === 'break' ? 'Koniec przerwy' : 'Przerwa' }}</button>
+    <small v-if="studio.program.scene === 'break'" class="desk-brk-note" role="status">Widzowie widzą planszę i nie słyszą dźwięku.</small>
     <span class="spacer"></span>
     <span v-if="music.playing" class="desk-music-pill" :title="'Podkład: ' + musicName"><MusicEq /><span>{{ musicName }}</span><button class="small" @click="stopMusic(3)">Wycisz</button></span>
   </div>
@@ -183,6 +184,11 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
 </template>
 
 <style scoped>
+.desk-brk { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; font-weight: 600; }
+:global(.desk.cols .desk-take .desk-brk) { align-self: flex-end; padding: 5px 12px; font-size: 12.5px; }
+.desk-brk.on { background: var(--accent); border-color: var(--accent); color: #2a1a00; }
+.desk-brk :deep(svg) { width: 15px; height: 15px; }
+.desk-brk-note { color: var(--accent); }
 .desk-mons-col:has(> .mons-chat) { display: flex; flex-direction: column; }
 .mons-chat { flex: 1 0 auto; min-height: clamp(200px, 30vh, 300px); margin-top: 12px; }
 .mons-size { display: flex; align-items: center; gap: 2px; margin: 0 0 6px; font-size: 11px; color: var(--muted); }

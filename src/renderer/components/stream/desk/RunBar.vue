@@ -4,7 +4,7 @@ import Icon from '@/components/common/Icon.vue'
 import InfoTip from '@/components/common/InfoTip.vue'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { RUN_KINDS, lookText, runLook, setRunLook, shotNames, useRun, type RunStep } from '@/composables/stream/useRun'
-import { SCENES } from '@/services/studio'
+import { allScenes, sceneName } from '@/services/studio'
 
 // Pasek przebiegu (pod dźwiękiem): co trwa, co następne; przycisk ustawia następny punkt na podglądzie. Lista — dowolny punkt
 // i co ma się ustawić przy każdym rodzaju punktu (scena, ujęcie, nakładki).
@@ -44,7 +44,7 @@ function pick(s: RunStep) { prepare(s); open.value = false }
         <div v-else class="run-edit">
           <div v-for="[id, name] in kinds" :key="id" class="run-row" role="group" :aria-label="name">
             <b>{{ name }}</b>
-            <select :value="runLook(id).scene" :aria-label="'Scena: ' + name" @change="setRunLook(id, { scene: val($event) })"><option v-for="[sid, sn] in SCENES" :key="sid" :value="sid">{{ sn }}</option></select>
+            <select :value="runLook(id).scene" :aria-label="'Scena: ' + name" @change="setRunLook(id, { scene: val($event) })"><option v-for="sid in allScenes().filter(x => x !== 'break')" :key="sid" :value="sid">{{ sceneName(sid) }}</option></select>
             <select :value="runLook(id).shot || ''" :aria-label="'Ujęcie: ' + name" @change="setRunLook(id, { shot: val($event) })"><option value="">ujęcie bez zmian</option><option v-if="runLook(id).shot && !shotNames().includes(runLook(id).shot!)" :value="runLook(id).shot">{{ runLook(id).shot }} (brak)</option><option v-for="n in shotNames()" :key="n" :value="n">{{ n }}</option></select>
             <label class="check"><input type="checkbox" :checked="!!runLook(id).lower" @change="setRunLook(id, { lower: on($event) })"> Pasek mówcy</label>
             <label class="check"><input type="checkbox" :checked="!!runLook(id).prayer" @change="setRunLook(id, { prayer: on($event) })"> Modlitwa</label>

@@ -1,6 +1,6 @@
 // Ustawienia aplikacji na komputer (zapisywane na dysku razem z biblioteką).
 import type { ServiceSongRef, TextStyle } from './library'
-import type { Preset, PresetKind } from './studio'
+import type { MyScene, Preset, PresetKind, SceneText } from './studio'
 
 // Widok aplikacji: służba albo ekran organizacji (kalendarz, osoby).
 export type Role = 'display' | 'stream' | 'planner' | 'calendar' | 'people'
@@ -115,6 +115,11 @@ export interface Settings {
   camInput?: number // wejście ATEM z kamerą kamerzysty — sygnały i ramka na jego telefonie same
   camView?: boolean // podgląd dla kamerzysty na telefonie (WebRTC)
   camViewKey?: string
+  myScenes?: MyScene[] // własne sceny (zapisane z podglądu)
+  sceneBar?: string[] // które sceny są na pasku i w jakiej kolejności (klawisze F1–F10)
+  sceneText?: SceneText & { svc?: string } // treść scen: punkty kazania, odpowiedź, wieczerza…; svc — nabożeństwo, z którego są punkty
+  boardLook?: { bg: string, c1: string, c2: string, image: string, dim: number, ink?: string, draw?: boolean, accent?: string } // tło „Wieczerzy” i „Tytułu części”
+  lyricsWhole?: boolean // napisy pieśni wers pod wersem, jak na slajdzie (domyślnie łączone w dwie linie)
   sceneThumbs?: boolean // pasek scen: miniatury (domyślnie) albo same napisy
   ovlMore?: boolean // Nakładki: pokazane też rzadziej używane (Modlitwa, PIP, Baner, Kod QR)
   chatDock?: boolean // czat przypięty obok pulpitu (zamiast pływającego okienka)

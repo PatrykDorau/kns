@@ -1,7 +1,19 @@
 // Studio streamu: wygląd obrazu (podgląd i wizja) i odtwarzanie materiałów.
 import type { TextStyle } from './library'
 
-export type SceneId = 'camera' | 'projector' | 'countdown' | 'media' | 'life' | 'end' | 'split'
+export type SceneId = 'camera' | 'projector' | 'countdown' | 'media' | 'life' | 'end' | 'split' | TextScene
+// Sceny z własną treścią (services/studio/sceneText.ts)
+export type TextScene = 'points' | 'duo' | 'reply' | 'supper' | 'title' | 'break'
+export interface SceneText {
+  points?: { title: string, list: string[], n: number, shift: number } // n — ile punktów już widać; shift — przesunięcie wycinka kamery
+  duo?: { src: string, side: 'left' | 'right' | string, shift: number }
+  reply?: { head: string, text: string, link: string, label: string, shift: number }
+  supper?: { title: string, text: string, ref: string }
+  title?: { head: string, title: string, sub: string }
+  break?: { title: string, sub: string }
+}
+// Własna scena: rodzaj (scene) i zapisany wygląd z podglądu
+export interface MyScene { id: string, name: string, scene: string, data: Record<string, any>, shot?: string, preset?: string }
 // Okienko PIP: źródło (CAM_SRC — kamera, PROJ_MEDIA — rzutnik, ANN_MEDIA — ogłoszenia, id materiału z Biblioteki), róg, wielkość
 export interface PipBox { id: string, src: string, corner: Corner | string, size: BoxSize }
 export type Corner = 'tl' | 'tr' | 'bl' | 'br'
@@ -21,6 +33,8 @@ export interface Preset { id: string, kind: PresetKind, name: string, desc: stri
 // Wygląd jednej strony (podgląd albo wizja).
 export interface Look {
   scene: SceneId | string
+  my?: string // id własnej sceny, z której wziął się ten wygląd
+  sc?: SceneText | null // treść sceny (podgląd bez tego — z ustawień)
   lyricsOn: boolean
   musicTag?: boolean // „Teraz gra” na obrazie
   verse?: { text: string, ref: string, tr: string, look?: any, sample?: boolean } | null // werset na obrazie

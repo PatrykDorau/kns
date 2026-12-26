@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
-import { SCENES, clearSceneDefault, goScene, refreshThumbs, saveSceneDefault, sceneDefault, setScene, studio } from '@/services/studio'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { barToggle, clearSceneDefault, dropMyScene, myScene, refreshThumbs, saveSceneDefault, sceneBar, sceneDefault, sceneKey, sceneName, studio, updateMyScene } from '@/services/studio'
 import { settings } from '@/stores'
 import Icon from '@/components/common/Icon.vue'
 import SceneThumb from './SceneThumb.vue'
+import SceneManager from './SceneManager.vue'
 import { SCENE_KEYS } from '@/composables/stream/useDeskKeys'
+import { pickScene, shownScenes, waitingShot } from '@/composables/stream/useScenes'
+import { ask } from '@/utils/ask'
 // co robi scena — w podpowiedzi przycisku (wcześniej ramka z tekstem pod scenami)
 const SCENE_HELP: Record<string, string> = {
   camera: 'Obraz z kamery (ATEM po USB). Napisy, pasek mówcy, modlitwa, PIP (materiał w okienku), grafika i baner — niżej, w „Nakładkach”.',
@@ -13,6 +16,11 @@ const SCENE_HELP: Record<string, string> = {
   media: 'Materiał z Biblioteki na cały ekran — wybierz go niżej w Bibliotece („Na ekran”).',
   life: 'Kamera i jadące obok ogłoszenia, do tego najbliższe wydarzenia i kod QR. Na czas, gdy kamerzysta chodzi między ludźmi.',
   split: 'Dwa okna tej samej wielkości obok siebie — np. kamera i rzutnik. Co jest w którym oknie — pod scenami.',
+  points: 'Kaznodzieja z lewej, z prawej tytuł i punkty kazania. Kolejny punkt: klawisz P.',
+  duo: 'Duży slajd i obok kaznodzieja. Slajd czytelny także na telefonie.',
+  reply: 'Kamera i obok zaproszenie z kodem QR: rozmowa, modlitwa, kontakt.',
+  supper: 'Spokojna plansza z wersetem, bez obrazu z kamery. Muzykę włączysz w zakładce „Muzyka”.',
+  title: 'Krótka plansza z nazwą części i tytułem. Dla kazania wypełnia się z planu.',
   end: 'Podziękowanie z kodami QR (YouTube, Spotify) i numerem BLIK — dane do wsparcia w „Plansza końcowa” w prawej kolumnie.',
 }
 
@@ -24,7 +32,7 @@ const thumbs = () => settings.sceneThumbs !== false
 // Miniatury są stałe, ale po zmianie wyglądu (preset planszy, nakładki, tło, materiał na podglądzie) rysują się od nowa —
 // raz, pół sekundy po ostatniej zmianie (bez pracy w tle, gdy nic się nie zmienia)
 let redraw = 0
-const looksKey = () => JSON.stringify([studio.preview, settings.cdLook, settings.endLook, settings.lifeLook, settings.lowerLook, settings.qrLook, settings.verseLook, settings.splitLook, settings.presetOn, settings.sceneDefaults])
+const looksKey = () => JSON.stringify([studio.preview, settings.cdLook, settings.endLook, settings.lifeLook, settings.lowerLook, settings.qrLook, settings.verseLook, settings.splitLook, settings.presetOn, settings.sceneDefaults, settings.sceneText, settings.boardLook, settings.myScenes])
 watch(looksKey, () => { clearTimeout(redraw); redraw = window.setTimeout(() => refreshThumbs(), 500) })
 onBeforeUnmount(() => clearTimeout(redraw))
 const menu = ref<{ id: string, name: string, x: number, y: number } | null>(null)
@@ -34,35 +42,59 @@ function openMenu(e: MouseEvent, id: string, name: string) {
 }
 function save() { const id = menu.value!.id; saveSceneDefault(id); refreshThumbs(id); menu.value = null }
 function clear() { const id = menu.value!.id; clearSceneDefault(id); refreshThumbs(id); menu.value = null }
-const tip = (id: string, name: string, key: string) => (studio.program.scene === id ? 'Na wizji · ' : '') + SCENE_HELP[id] + '\n\nKlik — na podgląd (' + key + '). ' + (sceneDefault(id) ? 'Dwuklik — z domyślnym wyglądem. ' : '') + ' Prawy przycisk — domyślny wygląd „' + name + '”.'
+const keys = computed(() => ({ pv: sceneKey(studio.preview), pg: sceneKey(studio.program) }))
+const keyOf = (id: string) => SCENE_KEYS[sceneBar().indexOf(id)] || ''
+const perRow = computed(() => (shownScenes.value.length > 8 ? Math.ceil(shownScenes.value.length / 2) : shownScenes.value.length))
+const manage = ref<string | null>(null) // okno „Sceny”; id — od razu otwarta ta scena
+function saveMine() { const id = menu.value!.id; updateMyScene(id); refreshThumbs(id); menu.value = null }
+async function drop() { const id = menu.value!.id; menu.value = null; if (await ask('Usunąć scenę „' + sceneName(id) + '”?', { ok: 'Usuń', danger: true })) dropMyScene(id) }
+const helpOf = (id: string) => { const m = myScene(id); return m ? 'Własna scena (' + sceneName(m.scene) + (m.shot ? ', ujęcie ' + m.shot : '') + ').' : SCENE_HELP[id] }
+const tip = (id: string, name: string, key: string) => (keys.value.pg === id ? 'Na wizji · ' : '') + helpOf(id) + '\n\nKlik — na podgląd' + (key ? ' (' + key + ')' : '') + '. ' + (sceneDefault(id) ? 'Dwuklik — z domyślnym wyglądem. ' : '') + ' Prawy przycisk — więcej.'
 </script>
 
 <template>
-  <div class="desk-scenes" :class="{ thumbs: thumbs() }" role="group" aria-label="Sceny transmisji">
+  <div class="desk-scenes" :class="{ thumbs: thumbs() }" :style="{ '--n': perRow }" role="group" aria-label="Sceny transmisji">
     <small class="desk-lbl desk-scenes-lbl">Sceny</small>
-    <button v-for="([id, name], i) in SCENES" :key="id" class="sc" :class="{ on: studio.preview.scene === id, live: studio.program.scene === id }" :aria-pressed="studio.preview.scene === id" :title="tip(id, name, SCENE_KEYS[i])" @click="setScene(id)" @dblclick="goScene(id)" @contextmenu.prevent="openMenu($event, id, name)">
+    <button v-for="id in shownScenes" :key="id" class="sc" :class="{ on: keys.pv === id, live: keys.pg === id }" :aria-pressed="keys.pv === id" :title="tip(id, sceneName(id), keyOf(id))" @click="pickScene(id)" @dblclick="pickScene(id, true)" @contextmenu.prevent="openMenu($event, id, sceneName(id))">
       <SceneThumb v-if="thumbs()" :id="id" />
-      <span class="sc-name">{{ name }}</span><kbd class="scene-key">{{ SCENE_KEYS[i] }}</kbd>
+      <span class="sc-name">{{ sceneName(id) }}</span><kbd v-if="keyOf(id)" class="scene-key">{{ keyOf(id) }}</kbd>
       <i v-if="sceneDefault(id)" class="sc-def" title="Ma domyślny wygląd — dwuklik ustawia go na podglądzie">★</i>
-      <em v-if="thumbs() && studio.program.scene === id" class="sc-tag pg">WIZJA</em>
-      <em v-else-if="thumbs() && studio.preview.scene === id && !studio.direct" class="sc-tag pv">PODGLĄD</em>
+      <em v-if="thumbs() && keys.pg === id" class="sc-tag pg">WIZJA</em>
+      <em v-else-if="thumbs() && keys.pv === id && !studio.direct" class="sc-tag pv">PODGLĄD</em>
     </button>
+    <span class="sc-tools">
+    <button class="sc-mode" title="Nowa scena, kolejność i ukrywanie" aria-label="Sceny: dodaj i ułóż" @click="manage = ''"><Icon name="plus" /></button>
     <button class="sc-mode" :aria-pressed="thumbs()" :title="thumbs() ? 'Same napisy — niższy pasek scen' : 'Miniatury scen'" :aria-label="thumbs() ? 'Pokaż same napisy scen' : 'Pokaż miniatury scen'" @click="settings.sceneThumbs = !thumbs()"><Icon :name="thumbs() ? 'text' : 'image'" /></button>
+    </span>
   </div>
+  <p v-if="waitingShot" class="sc-wait" role="status">Kamera pojedzie do ujęcia {{ waitingShot }} po „Na wizję”.</p>
+  <SceneManager v-if="manage !== null" :edit="manage" @close="manage = null; refreshThumbs()" />
   <Teleport to="body">
     <div v-if="menu" class="sc-menu-bg" @click="menu = null" @contextmenu.prevent="menu = null"></div>
     <div v-if="menu" class="sc-menu" role="menu" :aria-label="'Domyślny wygląd: ' + menu.name" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
+      <template v-if="myScene(menu.id)">
+        <b>{{ menu.name }}</b>
+        <button role="menuitem" @click="saveMine"><Icon name="check" />Zapisz w niej obecny podgląd</button>
+        <button role="menuitem" @click="manage = menu.id; menu = null"><Icon name="gear" />Nazwa i ujęcie…</button>
+        <button role="menuitem" @click="barToggle(menu.id); menu = null"><Icon name="x" />Ukryj na pasku</button>
+        <button role="menuitem" @click="drop"><Icon name="x" />Usuń scenę…</button>
+      </template>
+      <template v-else>
       <b>Domyślny wygląd „{{ menu.name }}”</b>
       <button role="menuitem" :disabled="studio.preview.scene !== menu.id" @click="save"><Icon name="check" />Zapisz obecny podgląd</button>
       <small v-if="studio.preview.scene !== menu.id">Najpierw ustaw tę scenę na podglądzie z nakładkami, jakie chcesz.</small>
       <small v-else>Zapisze nakładki, okienka PIP i materiał z podglądu. Dwuklik na scenie ustawi je na podglądzie.</small>
       <button v-if="sceneDefault(menu.id)" role="menuitem" @click="clear"><Icon name="x" />Usuń domyślny</button>
+      <button v-if="sceneBar().includes(menu.id)" role="menuitem" @click="barToggle(menu.id); menu = null"><Icon name="x" />Ukryj na pasku</button>
+      </template>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
-.desk-scenes { grid-template-columns: repeat(7, minmax(0, 1fr)) 28px !important; }
+.desk-scenes { grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)) 28px !important; }
+.sc-tools { display: grid; gap: 4px; grid-column: -2 / -1; grid-row: 1; }
+.sc-wait { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
 .sc { position: relative; }
 .sc-mode { display: grid; place-items: center; padding: 0 !important; min-width: 0; color: var(--muted); }
 .sc-mode :deep(svg) { width: 15px; height: 15px; }

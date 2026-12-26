@@ -5,7 +5,7 @@ import type { Preset, PresetKind } from '@/types'
 import { BANNER_DEFAULT, CD_DEFAULT, END_DEFAULT, LIFE_DEFAULT, LOWER_DEFAULT, QR_DEFAULT, VERSE_DEFAULT, prayerLook } from './cards'
 import { H, W, studio } from './state'
 import { PALETTES } from './clean'
-import { onAirPreset, previewOverlay, setEndOverlay, setLowerThird, setPrayer, setQr, verseToProgram } from './look'
+import { onAirPreset, previewOverlay, setEndOverlay, setLowerThird, setPrayer, setPresetHook, setQr, verseToProgram } from './look'
 import { drawPreset } from './scenes'
 
 export const PRESET_KINDS: [PresetKind, string, string][] = [
@@ -229,3 +229,5 @@ export function presetThumb(p: Preset) {
   try { drawPreset(ctx, p.kind, p.data, 4000) } catch (e) { console.error('Miniatura presetu:', e) } // kafelek bez obrazka, ale reszta działa
   return c.toDataURL('image/jpeg', 0.85)
 }
+// własna scena z planszą (Odliczanie, Koniec, Życie kościoła) wraca razem ze swoim presetem
+setPresetHook(m => { const p = (settings.studioPresets || []).find(x => x.id === m.preset); if (p) { writeLook(p.kind, p.data); settings.presetOn = { ...settings.presetOn, [p.kind]: p.id } } })

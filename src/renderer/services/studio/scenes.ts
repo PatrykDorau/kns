@@ -13,6 +13,7 @@ import { drawCamera } from './camera'
 import { drawMedia, drawSlideOf, drawSplit, mediaOverlay, mediaSlide, mediaUrl } from './media'
 import { projectorFrame } from './projector'
 import { toProgram } from './look'
+import { drawBreak, drawDuo, drawPoints, drawReply, drawSupper, drawTitle } from './boards'
 import type { Look } from '@/types'
 
 let lyricShown = '', lyricPrev = '', lyricAt = 0, lyricSeen = 0
@@ -51,6 +52,13 @@ export const SCENE_DRAW = {
   },
   // Dwa okna tej samej wielkości obok siebie (np. kamera i rzutnik) na spokojnym tle
   split(t) { splitBackground(t); drawSplit(); overlays(t) },
+  // sceny z treścią (boards.ts)
+  points(t) { drawPoints(); overlays(t) },
+  duo(t) { splitBackground(t); drawDuo(); overlays(t) },
+  reply(t) { drawReply(); overlays(t) },
+  supper(t) { drawSupper(t); overlays(t) },
+  title(t) { drawTitle(t); overlays(t) },
+  break(t) { drawBreak(t) }, // bez nakładek
   media(t) {
     if (S.media === ANN_MEDIA) {
       const c = carousel(t)
@@ -371,6 +379,30 @@ function bannerOn(B) {
   }
 }
 // Napisy pieśni: biały tekst, miękki cień, przenikanie przy zmianie zwrotki.
+// Napisy pieśni: zwrotka połączona w dwie linie (wersy rozdzielone „ / ”), żeby nie zasłaniała kamery; gdy przy 48 px się nie mieści —
+// trzy linie i tak dalej, najwyżej tyle, ile wersów. Ustawienie „wers pod wersem” zostawia układ ze slajdu.
+const lyricFit = new Map<string, { lines: string[], size: number }>()
+function lyricLines(str: string) {
+  const key = (settings.lyricsWhole ? '1' : '0') + str, was = lyricFit.get(key)
+  if (was) return was
+  const src = str.split('\n').map(l => l.trim()).filter(Boolean)
+  let out = { lines: src, size: src.length > 4 ? 54 : 64 }
+  if (!settings.lyricsWhole && src.length > 2) {
+    g.save()
+    find: for (let rows = 2; rows < src.length; rows++) {
+      const per = Math.ceil(src.length / rows), lines: string[] = []
+      for (let i = 0; i < src.length; i += per) lines.push(src.slice(i, i + per).join(' / '))
+      for (let size = 64; size >= 48; size -= 4) {
+        g.font = fontStr(700, size)
+        if (lines.every(l => g.measureText(l).width <= W - 160)) { out = { lines, size }; break find }
+      }
+    }
+    g.restore()
+  }
+  if (lyricFit.size > 60) lyricFit.clear()
+  lyricFit.set(key, out)
+  return out
+}
 function lyrics(t) {
   if (!S.lyricsOn) return
   // napisy dopiero wracają (były wyłączone, scena bez napisów) — bez przenikania ze starą zwrotką
@@ -380,8 +412,7 @@ function lyrics(t) {
   const k = Math.min(1, (t - lyricAt) / 300)
   const draw = (str, alpha) => {
     if (!str || alpha <= 0) return
-    const lines = str.split('\n').filter(l => l.trim())
-    const size = lines.length > 4 ? 54 : 64, lh = size * 1.25
+    const { lines, size } = lyricLines(str), lh = size * 1.25
     lines.forEach((l, i) => text(l.trim(), W / 2, H - 90 - (lines.length - 1 - i) * lh, { size, weight: 700, align: 'center', alpha, shadow: 22 }))
   }
   draw(lyricPrev, 1 - k); draw(lyricShown, k)
