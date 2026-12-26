@@ -561,15 +561,19 @@ export default defineComponent({
     const photosPending = ref(!cachedPhotos)
     setTimeout(() => { photosPending.value = false }, 3000)
     const HERO_ART = computed(() => (photos.value?.urls?.length ? photos.value.urls : photosPending.value ? [] : ILLUSTRATIONS))
+    // Miejsce na zdjęcia trzymane od startu, póki się wczytują: ile było ostatnio (lista starsza niż 50 minut też to mówi).
+    // Bez tego mozaika wskakiwała po chwili i spychała całą stronę w dół.
+    const photosBefore = (() => { try { return JSON.parse(localStorage.getItem(PHOTOS_KEY) || 'null')?.data?.urls?.length || 0 } catch { return 0 } })()
+    const photosLoading = ref(!cachedPhotos && photosBefore > 0)
     const heroIsPhoto = computed(() => !!photos.value?.urls?.length)
     async function loadPhotos() {
-      if (!api.enabled || !drive.servicePhotos) { photosPending.value = false; return }
+      if (!api.enabled || !drive.servicePhotos) { photosPending.value = photosLoading.value = false; return }
       try {
         const p = await drive.servicePhotos()
         const same = JSON.stringify(p?.files || null) === JSON.stringify(photos.value?.files || null)
         if (!same || !photos.value) { photos.value = p; heroArt.value = 0 } else photos.value = p
         try { localStorage.setItem(PHOTOS_KEY, JSON.stringify({ at: Date.now(), data: p })) } catch { /* bez zapamiętania */ }
-      } catch { /* zostają ilustracje */ } finally { photosPending.value = false }
+      } catch { /* zostają ilustracje */ } finally { photosPending.value = photosLoading.value = false }
     }
     watch(ready, r => { if (r) loadPhotos() })
     setInterval(() => { if (ready.value) loadPhotos() }, 50 * 60e3) // linki ważne godzinę
@@ -2927,7 +2931,7 @@ export default defineComponent({
     })
     return provideApp({
       prayView, openPray, page, PAGES, openPage, openLinksAdmin, MODULES, modOn, setModule, setModuleMute, setModuleNav, modules, setModuleOnly, setModuleAccess, modLimited, saveRank, deleteRank, myTaskCount, loadMyTasks, bugsView, bugs, BUG_STATUS, reportBug, sendBug, loadBugs, openBugs, bugsShown, bugCounts, updateBug, liveEvent, liveVotes, attendance, checkinBusy, canCheckIn, checkIn, checkinCode, checkinMsg, needsCode, codeReset, isMeeting, votesView, votes, votesOpen, openVotes, VOTE_STATUS, eventOf, voteEvents, eventVotes, goToVote, newVoteFor, loadElectionPeople, optionsOf, addOption, addPersonOption, addYesNo, moveOption, voteSchedule, voteFormProblem, voteEv, VOTE_EV_TYPES, voteEventsShown, newElection, editElection, saveElection, removeElection, nominate, reviewCand, setElectionStatus, toggleBallot, castVote,
-      sideNav, navOn, navTo, inApp, mapLink, theme, toggleTheme, HERO_ART, heroArt, heroStep, heroIsPhoto, photos, asDate, boardAll,
+      sideNav, navOn, navTo, inApp, mapLink, theme, toggleTheme, HERO_ART, heroArt, heroStep, heroIsPhoto, photos, photosBefore, photosLoading, asDate, boardAll,
       events, types, typeOf, evTypeName, eventTypes, eventTypesFor, fillProgram, calSel, calQuery, CAL_PRESETS, calPreset, setCalPreset, toggleType, calView, month0, selDay, pickType, WEEK, todayStr, monthLabel, shiftMonth, calDays, agenda,
       openCalendar, openItem, currentEvent, pendingEvents, eventDirty, eventSavedOnce, openEvent, newEvent, typeChanged, closeEvent, saveEvent, removeEvent,
       tplView, tplType, tplDirty, openTemplates, openType, newType, closeType, saveTemplate, removeType, COLORS, cameFromCal: () => fromCal,

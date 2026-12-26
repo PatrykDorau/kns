@@ -110,6 +110,7 @@ export default defineComponent({
     const preload = u => { if (!pre.has(u)) { const im = new Image(); im.decoding = 'async'; im.src = u; pre.set(u, im) } return pre.get(u) }
     const hasThoughts = computed(() => !!(app.lastSermon.value && app.thoughtList(app.lastSermon.value).length))
     const hasPhotos = computed(() => !!(app.heroIsPhoto.value && app.HERO_ART.value.length))
+    const waitPhotos = computed(() => app.photosLoading.value && !hasPhotos.value) // puste kafelki, póki zdjęcia się wczytują
     // „Ostatnia niedziela” tylko wtedy, gdy zdjęcia są z ostatniej niedzieli (do dziś); starsze — „Ostatnie zdjęcia” z datą
     const photosTitle = computed(() => {
       const d = app.photos.value?.date, t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - t.getDay())
@@ -177,7 +178,7 @@ export default defineComponent({
     const toNotes = () => document.querySelector('.kh-web .sermon-notes, .kh-web .hm-last')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     // służby i cele do kolumny „Wspólnota” — gdyby pierwsze wczytanie (zaraz po zalogowaniu) wróciło puste
     onMounted(() => setTimeout(() => { if (app.api.enabled && app.ready.value) { if (!app.serve.list.length && !app.serve.busy) app.loadServe(); if (!app.goals.list.length && !app.goals.busy) app.loadGoals() } }, 2500))
-    return { ...app, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, theme, lbRow, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, photosTitle }
+    return { ...app, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, theme, lbRow, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, waitPhotos, photosTitle }
   },
 })
 </script>
@@ -205,7 +206,7 @@ export default defineComponent({
     <SermonNotes v-if="notesService" :service="notesService" />
 
     <!-- ostatnia niedziela: myśli z kazania (na samej górze, żeby każdy szybko je dostał) i mozaika zdjęć -->
-    <section v-if="hasThoughts || hasPhotos" class="kh-panel hm-last" :class="{ 'kh-thoughts': hasThoughts, 'has-ph': hasPhotos }">
+    <section v-if="hasThoughts || hasPhotos || waitPhotos" class="kh-panel hm-last" :class="{ 'kh-thoughts': hasThoughts, 'has-ph': hasPhotos || waitPhotos }">
       <div class="hm-last-text">
         <div class="kh-panel-h"><h2>{{ hasThoughts ? 'Myśli z kazania' : photosTitle }}</h2><span class="kh-muted">{{ shortDate(hasThoughts ? lastSermon.date : photos?.date || '') }}</span><span class="kh-spacer"></span><button v-if="hasThoughts && canEdit" class="kh-link" @click="open(lastSermon)">Edytuj</button></div>
         <template v-if="hasThoughts">
@@ -220,6 +221,7 @@ export default defineComponent({
           <span v-if="i === photoTiles - 1 && HERO_ART.length > photoTiles" class="hm-more">+{{ HERO_ART.length - photoTiles }}</span>
         </button>
       </div>
+      <div v-else-if="waitPhotos" class="hm-mosaic" :style="{ '--n': Math.min(photosBefore, photoTiles) }" aria-hidden="true"><span v-for="n in Math.min(photosBefore, photoTiles)" :key="n" class="hm-ph"></span></div>
     </section>
     <!-- zdjęcia na cały ekran jak relacja: pasek postępu, same przechodzą dalej; przesunięcie palcem albo stuknięcie w lewą/prawą część — wstecz/dalej -->
     <div v-if="lb !== null" class="hm-story" role="dialog" aria-modal="true" aria-label="Zdjęcia z ostatniego nabożeństwa" tabindex="-1" @keydown.esc="lb = null" @keydown.left="lbStep(-1)" @keydown.right="lbStep(1)" @pointerdown="lbDown" @pointermove="lbMove" @pointerup="lbUp" @pointercancel="lbUp" @dragstart.prevent>
