@@ -45,7 +45,10 @@ onMounted(async () => {
   await init()
   ready.value = true
   // tryb zapamiętany na tym komputerze — od razu; inaczej pytanie (okno wyboru)
-  if (['stream', 'display', 'full'].includes(settings.launchMode)) launch(settings.launchMode as Mode)
+  // przerwana transmisja czeka na wznowienie — od razu Stream
+  const cut = await api.streamSession?.().catch(() => null)
+  if (cut?.broadcast) launch('stream')
+  else if (['stream', 'display', 'full'].includes(settings.launchMode)) launch(settings.launchMode as Mode)
 })
 
 // Tryb pracy: sam Stream, sam Rzutnik albo cała aplikacja. W trybie pojedynczym nie ma strony startowej (wbudowanej

@@ -31,6 +31,7 @@ export const nativeAvailable = () => !!loadNative()
 let win: BrowserWindow | null = null, enc: any = null, hooks: Hooks | null = null, opts: Opts | null = null
 let t0 = 0, n = 0, stats = { paints: 0, chunks: 0, gap: 0, dup: 0, held: 0 }, timer: NodeJS.Timeout | null = null, lastErr = ''
 let beat: NodeJS.Timeout | null = null, lastPaint = 0, lastRepl = 0, tsOff = NaN
+let sink: ((b: Buffer) => void) | null = null // odbiór gotowego obrazu z kodera
 let ready = false, pendingState: any[] = []
 // tekstura okna czekająca na zwolnienie: karta kopiuje ją w tle, zwalniamy przy następnej klatce (wcześniej wątek główny
 // czekał na kartę w każdej klatce — w tym czasie nie obsługiwał taktu okna, na słabszej karcie stąd spóźnione klatki)
@@ -109,7 +110,8 @@ export function startWizja(o: Opts, h: Hooks): string | void {
   try {
     // testy: KNS_WIZJA_DUMP — gotowe H.264 także do pliku (porównanie obrazu z pulpitem)
     const dump = process.env.KNS_WIZJA_DUMP ? fs.createWriteStream(process.env.KNS_WIZJA_DUMP) : null
-    enc = new N.Encoder({ width: o.w, height: o.h, fps: o.fps, kbps: o.kbps }, (b: Buffer) => { stats.chunks++; dump?.write(b); hooks?.video(b) })
+    sink = (b: Buffer) => { stats.chunks++; dump?.write(b); hooks?.video(b) }
+    enc = new N.Encoder({ width: o.w, height: o.h, fps: o.fps, kbps: o.kbps }, sink)
   } catch (e) { enc = null; return 'Koder natywny: ' + (e?.message || e) }
   openWindow(o.fps)
   boost(true)
@@ -146,6 +148,18 @@ export function stopWizja() {
   try { enc?.close() } catch { /* zamknięty */ }
   enc = null; t0 = 0
   closeWindow()
+}
+// Inna przepływność w trakcie (słaby internet): nowy koder obok starego, okno wizji i zegar klatek zostają. Klatki, których
+// stary nie zdążył oddać, wracają jako dług terminów (powtórzenie), żeby obraz nie wyprzedził dźwięku. Nie wyszło — zostaje stary.
+export function wizjaKbps(kbps: number): boolean {
+  if (!enc || !opts || !sink || opts.kbps === kbps) return false
+  let next: any
+  try { next = new (loadNative().Encoder)({ width: opts.w, height: opts.h, fps: opts.fps, kbps }, sink) } catch { return false }
+  releaseHeld()
+  const old = enc, waiting = old.stats().q || 0
+  enc = next; opts.kbps = kbps; lastRepl = 0; n = Math.max(0, n - waiting)
+  try { old.close() } catch { /* zamknięty */ }
+  return true
 }
 export const wizjaLive = () => !!enc
 // FFmpeg pominął k klatek (zatkane łącze) — tyle terminów do nadrobienia powtórzeniem następnego obrazu

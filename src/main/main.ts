@@ -15,7 +15,8 @@ import { createKidsOverlay } from './kidsOverlay'
 import { Streamer, listDevices } from './streamer'
 import { stopSysmon, sysUsage } from './sysmon'
 import { recClose, recCloseAll, recDrives, recLocalDir, recOpen, recWrite } from './recorder'
-import { nativeAvailable, startWizja, stopWizja, wizjaKey, wizjaLive, wizjaOwe, wizjaReady, wizjaState } from './wizja'
+import { createSession } from './liveSession'
+import { nativeAvailable, startWizja, stopWizja, wizjaKbps, wizjaKey, wizjaLive, wizjaOwe, wizjaReady, wizjaState } from './wizja'
 import { checkProjector, openIProjection } from './projectorLink'
 import CONFIG from './google-config'
 
@@ -914,6 +915,30 @@ function pickBluetooth(wc) {
   })
 }
 
+// ustawiane przy starcie nadajnika (niżej): pytanie przy zamykaniu w trakcie transmisji i podniesienie okna po awarii
+let closeLive: () => Promise<boolean> = async () => true
+let onControlGone: (reason: string) => void = () => {}
+
+// Alarm na telefon (ntfy): działa też przy zablokowanym ekranie. Adres (temat) losowy, znany tylko z kodu QR.
+async function sendAlarm(topic, title, text, urgent) {
+  if (!/^kns-alarm-[\w-]{8,60}$/.test(String(topic || ''))) return { error: 'Zły adres alarmu.' }
+  try {
+    const res = await fetch(process.env.KNS_CUE_BASE || 'https://ntfy.sh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ topic, title: String(title || '').slice(0, 100), message: String(text || '').slice(0, 400), priority: urgent ? 5 : 3, tags: [urgent ? 'rotating_light' : 'white_check_mark'] }) })
+    return res.ok ? { ok: true } : { error: res.status === 429 ? 'Dzienny limit alarmów wyczerpany.' : 'Alarm nie wyszedł (' + res.status + ').' }
+  } catch { return { error: 'Alarm nie wyszedł — sprawdź internet.' } }
+}
+// Ile naprawdę da się wysłać (kb/s): przez ok. 6 s paczki po 1 MB. Tylko przed transmisją — w trakcie zabrałoby jej łącze.
+async function uploadSpeed() {
+  const url = process.env.KNS_UPLOAD_URL || 'https://speed.cloudflare.com/__up', part = Buffer.alloc(1e6, 'k')
+  const t0 = performance.now()
+  let sent = 0
+  try {
+    while (performance.now() - t0 < 6000) { const r = await fetch(url, { method: 'POST', body: part, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(String(r.status)); sent += part.length }
+  } catch (e) { if (!sent) return { error: 'Nie udało się zmierzyć internetu.' } }
+  return { kbps: Math.round(sent * 8 / (performance.now() - t0)) }
+}
+
 function createControl() {
   control = new BrowserWindow({
     width: 1360, height: 840, minWidth: 1000, minHeight: 640,
@@ -926,6 +951,9 @@ function createControl() {
   control.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' } })
   pickBluetooth(control.webContents)
   control.on('moved', sendDisplays)
+  let sure = false
+  control.on('close', e => { if (sure) return; e.preventDefault(); closeLive().then(ok => { if (ok && control && !control.isDestroyed()) { sure = true; control.close() } }) })
+  control.webContents.on('render-process-gone', (_e, d) => onControlGone(d.reason))
   control.on('closed', () => { control = null; app.quit() })
 }
 
@@ -1375,6 +1403,7 @@ app.whenReady().then(() => {
   ipcMain.handle('yt:overview', yt(() => youtube.overview()))
   ipcMain.handle('yt:create', yt(b => youtube.createBroadcast(b)))
   ipcMain.handle('yt:update', yt(b => youtube.updateBroadcast(b)))
+  ipcMain.handle('yt:describe', yt(b => youtube.describe(b)))
   ipcMain.handle('yt:end', yt(id => youtube.endBroadcast(id)))
   ipcMain.handle('yt:thumb', yt(b => youtube.setThumbnail(b)))
   ipcMain.handle('yt:bind', yt(id => youtube.bindToKey(id)))
@@ -1387,7 +1416,40 @@ app.whenReady().then(() => {
   ipcMain.handle('yt:playlist', yt(async id => ({ videos: await youtube.playlistVideos(id) })))
   // nadawanie bez OBS: obraz i dźwięk z ATEM po USB → napisy → YouTube
   const streamer = new Streamer({ dir: () => app.getPath('userData') })
-  streamer.on('state', st => toControl('stream:state', st))
+  const liveRun = createSession(() => path.join(app.getPath('userData'), 'transmisja.json'))
+  streamer.on('state', st => { if (!st.dry && st.running) liveRun.beat(st.time); toControl('stream:state', st) })
+  const started = (o, res) => { if (o?.broadcast && !res?.error) liveRun.start(o.broadcast, o.title); return res }
+  ipcMain.handle('stream:session', () => liveRun.pending())
+  ipcMain.handle('stream:forget', () => liveRun.clear())
+  // Zamknięcie okna w trakcie transmisji: najpierw pytanie. true — można zamykać.
+  let closing = false
+  closeLive = async () => {
+    if (closing) return true
+    const id = streamer.want && !streamer.want.dry ? streamer.want.broadcast : ''
+    if (!id || process.env.RZUTNIK_HIDDEN) return true
+    const { response } = await dialog.showMessageBox(control, {
+      type: 'warning', title: 'Trwa transmisja', message: 'Trwa transmisja na YouTube', buttons: ['Zamknij i wznów później', 'Zakończ transmisję', 'Anuluj'], defaultId: 2, cancelId: 2, noLink: true,
+      detail: 'Po zamknięciu obraz u widzów stanie, ale transmisja zostanie otwarta. Gdy otworzysz aplikację, wznowisz ją jednym przyciskiem.',
+    })
+    if (response === 2) return false
+    closing = true
+    if (response === 1) { await Promise.race([youtube.endBroadcast(id).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); liveRun.clear() }
+    else if (updater) updater.autoInstallOnAppQuit = false // aktualizacja poczeka — aplikacja ma się otworzyć od razu
+    return true
+  }
+  // Okno pulpitu padło: nadawanie stoi, więc wczytujemy okno od nowa, a Stream sam wznawia transmisję.
+  // Najwyżej 3 razy na 5 minut (gdyby padało od razu po wznowieniu).
+  const crashes: number[] = []
+  onControlGone = reason => {
+    if (reason === 'clean-exit' || !control || control.isDestroyed()) return
+    const t = Date.now()
+    while (crashes.length && t - crashes[0] > 300e3) crashes.shift()
+    crashes.push(t)
+    const again = crashes.length <= 3
+    liveRun.leave(again)
+    stopWizja(); recCloseAll(); streamer.stop()
+    if (again) control.webContents.reload()
+  }
   // Urządzenia: ATEM i inne kamery (DirectShow) + ekrany (próba bez ATEM) w pikselach fizycznych.
   ipcMain.handle('stream:devices', async () => {
     const d: any = await listDevices()
@@ -1398,12 +1460,15 @@ app.whenReady().then(() => {
     return d
   })
   ipcMain.handle('stream:state', () => streamer.state)
-  ipcMain.handle('stream:start', yt(o => streamer.start({ ...o, ...(process.env.KNS_STREAM_TEST ? { testInput: true, encoder: 'x264' } : {}) })))
-  ipcMain.handle('stream:stop', () => streamer.stop())
+  ipcMain.handle('stream:start', yt(async o => started(o, await streamer.start({ ...o, ...(process.env.KNS_STREAM_TEST ? { testInput: true, encoder: 'x264' } : {}) }))))
+  ipcMain.handle('stream:stop', () => { if (streamer.want && !streamer.want.dry) liveRun.clear(); return streamer.stop() })
   ipcMain.handle('stream:audio', (e, audio) => streamer.switchAudio(audio))
   ipcMain.on('stream:lyrics', (e, text) => streamer.setLyrics(text))
   // studio: obraz i dźwięk składa aplikacja (okno), tutaj tylko wysyłka
-  ipcMain.handle('stream:startStudio', yt(o => streamer.startStudio(o)))
+  ipcMain.handle('stream:startStudio', yt(async o => started(o, await streamer.startStudio(o))))
+  ipcMain.on('stream:kbps', (e, k) => { const v = Math.max(1000, Math.min(20000, +k || 0)); if (!streamer.want) return; streamer.want.kbps = v; if (wizjaLive()) wizjaKbps(v) })
+  ipcMain.handle('net:upload', () => uploadSpeed())
+  ipcMain.handle('alarm:send', (e, topic, title, text, urgent) => sendAlarm(topic, title, text, urgent))
   // próba kodera FFmpeg (test w „Jakości”): klatki jak w transmisji, ale bez wysyłania; zatrzymanie — stream:stop
   ipcMain.handle('stream:benchStudio', (e, o) => (streamer.want ? { error: 'Trwa transmisja.' } : streamer.startStudio({ ...o, dry: true }).catch(err => ({ error: err.message }))))
   ipcMain.on('studio:video', (e, buf) => streamer.writeVideo(buf))
@@ -1446,16 +1511,14 @@ app.whenReady().then(() => {
   ipcMain.handle('power:battery', () => powerMonitor.isOnBatteryPower())
   powerMonitor.on('on-battery', () => toControl('power:battery', true))
   powerMonitor.on('on-ac', () => toControl('power:battery', false))
-  // Zamknięcie w trakcie nadawania: transmisja nie ma automatycznego końca, więc kończymy ją na YouTube (najwyżej 3 s czekania).
-  app.on('before-quit', e => {
-    const id = streamer.want?.broadcast
+  // Zamknięcie w trakcie nadawania nie kończy transmisji na YouTube (chyba że wybrano to w pytaniu przy zamykaniu, closeLive):
+  // zapis zostaje i po otwarciu można ją wznowić.
+  app.on('before-quit', () => {
+    liveRun.leave()
     stopWizja()
     stopSysmon()
     recCloseAll()
     streamer.stop()
-    if (!id) return
-    e.preventDefault()
-    Promise.race([youtube.endBroadcast(id).catch(() => {}), new Promise(r => setTimeout(r, 3000))]).then(() => app.quit())
   })
   ipcMain.handle('lyrics:set', (e, on) => setLyrics(!!on))
   // Podpis autora zmian w nabożeństwie, gdy komputer nie jest zalogowany do Google.
@@ -1471,7 +1534,8 @@ app.whenReady().then(() => {
     return { name: path.basename(res.filePaths[0]), text }
   })
   ipcMain.handle('update:state', () => ({ current: app.getVersion(), ...(update || {}) }))
-  ipcMain.handle('update:install', () => {
+  ipcMain.handle('update:install', async () => {
+    if (liveRun.active()) { await dialog.showMessageBox(control, { type: 'info', message: 'Trwa transmisja — zaktualizujesz po jej zakończeniu.', buttons: ['OK'] }); return }
     if (update?.ready && updater) updater.quitAndInstall(false, true)
     else if (update?.url) shell.openExternal(update.url)
   })

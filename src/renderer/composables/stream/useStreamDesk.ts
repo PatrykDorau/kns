@@ -123,7 +123,7 @@ function createDesk(service: Ref<Service | null>) {
       : { v: auto ? 'ustawi się przy starcie (z planu)' : 'wyłączona', cls: auto ? 'ok' : '' }
     return [
       { k: 'YouTube', v: youtube.yt.value.loggedIn ? youtube.yt.value.channel || 'połączony' : 'niepołączony — połącz konto kanału', cls: youtube.yt.value.loggedIn ? 'ok' : 'bad', act: youtube.yt.value.loggedIn ? undefined : () => youtube.ytLogin() },
-      { k: 'Kamera', v: cam || 'brak — wybierz', cls: cam ? 'ok' : 'bad', cfg: true },
+      { k: 'Kamera', v: !cam ? 'brak — wybierz' : !st || health.camState.value === 'ok' ? cam : health.camState.value === 'black' ? 'czarny obraz — włącz kamerę' : 'brak obrazu: ' + cam, cls: !cam ? 'bad' : !st || health.camState.value === 'ok' ? 'ok' : 'bad', cfg: true },
       { k: 'Dźwięk', v: !mic ? 'bez dźwięku' : heard ? mic : 'cisza: ' + mic, cls: mic && heard ? 'ok' : 'wait', cfg: true },
       { k: 'Rzutnik', ...proj, cfg: true },
       { k: 'Napisy', v: mode === 'off' ? 'wyłączone' : lyricsFeed.tested ? 'test udany o ' + hour(lyricsFeed.tested) : 'bez testu — pokaż na rzutniku slajd pieśni', cls: mode === 'off' ? '' : lyricsFeed.tested ? 'ok' : 'wait', cfg: true },

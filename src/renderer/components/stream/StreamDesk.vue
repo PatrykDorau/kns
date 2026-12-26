@@ -26,6 +26,10 @@ import { gimbals, label as gimbalLabel } from '@/services/gimbal'
 import { startRemote } from '@/services/gimbal/remote'
 import DeskYouTube from './desk/DeskYouTube.vue'
 import DeskSettings from './desk/DeskSettings.vue'
+import { alarmStep } from '@/services/alarm'
+import DeskAlarm from './desk/DeskAlarm.vue'
+import ResumeBar from './desk/ResumeBar.vue'
+import AfterLive from './desk/AfterLive.vue'
 import LiveChat from './desk/LiveChat.vue'
 import ProjectorAutoLink from './desk/ProjectorAutoLink.vue'
 import GimbalChip from './desk/GimbalChip.vue'
@@ -34,10 +38,13 @@ import GimbalChip from './desk/GimbalChip.vue'
 // i ATEM; po prawej YouTube i ustawienia nadawania. Stan i działania — composables/stream (useDesk w częściach).
 const props = withDefaults(defineProps<{ service?: Service | null }>(), { service: null })
 startRemote() // pilot kamer na telefonie działa także przy schowanej prawej kolumnie
-const { live, liveOn, engine, unrail, deskMode, chat } = provideDesk(toRef(props, 'service'))
+const { live, liveOn, health, ended, engine, unrail, deskMode, chat } = provideDesk(toRef(props, 'service'))
 const unread = () => (chat.unread > 99 ? '99+' : chat.unread)
 // skróty klawiszowe (Studio): F1–F6 — sceny, N — napisy (na wizję — tylko przyciskiem)
 useDeskKeys(() => engine.value === 'studio' && deskMode.value === 'live')
+// alarm na telefon: raz na sekundę stan transmisji (services/alarm.ts)
+const alarmTimer = window.setInterval(() => { if (liveOn.value) alarmStep(health.value.alert) }, 1000)
+onBeforeUnmount(() => clearInterval(alarmTimer))
 const keysOpen = ref(false)
 // „Bez nagrania” w nagłówku: rozwija prawą kolumnę i sekcję „Nagrywanie”
 function showRec() {
@@ -67,6 +74,8 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
 </script>
 
 <template>
+  <ResumeBar />
+  <AfterLive v-if="ended" />
   <div class="desk" :class="{ cols: settings.deskLayout === 'cols' && engine === 'studio', 'prep-full': prepFull }">
     <div class="desk-main">
       <div class="desk-left">
@@ -153,6 +162,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
       </div>
       <DeskHealth v-if="liveOn" vertical />
       <DeskStart />
+      <DeskAlarm />
       <DeskYouTube />
       <DeskSettings />
       <DeskAtem />

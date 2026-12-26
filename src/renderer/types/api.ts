@@ -116,6 +116,7 @@ export interface KnsApi {
   ytCreate: Invoke
   ytUpdate: Invoke
   ytEnd: Invoke
+  ytDescribe?: Invoke
   ytThumb: Invoke
   ytBind: Invoke
   ytKeep: Invoke
@@ -136,6 +137,11 @@ export interface KnsApi {
   streamState: Invoke
   streamStart: Invoke
   streamStop: Invoke
+  streamSession?: Invoke
+  streamForget?: Invoke
+  streamKbps?: (kbps: number) => void
+  netUpload?: Invoke
+  alarmSend?: Invoke
   streamAudio: Invoke
   captureTarget: Invoke
   hostname: () => Promise<string>

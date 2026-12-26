@@ -71,6 +71,11 @@ export interface Settings {
   monitorOut?: string // odsłuch: wyjście dźwięku (nazwa urządzenia; puste — domyślne)
   monitorVol?: number // odsłuch: głośność 0…1
   studioGain?: number // wzmocnienie dźwięku z miksera w dB (suwak przy mierniku)
+  audioLimit?: boolean // ogranicznik: szczyty nie przesterowują transmisji (domyślnie włączony)
+  audioDelay?: number // opóźnienie dźwięku z miksera w ms (obraz z kamery dochodzi później niż dźwięk)
+  adaptKbps?: boolean // słaby internet: przepływność sama spada i wraca w trakcie
+  alarm?: boolean; alarmTopic?: string // alarm na telefon, gdy transmisja ma problem
+  runLog?: { broadcast: string, marks: { t: number, name: string }[] } // kiedy zaczął się który punkt — rozdziały na YouTube
   recAuto?: boolean // nagrywanie samej kamery (pendrive) rusza i kończy się razem z transmisją
   recDrive?: string // wybrany pendrive do nagrań („E:\”); brak/niepodłączony — pierwszy podłączony
   recFolded?: boolean // sekcja „Nagrywanie” zwinięta

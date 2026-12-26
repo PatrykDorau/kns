@@ -3,7 +3,6 @@ import { ref } from 'vue'
 import { settings } from '@/stores'
 import GoLiveModal from './GoLiveModal.vue'
 import { cancelStart, leftText, planned } from './plannedStart'
-import { ask } from '@/utils/ask'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 
 // Nagłówek pulpitu: start i koniec transmisji zawsze pod ręką — także gdy prawa kolumna jest zwinięta
@@ -11,14 +10,13 @@ import { useDesk } from '@/composables/stream/useStreamDesk'
 // „Rozpocznij” otwiera okno z wyborem transmisji, godziną startu, jakością i gotowością.
 const { yt, ytBusy, stopLive, liveOn, engine, nextTitle } = useDesk()
 const open = ref(false)
-async function stop() { if (await ask('Zakończyć transmisję? Widzowie zobaczą koniec nagrania.')) stopLive() }
 </script>
 
 <template>
   <button v-if="!yt.loggedIn" class="dgo dgo-yt" title="Połącz konto YouTube — w prawej kolumnie" @click="settings.railFolded = false">YouTube…</button>
   <button v-else-if="!liveOn && planned.at" class="dgo wait" title="Zaplanowany start — kliknij, żeby anulować" @click="cancelStart"><i></i>Start za {{ leftText() }} · anuluj</button>
   <button v-else-if="!liveOn" class="dgo" :disabled="ytBusy || (engine === 'simple' && !settings.streamVideo)" :title="'Rozpocznij transmisję: ' + nextTitle" @click="open = true"><i></i>Rozpocznij…</button>
-  <button v-else class="dgo stop" title="Zakończ transmisję" @click="stop"><i></i>Zakończ</button>
+  <button v-else class="dgo stop" title="Zakończ transmisję" @click="stopLive"><i></i>Zakończ</button>
   <GoLiveModal v-if="open" @close="open = false" />
 </template>
 

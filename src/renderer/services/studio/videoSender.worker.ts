@@ -77,6 +77,7 @@ self.onmessage = (e: MessageEvent) => {
     pump()
     return
   }
+  if (d?.cmd === 'config') { try { enc?.configure(d.config); needKey = true } catch (err) { post({ error: String((err as any)?.message || err) }) } return }
   if (d?.cmd === 'key') { needKey = true; return }
   if (d?.cmd === 'stop') { stop(); return }
   if (d?.cmd === 'stats') {

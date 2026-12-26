@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
-import { setGain, setMonitor, setMonitorOut, setMonitorVol, studio } from '@/services/studio'
+import InfoTip from '@/components/common/InfoTip.vue'
+import { DELAY_MAX, setDelay, setGain, setLimit, setMonitor, setMonitorOut, setMonitorVol, studio } from '@/services/studio'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 
 // Dźwięk transmisji pod wizją: duży miernik jak w mikserze (zielony do −18 dB, żółty do −6, czerwony do 0),
@@ -18,7 +19,7 @@ const tick = setInterval(() => { now.value = Date.now() }, 250)
 onBeforeUnmount(() => clearInterval(tick))
 const clip = computed(() => now.value - studio.clipAt < 3000)
 const level = computed(() => (clip.value ? 'clip' : studio.audioPeak > -6 ? 'hot' : studio.audioDb < -50 ? 'low' : 'ok'))
-const status = computed(() => ({ clip: 'PRZESTER — ścisz', hot: 'głośno', low: 'cisza', ok: 'dobrze' }[level.value]))
+const status = computed(() => ({ clip: settings.audioLimit === false ? 'PRZESTER — ścisz' : 'za głośno — ścisz', hot: 'głośno', low: 'cisza', ok: 'dobrze' }[level.value]))
 const MARKS = [-48, -36, -24, -18, -12, -6, 0]
 // kanały L/P (gdy miernik stereo jeszcze nie ruszył — wspólny poziom)
 const chans = ['L', 'P']
@@ -65,6 +66,11 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
       <span>Wzmocnienie <em>{{ gain > 0 ? '+' : '' }}{{ gain }} dB</em></span>
       <input type="range" min="-24" max="24" step="1" :value="gain" aria-label="Wzmocnienie dźwięku w dB" @input="setGain(+($event.target as HTMLInputElement).value)" @dblclick="setGain(0)">
     </label>
+    <div class="am-extra">
+      <label class="am-delay"><span>Opóźnienie głosu <em>{{ settings.audioDelay || 0 }} ms</em> <InfoTip>Gdy usta mówcy spóźniają się za głosem, przesuń w prawo. Zwykle pomaga 60–150 ms. Sprawdź na nagraniu: klaśnij przed kamerą.</InfoTip></span>
+        <input type="range" min="0" :max="DELAY_MAX" step="10" :value="settings.audioDelay || 0" aria-label="Opóźnienie głosu w milisekundach" @input="setDelay(+($event.target as HTMLInputElement).value)" @dblclick="setDelay(0)"></label>
+      <label class="am-lim" title="Nagły krzyk albo oklaski nie trzeszczą u widzów. Cichszych miejsc nie zmienia."><input type="checkbox" :checked="settings.audioLimit !== false" @change="setLimit(($event.target as HTMLInputElement).checked)"> Ogranicznik</label>
+    </div>
     <div class="am-mon" :class="{ on: studio.monitor }" role="group" aria-label="Odsłuch">
       <button type="button" class="am-mon-btn" :aria-pressed="studio.monitor" title="Odsłuch — słyszysz w słuchawkach dokładnie to, co idzie na stream (mikser, muzyka, filmy). Nie zmienia dźwięku transmisji." @click="setMonitor(!studio.monitor)"><Icon name="headphones" /><span class="am-mon-t">{{ studio.monitor ? 'Odsłuch włączony' : 'Odsłuch' }}</span></button>
       <span class="am-mon-l">Wyjście</span>
@@ -79,7 +85,7 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
 </template>
 
 <style scoped>
-.am { display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: 'src state tog' 'bar bar bar' 'gain gain gain' 'mon mon mon'; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.am { display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: 'src state tog' 'bar bar bar' 'gain gain gain' 'ext ext ext' 'mon mon mon'; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
 .am-src { grid-area: src; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--muted); }
 .am-src select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; }
 .am-bar { grid-area: bar; min-width: 0; display: grid; gap: 4px; padding-top: 2px; }
@@ -124,11 +130,16 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
 .am-tog :deep(svg) { width: 15px; height: 15px; }
 .am-tog:hover { color: var(--text); }
 .am-fold { grid-template-columns: 1fr auto auto auto; grid-template-areas: 'bar state mon tog'; padding: 5px 8px; margin-top: 6px; }
-.am-fold .am-src, .am-fold .am-scale, .am-fold .am-gain, .am-fold .am-mon select, .am-fold .am-mon-l, .am-fold .am-mon input, .am-fold .am-mon-t { display: none; }
+.am-fold .am-src, .am-fold .am-scale, .am-fold .am-gain, .am-fold .am-extra, .am-fold .am-mon select, .am-fold .am-mon-l, .am-fold .am-mon input, .am-fold .am-mon-t { display: none; }
 .am-fold .am-bar { gap: 2px; padding: 0; }
 .am-fold .am-track { height: 7px; }
 .am-fold .am-ch { grid-template-columns: 10px 1fr 24px; gap: 5px; }
 .am-fold .am-state { min-width: 0; padding: 3px 8px; }
 .am-fold .am-mon { padding: 0; margin: 0; border: 0; }
 .am-fold .am-mon-btn { padding: 4px 7px; }
+.am-extra { grid-area: ext; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); }
+.am-delay { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.am-delay em { color: var(--text); font-style: normal; font-variant-numeric: tabular-nums; }
+.am-delay input { flex: 1; min-width: 60px; accent-color: var(--accent); }
+.am-lim { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--text); }
 </style>

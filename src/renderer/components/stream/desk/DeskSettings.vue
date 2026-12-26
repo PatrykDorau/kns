@@ -158,6 +158,10 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
           <span class="st-lbl">Przepływność <InfoTip>YouTube zaleca dla 1080p 4,5–9 Mb/s. Klatki ustaw jak w ATEM. Przy „słabym sygnale” — zmniejsz.</InfoTip></span>
           <select v-model.number="settings.streamKbps" aria-label="Przepływność" :disabled="liveOn"><option :value="0">automatycznie ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select>
         </div>
+        <div v-if="engine === 'studio'" class="st-row">
+          <span class="st-txt"><b>Dopasuj do internetu</b><small>Gdy łącze zwalnia w trakcie, obraz robi się trochę mniej ostry, zamiast się zacinać. Nowe: wypróbuj najpierw na transmisji prywatnej.</small></span>
+          <input v-model="settings.adaptKbps" class="sw" type="checkbox" aria-label="Dopasuj przepływność do internetu">
+        </div>
         <div v-if="engine === 'studio'" class="st-stack">
           <span class="st-lbl">Koder <InfoTip>{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</InfoTip></span>
           <select :value="settings.streamEncoder || 'native'" :disabled="liveOn" aria-label="Koder" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">

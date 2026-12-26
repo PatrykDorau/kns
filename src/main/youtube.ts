@@ -236,6 +236,14 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     }
     return { ok: true }
   }
+  // Opis filmu po transmisji (rozdziały). Reszta snippetu bez zmian — YouTube kasuje pola pominięte w aktualizacji.
+  async function describe({ id, text }) {
+    const v = (await call('GET', '/videos?part=snippet&id=' + encodeURIComponent(id))).items?.[0]
+    if (!v) throw new Error('Nie widzę tego filmu na kanale — spróbuj za kilka minut.')
+    const { title, categoryId, tags, defaultLanguage, defaultAudioLanguage } = v.snippet
+    await call('PUT', '/videos?part=snippet', { id, snippet: { title, categoryId, ...(tags ? { tags } : {}), ...(defaultLanguage ? { defaultLanguage } : {}), ...(defaultAudioLanguage ? { defaultAudioLanguage } : {}), description: String(text).slice(0, 5000) } })
+    return { ok: true }
+  }
   async function endBroadcast(id) { return mapBroadcast(await call('POST', `/liveBroadcasts/transition?part=id,snippet,status,contentDetails&broadcastStatus=complete&id=${id}`)) }
   // Miniatura transmisji (JPEG 1280×720 z pulpitu, do 2 MB). Kanał musi mieć zweryfikowany telefon — inaczej YouTube odmawia.
   async function setThumbnail({ id, jpeg }) {
@@ -320,5 +328,5 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     return { ...status(), stream, broadcasts: list }
   }
 
-  return { login, logout, status, streamKey, broadcasts, createBroadcast, updateBroadcast, setThumbnail, endBroadcast, deleteBroadcast, overview, bindToKey, goLive, keepAfterOutage, chat, chatSend, channelVideos, playlists, playlistVideos }
+  return { login, logout, status, streamKey, broadcasts, createBroadcast, updateBroadcast, setThumbnail, describe, endBroadcast, deleteBroadcast, overview, bindToKey, goLive, keepAfterOutage, chat, chatSend, channelVideos, playlists, playlistVideos }
 }

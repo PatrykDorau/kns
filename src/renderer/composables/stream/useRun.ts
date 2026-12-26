@@ -7,6 +7,7 @@ import { DEFAULT_TIME, now, settings, today } from '@/stores'
 import { CATEGORIES, DEFAULT_TYPES, addMinutes, categoryName } from '@web/services/church'
 import { SCENES, change, differs, sceneDefault, showsCamera, studio, takeHooks, toggleLyrics } from '@/services/studio'
 import { gimbals, goShot, shotsOf } from '@/services/gimbal'
+import { logMark } from '@/services/studio/liveLog'
 import type { Service } from '@/types'
 import type { RunLook } from '@/types/settings'
 
@@ -53,7 +54,11 @@ export function useRun(service: Ref<Service | null>) {
   const current = computed(() => steps.value[at.value]), next = computed(() => steps.value[at.value + 1] || null)
   const ready = computed(() => steps.value.find(x => x.key === prepared.value) || null)
   const late = computed(() => !!next.value?.time && service.value?.date === today() && next.value.time <= clock.value)
-  function setAt(key: string) { settings.runAt = { svc: service.value?.id || '', key } }
+  function setAt(key: string) {
+    settings.runAt = { svc: service.value?.id || '', key }
+    const s = steps.value.find(x => x.key === key)
+    if (s) logMark(s.cat === 'kazanie' && s.detail ? 'Kazanie: ' + s.detail : s.name)
+  }
   function move(d: number) { const s = steps.value[at.value + d]; if (s) { prepared.value = waitShot.value = ''; setAt(s.key) } }
 
   function prepare(step: RunStep) {

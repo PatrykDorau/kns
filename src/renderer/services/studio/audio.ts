@@ -4,7 +4,7 @@ import { studio } from './state'
 
 let meter: AnalyserNode = null
 let voice: AnalyserNode = null
-let micGain: GainNode = null
+let micGain: GainNode = null, micDelay: DelayNode = null, limiters: { node: DynamicsCompressorNode, trim: GainNode }[] = [], out: AudioNode = null
 let ac: AudioContext = null, mix: GainNode = null, worklet: AudioWorkletNode = null, micSource: MediaStreamAudioSourceNode = null, micStream: MediaStream = null, mediaSources = new WeakSet()
 const WORKLET = `class Pcm extends AudioWorkletProcessor {
   constructor() { super(); this.buf = new Int16Array(2048 * 2); this.n = 0 }
@@ -20,6 +20,32 @@ const WORKLET = `class Pcm extends AudioWorkletProcessor {
   }
 }
 registerProcessor('pcm', Pcm)`
+// Ogranicznik na wyjściu: szczyty powyżej −3 dB są ściskane, więc nagły krzyk albo oklaski nie trzeszczą u widzów. Cichszych
+// miejsc nie zmienia (węzeł sam podgłaśnia wynik — trim to cofa). Wyłączony — próg 0 dB i stosunek 1:1.
+const LIMIT = { threshold: -3, ratio: 20 }
+const makeup = () => Math.pow(1 / Math.pow(10, (LIMIT.threshold - LIMIT.threshold / LIMIT.ratio) / 20), 0.6)
+function tuneLimiter({ node, trim }: { node: DynamicsCompressorNode, trim: GainNode }) {
+  const on = settings.audioLimit !== false
+  node.threshold.value = on ? LIMIT.threshold : 0; node.ratio.value = on ? LIMIT.ratio : 1
+  trim.gain.value = on ? 1 / makeup() : 1
+}
+function limiter(from: AudioNode) {
+  const node = ac.createDynamicsCompressor(), trim = ac.createGain()
+  node.knee.value = 0; node.attack.value = 0.002; node.release.value = 0.12
+  const l = { node, trim }
+  tuneLimiter(l); limiters.push(l)
+  from.connect(node); node.connect(trim)
+  return trim
+}
+export function setLimit(on: boolean) { settings.audioLimit = on; limiters.forEach(tuneLimiter) }
+// ile dB ogranicznik teraz ścisza (0 — nic)
+export const limitNow = () => (limiters[0] ? -limiters[0].node.reduction : 0)
+// Opóźnienie dźwięku z miksera: kamera i ATEM oddają obraz później, więc usta spóźniają się za głosem. Filmy i muzyka — bez zmian.
+export const DELAY_MAX = 500
+export function setDelay(ms: number) {
+  settings.audioDelay = Math.max(0, Math.min(DELAY_MAX, Math.round(+ms || 0)))
+  if (micDelay && ac) micDelay.delayTime.setTargetAtTime(settings.audioDelay / 1000, ac.currentTime, 0.03)
+}
 export async function audioGraph() {
   if (ac) return
   ac = new AudioContext({ sampleRate: 48000 })
@@ -29,7 +55,7 @@ export async function audioGraph() {
   await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })))
   worklet = new AudioWorkletNode(ac, 'pcm', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' })
   worklet.port.onmessage = e => { if (studio.live) api.studioAudio(new Uint8Array(e.data)) }
-  mix.connect(worklet)
+  out = limiter(mix); out.connect(worklet)
   // poziom dźwięku (miernik na pulpicie i ostrzeżenie o ciszy)
   meter = ac.createAnalyser(); meter.fftSize = 1024; mix.connect(meter)
   // stereo: osobno lewy i prawy kanał (miernik L/P na pulpicie)
@@ -38,7 +64,8 @@ export async function audioGraph() {
   const chHold = [-100, -100], chAt = [0, 0]
   voice = ac.createAnalyser(); voice.fftSize = 2048
   // wzmocnienie wejścia (suwak przy mierniku): mikser → wzmocnienie → miks
-  micGain = ac.createGain(); micGain.gain.value = dbToGain(settings.studioGain || 0); micGain.connect(mix); micGain.connect(voice)
+  micGain = ac.createGain(); micGain.gain.value = dbToGain(settings.studioGain || 0); micGain.connect(voice)
+  micDelay = ac.createDelay(1); micDelay.delayTime.value = (settings.audioDelay || 0) / 1000; micGain.connect(micDelay); micDelay.connect(mix)
   const buf = new Float32Array(meter.fftSize)
   let quietSince = performance.now(), holdAt = 0
   // co 80 ms: szczyt (miernik), szczyt zapamiętany na 1,5 s, przester (≥ −1 dBFS — zostaje zapalony 3 s)
@@ -133,7 +160,7 @@ let recDest: MediaStreamAudioDestinationNode = null
 export async function mixerTrack(): Promise<MediaStreamTrack> {
   await audioGraph()
   if (ac.state === 'suspended') await ac.resume().catch(() => {})
-  if (!recDest) { recDest = ac.createMediaStreamDestination(); recDest.channelCount = 2; micGain.connect(recDest) }
+  if (!recDest) { recDest = ac.createMediaStreamDestination(); recDest.channelCount = 2; limiter(micDelay).connect(recDest) }
   return recDest.stream.getAudioTracks()[0]
 }
 // Odsłuch: dokładnie to, co idzie na stream (mikser po wzmocnieniu + muzyka + filmy) → wybrane wyjście (słuchawki),
@@ -153,7 +180,7 @@ export async function setMonitor(on: boolean) {
   if (!monGain) {
     monGain = ac.createGain(); monGain.gain.value = 0
     const dest = ac.createMediaStreamDestination(); dest.channelCount = 2
-    mix.connect(monGain); monGain.connect(dest)
+    out.connect(monGain); monGain.connect(dest)
     monEl = new Audio(); monEl.srcObject = dest.stream
   }
   if (on) {

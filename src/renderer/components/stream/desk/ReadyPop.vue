@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import ReadyList from './ReadyList.vue'
+import TestRun from './TestRun.vue'
 
 // Nagłówek pulpitu (przed transmisją): ikonka listy gotowości z liczbą braków — klik otwiera całą listę bez szukania
 // jej w prawej kolumnie. Lista sama prowadzi: najpierw braki, z instrukcją i przyciskiem.
@@ -26,6 +27,7 @@ onBeforeUnmount(() => { document.removeEventListener('mousedown', away); documen
     </button>
     <Teleport to="body"><div v-if="open" ref="panel" class="rpop-panel" :style="{ top: at.top + 'px', right: at.right + 'px' }" role="dialog" aria-label="Przed startem transmisji">
       <header><b :class="level">Przed startem · {{ readyCount }} z {{ readyTotal }}</b><button class="iconbtn" aria-label="Zamknij" @click="open = false"><Icon name="x" /></button></header>
+      <TestRun />
       <ReadyList />
       <p class="rpop-tip">Zacznij transmisję 10–15 minut wcześniej i sprawdź na telefonie obraz i dźwięk.</p>
     </div></Teleport>

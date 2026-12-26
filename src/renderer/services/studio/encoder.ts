@@ -165,6 +165,8 @@ async function startNative() {
   resetCounters()
   studio.live = true
 }
+// inna przepływność w trakcie (koder karty przez przeglądarkę); natywny zmienia proces główny
+export function setBitrate(kbps: number) { studio.bitrate = kbps * 1000; if (viaWorker) toWorker({ cmd: 'config', config: config('prefer-hardware', outW, outH) }) }
 export function requestKeyFrame() { needKey = true; if (viaWorker) toWorker({ cmd: 'key' }) }
 // Raport Workera z ostatniej sekundy (telemetria): kawałki, najdłuższa kolejka, czas kodowania, podmienione klatki.
 export function workerStats(): Promise<any> {
