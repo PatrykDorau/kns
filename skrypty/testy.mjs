@@ -1,12 +1,13 @@
-// Wszystkie testy bez urządzeń i bez prawdziwych usług: baza (supabase/test-*.mjs na PGlite), ATEM, gimbal, YouTube, nadawanie.
-// Najpierw npm run build:main, potem npm test. Poza listą: test-e2e-stream (okno Electrona), test-napisy (prawdziwa baza),
-// test-stream-outage (na Linuksie nie wraca udawany serwer RTMP).
+// Wszystkie testy bez urządzeń i bez prawdziwych usług: baza (supabase/test-*.mjs na PGlite), ATEM, gimbal, YouTube, wznowienie.
+// Najpierw npm run build:main, potem npm test. „npm test -- nadawanie” dokłada testy wysyłki przez FFmpeg — uruchamiać na komputerze
+// z aplikacją: na GitHubie udawany serwer RTMP nie przyjmuje połączenia. Zawsze poza listą: test-e2e-stream (okno Electrona),
+// test-napisy (prawdziwa baza).
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 
 const E = 'tests/electron/'
 const list = [
-  'tests/test-meta.mjs', ...['atem.cjs', 'gimbal.cjs', 'gimbal-drive.mjs', 'wznowienie.cjs', 'youtube.cjs', 'stream.cjs', 'stream-audio.cjs', 'studio-stream.cjs'].map(n => E + 'test-' + n),
+  'tests/test-meta.mjs', ...['atem.cjs', 'gimbal.cjs', 'gimbal-drive.mjs', 'wznowienie.cjs', 'youtube.cjs', ...(process.argv.includes('nadawanie') ? ['stream.cjs', 'stream-audio.cjs', 'stream-outage.cjs', 'studio-stream.cjs'] : [])].map(n => E + 'test-' + n),
   ...fs.readdirSync('supabase').filter(n => /^test-.*\.mjs$/.test(n)).map(n => 'supabase/' + n),
 ]
 const bad = []
