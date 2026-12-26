@@ -31,7 +31,7 @@ watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.valu
     <template v-if="!liveOn">
       <label class="desk-field">Transmisja
         <select v-model="chosenId">
-          <option v-for="b in upcoming" :key="b.id" :value="b.id">{{ b.title }}{{ when(b) ? ' — ' + when(b) : '' }} · {{ PRIVACY[b.privacy] || b.privacy }}</option>
+          <option v-for="b in upcoming" :key="b.id" :value="b.id">{{ b.title }}{{ when(b) ? ', ' + when(b) : '' }} · {{ PRIVACY[b.privacy] || b.privacy }}</option>
           <option value="new">Nowa: „{{ newTitle }}”</option>
         </select>
       </label>
@@ -48,8 +48,8 @@ watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.valu
         <button v-if="chosen" class="small thumb-set" :disabled="thumbBusy" title="Wyślij miniaturę na YouTube od razu" @click="askThumb(chosen, svc)">{{ thumbBusy ? 'Wysyłam…' : 'Ustaw teraz' }}</button>
         <p v-if="thumbError" class="note bad">{{ thumbError }}</p>
       </div>
-      <button v-if="planned.at" class="desk-golive" title="Zaplanowany start — kliknij, żeby anulować" @click="cancelStart"><i></i>Start za {{ leftText() }} · anuluj</button>
-      <button v-else class="desk-golive" :disabled="ytBusy || (engine === 'simple' && !settings.streamVideo)" :title="'Rozpocznij: ' + nextTitle" @click="modal = true"><i></i>Rozpocznij transmisję…</button>
+      <button v-if="planned.at" class="desk-golive" title="Nadawanie zacznie się samo. Kliknij, żeby anulować" @click="cancelStart"><i></i>Start za {{ leftText() }} · anuluj</button>
+      <button v-else class="desk-golive" :disabled="ytBusy || (engine === 'simple' && !settings.streamVideo)" :title="'Rozpocznij: ' + nextTitle" @click="modal = true"><i></i>Rozpocznij albo zaplanuj…</button>
       <GoLiveModal v-if="modal" @close="modal = false" />
       <p v-if="liveError" class="note bad">{{ liveError }}</p>
     </template>

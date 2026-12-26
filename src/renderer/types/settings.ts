@@ -1,5 +1,6 @@
 // Ustawienia aplikacji na komputer (zapisywane na dysku razem z biblioteką).
 import type { ServiceSongRef, TextStyle } from './library'
+import type { YtForm } from './stream'
 import type { MyScene, Preset, PresetKind, SceneText } from './studio'
 
 // Widok aplikacji: służba albo ekran organizacji (kalendarz, osoby).
@@ -60,6 +61,9 @@ export interface Settings {
   atemFolded?: boolean // ATEM w prawej kolumnie zwinięty
   ytPrivacy: string
   ytThumbs?: Record<string, string> // transmisja → plan, z którego ustawiono miniaturę
+  ytForm?: Partial<YtForm> // tytuł, opis i ustawienia nowych transmisji — zostają na następny raz
+  ytOwnTitle?: string[] // transmisje z własnym tytułem (nie przypominamy, że różni się od planu)
+  ytPlan?: { id: string, at: number } | null // samoczynny start zaplanowanej transmisji
   ytAutoThumb?: boolean // miniatura z planu sama przy tworzeniu/starcie transmisji (domyślnie tak)
   streamVideo: string
   streamAudio: string

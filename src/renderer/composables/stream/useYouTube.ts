@@ -2,21 +2,44 @@ import { ask } from '@/utils/ask'
 // YouTube: kanał, stały klucz transmisji ze stanem sygnału, zaplanowane transmisje z tytułem i opisem z nabożeństwa.
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { api, prettyDate, servicePlace, serviceTime, settings } from '@/stores'
-import type { Service, YtBroadcast, YtOverview } from '@/types'
+import type { Service, YtBroadcast, YtForm, YtOverview } from '@/types'
 import { sermonThumb } from '@/services/studio/cards'
 
-export const B_STATUS = { created: 'Zaplanowana', ready: 'Gotowa — czeka na obraz', testStarting: 'Test…', testing: 'Test', liveStarting: 'Startuje…', live: 'NA ŻYWO' }
+export const B_STATUS = { created: 'Zaplanowana', ready: 'Zaplanowana', testStarting: 'Test…', testing: 'Test', liveStarting: 'Startuje…', live: 'NA ŻYWO' }
 export const PRIVACY = { public: 'publiczna', unlisted: 'niepubliczna', private: 'prywatna' }
 export const HEALTH = { good: 'dobry', ok: 'w porządku', bad: 'słaby', noData: 'brak danych' }
 
-// Tytuł i opis transmisji z nabożeństwa (jak dotychczasowe filmy: „Tytuł | Fragment | Mówca”).
-export const ytTitle = (svc: Service) => [svc.sermonTitle, svc.passage, svc.speaker].map(x => (x || '').trim()).filter(Boolean).join(' | ') || 'Nabożeństwo ' + new Date(svc.date + 'T12:00').toLocaleDateString('pl')
-export function ytDescription(svc: Service) {
-  const lines = [`Nabożeństwo Kościoła Na Skale — ${prettyDate(svc.date)}, ${serviceTime(svc)}, ${servicePlace(svc)}.`]
-  if (svc.sermonTitle || svc.passage) lines.push('', 'Kazanie: ' + [svc.sermonTitle, svc.passage && `(${svc.passage})`].filter(Boolean).join(' ') + (svc.speaker ? ' — ' + svc.speaker : ''))
-  if (svc.songs?.length) lines.push('', 'Pieśni:', ...svc.songs.map((e, i) => `${i + 1}. ${e.title}`))
-  if (svc.band) lines.push('', 'Zespół: ' + svc.band)
-  return lines.join('\n')
+// Ustawienia nowych transmisji (settings.ytForm): z czego składa się tytuł i opis, reszta jak w YouTube Studio. Zostają na następny raz.
+export const YT_FORM: YtForm = { parts: { title: true, passage: true, speaker: true, date: false }, desc: '', info: true, songs: true, kids: false, dvr: true, embed: true, latency: 'normal', category: '', tags: '', playlist: '' }
+export const ytForm = (): YtForm => ({ ...YT_FORM, ...(settings.ytForm || {}), parts: { ...YT_FORM.parts, ...(settings.ytForm?.parts || {}) } })
+export function setYtForm(patch: Partial<YtForm>) { settings.ytForm = { ...(settings.ytForm || {}), ...patch } }
+export const tagList = (t: string) => [...new Set(t.split(/[,\n]/).map(x => x.trim()).filter(Boolean))]
+const shortDate = (d: string) => new Date(d + 'T12:00').toLocaleDateString('pl')
+
+// Tytuł z nabożeństwa, z wybranych części: „Tytuł | Fragment | Mówca | Data”.
+export function ytTitle(svc: Service) {
+  const p = ytForm().parts
+  return [p.title && svc.sermonTitle, p.passage && svc.passage, p.speaker && svc.speaker, p.date && shortDate(svc.date)].map(x => (x || '').trim()).filter(Boolean).join(' | ').slice(0, 100) || 'Nabożeństwo ' + shortDate(svc.date)
+}
+// Opis: dane nabożeństwa (gdy włączone) i stały opis.
+export function ytDescription(svc: Service | null) {
+  const f = ytForm(), out: string[] = []
+  if (svc && f.info) {
+    const lines = [`Nabożeństwo Kościoła Na Skale, ${prettyDate(svc.date)}, ${serviceTime(svc)}, ${servicePlace(svc)}.`]
+    if (svc.sermonTitle || svc.passage) lines.push('Kazanie: ' + [svc.sermonTitle, svc.passage && `(${svc.passage})`].filter(Boolean).join(' ') + (svc.speaker ? ', ' + svc.speaker : ''))
+    if (svc.band) lines.push('Zespół: ' + svc.band)
+    out.push(lines.join('\n'))
+  }
+  if (svc?.songs?.length && f.songs) out.push(['Pieśni:', ...svc.songs.map((e, i) => `${i + 1}. ${e.title}`)].join('\n'))
+  if (f.desc.trim()) out.push(f.desc.trim())
+  return out.join('\n\n').slice(0, 5000)
+}
+// Z opisu poprzedniej transmisji zostaje to, co stałe: bez rozdziałów, pieśni i danych tamtego nabożeństwa.
+export function steadyText(text: string) {
+  return String(text || '').replace(/\r/g, '').split(/\n{2,}/).filter(p => {
+    const first = p.trim().split('\n')[0]
+    return !/^Rozdziały:|^Pieśni:|^Nabożeństwo Kościoła Na Skale|^Kazanie: |^Zespół: /.test(first) && !/^\d{1,2}:\d{2}(:\d{2})? /.test(first)
+  }).join('\n\n').trim()
 }
 const ytStart = (svc: Service) => new Date(`${svc.date}T${serviceTime(svc)}`).toISOString()
 export const when = (b: YtBroadcast) => (b.start ? new Date(b.start).toLocaleString('pl', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -63,8 +86,35 @@ export function useYouTube(service: Ref<Service | null>) {
   async function createForService() {
     const svc = service.value
     if (!svc) return
-    const res = await ytDo(() => api.ytCreate({ title: ytTitle(svc), description: ytDescription(svc), start: ytStart(svc), privacy: privacy.value }))
-    if (res?.id && settings.ytAutoThumb !== false) setThumb(res, svc)
+    return createNew(ytStart(svc))
+  }
+  // Nowa transmisja (na teraz albo zaplanowana): tytuł i opis z okna, reszta ustawień z ytForm.
+  const extrasOf = (f: YtForm) => ({ kids: f.kids, dvr: f.dvr, embed: f.embed, latency: f.latency, category: f.category, tags: tagList(f.tags).length ? tagList(f.tags) : null, playlist: f.playlist })
+  const ytWarn = ref('') // transmisja jest, ale YouTube nie przyjął części ustawień
+  async function createNew(start: string) {
+    const svc = service.value, own = ownTitle.value
+    ytWarn.value = ''
+    const res = await ytDo(() => api.ytCreate({ title: newTitle.value, description: ytDescription(svc), start, privacy: privacy.value, ...extrasOf(ytForm()) }))
+    if (!res?.id) return res
+    ytWarn.value = res.warn || ''
+    if (own) keepTitle(res.id)
+    ownTitle.value = ''
+    if (svc && settings.ytAutoThumb !== false) setThumb(res, svc)
+    chosenId.value = res.id
+    return res
+  }
+  const keepTitle = (id: string) => { settings.ytOwnTitle = [...(settings.ytOwnTitle || []).filter(x => x !== id), id].slice(-30) }
+  // edycja zaplanowanej: treść z okna, własny tytuł przestaje być porównywany z planem
+  async function saveBroadcast(id: string, d: Record<string, any>) {
+    ytWarn.value = ''
+    const res = await ytDo(() => api.ytUpdate({ id, ...d }))
+    if (res && !res.error) { ytWarn.value = res.warn || ''; keepTitle(id) }
+    return res
+  }
+  async function removeBroadcast(b: YtBroadcast) {
+    if (!(await ask('Usunąć zaplanowaną transmisję „' + b.title + '” z YouTube? Jej link przestanie działać. Tego nie da się cofnąć.', { ok: 'Usuń', danger: true }))) return false
+    const res = await ytDo(() => api.ytDelete(b.id))
+    return !!res && !res.error
   }
   // Miniatura z planu (karta kazania: kaznodzieja, tytuł, fragment, data). Zapamiętujemy, której transmisji ją ustawiliśmy
   // i z jakiego planu — zmiana tytułu/kaznodziei w planie = miniatura do odświeżenia.
@@ -99,7 +149,11 @@ export function useYouTube(service: Ref<Service | null>) {
     chosenId.value = (forService.value || list[0])?.id || 'new'
   }, { immediate: true })
   const chosen = computed(() => upcoming.value.find(b => b.id === chosenId.value) || null)
-  const newTitle = computed(() => (service.value ? ytTitle(service.value) : 'Transmisja na żywo — Kościół Na Skale ' + new Date().toLocaleDateString('pl')))
+  // własny tytuł wpisany w oknie — tylko dla tej jednej transmisji
+  const ownTitle = ref('')
+  watch(() => service.value?.id, () => { ownTitle.value = '' })
+  const autoTitle = computed(() => (service.value ? ytTitle(service.value) : 'Transmisja na żywo, Kościół Na Skale ' + new Date().toLocaleDateString('pl')))
+  const newTitle = computed(() => (ownTitle.value.trim() || autoTitle.value).slice(0, 100))
   const nextTitle = computed(() => chosen.value?.title || newTitle.value)
 
   const signal = computed(() => {
@@ -115,6 +169,7 @@ export function useYouTube(service: Ref<Service | null>) {
   return {
     yt, ytBusy, ytError, showKey, copied, loadYt, ytDo, ytLogin, ytLogout, copy,
     serviceStarted, forService, privacy, createForService, refreshFromService, endBroadcast, thumbBusy, thumbError, thumbKey, thumbOf, setThumb, askThumb,
+    ytWarn, createNew, saveBroadcast, removeBroadcast, ownTitle, autoTitle,
     upcoming, chosenId, chosen, newTitle, nextTitle, signal,
   }
 }

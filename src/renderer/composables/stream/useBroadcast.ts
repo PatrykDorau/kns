@@ -8,11 +8,11 @@ import { oweFrames, rawInfo, requestKeyFrame, setFps, startEncoding, stopEncodin
 import { logStart, logTime, liveLog } from '@/services/studio/liveLog'
 import { adapt } from '@/services/studio/adapt'
 import type { StreamState, YtBroadcast, Service } from '@/types'
-import { ytDescription, type YouTube } from './useYouTube'
+import type { YouTube } from './useYouTube'
 import type { StreamDevices } from './useStreamDevices'
 
 export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev: StreamDevices) {
-  const { yt, loadYt, ytDo, chosen, chosenId, newTitle, privacy, upcoming } = youtube
+  const { yt, loadYt, ytDo, chosen, chosenId, upcoming } = youtube
   const live = ref<StreamState>({ running: false, starting: false })
   const liveOn = computed(() => live.value.running || live.value.starting)
   const liveError = ref('')
@@ -64,11 +64,9 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
       if (!res || res.error) return
     }
     if (!b) {
-      const svc = service.value
-      const res = await ytDo(() => api.ytCreate({ title: newTitle.value, description: svc ? ytDescription(svc) : '', start: new Date(Date.now() + 60000).toISOString(), privacy: privacy.value }))
-      if (!res || res.error) return
+      const res = await youtube.createNew(new Date(Date.now() + 60000).toISOString())
+      if (!res?.id) { if (youtube.ytError.value) liveError.value = youtube.ytError.value; return }
       b = res
-      chosenId.value = res.id
     }
     liveBroadcast.value = b
     const sent = resume.value?.broadcast === b.id ? resume.value.sent + resume.value.run : 0

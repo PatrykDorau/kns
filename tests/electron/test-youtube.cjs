@@ -6,7 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const calls = []
-const streams = [], broadcasts = [], thumbs = []
+const streams = [], broadcasts = [], thumbs = [], listed = []
 let id = 0, fail = 0
 const server = http.createServer(async (req, res) => {
   let body = ''
@@ -24,6 +24,10 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname.replace('/youtube/v3', '')
   if (p === '/channels' && fail > 0) { fail--; return send({ error: { code: 500, message: 'Internal error encountered.', errors: [{ reason: 'backendError' }] } }, 500) }
   if (p === '/channels') return send({ items: [{ id: 'UC1', snippet: { title: 'Kościół Na Skale' }, contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] })
+  if (p === '/playlistItems' && req.method === 'POST') { const b = JSON.parse(body); if (b.snippet.playlistId === 'zla') return send({ error: { errors: [{ reason: 'playlistNotFound' }], message: 'nie ma playlisty' } }, 404); listed.push(b.snippet); return send(b) }
+  if (p === '/playlistItems' && url.searchParams.get('videoId')) return send({ items: listed.filter(x => x.playlistId === url.searchParams.get('playlistId') && x.resourceId.videoId === url.searchParams.get('videoId')) })
+  if (p === '/videos' && req.method === 'GET') { const b = broadcasts.find(x => x.id === url.searchParams.get('id')); return send({ items: b ? [{ id: b.id, snippet: { title: b.snippet.title, description: b.snippet.description, categoryId: '22', ...b.video } }] : [] }) }
+  if (p === '/videos' && req.method === 'PUT') { const b = JSON.parse(body), x = broadcasts.find(y => y.id === b.id); x.video = b.snippet; return send(b) }
   if (p === '/playlistItems') {
     const second = url.searchParams.get('pageToken') === 'p2'
     const item = (id, title, privacyStatus = 'public') => ({ snippet: { title, resourceId: { videoId: id } }, status: { privacyStatus } })
@@ -57,7 +61,7 @@ const server = http.createServer(async (req, res) => {
   if (p === '/liveBroadcasts' && req.method === 'GET') {
     // jak YouTube: broadcastStatus=upcoming|active filtruje, inaczej (mine=true) wszystkie, najstarsze pierwsze, do maxResults
     const st = url.searchParams.get('broadcastStatus'), max = +(url.searchParams.get('maxResults') || 5)
-    const of = { upcoming: ['created', 'ready', 'testStarting', 'testing'], active: ['liveStarting', 'live'] }[st]
+    const of = { upcoming: ['created', 'ready', 'testStarting', 'testing'], active: ['liveStarting', 'live'], completed: ['complete'] }[st]
     const one = url.searchParams.get('id')
     return send({ items: broadcasts.filter(b => (one ? b.id === one : !of || of.includes(b.status.lifeCycleStatus))).slice(0, max) })
   }
@@ -65,7 +69,7 @@ const server = http.createServer(async (req, res) => {
     // jak prawdziwy YouTube: stare enableLowLatency razem z latencyPreference albo „ultraLow” z napisami → 400
     const cd = b.contentDetails || {}
     if (('enableLowLatency' in cd && cd.latencyPreference) || (cd.latencyPreference === 'ultraLow' && cd.closedCaptionsType && cd.closedCaptionsType !== 'closedCaptionsDisabled')) return send({ error: { message: 'Latency preference not supported with other options selected', errors: [{ reason: 'invalidLatencyPreferenceOptions' }] } }, 400)
-    const x = broadcasts.find(y => y.id === b.id); Object.assign(x.snippet, b.snippet); if (b.contentDetails) x.contentDetails = b.contentDetails; return send(x) }
+    const x = broadcasts.find(y => y.id === b.id); Object.assign(x.snippet, b.snippet); if (b.status) Object.assign(x.status, b.status); if (b.contentDetails) x.contentDetails = b.contentDetails; return send(x) }
   if (p === '/liveBroadcasts/transition') { const x = broadcasts.find(b => b.id === url.searchParams.get('id')); x.status.lifeCycleStatus = 'complete'; return send(x) }
   send({ error: { message: 'nie ma ' + p } }, 404)
 })
@@ -136,6 +140,22 @@ server.listen(0, '127.0.0.1', async () => {
     await yt2.keepAfterOutage('P5')
     assert.deepEqual(broadcasts.at(-1).contentDetails, { enableAutoStop: false, latencyPreference: 'low', closedCaptionsType: 'closedCaptionsDisabled' })
     await assert.rejects(yt2.createBroadcast({ title: 'x', start: '2026-10-25T10:00:00Z', privacy: 'zly' }), /nie są włączone transmisje na żywo/)
+    // ustawienia jak w YouTube Studio: przy tworzeniu, w edycji i z ostatniej zakończonej
+    const full = await yt2.createBroadcast({ title: 'Pełna', description: 'Stały opis', start: '2027-01-03T11:00:00Z', privacy: 'public', kids: false, dvr: false, latency: 'low', embed: false, category: '29', tags: ['kazanie', 'KNS'], playlist: 'PL1' })
+    assert.equal(full.warn, undefined)
+    const x = broadcasts.find(b => b.id === full.id)
+    assert.deepEqual([x.contentDetails.enableDvr, x.contentDetails.enableEmbed, x.contentDetails.latencyPreference, x.contentDetails.enableAutoStop], [false, false, 'low', false])
+    assert.deepEqual([x.video.categoryId, x.video.tags, x.video.description], ['29', ['kazanie', 'KNS'], 'Stały opis'])
+    assert.equal(listed.length, 1)
+    const det = await yt2.details(full.id)
+    assert.deepEqual([det.dvr, det.embed, det.latency, det.category, det.tags, det.privacy], [false, false, 'low', '29', ['kazanie', 'KNS'], 'public'])
+    await yt2.updateBroadcast({ id: full.id, title: 'Po zmianie', description: 'Inny', start: '2027-01-03T12:00:00Z', privacy: 'unlisted', dvr: true, playlist: 'PL1' })
+    assert.deepEqual([x.snippet.title, x.status.privacyStatus, x.status.selfDeclaredMadeForKids, x.contentDetails.enableDvr, x.contentDetails.latencyPreference, listed.length], ['Po zmianie', 'unlisted', false, true, 'low', 1])
+    // zła playlista nie psuje transmisji
+    assert.match((await yt2.createBroadcast({ title: 'y', start: '2027-01-10T11:00:00Z', playlist: 'zla' })).warn, /jest na YouTube, ale nie ustawiły się: playlista/)
+    broadcasts.push({ id: 'Z9', snippet: { title: 'Ostatnia', description: 'Opis ostatniej', scheduledStartTime: '2026-12-20T11:00:00Z', actualStartTime: '2026-12-20T11:00:00Z' }, status: { lifeCycleStatus: 'complete', privacyStatus: 'public' }, contentDetails: { enableDvr: true } })
+    const last = await yt2.lastBroadcast()
+    assert.deepEqual([last.id, last.description], ['Z9', 'Opis ostatniej'])
     yt2.logout()
     assert.equal(yt2.status().loggedIn, false)
     console.log('youtube: wszystkie testy OK')

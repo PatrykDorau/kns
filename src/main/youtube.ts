@@ -184,22 +184,61 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
   // Nowa transmisja od razu połączona ze stałym kluczem; sama startuje, gdy przyjdzie obraz. Bez automatycznego końca:
   // YouTube kończyłby ją minutę po ustaniu obrazu, więc dłuższa przerwa w internecie zamykałaby transmisję.
   // Koniec robi przycisk „Zakończ” (endBroadcast).
-  async function createBroadcast({ title, description, start, privacy }) {
+  // Ustawienia jak w YouTube Studio: dvr (przewijanie wstecz), latency (opóźnienie), embed (odtwarzanie na innych stronach), kids
+  // (dla dzieci), category, tags, playlist. Kategoria, tagi i playlista idą osobno, już na gotową transmisję — błąd z nich
+  // nie kasuje jej, wraca w „warn”.
+  async function createBroadcast({ title, description, start, privacy, kids = false, dvr = true, latency = 'normal', embed = true, category = '', tags = null, playlist = '' }: any) {
     const b = await call('POST', '/liveBroadcasts?part=id,snippet,status,contentDetails', {
       snippet: { title: String(title).slice(0, 100), description: String(description || '').slice(0, 5000), scheduledStartTime: start },
-      status: { privacyStatus: privacy || 'public', selfDeclaredMadeForKids: false },
-      contentDetails: { enableAutoStart: true, enableAutoStop: false, enableDvr: true, latencyPreference: 'normal', monitorStream: { enableMonitorStream: false } },
+      status: { privacyStatus: privacy || 'public', selfDeclaredMadeForKids: !!kids },
+      contentDetails: { enableAutoStart: true, enableAutoStop: false, enableDvr: dvr !== false, enableEmbed: embed !== false, latencyPreference: latency || 'normal', monitorStream: { enableMonitorStream: false } },
     })
     const s = await streamKey()
     const bound = await call('POST', `/liveBroadcasts/bind?part=id,snippet,status,contentDetails&id=${b.id}&streamId=${s.id}`)
-    return mapBroadcast(bound)
+    const warn = await extras({ id: b.id, category, tags, playlist })
+    return { ...mapBroadcast(bound), ...(warn ? { warn } : {}) }
   }
-  async function updateBroadcast({ id, title, description, start, privacy }) {
-    const b = await call('PUT', '/liveBroadcasts?part=id,snippet,status', {
+  // Zmiana zaplanowanej transmisji. Pola, których nie podano, zostają (YouTube kasuje pominięte, więc wysyłamy obecne).
+  async function updateBroadcast({ id, title, description, start, privacy, kids, dvr, latency, embed, category = '', tags = null, playlist = '' }: any) {
+    const old = (await call('GET', '/liveBroadcasts?part=id,snippet,status,contentDetails&id=' + id)).items?.[0]
+    const { boundStreamId, boundStreamLastUpdateTimeMs, enableLowLatency, ...cd } = old?.contentDetails || {}
+    const next = { ...cd, ...(dvr != null ? { enableDvr: !!dvr } : {}), ...(embed != null ? { enableEmbed: !!embed } : {}), ...(latency ? { latencyPreference: latency } : {}) }
+    if (next.latencyPreference === 'ultraLow') next.closedCaptionsType = 'closedCaptionsDisabled'
+    const more = JSON.stringify(next) !== JSON.stringify(cd), forKids = kids ?? old?.status?.selfDeclaredMadeForKids
+    const b = await call('PUT', '/liveBroadcasts?part=id,snippet,status' + (more ? ',contentDetails' : ''), {
       id, snippet: { title: String(title).slice(0, 100), description: String(description || '').slice(0, 5000), scheduledStartTime: start },
-      status: { privacyStatus: privacy || 'public' },
+      status: { privacyStatus: privacy || 'public', ...(forKids != null ? { selfDeclaredMadeForKids: !!forKids } : {}) }, ...(more ? { contentDetails: next } : {}),
     })
-    return mapBroadcast(b)
+    const warn = await extras({ id, category, tags, playlist })
+    return { ...mapBroadcast(b), ...(warn ? { warn } : {}) }
+  }
+  async function extras({ id, category, tags, playlist }): Promise<string> {
+    const bad: string[] = []
+    if (category || tags) try {
+      const v = (await call('GET', '/videos?part=snippet&id=' + encodeURIComponent(id))).items?.[0]
+      if (!v) throw new Error('YouTube nie pokazał jeszcze filmu')
+      const { title, description, categoryId, tags: was, defaultLanguage, defaultAudioLanguage } = v.snippet
+      await call('PUT', '/videos?part=snippet', { id, snippet: { title, description, categoryId: category || categoryId, tags: tags || was || [], ...(defaultLanguage ? { defaultLanguage } : {}), ...(defaultAudioLanguage ? { defaultAudioLanguage } : {}) } })
+    } catch (e) { bad.push('kategoria i tagi (' + e.message + ')') }
+    if (playlist) try {
+      const there = (await call('GET', '/playlistItems?part=id&maxResults=1&playlistId=' + encodeURIComponent(playlist) + '&videoId=' + encodeURIComponent(id))).items?.length
+      if (!there) await call('POST', '/playlistItems?part=snippet', { snippet: { playlistId: playlist, resourceId: { kind: 'youtube#video', videoId: id } } })
+    } catch (e) { bad.push('playlista (' + e.message + ')') }
+    return bad.length ? 'Transmisja jest na YouTube, ale nie ustawiły się: ' + bad.join(', ') + '.' : ''
+  }
+  // Wszystkie ustawienia transmisji (do edycji) i ostatnia zakończona (opis i ustawienia na następny raz).
+  async function details(id) {
+    const [b, v] = await Promise.all([call('GET', '/liveBroadcasts?part=id,snippet,status,contentDetails&id=' + encodeURIComponent(id)), call('GET', '/videos?part=snippet,status&id=' + encodeURIComponent(id)).catch(() => ({}))])
+    const x = b.items?.[0], y = v.items?.[0]
+    if (!x) throw new Error('Nie widzę tej transmisji na kanale.')
+    const cd = x.contentDetails || {}
+    return { ...mapBroadcast(x), kids: !!x.status?.selfDeclaredMadeForKids, dvr: cd.enableDvr !== false, embed: cd.enableEmbed !== false, latency: cd.latencyPreference || 'normal', category: y?.snippet?.categoryId || '', tags: y?.snippet?.tags || [] }
+  }
+  async function lastBroadcast() {
+    const done = (await call('GET', '/liveBroadcasts?part=id,snippet,status,contentDetails&broadcastType=all&maxResults=50&broadcastStatus=completed')).items || []
+    const at = b => b.snippet?.actualStartTime || b.snippet?.scheduledStartTime || ''
+    const last = done.sort((a, b) => at(b).localeCompare(at(a)))[0]
+    return last ? details(last.id) : { none: true }
   }
   // Transmisja z YouTube Studio bywa podpięta pod inny klucz — przed nadawaniem przepinamy ją na stały klucz aplikacji.
   async function bindToKey(id) {
@@ -328,5 +367,5 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     return { ...status(), stream, broadcasts: list }
   }
 
-  return { login, logout, status, streamKey, broadcasts, createBroadcast, updateBroadcast, setThumbnail, describe, endBroadcast, deleteBroadcast, overview, bindToKey, goLive, keepAfterOutage, chat, chatSend, channelVideos, playlists, playlistVideos }
+  return { login, logout, status, streamKey, broadcasts, createBroadcast, updateBroadcast, setThumbnail, describe, endBroadcast, deleteBroadcast, details, lastBroadcast, overview, bindToKey, goLive, keepAfterOutage, chat, chatSend, channelVideos, playlists, playlistVideos }
 }

@@ -58,7 +58,7 @@ assert.equal((await box(M)).length, before)
 ok(await L.rpc('ministry_add', { mid: 'tech', who: n.id }))
 assert.equal((await box(N)).at(-1).title, 'Dodano Cię do służby: Technika')
 ok(await L.rpc('ministry_decide', { mid: 'tech', who: n.id, accept: false }))
-assert.match((await box(N)).at(-1).body, /usunął/)
+assert.match((await box(N)).at(-1).body, /Nie jesteś już na liście/)
 // rezygnacja (Marek służy w technice) → lider dostaje informację
 ok(await M.rpc('ministry_leave', { mid: 'tech' }))
 assert.equal((await box(L)).at(-1).title, 'Rezygnacja ze służby: Technika')

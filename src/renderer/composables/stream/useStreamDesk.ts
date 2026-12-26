@@ -117,7 +117,7 @@ function createDesk(service: Ref<Service | null>) {
     const proj = mode === 'remote' ? (!settings.screenRemote ? { v: 'na innym laptopie — bez obrazu', cls: '' } : remoteScreen.state === 'on' ? { v: 'obraz z laptopa dociera', cls: 'ok' } : { v: remoteScreen.step || 'czekam na laptop przy rzutniku', cls: 'wait' })
       : mode === 'local' ? { v: settings.studioLocalProjector ? 'w tej aplikacji' : 'w tej aplikacji — bez obrazu', cls: settings.studioLocalProjector ? 'ok' : '' } : { v: 'bez rzutnika', cls: '' }
     const b = youtube.chosen.value, auto = settings.ytAutoThumb !== false
-    const retitle = !!(b && svc && b.title !== ytTitle(svc))
+    const retitle = !!(b && svc && b.title !== ytTitle(svc) && !settings.ytOwnTitle?.includes(b.id))
     const thumb = !svc ? null : b && youtube.thumbOf(b.id) === youtube.thumbKey(svc) ? { v: 'z planu nabożeństwa', cls: 'ok' }
       : youtube.thumbBusy.value ? { v: 'wysyłam…', cls: 'wait' }
       : youtube.thumbError.value ? { v: youtube.thumbError.value.replace(/^Miniatura: /, ''), cls: 'wait', act: () => youtube.askThumb(b, svc) }

@@ -52,6 +52,15 @@ export interface YtBroadcast {
   viewers?: number
 }
 
+// Ustawienia nowej transmisji: z czego składa się tytuł i opis, reszta jak w YouTube Studio
+export interface YtForm {
+  parts: { title: boolean, passage: boolean, speaker: boolean, date: boolean }
+  desc: string // stały opis
+  info: boolean // w opisie dane nabożeństwa (data, kazanie, zespół)
+  songs: boolean // w opisie lista pieśni
+  kids: boolean; dvr: boolean; embed: boolean
+  latency: string; category: string; tags: string; playlist: string
+}
 export interface YtOverview {
   loggedIn: boolean
   channel?: string

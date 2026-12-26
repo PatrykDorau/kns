@@ -1,42 +1,67 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
-import { nearestService, serviceTime, settings } from '@/stores'
+import { api, nearestService, serviceTime, settings } from '@/stores'
 import { sermonThumb } from '@/services/studio/cards'
 import { ask } from '@/utils/ask'
 import { useDesk } from '@/composables/stream/useStreamDesk'
-import { PRIVACY, when } from '@/composables/stream/useYouTube'
+import { PRIVACY, tagList, when } from '@/composables/stream/useYouTube'
 import { rec, recTarget } from '@/services/studio/record'
 import ReadyList from './ReadyList.vue'
-import { planStart } from './plannedStart'
+import BroadcastForm, { type Draft } from './BroadcastForm.vue'
+import { cancelStart, dayTime, hhmm, planStart, planned, ymd } from './plannedStart'
 
-// Okno „Rozpocznij transmisję”: co nadajemy, kiedy (teraz / za chwilę / o godzinie), jakość, nagrywanie, napisy
-// i gotowość — wszystko przed startem w jednym miejscu. Start i odliczanie robi to okno; przycisk w nagłówku je otwiera.
+// Okno transmisji: co nadajemy (nowa ze szczegółami jak w YouTube Studio albo zaplanowana, z edycją), kiedy (teraz, za chwilę,
+// zaplanuj na godzinę — wtedy widzowie widzą zapowiedź), jakość, nagrywanie i gotowość. Start i odliczanie robi to okno.
+const props = defineProps<{ plan?: boolean, editId?: string }>()
 const emit = defineEmits<{ close: [] }>()
-const { yt, ytBusy, upcoming, chosenId, chosen, newTitle, privacy, goLive, liveError, engine, readiness, readyCount, readyTotal, lyricsInfo, service, autoKbps, openCfg } = useDesk()
+const { yt, ytBusy, ytError, ytWarn, upcoming, chosenId, chosen, newTitle, createNew, saveBroadcast, removeBroadcast, goLive, liveOn, liveError, engine, readiness, readyCount, readyTotal, lyricsInfo, service, autoKbps, openCfg } = useDesk()
 
 const svc = computed(() => service.value || nearestService.value)
 const svcAt = computed(() => (svc.value ? new Date(`${svc.value.date}T${serviceTime(svc.value)}`).getTime() : 0))
 
-// kiedy: teraz, za N minut albo o godzinie (domyślnie 10 min przed nabożeństwem, gdy jeszcze nie minęło)
-const mode = ref<'now' | 'in' | 'at'>('now')
+// kiedy: teraz, za N minut albo zaplanowana na YouTube (domyślnie godzina nabożeństwa, gdy jeszcze nie minęła)
+const mode = ref<'now' | 'in' | 'plan'>(props.plan ? 'plan' : 'now')
 const inMin = ref(5)
-const pad = (n: number) => String(n).padStart(2, '0')
-const hhmm = (t: number) => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) }
-const atTime = ref(hhmm(svcAt.value - 10 * 60000 > Date.now() ? svcAt.value - 10 * 60000 : Date.now() + 10 * 60000))
-const atMs = computed(() => {
-  const [h, m] = atTime.value.split(':').map(Number), d = new Date()
-  d.setHours(h || 0, m || 0, 0, 0)
-  if (d.getTime() < Date.now() - 60000) d.setDate(d.getDate() + 1) // godzina już minęła — jutro
-  return d.getTime()
-})
-const startAt = computed(() => (mode.value === 'now' ? 0 : mode.value === 'in' ? Date.now() + inMin.value * 60000 : atMs.value))
-const atNote = computed(() => {
-  if (mode.value !== 'at') return ''
-  const min = Math.round((atMs.value - Date.now()) / 60000)
-  const day = new Date(atMs.value).getDate() !== new Date().getDate() ? 'jutro, ' : ''
-  return min <= 0 ? 'czyli od razu' : `${day}za ${min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min + ' min'}`
-})
+const atDay = ref(''), atTime = ref('')
+function suggest() {
+  const b = chosen.value, t = b?.start && new Date(b.start).getTime() > Date.now() ? new Date(b.start).getTime() : svcAt.value > Date.now() + 5 * 60000 ? svcAt.value : Math.ceil((Date.now() + 15 * 60000) / 900000) * 900000
+  atDay.value = ymd(t); atTime.value = hhmm(t)
+}
+if (props.plan) chosenId.value = 'new'
+if (props.editId) chosenId.value = props.editId
+watch(chosenId, suggest, { immediate: true })
+const atMs = computed(() => new Date(`${atDay.value}T${atTime.value || '00:00'}`).getTime() || 0)
+const planBad = computed(() => (mode.value === 'plan' && atMs.value < Date.now() + 60000 ? 'Wybierz godzinę w przyszłości.' : ''))
+// '' — start ręczny; liczba — ile minut przed godziną aplikacja sama zaczyna nadawać
+const auto = ref<string>(planned.at && planned.id === chosenId.value ? '0' : '')
+const inAt = computed(() => Date.now() + inMin.value * 60000)
+
+// edycja zaplanowanej transmisji
+const draft = ref<Draft | null>(null), editBusy = ref(false), editErr = ref('')
+watch(chosenId, () => { draft.value = null; editErr.value = '' })
+async function openEdit() {
+  const b = chosen.value
+  if (!b) return
+  editBusy.value = true; editErr.value = ''
+  const d = await api.ytDetails(b.id).catch((e: Error) => ({ error: e.message }))
+  editBusy.value = false
+  if (d?.error) { editErr.value = d.error; return }
+  draft.value = { title: d.title, description: d.description, privacy: d.privacy, kids: d.kids, dvr: d.dvr, embed: d.embed, latency: d.latency, category: d.category, tags: (d.tags || []).join(', '), playlist: '' }
+}
+if (props.editId) onMounted(openEdit)
+async function saveEdit() {
+  const b = chosen.value, d = draft.value
+  if (!b || !d) return false
+  if (!d.title.trim()) { editErr.value = 'Wpisz tytuł.'; return false }
+  editErr.value = ''
+  const start = mode.value === 'plan' && !planBad.value ? new Date(atMs.value).toISOString() : b.start
+  const r = await saveBroadcast(b.id, { ...d, title: d.title.trim(), tags: tagList(d.tags), start })
+  if (!r || r.error) { editErr.value = r?.error || 'Nie udało się zapisać.'; return false }
+  draft.value = null
+  return true
+}
+async function remove() { const b = chosen.value; if (b && await removeBroadcast(b)) { if (planned.id === b.id) cancelStart(); emit('close') } }
 
 // miniatura z planu
 const thumb = ref('')
@@ -49,11 +74,31 @@ const recTo = computed(() => { const t = recTarget(); return t ? 'na pendrive ' 
 const blocked = computed(() => ytBusy.value || (engine.value === 'simple' && !settings.streamVideo))
 
 async function start() {
+  if (mode.value === 'plan') { plan(); return }
+  if (draft.value && !(await saveEdit())) return
   const bad = readiness.value.filter(r => r.cls === 'bad').map(r => r.k + ': ' + r.v)
   if (bad.length && !(await ask('Przed startem brakuje:\n\n' + bad.join('\n') + '\n\nRozpocząć mimo to?'))) return
-  if (!startAt.value || startAt.value <= Date.now() + 1000) { emit('close'); goLive(); return }
-  planStart(startAt.value, () => goLive())
+  cancelStart()
+  if (mode.value === 'in') { const id = chosenId.value; planStart(inAt.value, () => run(id)) } else goLive()
   emit('close')
+}
+// start o czasie: ta transmisja, którą zaplanowano, choćby w międzyczasie wybrano inną
+function run(id: string) { if (liveOn.value) return; if (id === 'new' || upcoming.value.some(b => b.id === id)) chosenId.value = id; goLive() }
+// Zaplanuj: transmisja od razu widoczna na kanale z datą i godziną; aplikacja może sama zacząć nadawać.
+async function plan() {
+  if (planBad.value) return
+  const at = atMs.value, start = new Date(at).toISOString()
+  ytWarn.value = ''
+  let id = chosen.value?.id || ''
+  if (!id) { const r = await createNew(start); if (!r?.id) return; id = r.id }
+  else if (draft.value) { if (!(await saveEdit())) return }
+  else if (new Date(chosen.value!.start).getTime() !== at) {
+    const b = chosen.value!, r = await saveBroadcast(id, { title: b.title, description: b.description, privacy: b.privacy, start })
+    if (!r || r.error) return
+  }
+  if (auto.value !== '') planStart(Math.max(Date.now() + 1000, at - +auto.value * 60000), () => run(id), id)
+  else if (planned.id === id) cancelStart()
+  if (!ytWarn.value) emit('close')
 }
 function moreSettings() { emit('close'); openCfg() }
 const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000).toLocaleString('pl') + ' Mb/s' + (+settings.streamKbps ? '' : ' (auto)'))
@@ -62,9 +107,9 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
 <template>
   <Teleport to="body">
     <div class="overlay gl-overlay" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
-      <div class="modal gl" role="dialog" aria-modal="true" aria-label="Rozpocznij transmisję">
+      <div class="modal gl" role="dialog" aria-modal="true" aria-label="Transmisja">
         <div class="modal-head">
-          <h3>Rozpocznij transmisję</h3>
+          <h3>{{ mode === 'plan' ? 'Zaplanuj transmisję' : 'Rozpocznij transmisję' }}</h3>
           <button class="iconbtn" aria-label="Zamknij" @click="emit('close')"><Icon name="x" /></button>
         </div>
 
@@ -74,16 +119,22 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
             <div class="gl-thumb"><img v-if="thumb" :src="thumb" alt="Miniatura transmisji z planu nabożeństwa"></div>
             <div class="gl-fields">
               <select v-model="chosenId" aria-label="Transmisja na YouTube">
-                <option v-for="b in upcoming" :key="b.id" :value="b.id">{{ b.title }}{{ when(b) ? ' — ' + when(b) : '' }} · {{ PRIVACY[b.privacy] || b.privacy }}</option>
+                <option v-for="b in upcoming" :key="b.id" :value="b.id">{{ b.title }}{{ when(b) ? ', ' + when(b) : '' }} · {{ PRIVACY[b.privacy] || b.privacy }}</option>
                 <option value="new">Nowa: „{{ newTitle }}”</option>
               </select>
-              <div v-if="chosenId === 'new'" class="gl-seg" role="group" aria-label="Widoczność">
-                <button v-for="[v, n] in [['public', 'Publiczna'], ['unlisted', 'Niepubliczna'], ['private', 'Prywatna']]" :key="v" type="button" class="small" :class="{ on: privacy === v }" :aria-pressed="privacy === v" @click="privacy = v">{{ n }}</button>
-              </div>
-              <span v-else-if="chosen" class="gl-muted">Widoczność: {{ PRIVACY[chosen.privacy] || chosen.privacy }} (zmienisz w YouTube Studio)</span>
+              <template v-if="chosen && !draft">
+                <span class="gl-muted">Widoczność: {{ PRIVACY[chosen.privacy] || chosen.privacy }}</span>
+                <span class="gl-row"><button type="button" class="small" :disabled="editBusy" @click="openEdit"><Icon name="pencil" />{{ editBusy ? 'Wczytuję…' : 'Zmień tytuł, opis i ustawienia' }}</button><button v-if="!['live', 'liveStarting', 'testing'].includes(chosen.status)" type="button" class="linkbtn gl-del" @click="remove">Usuń</button></span>
+              </template>
               <label class="gl-check"><input type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> Miniatura z planu nabożeństwa</label>
             </div>
           </div>
+          <BroadcastForm v-if="chosenId === 'new'" />
+          <template v-else-if="draft">
+            <BroadcastForm v-model:edit="draft" />
+            <div class="gl-row"><button type="button" class="primary small" :disabled="ytBusy" @click="saveEdit">{{ ytBusy ? 'Zapisuję…' : 'Zapisz na YouTube' }}</button><button type="button" class="small" @click="draft = null">Nie zmieniaj</button></div>
+          </template>
+          <p v-if="editErr" class="note bad" role="alert">{{ editErr }}</p>
         </section>
 
         <section class="gl-sec">
@@ -91,21 +142,26 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
           <div class="gl-seg" role="group" aria-label="Kiedy rozpocząć">
             <button type="button" class="small" :class="{ on: mode === 'now' }" :aria-pressed="mode === 'now'" @click="mode = 'now'">Teraz</button>
             <button type="button" class="small" :class="{ on: mode === 'in' }" :aria-pressed="mode === 'in'" @click="mode = 'in'">Za kilka minut</button>
-            <button type="button" class="small" :class="{ on: mode === 'at' }" :aria-pressed="mode === 'at'" @click="mode = 'at'">O godzinie</button>
+            <button type="button" class="small" :class="{ on: mode === 'plan' }" :aria-pressed="mode === 'plan'" @click="mode = 'plan'">Zaplanuj</button>
           </div>
           <div v-if="mode === 'in'" class="gl-seg" role="group" aria-label="Za ile minut">
             <button v-for="m in [1, 3, 5, 10, 15]" :key="m" type="button" class="small" :class="{ on: inMin === m }" :aria-pressed="inMin === m" @click="inMin = m">{{ m }} min</button>
           </div>
-          <div v-if="mode === 'at'" class="gl-row">
-            <input v-model="atTime" type="time" aria-label="Godzina startu">
-            <span class="gl-muted">{{ atNote }}<template v-if="svcAt > Date.now()"> · nabożeństwo o {{ hhmm(svcAt) }}</template></span>
-          </div>
-          <p v-if="mode !== 'now'" class="gl-muted">Odliczanie widać na przycisku w nagłówku; tam też je anulujesz. Aplikacja musi być włączona.</p>
+          <template v-if="mode === 'plan'">
+            <div class="gl-row">
+              <input v-model="atDay" type="date" :min="ymd(Date.now())" aria-label="Dzień transmisji">
+              <input v-model="atTime" type="time" aria-label="Godzina transmisji">
+              <span v-if="planBad" class="gl-bad">{{ planBad }}</span>
+            </div>
+            <label class="gl-row gl-auto">Nadawanie <select v-model="auto"><option value="">zacznę sam przyciskiem</option><option value="0">zacznie się samo o tej godzinie</option><option v-for="m in [5, 10, 15]" :key="m" :value="String(m)">zacznie się samo {{ m }} min wcześniej</option></select></label>
+            <p class="gl-muted">Transmisja od razu pojawi się na kanale z datą i odliczaniem.{{ auto !== '' ? ' Aplikacja musi być wtedy włączona.' : '' }}</p>
+          </template>
+          <p v-if="mode === 'in'" class="gl-muted">Odliczanie widać na przycisku w nagłówku. Tam też je anulujesz.</p>
         </section>
 
-        <section class="gl-sec">
+        <section v-if="mode !== 'plan'" class="gl-sec">
           <h4>Przy starcie</h4>
-          <label class="gl-check"><input v-model="settings.recAuto" type="checkbox"> Nagrywaj razem z transmisją <span class="gl-muted">— {{ rec.on ? 'nagrywanie już trwa' : recTo }}</span></label>
+          <label class="gl-check"><input v-model="settings.recAuto" type="checkbox"> Nagrywaj razem z transmisją <span class="gl-muted">{{ rec.on ? 'nagrywanie już trwa' : recTo }}</span></label>
           <div class="gl-row gl-q">
             <label>Rozdzielczość<select v-model="settings.streamQuality"><option value="1080">1080p</option><option value="720">720p</option></select></label>
             <label>Klatki<select v-model.number="settings.streamFps"><option :value="25">25</option><option :value="30">30</option><option :value="50">50</option><option :value="60">60</option></select></label>
@@ -114,7 +170,7 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
           <span class="gl-muted">Napisy: {{ lyricsInfo }} · <button class="linkbtn" @click="moreSettings">więcej ustawień (rzutnik, dźwięk, koder)</button></span>
         </section>
 
-        <section class="gl-sec">
+        <section v-if="mode !== 'plan'" class="gl-sec">
           <button class="gl-ready" :class="{ full: readyCount === readyTotal }" :aria-expanded="showReady" @click="showReady = !showReady">
             <b>Gotowość {{ readyCount }} z {{ readyTotal }}</b><span>{{ showReady ? 'Zwiń' : 'Pokaż listę' }}</span><Icon :name="showReady ? 'up' : 'down'" />
           </button>
@@ -122,10 +178,13 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
         </section>
 
         <p v-if="liveError" class="note bad">{{ liveError }}</p>
+        <p v-if="mode === 'plan' && ytError" class="note bad" role="alert">{{ ytError }}</p>
+        <p v-if="ytWarn" class="note bad" role="alert">{{ ytWarn }}</p>
         <div class="gl-foot">
-          <span class="gl-muted">{{ kbpsText }} · {{ settings.streamQuality === '720' ? '720p' : '1080p' }}{{ settings.streamFps || 30 }}</span>
+          <span v-if="mode === 'plan'" class="gl-muted"></span>
+          <span v-else class="gl-muted">{{ kbpsText }} · {{ settings.streamQuality === '720' ? '720p' : '1080p' }}{{ settings.streamFps || 30 }}</span>
           <button class="gl-cancel" @click="emit('close')">Anuluj</button>
-          <button class="gl-go" :disabled="blocked" @click="start"><i></i>{{ mode === 'now' || startAt <= Date.now() + 1000 ? 'Rozpocznij teraz' : 'Rozpocznij o ' + hhmm(startAt) }}</button>
+          <button class="gl-go" :class="{ plan: mode === 'plan' }" :disabled="mode === 'plan' ? ytBusy || !!planBad : blocked" @click="start"><i v-if="mode !== 'plan'"></i>{{ mode === 'now' ? 'Rozpocznij teraz' : mode === 'in' ? 'Rozpocznij za ' + inMin + ' min' : ytBusy ? 'Zapisuję…' : 'Zaplanuj na ' + dayTime(atMs) }}</button>
         </div>
       </div>
     </div>
@@ -134,7 +193,7 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
 
 <style scoped>
 .gl-overlay { z-index: 40; }
-.gl { width: min(560px, 100%); display: flex; flex-direction: column; }
+.gl { width: min(640px, 100%); display: flex; flex-direction: column; }
 .gl :deep(.icon) { width: 16px; height: 16px; }
 .gl-sec { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .gl-sec + .gl-sec { border-top: 1px solid var(--line); }
@@ -154,10 +213,16 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
 .gl-ready b { flex: 1; color: var(--warn, #e5a93b); }
 .gl-ready.full b { color: var(--ok); }
 .gl-ready span { color: var(--muted); font-size: 12px; font-weight: 500; }
-.gl-foot { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.gl-foot { position: sticky; bottom: -21px; z-index: 1; display: flex; align-items: center; gap: 8px; margin-bottom: -21px; padding: 14px 0 21px; border-top: 1px solid var(--line); background: var(--panel); }
 .gl-foot .gl-muted { flex: 1; }
 .gl-go { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; height: 36px; border: 0; border-radius: 999px; background: #e5484d; color: #fff; font-weight: 800; }
 .gl-go i { width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 .gl-go:hover:not(:disabled) { background: #f05a5f; }
 .gl-go:disabled { opacity: .5; }
+.gl-go.plan { background: var(--accent); color: var(--accent-ink, #000); }
+.gl-go.plan:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.gl-bad { color: #ff8a8d; font-size: 12.5px; }
+.gl .gl-auto { margin: 0; font-size: 13px; color: var(--text); }
+.gl-row .small { display: inline-flex; align-items: center; gap: 6px; }
+.gl-del { color: #ff8a8d; }
 </style>

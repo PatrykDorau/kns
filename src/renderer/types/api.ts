@@ -115,6 +115,9 @@ export interface KnsApi {
   ytOverview: Invoke
   ytCreate: Invoke
   ytUpdate: Invoke
+  ytDetails: Invoke
+  ytLast: Invoke
+  ytDelete: Invoke
   ytEnd: Invoke
   ytDescribe?: Invoke
   ytThumb: Invoke
