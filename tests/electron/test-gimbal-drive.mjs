@@ -19,7 +19,10 @@ const t0 = performance.now()
 const writer = { async writeValueWithoutResponse(b) {
   if (b[9] === 0x04 && b[10] === 0x0c) { const d = new DataView(b.buffer, b.byteOffset + 11); frames.push([performance.now() - t0, d.getInt16(0, true), d.getInt16(4, true), b[17], d.getInt16(2, true)]) }
 } }
-const notifier = { addEventListener() {}, async startNotifications() {} }
+// od razu po podłączeniu gimbal wysyła swój stan (ramka nagrana z RS 4) — bez niej aplikacja uznaje, że „milczy”
+const STATUS = Uint8Array.from(Buffer.from('551204C704027DA0000427008000010171BF', 'hex'))
+let heard = null
+const notifier = { addEventListener(_, f) { heard = f }, removeEventListener() {}, async startNotifications() { setTimeout(() => heard?.({ target: { value: new DataView(STATUS.buffer) } }), 20) } }
 const device = { name: 'DJI RS4-TEST', addEventListener() {}, gatt: { async connect() { return { async getPrimaryService() { return { async getCharacteristic(id) { return id === 0xfff5 ? writer : notifier } } } } } } }
 Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => device } }, configurable: true })
 
