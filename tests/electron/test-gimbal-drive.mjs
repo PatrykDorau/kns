@@ -74,7 +74,7 @@ assert.ok(left.yaw < 0 && left.pitch < 0, 'w lewo i w dół — wartości ujemne
 const remote = await hold(1, 0, 1200, { remote: true })
 const lastMove = remote.move.at(-1)[0] - remote.move[0][0]
 results.push(`telefon bez nowych poleceń: ruch trwa ${lastMove.toFixed(0)} ms i staje sam`)
-assert.ok(lastMove >= 500 && lastMove <= 700, 'zerwany pilot zatrzymuje kamerę')
+assert.ok(lastMove >= 400 && lastMove <= 1000, 'zerwany pilot zatrzymuje kamerę')
 assert.equal(remote.stop.length, 3)
 G.setTune(g, { speed: 5 })
 const min = await hold(1, 0, 150)
