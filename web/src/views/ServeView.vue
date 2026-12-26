@@ -131,6 +131,7 @@ export default defineComponent({
 .sm .sm-all { justify-self: start; min-height: 40px; padding: 4px 0; border: 0; background: none !important; color: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .sm-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
 .sm-foot button { border-radius: 999px; }
+@media (max-width: 400px) { .sm-foot { gap: 4px; } .sm-foot button { padding-left: 14px; padding-right: 14px; font-size: 14px; } .sm-foot .sm-count { padding: 6px 4px; } }
 .sm-foot .ghost { padding: 6px 8px; }
 .sm-seek .sm-go { border: 0 !important; background: var(--field-hero-ink) !important; color: var(--field-hero) !important; font-weight: 700; }
 .sm-state { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; }

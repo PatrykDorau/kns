@@ -2,6 +2,7 @@
 // @ts-nocheck — stan i działania wspólne (useApp)
 import { computed, defineComponent, onMounted, reactive } from 'vue'
 import { useApp } from '@/composables/useApp'
+import EmptyState from '@/components/EmptyState.vue'
 import { ask } from '@/utils/ask'
 import { cached, remember } from '@/utils/viewCache'
 import { AREA_OPTIONS, areaName } from '@/utils/mapAreas'
@@ -11,7 +12,7 @@ import PersonSearch from '@/components/PersonSearch.vue'
 // Grupki domowe: moja grupka na górze (kto chodzi, link do WhatsAppa, wiadomość od prowadzącego), niżej wszystkie pozostałe
 // z „Chodzę tu”. Grupkę dodaje prowadzący albo administrator. Te same grupki widać na Mapie KNS (grupki.sql, tygodnie.sql).
 export default defineComponent({
-  components: { PersonSearch },
+  components: { EmptyState, PersonSearch },
   setup() {
     const app = useApp()
     const who = () => app.me.value?.email
@@ -121,7 +122,7 @@ export default defineComponent({
   <div v-else-if="!st.loaded" class="skel-list" aria-busy="true" aria-label="Wczytywanie"><div v-for="n in 3" :key="n" class="skel skel-row"></div></div>
 
   <template v-else>
-    <div class="gr-bar">
+    <div v-if="st.list.length" class="gr-bar">
       <p>{{ mine.length ? 'Twoja grupka i wszystkie pozostałe.' : 'Spotkania w domach, w ciągu tygodnia. Znajdź grupkę blisko siebie i kliknij „Chodzę tu”.' }}</p>
       <button :class="{ primary: !mine.length }" @click="edit(null)"><svg class="i"><use href="#plus"/></svg>Dodaj grupkę</button>
     </div>
@@ -154,7 +155,7 @@ export default defineComponent({
       <h2>{{ mine.length ? 'Pozostałe grupki' : 'Grupki' }}</h2>
       <input v-if="st.list.length > 5" v-model="st.q" type="search" placeholder="Szukaj: osiedle, dzień, prowadzący" aria-label="Szukaj grupki" autocomplete="off">
     </div>
-    <p v-if="!st.list.length" class="gr-empty">Nie ma jeszcze żadnej grupki. Prowadzisz spotkania w domu? Dodaj swoją, a inni będą mogli się zapisać.</p>
+    <EmptyState v-if="!st.list.length" icon="church" title="Nie ma jeszcze żadnej grupki" text="Prowadzisz spotkania w domu? Dodaj swoją grupkę, a inni będą mogli się zapisać."><button class="primary" @click="edit(null)"><svg class="i"><use href="#plus"/></svg>Dodaj grupkę</button></EmptyState>
     <p v-else-if="st.q && !rest.length" class="gr-empty">Nie ma takiej grupki.</p>
     <article v-for="g in rest" :key="g.id" class="gr-card">
       <button class="gr-top" :aria-expanded="st.open === g.id" @click="st.open = st.open === g.id ? '' : g.id">

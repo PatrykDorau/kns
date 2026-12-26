@@ -102,7 +102,8 @@ export default defineComponent({
 .fn-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .fn-tile { padding: 14px; border-radius: 18px; background: var(--panel); display: flex; flex-direction: column; gap: 4px; }
 .fn-tile small { color: var(--muted); font-size: 13px; }
-.fn-tile b { font-size: clamp(16px, 4vw, 24px); font-variant-numeric: tabular-nums; }
+.fn-tile b { font-size: clamp(14px, 3.9vw, 24px); font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+@media (max-width: 480px) { .fn-tile { padding: 12px 10px; } .fn-tiles { gap: 8px; } }
 .fn-tile.spent { background: var(--accent-soft); }
 .fn-tile.left b { color: var(--ok-text); }
 .fn-tile.over { background: var(--bad-soft); }

@@ -2,10 +2,11 @@
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
 import { defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
+import EmptyState from '@/components/EmptyState.vue'
 import AsbStats from '@/components/AsbStats.vue'
 
 // AsbView
-export default defineComponent({ components: { AsbStats }, setup: () => useApp() })
+export default defineComponent({ components: { EmptyState, AsbStats }, setup: () => useApp() })
 </script>
 
 <template>
@@ -36,22 +37,23 @@ export default defineComponent({ components: { AsbStats }, setup: () => useApp()
     <div class="asb-seasons" role="tablist" aria-label="Rok akademicki">
       <button v-for="se in asbSeasons" :key="se" class="chipbtn" :class="{ on: asb.season === se }" @click="asb.season = se">{{ se }}</button>
     </div>
-    <div class="asb-stats">
+    <div v-if="asbList.some(m => m.date && m.topic) || asbNext" class="asb-stats">
       <span><b>{{ asbList.filter(m => m.date && m.topic).length }}</b> spotkań z tematem</span>
       <span v-if="asbAvg"><b>{{ asbAvg }}</b> średnia frekwencja</span>
       <span v-if="asbNext"><b>{{ shortDate(asbNext.date) }}</b> najbliższe</span>
     </div>
-    <div class="asb-kinds" role="group" aria-label="Rodzaj spotkań">
+    <div v-if="asbList.length" class="asb-kinds" role="group" aria-label="Rodzaj spotkań">
       <button class="chipbtn" :class="{ on: !asb.kind }" @click="asb.kind = ''">Wszystkie</button>
       <button v-for="k in ASB_KINDS" :key="k.id" class="chipbtn" :class="['k-' + k.id, { on: asb.kind === k.id }]" @click="asb.kind = asb.kind === k.id ? '' : k.id"><i></i>{{ k.plural }} · {{ asbList.filter(m => m.kind === k.id && !asbPause(m)).length }}</button>
       <button v-if="canAsb && asbMissingCount" class="chipbtn miss" :class="{ on: asb.kind === 'braki' }" title="Najbliższe spotkania bez tematu, prowadzącego albo miejsca" @click="asb.kind = asb.kind === 'braki' ? '' : 'braki'"><svg class="i"><use href="#warn"/></svg>Do uzupełnienia · {{ asbMissingCount }}</button>
     </div>
     <p v-if="!canAsb" class="note asb-ro">Widzisz grafik jako zaangażowany — zmiany wprowadzają organizatorzy ASB. Swoje pomysły dopisz w zakładce „Pomysły”.</p>
-    <div v-if="canAsb" class="asb-tools">
+    <div v-if="canAsb && asbList.length" class="asb-tools">
       <button class="primary asb-add" @click="asbEdit()"><svg class="i"><use href="#plus"/></svg>Dodaj spotkanie</button>
       <button v-if="msgRanks.some(r => r.id === 'asb')" title="Powiadomienie dla wszystkich z rangą ASB" @click="openMsg({ ranks: ['asb'] })"><svg class="i"><use href="#megaphone"/></svg>Wiadomość</button>
     </div>
-    <p v-if="!asbGroups.length" class="note">W tym roku nie ma jeszcze takich spotkań.</p>
+    <EmptyState v-if="!asbList.length" icon="book" title="Grafik na ten rok jest pusty" :text="canAsb ? 'Dodaj pierwsze spotkanie — temat i prowadzącego możesz dopisać później.' : 'Gdy organizatorzy zaplanują spotkania, zobaczysz je tutaj.'"><button v-if="canAsb" class="primary" @click="asbEdit()"><svg class="i"><use href="#plus"/></svg>Dodaj spotkanie</button></EmptyState>
+    <p v-else-if="!asbGroups.length" class="note">W tym roku nie ma jeszcze takich spotkań.</p>
     <template v-for="g in asbGroups" :key="g.month">
       <h2 v-if="!g.past" class="mn-sec">{{ g.month }}</h2>
       <button v-else class="asb-past" :aria-expanded="!!asb.openPast[asb.season + g.month]" @click="asb.openPast[asb.season + g.month] = !asb.openPast[asb.season + g.month]">

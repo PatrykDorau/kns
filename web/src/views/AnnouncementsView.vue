@@ -50,7 +50,8 @@ export default defineComponent({
     <button v-if="canEdit && drive.uploadImage" :disabled="bulk.busy" title="Wybierz grafikę — otworzy się nowe ogłoszenie z nią (do uzupełnienia i zapisania)" @click="$refs.annBulk.click()"><svg class="i"><use href="#image"/></svg>{{ bulk.busy ? 'Wgrywam grafikę…' : 'Z grafiki' }}</button>
     <input ref="annBulk" type="file" accept="image/*" hidden @change="annFromImages">
   </div>
-  <div v-if="announcements.length" class="ann-search">
+  <div v-if="announcements.length" class="vtools">
+  <div class="ann-search">
     <svg class="i"><use href="#search"/></svg>
     <input v-model="annQuery" type="search" placeholder="Szukaj w ogłoszeniach…" aria-label="Szukaj w ogłoszeniach" autocomplete="off"
            @focus="annHintsOpen = true" @input="annHintsOpen = true" @blur="annHintsOpen = false" @keydown.esc="annHintsOpen = false">
@@ -62,8 +63,9 @@ export default defineComponent({
     </ul>
   </div>
   <div v-if="activeAnns.length" class="seg ann-mode" role="group" aria-label="Widok ogłoszeń">
-    <button :class="{ on: annMode === 'list' }" :aria-pressed="annMode === 'list'" @click="annMode = 'list'"><svg class="i"><use href="#list"/></svg>Lista</button>
-    <button :class="{ on: annMode === 'cards' }" :aria-pressed="annMode === 'cards'" @click="annMode = 'cards'"><svg class="i"><use href="#image"/></svg>Karty</button>
+    <button :class="{ on: annMode === 'list' }" :aria-pressed="annMode === 'list'" aria-label="Lista" title="Lista" @click="annMode = 'list'"><svg class="i"><use href="#list"/></svg></button>
+    <button :class="{ on: annMode === 'cards' }" :aria-pressed="annMode === 'cards'" aria-label="Karty" title="Karty" @click="annMode = 'cards'"><svg class="i"><use href="#image"/></svg></button>
+  </div>
   </div>
   <p v-if="!activeAnns.length" class="note">Nie ma aktualnych ogłoszeń.</p>
   <p v-else-if="annQuery.trim() && !shownActiveAnns.length && !shownOldAnns.length" class="note">Nic nie znaleziono dla „{{ annQuery.trim() }}”.</p>

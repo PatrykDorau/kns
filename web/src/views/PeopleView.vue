@@ -10,7 +10,7 @@ export default defineComponent({ setup: () => useApp() })
 <template>
   <!-- wyszukiwanie osób i filtr rangi -->
   <div class="people-tools">
-    <div class="ann-search"><svg class="i"><use href="#search"/></svg><input v-model="peopleUi.query" type="search" placeholder="Szukaj osoby: imię, nazwisko, e-mail…" aria-label="Szukaj osoby" autocomplete="off"></div>
+    <div class="ann-search"><svg class="i"><use href="#search"/></svg><input v-model="peopleUi.query" type="search" placeholder="Imię, nazwisko, e-mail" aria-label="Szukaj osoby" autocomplete="off"></div>
     <UiSelect v-model="peopleUi.rank" compact label="Filtr rangi" :options="[{ value: '', label: 'Wszystkie rangi' }, ...ranks.map(r => ({ value: r.id, label: r.name }))]" />
   </div>
   <div v-if="people.length" class="chips p-status" role="group" aria-label="Stan konta">
@@ -63,18 +63,21 @@ export default defineComponent({ setup: () => useApp() })
       </div>
     </div>
   </template>
-  <div v-if="drive.backend === 'supabase'" class="newsletter migrate">
+  <details v-if="drive.backend === 'supabase'" class="migrate-d"><summary>Przenoszenie danych z Dysku Google</summary>
+  <div class="newsletter migrate">
     <span class="pc-icon"><svg class="i"><use href="#drive"/></svg></span>
     <div class="pc-text"><b>Dane z Dysku Google</b><p>Jednorazowo: nabożeństwa, pieśni, kalendarz, szablony, ogłoszenia i protokoły z plików na Dysku do bazy. To, co w bazie jest nowsze, zostaje.</p>
       <p v-if="migrated" class="pc-saved">{{ migrated }}</p></div>
     <button :disabled="!!migrating" @click="migrate">{{ migrating || 'Przenieś' }}</button>
   </div>
+  </details>
   <p v-if="drive.backend !== 'supabase'" class="note" style="margin-top:18px">Zatwierdzenie od razu udostępnia foldery na Dysku Google: wszyscy widzą folder aplikacji i protokoły ze spotkań członkowskich;
     lider, organizator, technika, rada i pastor mogą zmieniać nabożeństwa i pieśni; protokolant pisze protokoły; rada i pastor mają folder rady.</p>
 </template>
 
 <style scoped>
 .p-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+@media (max-width: 767px) { .p-status { flex-wrap: nowrap; margin-left: -16px; margin-right: -16px; } }
 .p-undo { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 10px 14px; border-radius: 14px; background: var(--text); color: var(--bg); font-size: 14px; }
 .p-undo span { flex: 1; }
 .p-undo button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bg); color: var(--text); font-weight: 700; }

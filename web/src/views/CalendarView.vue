@@ -31,7 +31,7 @@ export default defineComponent({
 <template>
   <!-- wyszukiwanie i filtry na górze, pod nimi miesiąc (przesunięcie palcem w lewo/prawo zmienia miesiąc) i od razu wydarzenia -->
   <div class="cal-filters">
-  <div class="ann-search cal-search"><svg class="i"><use href="#search"/></svg><input v-model="calQuery" type="search" placeholder="Szukaj wydarzenia: nazwa, miejsce, rodzaj…" aria-label="Szukaj wydarzenia" autocomplete="off"></div>
+  <div class="ann-search cal-search"><svg class="i"><use href="#search"/></svg><input v-model="calQuery" type="search" placeholder="Szukaj: nazwa, miejsce, rodzaj" aria-label="Szukaj wydarzenia" autocomplete="off"></div>
   <div class="cal-presets" role="group" aria-label="Zestawy">
     <button v-for="p in CAL_PRESETS" :key="p.id" class="chipbtn" :class="{ on: calPreset === p.id }" :aria-pressed="calPreset === p.id" @click="setCalPreset(p)">{{ p.name }}</button>
   </div>

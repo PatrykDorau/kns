@@ -2,17 +2,18 @@
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
 import { defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
+import EmptyState from '@/components/EmptyState.vue'
 import PersonSearch from '@/components/PersonSearch.vue'
 
 // Wybory i głosowania: jedna lista do wyboru (osoby z listy członków i dowolne odpowiedzi), opcjonalnie zgłoszenia
 // od członków do terminu (rada zatwierdza), głosowanie otwierane ręcznie albo w terminie od–do; tajny głos, wyniki.
-export default defineComponent({ components: { PersonSearch }, setup: () => useApp() })
+export default defineComponent({ components: { EmptyState, PersonSearch }, setup: () => useApp() })
 </script>
 
 <template>
-  <p class="goals-intro">Wybory (np. rady zboru) i głosowania na spotkaniach członkowskich. Na liście mogą być osoby i dowolne odpowiedzi; członkowie mogą też zgłaszać propozycje do wyznaczonego terminu. Głos jest zawsze <b>tajny</b>.</p>
+  <p v-if="votes.list.length" class="goals-intro">Wybory (np. rady zboru) i głosowania na spotkaniach członkowskich. Na liście mogą być osoby i dowolne odpowiedzi; członkowie mogą też zgłaszać propozycje do wyznaczonego terminu. Głos jest zawsze <b>tajny</b>.</p>
   <p v-if="votes.error" class="error">{{ votes.error }}</p>
-  <div class="section"><h2>Głosowania</h2><button v-if="votes.canRun && !votes.edit" class="small" @click="newElection"><svg class="i"><use href="#plus"/></svg>Nowe</button></div>
+  <div v-if="votes.list.length || votes.edit" class="section"><h2>Głosowania</h2><button v-if="votes.canRun && !votes.edit" class="small" @click="newElection"><svg class="i"><use href="#plus"/></svg>Nowe</button></div>
 
   <!-- formularz (rada) -->
   <section v-if="votes.edit" class="goal-form vote-form">
@@ -94,7 +95,7 @@ export default defineComponent({ components: { PersonSearch }, setup: () => useA
 
   <template v-else>
     <div v-if="votes.busy && !votes.list.length" class="skel-list" aria-busy="true"><div v-for="n in 2" :key="n" class="skel skel-row"></div></div>
-    <p v-else-if="!votes.list.length" class="note">Nie ma jeszcze głosowań.{{ votes.canRun ? ' Utwórz pierwsze — „Nowe”.' : ' Ogłasza je rada zboru.' }}</p>
+    <EmptyState v-else-if="!votes.list.length" icon="check" title="Nie ma jeszcze głosowań" :text="votes.canRun ? 'Tu pojawią się wybory i głosowania na spotkaniach członkowskich.' : 'Ogłasza je rada zboru — dostaniesz powiadomienie.'"><button v-if="votes.canRun" class="primary" @click="newElection"><svg class="i"><use href="#plus"/></svg>Nowe głosowanie</button></EmptyState>
     <article v-for="e in votes.list" :key="e.id" class="vote" :class="['st-' + e.status, { focus: votes.open === e.id }]">
       <div class="vote-h">
         <span class="vote-status" :class="e.status">{{ VOTE_STATUS[e.status] }}</span>

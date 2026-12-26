@@ -161,12 +161,12 @@ export default defineComponent({
 .kd-sec .hw-h { display: flex; align-items: center; gap: 10px; }
 .kd-sec .hw-h button { margin-left: auto; }
 .kd-form { display: grid !important; gap: 10px; padding: 16px !important; margin-bottom: 12px; }
-.kd-form label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+.kd-form label { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 .kd-form input { font-size: 15px; color: var(--text); padding-left: 12px !important; }
 .kd-fields { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
 .kd-del { margin-left: auto; color: var(--bad-text) !important; }
 .kd-kids { display: grid; gap: 8px; }
-.kd-kid { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--panel); cursor: pointer; }
+.kd-kid { margin: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--panel); cursor: pointer; }
 .kd-kid input[type=checkbox] { width: 22px; height: 22px; flex: none; }
 .kd-kid.in { box-shadow: inset 3px 0 0 var(--ok) !important; }
 .kd-ok { flex: none; width: 22px; height: 22px; color: var(--ok-text); }
@@ -185,7 +185,7 @@ export default defineComponent({
 .kd-code .kd-num { font-size: 14px; opacity: .85; }
 .kd-code .kd-num b { font: inherit; font-weight: 800; letter-spacing: 0; }
 .kd-call { display: grid !important; gap: 8px; padding: 14px 16px !important; margin-bottom: 12px; }
-.kd-call label { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+.kd-call label { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
 .kd-call label .i { width: 18px; height: 18px; }
 .kd-call > div:first-of-type { display: flex; gap: 8px; }
 .kd-call input { flex: 1; min-width: 0; font: 700 20px/1 var(--display); text-align: center; }

@@ -8,11 +8,13 @@ export default defineComponent({ setup: () => useApp() })
 </script>
 
 <template>
+  <div class="vtools">
   <div class="searchbox">
     <svg class="i"><use href="#search"/></svg>
-    <input v-model="songQuery" type="search" :placeholder="`Szukaj: numer, tytuł, tekst (${songs.length})`" autocomplete="off">
+    <input v-model="songQuery" type="search" :placeholder="`Numer, tytuł, tekst (${songs.length})`" autocomplete="off">
   </div>
-  <button v-if="canEdit" class="primary page-action" style="width:100%;margin-top:12px" @click="newSong"><svg class="i"><use href="#plus"/></svg>Nowa pieśń</button>
+  <button v-if="canEdit" class="primary" @click="newSong"><svg class="i"><use href="#plus"/></svg>Nowa</button>
+  </div>
   <div class="songs wide-list">
     <p v-if="!songResults.length" class="note">{{ songs.length ? 'Nie ma takiej pieśni.' : 'Baza pieśni jest pusta.' }}</p>
     <button v-for="s in songResults" :key="s.id" class="song pickable" @click="openSong(s)">

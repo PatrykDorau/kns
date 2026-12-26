@@ -263,3 +263,76 @@ html:not([data-theme="light"]) .tabbar button.swipe-target svg.i { color: #f2a53
 /* zgłoszenie do służby: ✕ odrzuć, ✓ akceptuj */
 button.dec { flex: none; width: 44px; min-width: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 999px !important; justify-content: center; }
 button.dec svg.i { width: 20px; height: 20px; }
+
+/* ---------- wspólne porządki widoków ---------- */
+/* szukanie i główna akcja w jednym wierszu — lista zaczyna się od razu pod spodem */
+.vtools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.vtools > :is(.searchbox, .ann-search) { flex: 1; min-width: 0; margin: 0; }
+.vtools > button { flex: none; min-height: 48px; margin: 0; }
+.vtools > .seg.ann-mode { flex: none; width: auto; margin: 0; }
+.vtools > .seg.ann-mode button { width: 44px; min-height: 40px; padding: 0; }
+/* odstęp nad nagłówkiem sekcji bez kreski: jeden, nie podwójny */
+.section { padding-top: 0 !important; margin-top: 26px; }
+/* strzałka „wstecz”: ikona dokładnie na wysokości tytułu (niewidoczny podpis zajmował drugi wiersz siatki) */
+@media (max-width: 767px) { header button.back { gap: 0 !important; grid-template-rows: 1fr 0; } }
+/* myśli z kazania: lista, nie kafelki z pustym miejscem */
+.hm-last .kh-th-list, .phone-thoughts .kh-th-list { gap: 0; }
+.hm-last .kh-th-list li, .phone-thoughts .kh-th-list li { padding-top: 6px; padding-bottom: 6px; background: none !important; }
+.hm-last .kh-th-list li::before, .phone-thoughts .kh-th-list li::before { top: 13px; }
+/* jednorazowe przenoszenie z Dysku */
+.migrate-d { margin-top: 20px; color: var(--muted); font-size: 14px; }
+.migrate-d summary { cursor: pointer; padding: 8px 0; }
+@media (max-width: 480px) { .newsletter.migrate { flex-wrap: wrap; } .newsletter.migrate .pc-text { flex: 1 1 200px; } .newsletter.migrate > button { width: 100%; } }
+/* rząd filtrów na telefonie: jeden, przewijany */
+@media (max-width: 767px) {
+  .notify-groups { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+  .notify-groups::-webkit-scrollbar { display: none; }
+  .notify-groups > * { flex: none; }
+  .cal-presets { scroll-padding: 0 16px; }
+  .p-status, .bug-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+  :is(.p-status, .bug-filter) > * { flex: none; }
+  :is(.p-status, .bug-filter)::-webkit-scrollbar { display: none; }
+  .people-tools { flex-wrap: nowrap; }
+  .people-tools .ann-search { flex: 1 1 0; min-width: 0; }
+  .people-tools > :last-child { flex: 0 0 auto; max-width: 44%; }
+  /* mówca jest kartę niżej — godzina i miejsce mieszczą się w jednym rzędzie */
+  .fact-dup { display: none; }
+  .facts { flex-wrap: nowrap; }
+  .facts > .fact { flex: 1 1 auto; }
+  .ev-view .facts { flex-wrap: wrap; }
+  /* Więcej: nagłówek mówi już „Więcej”, imię nie musi być drugim tytułem */
+  .mo-me { margin: 0 0 8px !important; }
+  .mo-me b { font-size: 26px !important; line-height: 1.1 !important; letter-spacing: -.03em !important; }
+  .mo-me small { margin-top: 2px; }
+  .seg.km-mode, .km-tabs { max-width: none !important; width: 100%; }
+  .km-tabs { flex: 1 1 100% !important; }
+  /* komunikat na Starcie: cała karta jest przyciskiem, więc strzałka w rogu zamiast osobnego rzędu */
+  .hw-banner { flex-wrap: nowrap !important; }
+  .hw-banner .hw-banner-text { flex: 1 1 auto !important; }
+  .hw-banner .hw-go { flex: none; width: 36px; height: 36px; padding: 0 !important; font-size: 0 !important; display: grid !important; place-items: center; grid-template-rows: 0 1fr; gap: 0; }
+  /* Więcej: dwa kafelki w rzędzie zamiast listy na trzy ekrany */
+  .more-list:not(.ln-field) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; background: none !important; overflow: visible; }
+  .more-list:not(.ln-field) button { min-height: 54px; gap: 10px; padding: 8px 12px !important; border: 0 !important; border-radius: 18px !important; background: var(--panel) !important; }
+  .more-list:not(.ln-field) button { position: relative; }
+  .more-list:not(.ln-field) button span { font-size: 14.5px; line-height: 1.25; overflow-wrap: break-word; }
+  .more-list:not(.ln-field) .count-pill { position: absolute; top: 6px; right: 8px; min-width: 20px; padding: 0 6px; background: var(--accent); color: #1b1205; font-size: 12px !important; line-height: 20px; }
+  .more-list:not(.ln-field) :is(.chev, small:empty) { display: none; }
+}
+/* komputer: przyciski szerokości treści, nie całej strony */
+@media (min-width: 1024px) {
+  .own-size, .asb-tools .primary.asb-add, .svc-view .dv-hero .ann-edit-btn { width: auto !important; flex: 0 0 auto; align-self: flex-start; }
+}
+@media (max-width: 767px) {
+  .hm-for-it { max-width: 100%; min-width: 0 !important; box-sizing: border-box; }
+  .hm-for-it .hw-row-text { min-width: 0; }
+  .hm-for-it .hw-row-text small { white-space: normal; }
+  .km-search { flex: 1 1 0 !important; min-width: 0; }
+  .km-top > button { flex: none; }
+  .sm-bar { flex-wrap: nowrap !important; align-items: center; }
+  .sm-bar p { flex: 1; min-width: 0; margin: 0; font-size: 14px; }
+  .sm-bar button { flex: none; }
+  .ann-new-row button { white-space: nowrap; padding-left: 14px; padding-right: 14px; }
+  .sg-top button.small { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; gap: 4px; font-size: 13px; white-space: nowrap; }
+  .sg-top .sg-sp { display: none; }
+  .sg-top .sg-legend { flex-basis: 100%; }
+}

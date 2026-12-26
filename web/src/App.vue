@@ -2050,7 +2050,7 @@ export default defineComponent({
       loadSupport()
       return loadGoals().then(() => {
         // najpierw okienko: ile w tym miesiącu wpłaciłeś(-aś) — dopiero potem rozdzielanie na cele
-        if (goals.status.month && goals.status.tithe == null && openGoalsExist.value) goals.ask = true
+        if (goals.status.month && goals.status.tithe == null && openGoalsExist.value && !goals.asked) goals.ask = goals.asked = true // raz na otwarcie aplikacji — dalej jest „Podaj kwotę” na górze
         if (id && goals.canManage) loadGoalPeople(id)
       })
     }

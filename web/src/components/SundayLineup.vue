@@ -1,6 +1,6 @@
 <script lang="ts">
 // @ts-nocheck — stan i działania wspólne (useApp)
-import { defineComponent, onMounted, ref } from 'vue'
+import { defineComponent, onMounted, reactive, ref } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { cached, remember } from '@/utils/viewCache' // ostatnie dane od razu przy ponownym wejściu
 
@@ -18,7 +18,10 @@ export default defineComponent({
     const ICON = { yes: '✓', sent: '⏱', no: '✕' }
     const TITLE = { yes: 'potwierdził(a)', sent: 'czeka na odpowiedź', no: 'nie może' }
     const day = d => new Date(d + 'T12:00').toLocaleDateString('pl', { day: 'numeric', month: 'long' })
-    return { line, ICON, TITLE, day }
+    // telefon: służba w jednym wierszu (imiona i stan), role po stuknięciu; moja służba od razu rozwinięta
+    const open = reactive({})
+    const isOpen = m => open[m.id] ?? m.people.some(p => p.me)
+    return { line, open, isOpen, ICON, TITLE, day }
   },
 })
 </script>
@@ -27,8 +30,13 @@ export default defineComponent({
   <section v-if="line && line.ministries.length" class="sl">
     <h3 class="hw-h">Skład na niedzielę<small>{{ day(line.day) }}</small></h3>
     <div class="sl-grid">
-      <article v-for="m in line.ministries" :key="m.id" class="sl-card">
+      <article v-for="m in line.ministries" :key="m.id" class="sl-card" :class="{ open: isOpen(m) }">
         <b class="sl-name">{{ m.name }}</b>
+        <button class="sl-sum" :aria-expanded="isOpen(m)" @click="open[m.id] = !isOpen(m)">
+          <b>{{ m.name }}</b>
+          <span><template v-for="(p, i) in m.people" :key="i"><em :class="'st-' + p.state">{{ p.me ? 'Ty' : p.name }} <i :aria-label="TITLE[p.state]">{{ ICON[p.state] }}</i></em>{{ i < m.people.length - 1 ? ', ' : '' }}</template></span>
+          <svg class="i"><use href="#down"/></svg>
+        </button>
         <p v-for="(p, i) in m.people" :key="i" class="sl-p" :class="['st-' + p.state, { me: p.me }]">
           <span class="sl-av">{{ p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() }}</span>
           <span class="sl-who"><b>{{ p.me ? 'Ty' : p.name }}</b><small v-if="p.role">{{ p.role }}</small></span>
@@ -55,4 +63,24 @@ export default defineComponent({
 .st-sent i { color: var(--accent-text); }
 .st-no i { color: var(--bad-text); }
 .st-no .sl-who b { text-decoration: line-through; color: var(--muted); }
+.sl-sum { display: none; }
+@media (max-width: 767px) {
+  .sl-grid { gap: 0; border-radius: 20px; background: var(--panel); overflow: hidden; }
+  .sl-card { padding: 0 14px; border-radius: 0; background: none; }
+  .sl-card + .sl-card { border-top: 1px solid var(--line); }
+  .sl-card.open { padding-bottom: 8px; }
+  .sl-name { display: none; }
+  .sl-card:not(.open) .sl-p { display: none; }
+  .sl-sum { display: grid !important; grid-template-columns: 1fr auto; align-items: center; justify-items: start; gap: 1px 10px; width: 100%; min-height: 56px; padding: 9px 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; text-align: left; }
+  .sl-sum > b { font-size: 15px; font-weight: 600; }
+  .sl-sum > span { grid-column: 1; color: var(--muted); font-size: 13.5px; font-weight: 400; line-height: 1.35; }
+  .sl-sum em, .sl-sum em i { font-style: normal; }
+  .sl-sum em i { font-weight: 700; }
+  .sl-sum em { color: var(--muted); }
+  .sl-sum em.st-no { color: var(--bad-text); }
+  .sl-sum svg { grid-column: 2; grid-row: 1 / 3; width: 18px; height: 18px; color: var(--muted); transition: transform .2s; }
+  .open .sl-sum svg { transform: rotate(180deg); }
+  .open .sl-sum > span { display: none; }
+  .open .sl-sum { min-height: 48px; }
+}
 </style>

@@ -69,7 +69,7 @@ export default defineComponent({
       <div class="facts">
         <span class="fact"><svg class="i"><use href="#calendar"/></svg><span><small>Godzina</small><b>{{ current.time || DEFAULT_TIME }}</b></span></span>
         <a class="fact" :href="mapLink(current.place || DEFAULT_PLACE)" target="_blank" rel="noopener"><svg class="i"><use href="#pin"/></svg><span><small>Miejsce · mapa</small><b>{{ current.place || DEFAULT_PLACE }}</b></span></a>
-        <span v-if="current.speaker" class="fact"><svg class="i"><use href="#mic"/></svg><span><small>Kazanie</small><b>{{ current.speaker }}</b></span></span>
+        <span v-if="current.speaker" class="fact fact-dup"><svg class="i"><use href="#mic"/></svg><span><small>Kazanie</small><b>{{ current.speaker }}</b></span></span>
       </div>
       <p v-if="canEdit && missing(current).length" class="pending-note"><svg class="i"><use href="#warn"/></svg>Brakuje: {{ missing(current).join(', ') }}</p>
       <button v-if="canEdit" class="ann-edit-btn" :class="{ primary: missing(current).length }" @click="svcEditing = true"><svg class="i"><use href="#pencil"/></svg>{{ missing(current).length ? 'Uzupełnij nabożeństwo' : 'Edytuj nabożeństwo' }}</button>

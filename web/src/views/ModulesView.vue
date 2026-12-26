@@ -39,7 +39,7 @@ export default defineComponent({
   components: { StoragePanel, LinksPanel },
   setup() {
     const app = useApp()
-    const st = reactive({ tab: takeJump('tab') || 'mods', busy: '', error: '', acc: null, role: null, peopleQ: '', modPeople: [], peopleLoaded: false })
+    const st = reactive({ tab: takeJump('tab') || 'mods', open: '', busy: '', error: '', acc: null, role: null, peopleQ: '', modPeople: [], peopleLoaded: false })
     onMounted(() => {
       if (!app.serve.list.length && !app.serve.busy) app.loadServe()
       if (!app.people.value.length) app.loadPeople()
@@ -122,19 +122,23 @@ export default defineComponent({
     <button role="tab" :aria-selected="st.tab === 'mods'" :class="{ on: st.tab === 'mods' }" @click="st.tab = 'mods'">Moduły</button>
     <button role="tab" :aria-selected="st.tab === 'roles'" :class="{ on: st.tab === 'roles' }" @click="st.tab = 'roles'">Role</button>
     <button role="tab" :aria-selected="st.tab === 'links'" :class="{ on: st.tab === 'links' }" @click="st.tab = 'links'">Linki i wpłaty</button>
-    <button role="tab" :aria-selected="st.tab === 'space'" :class="{ on: st.tab === 'space' }" @click="st.tab = 'space'">Miejsce na dane</button>
+    <button role="tab" :aria-selected="st.tab === 'space'" :class="{ on: st.tab === 'space' }" @click="st.tab = 'space'">Miejsce</button>
   </div>
   <p v-if="st.error && !st.acc && !st.role" class="error">{{ st.error }}</p>
 
   <template v-if="st.tab === 'mods'">
-    <p class="md-lead">Włączasz tylko to, czego kościół używa, i decydujesz, kto to widzi: wybrane służby, role albo konkretne osoby. Wyłączona część znika z menu, z dolnego paska i ze Startu, a dane zostają. Start, Osoby i Moduły działają zawsze. Wyłączony moduł nie wysyła powiadomień, a włączonemu możesz je wyciszyć (dzwonek, telefon i e-mail). Administratorzy widzą wszystko, co włączone. <b>Włączonych: {{ onCount }} z {{ MODULES.length }}.</b></p>
+    <div class="md-top"><span>Włączone: <b>{{ onCount }} z {{ MODULES.length }}</b></span><details class="md-how"><summary><svg class="i"><use href="#info"/></svg>Jak to działa?</summary><p class="md-lead">Włączasz tylko to, czego kościół używa, i decydujesz, kto to widzi: wybrane służby, role albo konkretne osoby. Wyłączona część znika z menu, z dolnego paska i ze Startu, a dane zostają. Start, Osoby i Moduły działają zawsze. Wyłączony moduł nie wysyła powiadomień, a włączonemu możesz je wyciszyć (dzwonek, telefon i e-mail). Administratorzy widzą wszystko, co włączone.</p></details></div>
     <section v-for="g in groups" :key="g.name" class="md-group">
       <h3 class="md-h">{{ g.name }}</h3>
       <div class="md-grid">
-        <article v-for="m in g.list" :key="m.id" class="md-row" :class="{ on: !isOff(m.id) }">
+        <article v-for="m in g.list" :key="m.id" class="md-row" :class="{ on: !isOff(m.id), open: st.open === m.id }">
           <span class="md-ic"><svg class="i"><use :href="'#' + m.icon"/></svg></span>
-          <span class="md-txt">
-            <b>{{ m.name }}</b>
+          <!-- wiersz: nazwa i to, co odbiega od zwykłego stanu; szczegóły po stuknięciu -->
+          <button class="md-txt md-head" :aria-expanded="st.open === m.id" @click="st.open = st.open === m.id ? '' : m.id">
+            <b>{{ m.name }}<svg class="i md-chev"><use href="#down"/></svg></b>
+            <small>{{ isOff(m.id) ? 'Wyłączony' : [modLimited(m.id) ? 'Widzi: ' + accessLabel(m.id) : '', isMuted(m.id) ? 'bez powiadomień' : '', NAV_HIDE[m.id] && !inNav(m.id) ? 'poza menu' : ''].filter(Boolean).join(' · ') || m.desc }}</small>
+          </button>
+          <span v-if="st.open === m.id" class="md-txt md-more">
             <small>{{ m.desc }}</small>
             <button class="md-acc" :class="{ limited: modLimited(m.id) }" :disabled="isOff(m.id)" :aria-label="'Kto widzi: ' + m.name + ' — ' + accessLabel(m.id)" @click="openAccess(m)">
               <svg class="i"><use :href="modLimited(m.id) ? '#eye' : '#users'"/></svg>{{ isOff(m.id) ? 'Wyłączony' : accessLabel(m.id) }}<svg class="i md-chev"><use href="#chev"/></svg>
@@ -242,16 +246,35 @@ export default defineComponent({
 .md-lead b { color: var(--text); font-weight: 600; }
 .md-group { margin-bottom: 20px; }
 .md-h { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
-/* równe kafelki: stała wysokość wiersza w siatce, opis w dwóch linijkach, dostęp zawsze w tym samym miejscu */
-.md-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); grid-auto-rows: 1fr; gap: 10px; }
-.md-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: start; padding: 14px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); transition: border-color .2s, background-color .2s; }
+.md-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin: 2px 0 14px; color: var(--muted); font-size: 14px; }
+.md-top b { color: var(--text); }
+.md-how[open] { flex-basis: 100%; }
+.md-how summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+.md-how summary::-webkit-details-marker { display: none; }
+.md-how .md-lead { margin: 8px 0 0; }
+.md-head { display: flex !important; align-items: stretch !important; justify-content: center !important; min-height: 44px !important; height: auto; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background: none !important; text-align: left; color: var(--text) !important; }
+.md-head b { display: flex; align-items: center; gap: 4px; }
+.md-head small { display: block; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.md-head .md-chev { transition: transform .2s; }
+.md-row.open .md-head .md-chev { transform: rotate(180deg); }
+.md-ic { grid-area: 1 / 1; }
+.md-head { grid-area: 1 / 2; }
+.md-row > .md-sw { grid-area: 1 / 3; }
+.md-row.open .md-head small { display: none; }
+@media (hover: hover) { .md-head:hover { background: none !important; } }
+.md-more { grid-row: 2; grid-column: 2 / -1; height: auto; padding: 4px 0 6px; align-items: flex-start; gap: 6px; }
+.md-more small { display: block; }
+.md-more .md-acc { margin-top: 0; min-height: 36px !important; }
+/* wiersze zwinięte: jedna linijka opisu, zawsze ta sama wysokość */
+.md-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 8px; align-items: start; }
+.md-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 0 12px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); transition: border-color .2s, background-color .2s; }
 .md-row.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .md-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--panel2); color: var(--muted); transition: background-color .2s, color .2s; }
 .md-row.on .md-ic { background: var(--accent); color: #2a1906; }
 .md-ic svg.i { width: 20px; height: 20px; }
 .md-txt { min-width: 0; display: flex; flex-direction: column; gap: 3px; height: 100%; }
 .md-txt b { font-size: 15px; font-weight: 600; line-height: 1.3; }
-.md-txt small { color: var(--muted); font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; }
+.md-txt small { color: var(--muted); font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .md-acc { align-self: flex-start; margin-top: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 30px !important; padding: 0 8px 0 10px !important; border: 0 !important; border-radius: 999px !important; background: var(--panel2) !important; color: var(--muted) !important; font-size: 12.5px; font-weight: 500 !important; white-space: nowrap; max-width: 100%; }
 .md-acc svg.i { width: 14px; height: 14px; flex: none; }
 .md-acc.limited { color: var(--accent-text) !important; background: color-mix(in srgb, var(--accent) 14%, var(--panel2)) !important; }

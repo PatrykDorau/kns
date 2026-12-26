@@ -81,9 +81,9 @@ export default defineComponent({
       </div>
     </form>
 
-    <section v-for="g in groups" :key="g.id" class="tk-group" :class="'g-' + g.id">
+    <section v-for="g in groups.filter(g => g.tasks.length || g.id === 'todo')" :key="g.id" class="tk-group" :class="'g-' + g.id">
       <h3 class="tk-h"><i></i>{{ g.name }}<small>{{ g.tasks.length }}</small></h3>
-      <p v-if="!g.tasks.length" class="tk-empty">{{ g.id === 'todo' ? 'Nic do zrobienia.' : '—' }}</p>
+      <p v-if="!g.tasks.length" class="tk-empty">Nic do zrobienia.</p>
       <div v-for="t in g.tasks" :key="t.id" class="tk-row" :class="{ mine: t.mine }">
         <button class="tk-check" :class="{ on: t.status === 'done' }" :disabled="!canStatus(t)" :aria-label="t.status === 'done' ? 'Oznacz jako niezrobione' : 'Oznacz jako zrobione'" @click="setStatus(t, t.status === 'done' ? 'todo' : 'done')"><svg class="i"><use href="#check"/></svg></button>
         <button class="tk-main" :disabled="!board.edit" @click="edit(t)">
@@ -140,5 +140,6 @@ export default defineComponent({
 .tk-late { color: var(--bad-text); font-weight: 600; }
 .tk-note { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tk-st { flex: none; width: auto; min-height: 34px !important; font-size: 13px; padding-top: 4px !important; padding-bottom: 4px !important; }
-@media (max-width: 600px) { .tk-st { max-width: 118px; } }
+/* telefon: stan widać w nagłówku grupy — zostaje sama strzałka, a tytuł dostaje całą szerokość */
+@media (max-width: 600px) { .tk-st { width: 44px; min-height: 44px !important; padding: 0 !important; color: transparent !important; background-color: transparent !important; border-color: transparent !important; background-position: center !important; } .tk-st option { color: initial; } }
 </style>

@@ -200,7 +200,7 @@ export default defineComponent({
       <button role="tab" :aria-selected="st.view === 'pz'" :class="{ on: st.view === 'pz' }" @click="setView('pz')">Poznań</button>
       <button role="tab" :aria-selected="st.view === 'ok'" :class="{ on: st.view === 'ok' }" @click="setView('ok')">Okolice Poznania</button>
     </div>
-    <input v-model="st.q" class="km-search" type="search" :placeholder="G ? 'Szukaj grupki, prowadzącego albo osiedla' : 'Szukaj osoby albo osiedla'" aria-label="Szukaj na mapie" autocomplete="off">
+    <input v-model="st.q" class="km-search" type="search" :placeholder="G ? 'Szukaj grupki…' : 'Osoba, osiedle…'" aria-label="Szukaj na mapie" autocomplete="off">
     <button v-if="G" class="primary" @click="openGroup(null)"><svg class="i"><use href="#plus"/></svg>Dodaj grupkę</button>
     <button v-else class="primary" @click="openMe"><svg class="i"><use href="#pin"/></svg>{{ mine ? 'Mój wpis' : 'Dodaj mnie' }}</button>
   </div>
@@ -345,7 +345,7 @@ export default defineComponent({
 .km-grp-h { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; }
 .km-grp-h:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .km-grp-h span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.km-grp-h b { font-size: 15px; font-weight: 800; font-style: italic; color: var(--km-gold); }
+.km-grp-h b { font-size: 15px; font-weight: 800; font-style: italic; color: var(--accent-text); }
 .km-grp.me .km-grp-h b { color: var(--km-me); }
 .km-grp-h small { color: var(--muted); font-size: 12.5px; }
 .km-grp-h em { font-style: normal; font-weight: 800; font-size: 13px; min-width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; background: var(--km-gold); color: #2a1906; }
@@ -407,7 +407,7 @@ export default defineComponent({
 .km-people li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--panel2); }
 .km-people li.me { outline: 2px solid var(--km-gold); }
 .km-people li span { flex: 1; display: flex; flex-direction: column; }
-.km-people b { font-size: 15px; font-weight: 800; font-style: italic; color: var(--km-gold); }
+.km-people b { font-size: 15px; font-weight: 800; font-style: italic; color: var(--accent-text); }
 .km-people li.me b { color: var(--km-me); }
 .km-people small { color: var(--muted); font-size: 12.5px; }
 .km-people .icon { width: 34px !important; height: 34px !important; min-height: 0 !important; padding: 0 !important; }
