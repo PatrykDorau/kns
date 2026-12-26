@@ -40,7 +40,7 @@ assert.equal(ok(await C.rpc('giveaway_claim', { iid: 'w1-a', new_note: '' })), 2
 assert.equal(ok(await D.rpc('giveaway_claim', { iid: 'w1-a', new_note: '' })), 3)
 assert.equal(ok(await C.rpc('giveaway_claim', { iid: 'w1-b', new_note: '' })), 1)
 assert.equal((await box(O)).length, 4)
-assert.match((await box(O))[1], /Celina zapisał\(a\) się na listę rezerwową \(1\.\)/)
+assert.match((await box(O))[1], /Celina czeka na liście rezerwowej, miejsce 1\./)
 assert.equal((await item(C, 'w1-a')).myPos, 2)
 assert.equal((await item(C, 'w1-b')).myPos, 1)
 assert.deepEqual((await item(O, 'w1-a')).claims.map(x => x.name), ['Bartek', 'Celina', 'Darek'])

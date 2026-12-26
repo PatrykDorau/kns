@@ -53,7 +53,7 @@ self.addEventListener('push', event => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data?.text() } }
   // sygnał kamery: własny znacznik (nowy podmienia poprzedni), wibracja według stanu (spóźnione odrzuca już serwer — ważność 30 s)
-  event.waitUntil(self.registration.showNotification(data.title || 'Nabożeństwa', {
+  event.waitUntil(self.registration.showNotification(data.title || 'Kościół Na Skale', {
     body: data.body || '', icon: 'icon-192.png', badge: 'badge.png', tag: data.tag || 'kns-przypomnienie', renotify: true, data: { url: data.url || './' },
     ...(data.vibrate ? { vibrate: data.vibrate } : {}), ...(data.cue === 'live' ? { requireInteraction: true } : {}),
   }))

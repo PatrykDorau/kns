@@ -53,7 +53,7 @@ begin
     select p.id from people p where p.status = 'active' and p.roles && ranks
     union select mm.person from ministry_members mm where mm.status = 'active' and mm.ministry_id = any (ministries)
     union select unnest(m.leader_ids) from public.ministries m where m.id = any (ministries));
-  return inbox_add(targets, trim(title), left(txt, 340) || case when txt = '' then '' else ' — ' end || who,
+  return inbox_add(targets, trim(title), left(txt, 340) || case when txt = '' then '' else E'\n' end || 'Od: ' || who,
     coalesce(nullif(trim(url), ''), './'));
 end $$;
 revoke all on function public.broadcast_options(), public.broadcast_send(text, text, text, text[], text[]) from public, anon;

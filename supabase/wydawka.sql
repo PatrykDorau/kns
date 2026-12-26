@@ -83,7 +83,7 @@ begin
   if gid is null or (select closed from giveaways where id = gid) then return; end if;
   fresh := array(select x from unnest(giveaway_item_takers(iid)) x where not x = any (coalesce(before, '{}')));
   if cardinality(fresh) > 0 then
-    perform inbox_add(fresh, 'Wydawka: teraz Twoja kolej', '„' || t || '” — możesz odebrać. Umów się z oddającym.', './?wydawka=' || gid);
+    perform inbox_add(fresh, 'Wydawka: teraz Twoja kolej', '„' || t || '” jest dla Ciebie. Umów się na odbiór.', './?wydawka=' || gid);
   end if;
 end $$;
 -- wszystkie sztuki wszystkich przedmiotów wydane → wydawka zamknięta
@@ -181,7 +181,7 @@ begin
     from giveaway_claims c where c.item_id = iid) k where k.person = auth.uid();
   select coalesce(nullif(name, ''), split_part(email, '@', 1)) into who from people where id = auth.uid();
   perform inbox_add(array[g.owner], 'Wydawka: ' || i.title,
-    who || case when pos <= i.qty then ' chce to wziąć.' else ' zapisał(a) się na listę rezerwową (' || (pos - i.qty) || '.).' end,
+    who || case when pos <= i.qty then ' chce to wziąć.' else ' czeka na liście rezerwowej, miejsce ' || (pos - i.qty) || '.' end,
     './?wydawka=' || g.id);
   return pos;
 end $$;
@@ -203,7 +203,7 @@ begin
   select * into i from giveaway_items where id = iid;
   if i.id is null or not giveaway_mine(i.giveaway_id) then raise exception 'Skreśla oddający.'; end if;
   delete from giveaway_claims where item_id = iid and person = who;
-  if found then perform inbox_add(array[who], 'Wydawka: ' || i.title, 'Oddający przekazał rzecz komuś innemu.', './?wydawka=' || i.giveaway_id); end if;
+  if found then perform inbox_add(array[who], 'Wydawka: ' || i.title, 'Tym razem ta rzecz trafi do kogoś innego.', './?wydawka=' || i.giveaway_id); end if;
   perform giveaway_item_promote(iid, before);
 end $$;
 

@@ -48,7 +48,7 @@ begin
   select * into m from ministries where id = mid;
   for r in select s.person, string_agg(to_char(s.day, 'DD.MM') || case when s.role <> '' then ' (' || s.role || ')' else '' end, ', ' order by s.day) as days
            from ministry_schedule s where s.ministry_id = mid and s.state = 'new' and s.day >= (now() at time zone 'Europe/Warsaw')::date group by s.person loop
-    perform inbox_add(array[r.person], 'Zaproszenie do służby: ' || m.name, 'Niedziele: ' || r.days || '. Potwierdź w aplikacji — Przyjmuję albo Nie mogę.', './?sluzby=moja');
+    perform inbox_add(array[r.person], 'Zaproszenie do służby: ' || m.name, 'Niedziele: ' || r.days || '. Daj znać w aplikacji, czy możesz.', './?sluzby=moja');
     n := n + 1;
   end loop;
   update ministry_schedule set state = 'sent', sent = now()
@@ -70,7 +70,7 @@ begin
   if not ok then
     select * into m from ministries where id = mid;
     select coalesce(nullif(p.name, ''), split_part(p.email, '@', 1)) into who from people p where p.id = auth.uid();
-    perform inbox_add(m.leader_ids, m.name || ': ' || who || ' nie może ' || to_char(d, 'DD.MM'), 'Odpowiedź na zaproszenie do służby. Znajdź zastępstwo w grafiku.', './?sluzby=moja');
+    perform inbox_add(m.leader_ids, m.name || ': ' || who || ' nie może ' || to_char(d, 'DD.MM'), 'Potrzebne zastępstwo. Zajrzyj do grafiku.', './?sluzby=moja');
   end if;
 end $$;
 
@@ -140,7 +140,7 @@ begin
   end loop;
   for r in select s.ministry_id, s.day, s.person, m.name from ministry_schedule s join ministries m on m.id = s.ministry_id
            where s.state = 'sent' and s.ask_reminded is null and s.sent < now() - interval '2 days' and s.day >= today loop
-    perform inbox_add(array[r.person], 'Czekamy na odpowiedź: ' || r.name, 'Zaproszenie do służby na ' || to_char(r.day, 'DD.MM') || '. Przyjmuję albo Nie mogę — w aplikacji.', './?sluzby=moja');
+    perform inbox_add(array[r.person], 'Czekamy na odpowiedź: ' || r.name, 'Czy możesz służyć ' || to_char(r.day, 'DD.MM') || '? Odpowiedz w aplikacji.', './?sluzby=moja');
     update ministry_schedule set ask_reminded = now() where ministry_id = r.ministry_id and day = r.day and person = r.person;
     n := n + 1;
   end loop;

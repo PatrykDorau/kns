@@ -44,7 +44,7 @@ begin
   for r in select * from event_signups where event_id = eid and status = 'reserve' order by created loop
     exit when lim is not null and signup_taken(eid) + r.adults + r.children > lim;
     update event_signups set status = 'confirmed' where event_id = eid and person = r.person;
-    perform inbox_add(array[r.person], 'Masz miejsce: ' || (conf ->> 'title'), 'Zwolniło się miejsce — jesteś na liście uczestników.', './?wydarzenie=' || eid);
+    perform inbox_add(array[r.person], 'Masz miejsce: ' || (conf ->> 'title'), 'Zwolniło się miejsce. Jesteś na liście uczestników.', './?wydarzenie=' || eid);
   end loop;
 end $$;
 
@@ -95,7 +95,7 @@ begin
   if st = 'pending' and old.person is null then
     perform inbox_add(array_remove(array[(conf ->> 'created_by')::uuid], null) || array(select p.id from people p join ranks r on r.id = any (p.roles) where (conf ->> 'created_by') is null and p.status = 'active' and r.manage),
       'Zapis do zatwierdzenia: ' || (conf ->> 'title'),
-      (select coalesce(nullif(name, ''), split_part(email, '@', 1)) from people where id = auth.uid()) || ' — ' || seats || ' ' || case when seats = 1 then 'osoba' else 'osoby' end,
+      (select coalesce(nullif(name, ''), split_part(email, '@', 1)) from people where id = auth.uid()) || ' · liczba osób: ' || seats,
       './?wydarzenie=' || eid);
   end if;
   perform signup_promote(eid);
@@ -120,7 +120,7 @@ begin
   if s.person is null then raise exception 'Tej osoby nie ma na liście.'; end if;
   if decision = 'remove' then
     delete from event_signups where event_id = eid and person = who;
-    perform inbox_add(array[who], 'Zapis: ' || (conf ->> 'title'), 'Twój zapis nie został przyjęty.', './?wydarzenie=' || eid);
+    perform inbox_add(array[who], 'Zapis: ' || (conf ->> 'title'), 'Niestety tym razem zapis nie został przyjęty.', './?wydarzenie=' || eid);
     perform signup_promote(eid);
     return 'removed';
   end if;
@@ -131,7 +131,7 @@ begin
   update event_signups set status = st where event_id = eid and person = who;
   if st is distinct from s.status then
     perform inbox_add(array[who], 'Zapis: ' || (conf ->> 'title'),
-      case when st = 'confirmed' then 'Zapis potwierdzony — jesteś na liście uczestników.' else 'Jesteś na liście rezerwowej — damy znać, gdy zwolni się miejsce.' end,
+      case when st = 'confirmed' then 'Masz miejsce. Jesteś na liście uczestników.' else 'Jesteś na liście rezerwowej. Damy znać, gdy zwolni się miejsce.' end,
       './?wydarzenie=' || eid);
   end if;
   return st;

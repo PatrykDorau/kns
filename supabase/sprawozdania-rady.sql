@@ -81,7 +81,7 @@ begin
   if coalesce(pub, false) and not was and coalesce(notify, true) then
     readers := array(select p.id from people p where p.status = 'active' and module_ok_for('sprawozdania', p.id));
     select string_agg(x->>'t', ' · ') into topics from jsonb_array_elements(clean) x where btrim(x->>'t') <> '';
-    perform inbox_add(readers, 'Sprawozdanie rady — tydzień od ' || to_char(mon, 'DD.MM'), coalesce(topics, ''), './sprawozdania');
+    perform inbox_add(readers, 'Sprawozdanie rady: tydzień od ' || to_char(mon, 'DD.MM'), coalesce(topics, ''), './sprawozdania');
   end if;
   return nid;
 end $$;

@@ -43,7 +43,7 @@ begin
   returning id into nid;
   leaders := array(select p.id from people p join ranks r on r.id = any (p.roles)
     where p.status = 'active' and (r.council or r.manage or 'pastor' = any (p.roles)) and p.id is distinct from me);
-  perform inbox_add(leaders, 'Prośba o modlitwę' || case when nm <> '' then ' — ' || nm else '' end, left(t, 160), './modlitwa');
+  perform inbox_add(leaders, 'Prośba o modlitwę' || case when nm <> '' then ': ' || nm else '' end, left(t, 160), './modlitwa');
   return nid;
 end $$;
 

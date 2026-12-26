@@ -32,7 +32,7 @@ assert.equal((await box(L)).length, 1)
 
 // zgłoszenie wydarzenia przez członka → zatwierdzający (admin, lider newslettera)
 ok(await M.from('events').upsert({ id: 'e2', date: '2026-11-01', data: { id: 'e2', title: 'Wieczór gier', date: '2026-11-01' } }))
-assert.equal((await box(N)).at(-1).title, 'Nowe zgłoszenie do zatwierdzenia')
+assert.equal((await box(N)).at(-1).title, 'Do zatwierdzenia: nowe wydarzenie')
 assert.equal((await box(N)).at(-1).url, './?wydarzenie=e2')
 assert.equal((await box(A)).at(-1).body, 'Wieczór gier')
 assert.equal((await box(L)).length, 1) // zwykły lider nie zatwierdza
@@ -49,7 +49,7 @@ ok(await A.rpc('ministry_save', { mid: 'pow', new_name: 'Powitanie', new_descrip
 ok(await N.rpc('ministry_join', { mid: 'pow' }))
 assert.equal((await box(A)).at(-1).title, 'Zgłoszenie do służby: Powitanie')
 ok(await A.rpc('ministry_decide', { mid: 'pow', who: n.id, accept: false }))
-assert.match((await box(N)).at(-1).body, /nie przyjął/)
+assert.match((await box(N)).at(-1).body, /nie zostało przyjęte/)
 // wycofanie własnego zgłoszenia — bez wpisu
 const before = (await box(M)).length
 ok(await M.rpc('ministry_join', { mid: 'pow' })); ok(await M.rpc('ministry_leave', { mid: 'pow' }))

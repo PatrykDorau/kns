@@ -87,7 +87,7 @@ begin
   if not host then
     select coalesce(nullif(name, ''), split_part(email, '@', 1)) into who from people where id = auth.uid();
     perform inbox_add(array(select p.id from people p where p.status = 'active' and p.id <> auth.uid() and stage_host(p.id)),
-      'Do zatwierdzenia: prośba o ogłoszenie (' || to_char(d, 'DD.MM') || ')', left(body, 120) || ' — od: ' || who, './do-ogloszenia');
+      'Do zatwierdzenia: prośba o ogłoszenie (' || to_char(d, 'DD.MM') || ')', left(body, 120) || E'\nOd: ' || who, './do-ogloszenia');
   end if;
   return rid;
 end $$;

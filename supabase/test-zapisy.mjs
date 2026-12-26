@@ -52,10 +52,10 @@ err(await M.rpc('signup_join', { eid: 'e3', new_adults: 1, new_children: 0, new_
 ok(await L.from('events').upsert(ev('e4', { enabled: true, max: 2, kids: true, approval: true })))
 assert.equal(ok(await M.rpc('signup_join', { eid: 'e4', new_adults: 1, new_children: 1, new_note: '' })), 'pending')
 assert.match((await box(L)).at(-1).title, /Zapis do zatwierdzenia: Wyjazd e4/)
-assert.match((await box(L)).at(-1).body, /Marek — 2 osoby/)
+assert.match((await box(L)).at(-1).body, /Marek · liczba osób: 2/)
 err(await Z.rpc('signup_decide', { eid: 'e4', who: m.id, decision: 'confirm' }), /twórca/)
 assert.equal(ok(await L.rpc('signup_decide', { eid: 'e4', who: m.id, decision: 'confirm' })), 'confirmed')
-assert.match((await box(M)).at(-1).body, /potwierdzony/)
+assert.match((await box(M)).at(-1).body, /Masz miejsce/)
 assert.equal(ok(await Z.rpc('signup_join', { eid: 'e4', new_adults: 1, new_children: 0, new_note: '' })), 'pending')
 assert.equal(ok(await L.rpc('signup_decide', { eid: 'e4', who: z.id, decision: 'confirm' })), 'reserve') // 2 + 1 > 2
 assert.match((await box(Z)).at(-1).body, /rezerwowej/)

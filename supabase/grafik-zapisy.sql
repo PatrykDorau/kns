@@ -34,15 +34,15 @@ begin
     on conflict (ministry_id, day, person) do update set role = excluded.role, state = 'yes', answered = now();
     insert into ministry_availability (ministry_id, person, day, state) values (mid, auth.uid(), d, 'yes')
     on conflict (ministry_id, person, day) do update set state = 'yes', updated = now();
-    perform inbox_add(m.leader_ids, 'Grafik: ' || m.name || ' — ' || who || ' zapisał(a) się na ' || to_char(d, 'DD.MM'),
-      case when rl <> '' then 'Rola: ' || rl || '.' else 'Zapis do grafiku.' end, './?sluzby=moja');
+    perform inbox_add(m.leader_ids, 'Grafik: ' || m.name || ', nowy zapis na ' || to_char(d, 'DD.MM'),
+      who || case when rl <> '' then ' · ' || rl else '' end, './?sluzby=moja');
   else
     if exists (select 1 from ministry_schedule where ministry_id = mid and day = d and person = auth.uid() and state in ('new', 'sent')) then
       raise exception 'To zaproszenie od lidera — odpowiedz „Nie mogę” w Mojej służbie.'; end if;
     delete from ministry_schedule where ministry_id = mid and day = d and person = auth.uid() and state = 'yes';
     if not found then return; end if;
-    perform inbox_add(m.leader_ids, 'Grafik: ' || m.name || ' — ' || who || ' wypisał(a) się z ' || to_char(d, 'DD.MM'),
-      'Znajdź zastępstwo w grafiku.', './?sluzby=moja');
+    perform inbox_add(m.leader_ids, 'Grafik: ' || m.name || ', brakuje osoby ' || to_char(d, 'DD.MM'),
+      who || ' nie może służyć. Potrzebne zastępstwo.', './?sluzby=moja');
   end if;
 end $$;
 

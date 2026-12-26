@@ -163,7 +163,7 @@ function newsletter() {
   if (!people.length) return
   const html = newsletterHtml(churchData(14))
   if (!html) return // nic się nie dzieje — nie wysyłamy pustego maila
-  for (const p of people) MailApp.sendEmail({ to: p.email, subject: 'Kościół Na Skale — najbliższe dwa tygodnie', htmlBody: html, name: 'Kościół Na Skale' })
+  for (const p of people) MailApp.sendEmail({ to: p.email, subject: 'Kościół Na Skale: najbliższe dwa tygodnie', htmlBody: html, name: 'Kościół Na Skale' })
   Logger.log('Newsletter wysłany: ' + people.length)
 }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])

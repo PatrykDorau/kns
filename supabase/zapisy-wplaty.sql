@@ -46,7 +46,7 @@ begin
   if s.person is null then raise exception 'Tej osoby nie ma na liście.'; end if;
   update event_signups set paid = round(amount, 2), paid_at = case when amount > 0 then now() end where event_id = eid and person = who;
   if amount > 0 and amount >= signup_price(conf, s.adults, s.children) and s.paid < amount then
-    perform inbox_add(array[who], 'Wpłata przyjęta: ' || (conf ->> 'title'), 'Dziękujemy — ' || to_char(amount, 'FM999990.00') || ' zł.', './?wydarzenie=' || eid);
+    perform inbox_add(array[who], 'Wpłata przyjęta: ' || (conf ->> 'title'), 'Dziękujemy! Kwota: ' || replace(to_char(amount, 'FM999990.00'), '.', ',') || ' zł.', './?wydarzenie=' || eid);
   end if;
 end $$;
 

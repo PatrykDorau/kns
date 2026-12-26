@@ -110,7 +110,7 @@ begin
   end if;
   if coalesce(notify, false) then
     perform inbox_add(array(select p.id from people p where p.status = 'active' and p.id <> auth.uid() and module_ok_for('pray', p.id)),
-      ttl || ' — ' || to_char(a, 'DD.MM') || case when b > a then '–' || to_char(b, 'DD.MM') else '' end, 'Zapisz się na wybrane dni.', './tygodnie');
+      ttl || ': ' || to_char(a, 'DD.MM') || case when b > a then ' do ' || to_char(b, 'DD.MM') else '' end, 'Zapisz się na wybrane dni.', './tygodnie');
   end if;
   return nid;
 end $$;

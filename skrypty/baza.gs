@@ -83,7 +83,7 @@ function probneMaile() {
   const html = trescNewslettera() || '<p>W najbliższych dwóch tygodniach nie ma jeszcze wydarzeń ani ogłoszeń.</p>'
   for (const r of queue) {
     const p = people.filter(x => x.id === r.person)[0]
-    if (p) MailApp.sendEmail({ to: p.email, subject: '[Próba] Kościół Na Skale — najbliższe dwa tygodnie', htmlBody: html, name: 'Kościół Na Skale' })
+    if (p) MailApp.sendEmail({ to: p.email, subject: '[Próba] Kościół Na Skale: najbliższe dwa tygodnie', htmlBody: html, name: 'Kościół Na Skale' })
     baza('mail_requests?id=eq.' + r.id, 'patch', { sent: new Date().toISOString() })
   }
 }
@@ -92,7 +92,7 @@ function newsletterBazy() {
   if (!people.length) return
   const html = trescNewslettera()
   if (!html) return
-  for (const p of people) MailApp.sendEmail({ to: p.email, subject: 'Kościół Na Skale — najbliższe dwa tygodnie', htmlBody: html, name: 'Kościół Na Skale' })
+  for (const p of people) MailApp.sendEmail({ to: p.email, subject: 'Kościół Na Skale: najbliższe dwa tygodnie', htmlBody: html, name: 'Kościół Na Skale' })
   Logger.log('Newsletter wysłany: ' + people.length)
 }
 // Treść newslettera: nabożeństwa i wydarzenia na dwa tygodnie, aktualne ogłoszenia.

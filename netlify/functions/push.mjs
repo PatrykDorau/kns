@@ -90,9 +90,9 @@ export default async function handler(req) {
   if (data.test === true) {
     if (!data.subscription?.endpoint || !data.subscription?.keys) return json({ error: 'Brak danych telefonu.' }, 400)
     const status = await sendPush(data.subscription, {
-      title: 'Kościół Na Skale — próba', body: 'Tak wyglądają powiadomienia z aplikacji na tym telefonie.', url: '/',
+      title: 'Powiadomienia działają', body: 'Tak będą wyglądać na tym telefonie.', url: '/',
     }, keys).catch(() => 0)
-    return json(status && status < 300 ? { sent: 1 } : { sent: 0, error: status === 404 || status === 410 ? 'Ten telefon nie jest już zapisany — wyłącz i włącz powiadomienia.' : 'Serwer powiadomień nie przyjął wiadomości.' })
+    return json(status && status < 300 ? { sent: 1 } : { sent: 0, error: status === 404 || status === 410 ? 'Ten telefon nie jest już zapisany. Wyłącz i włącz powiadomienia.' : 'Serwer powiadomień nie przyjął wiadomości.' })
   }
   if (data.notify === true) return notify(data, keys)
   if (data.review === true) return notify({ ...data, review: true }, keys)
@@ -100,7 +100,7 @@ export default async function handler(req) {
   if (data.ministry === true) return notify({ ...data, ministry: true, review: false }, keys)
   if (data.cue === true) return cuePush(data, keys)
   if (!process.env.PUSH_SECRET || !same(data.secret, process.env.PUSH_SECRET)) return json({ error: 'Brak dostępu.' }, 403)
-  const payload = { title: String(data.title || 'Nabożeństwa'), body: String(data.body || ''), url: String(data.url || '/') }
+  const payload = { title: String(data.title || 'Kościół Na Skale'), body: String(data.body || ''), url: String(data.url || '/') }
   let sent = 0
   const gone = []
   await Promise.all((data.subscriptions || []).map(async ({ id, subscription }) => {
@@ -175,9 +175,9 @@ async function notify(data, keys) {
   if (!res?.ok) return json({ error: (await res?.json().catch(() => null))?.message || 'Brak dostępu.' }, 403)
   const devices = await res.json()
   const payload = data.review
-    ? { title: 'Nowe zgłoszenie do zatwierdzenia', body: String(data.title || '').slice(0, 100), url: './' }
+    ? { title: 'Do zatwierdzenia', body: String(data.title || '').slice(0, 100), url: './' }
     : data.ministry
-    ? { title: 'Zgłoszenie do służby: ' + (devices[0]?.ministry || ''), body: (devices[0]?.who || 'Ktoś') + ' chce się zaangażować — zaakceptuj albo odrzuć.', url: './?sluzby=1' }
+    ? { title: 'Zgłoszenie do służby: ' + (devices[0]?.ministry || ''), body: (devices[0]?.who || 'Ktoś') + ' chce dołączyć. Przyjmij albo odrzuć zgłoszenie.', url: './?sluzby=1' }
     : { title: String(data.title || 'Kościół Na Skale').slice(0, 120), body: String(data.body || '').slice(0, 300), url: String(data.url || './').slice(0, 300) }
   let sent = 0
   const gone = []

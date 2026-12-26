@@ -33,7 +33,7 @@ let o = ok(await P.rpc('broadcast_options'))
 assert.ok(o.ranks.some(r => r.id === 'asb' && r.count === 2)); assert.equal(o.ministries.length, 2)
 assert.equal(ok(await P.rpc('broadcast_send', { title: 'Modlitwa', body: 'W czwartek o 19:00', url: '', ranks: ['asb'], ministries: ['muz'] })), 4)
 let b = await box('marek@kns.pl')
-assert.equal(b[0].title, 'Modlitwa'); assert.equal(b[0].body, 'W czwartek o 19:00 — Piotr Pastor'); assert.equal(b[0].url, './')
+assert.equal(b[0].title, 'Modlitwa'); assert.equal(b[0].body, 'W czwartek o 19:00\nOd: Piotr Pastor'); assert.equal(b[0].url, './')
 assert.equal((await box('zosia@kns.pl')).length, 1) // lider służby też dostaje
 assert.equal((await box('pastor@kns.pl')).length, 0) // nadawca nie
 // Lider ASB: tylko ranga ASB
@@ -41,7 +41,7 @@ o = ok(await L.rpc('broadcast_options'))
 assert.deepEqual(o.ranks.map(r => r.id), ['asb']); assert.deepEqual(o.ministries, [])
 await clear()
 assert.equal(ok(await L.rpc('broadcast_send', { title: 'ASB we wtorek', body: '', url: './?asb=x', ranks: ['asb'], ministries: [] })), 1)
-assert.equal((await box('student@kns.pl'))[0].body, 'Konrad Nowak')
+assert.equal((await box('student@kns.pl'))[0].body, 'Od: Konrad Nowak')
 err(await L.rpc('broadcast_send', { title: 'x', body: '', url: '', ranks: ['czlonek'], ministries: [] }), /pastor, rada/)
 // Lider służby: tylko swoja służba
 o = ok(await Z.rpc('broadcast_options'))

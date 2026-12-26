@@ -13,25 +13,25 @@ const set = v => db.query(`insert into site_settings (key, value) values ('modul
 const send = async (t, url) => (await db.query(`select inbox_add(array[$1::uuid], $2, '', $3) n`, [u.id, t, url])).rows[0].n
 const mod = async (url, t) => (await db.query(`select inbox_module($1, $2) m`, [url, t])).rows[0].m
 
-assert.equal(await mod('./cele', 'Cele wsparcia — 10.2026'), 'goals')
+assert.equal(await mod('./cele', 'Cele wsparcia: 10.2026'), 'goals')
 assert.equal(await mod('./?sluzby=moja', 'Czekamy na odpowiedź: Muzyczna'), 'grafik')
 assert.equal(await mod('./?sluzby=moja', 'Muzyczna: Ania nie może 12.11'), 'grafik')
 assert.equal(await mod('./?sluzby=1', 'Dodano Cię do służby: Muzyczna'), 'serve')
 assert.equal(await mod('./?wydarzenie=x', 'Zapis: Wyjazd'), 'cal')
 assert.equal(await mod('./', 'Wiadomość'), 'msg')
 
-assert.equal(await send('Cele wsparcia — 10.2026', './cele'), 1) // bez ustawień — wszystko idzie
+assert.equal(await send('Cele wsparcia: 10.2026', './cele'), 1) // bez ustawień — wszystko idzie
 await set({ off: ['goals'] })
-assert.equal(await send('Cele wsparcia — 11.2026', './cele'), 0) // wyłączony moduł
+assert.equal(await send('Cele wsparcia: 11.2026', './cele'), 0) // wyłączony moduł
 assert.equal(await send('Głosowanie: X', './glosowania'), 1)
 await set({ off: [], mute: ['votes'] })
 assert.equal(await send('Głosowanie: Y', './glosowania'), 0) // wyciszony
-assert.equal(await send('Cele wsparcia — 12.2026', './cele'), 1)
+assert.equal(await send('Cele wsparcia: 12.2026', './cele'), 1)
 await set({ off: ['serve'] })
 assert.equal(await send('Czekamy na odpowiedź: Muzyczna', './?sluzby=moja'), 0) // grafik bez służb też milczy
 await set({ mute: ['grafik'] })
 assert.equal(await send('Czekamy na odpowiedź: Muzyczna', './?sluzby=moja'), 0)
 assert.equal(await send('Dodano Cię do służby: Muzyczna', './?sluzby=1'), 1) // służby dalej wysyłają
 const titles = (await db.query(`select title from inbox where person = $1 order by id`, [u.id])).rows.map(r => r.title)
-assert.deepEqual(titles, ['Cele wsparcia — 10.2026', 'Głosowanie: X', 'Cele wsparcia — 12.2026', 'Dodano Cię do służby: Muzyczna'])
+assert.deepEqual(titles, ['Cele wsparcia: 10.2026', 'Głosowanie: X', 'Cele wsparcia: 12.2026', 'Dodano Cię do służby: Muzyczna'])
 console.log('powiadomienia-moduly: OK')

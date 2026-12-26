@@ -795,6 +795,7 @@ div.asb-row { cursor: default; }
 .ministry.linked { box-shadow: 0 0 0 2px var(--accent); }
 .inbox-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 12px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .inbox-item:hover { background: var(--panel2); }
+.inbox-text > span { white-space: pre-line; }
 .inbox-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: transparent; }
 .inbox-item.unread .inbox-dot { background: var(--accent); }
 .inbox-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

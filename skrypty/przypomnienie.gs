@@ -78,9 +78,9 @@ function checkSunday(now, tz) {
 function sendMail(check) {
   if (!CONFIG.recipients.length) return // bez adresów — tylko telefony
   const { service, missing, pretty } = check
-  const title = missing.length ? `Nabożeństwo ${pretty} — brakuje: ${missing.join(', ')}` : `Nabożeństwo ${pretty} jest gotowe`
+  const title = missing.length ? `Nabożeństwo ${pretty}, brakuje: ${missing.join(', ')}` : `Nabożeństwo ${pretty} jest gotowe`
   const lines = service ? [
-    `Tytuł kazania: ${service.sermonTitle || '—'}`, `Fragment: ${service.passage || '—'}`, `Mówca: ${service.speaker || '—'}`,
+    `Tytuł kazania: ${service.sermonTitle || 'brak'}`, `Fragment: ${service.passage || 'brak'}`, `Mówca: ${service.speaker || 'brak'}`,
     `Pieśni: ${(service.songs || []).length}`, `Godzina i miejsce: ${service.time || '12:12'}, ${service.place || 'Hotel Forza'}`,
   ] : []
   MailApp.sendEmail({

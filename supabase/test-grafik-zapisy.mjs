@@ -35,7 +35,7 @@ ok(await M.rpc('schedule_self', { mid: 'uw', d: days[1], joining: true, r: 'Bas'
 let b = await board(L)
 assert.deepEqual(b.detail[days[1]][m.id], { state: 'yes', role: 'Bas' })
 assert.equal((await board(M)).mine[days[1]], 'yes')
-assert.ok((await inbox(l.id)).some(t => t.startsWith('Grafik: Uwielbienie — Marek zapisał(a) się na')))
+assert.ok((await inbox(l.id)).some(t => t.startsWith('Grafik: Uwielbienie, nowy zapis na ')))
 // zła rola, zła data, osoba spoza służby
 err(await M.rpc('schedule_self', { mid: 'uw', d: days[2], joining: true, r: 'Perkusja' }), /roli/)
 err(await M.rpc('schedule_self', { mid: 'uw', d: '2020-01-05', joining: true, r: '' }), /niedziel/)
@@ -45,7 +45,7 @@ ok(await M.rpc('schedule_self', { mid: 'uw', d: days[1], joining: true, r: 'Woka
 assert.equal((await board(L)).detail[days[1]][m.id].role, 'Wokal')
 ok(await M.rpc('schedule_self', { mid: 'uw', d: days[1], joining: false }))
 assert.equal((await board(L)).detail[days[1]], undefined)
-assert.ok((await inbox(l.id)).some(t => t.includes('wypisał(a) się z')))
+assert.ok((await inbox(l.id)).some(t => t.startsWith('Grafik: Uwielbienie, brakuje osoby ')))
 // wpis od lidera (jeszcze niewysłany) — nie da się go usunąć wypisaniem
 ok(await L.rpc('schedule_toggle', { mid: 'uw', d: days[3], who: m.id }))
 err(await M.rpc('schedule_self', { mid: 'uw', d: days[3], joining: false }), /Nie mogę/)

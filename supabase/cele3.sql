@@ -134,8 +134,8 @@ begin
            and (exists (select 1 from goal_allocations a where a.person = pe.id) or exists (select 1 from pledges p where p.person = pe.id and p.amount > 0))
            and not exists (select 1 from tithe_months t where t.person = pe.id and t.month = cur) loop
     if exists (select 1 from pledge_months pm where pm.person = r.id and pm.month = cur and pm.reminded is not null) then continue; end if;
-    n := n + inbox_add(array[r.id], 'Cele wsparcia — ' || to_char(cur, 'MM.YYYY'),
-      'Podaj, ile w tym miesiącu wpłaciłeś(-aś) dziesięciny, i rozdziel ' || share || '% na cele. Miesiąc zamknie się sam z jego końcem.', './cele');
+    n := n + inbox_add(array[r.id], 'Cele wsparcia: ' || to_char(cur, 'MM.YYYY'),
+      'Wpisz dziesięcinę z tego miesiąca i rozdziel ' || share || '% na cele. Masz czas do końca miesiąca.', './cele');
     insert into pledge_months (person, month, reminded) values (r.id, cur, now())
     on conflict (person, month) do update set reminded = now();
   end loop;

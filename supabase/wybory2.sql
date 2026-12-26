@@ -36,11 +36,11 @@ begin
   for el in select * from elections where status <> 'closed' loop
     if election_phase(el) = 'voting' and el.opened is null then
       update elections set status = 'voting', opened = coalesce(el.vote_start, now()) where id = el.id;
-      perform inbox_add(array(select id from people where status = 'active'), 'Głosowanie: ' || el.title, 'Głosowanie jest otwarte — oddaj głos w aplikacji (tajne).', './glosowania');
+      perform inbox_add(array(select id from people where status = 'active'), 'Głosowanie: ' || el.title, 'Możesz już oddać głos w aplikacji. Głosowanie jest tajne.', './glosowania');
     elsif election_phase(el) = 'closed' then
       update elections set status = 'closed', closed = coalesce(el.vote_end, now()) where id = el.id;
       if el.results_public then
-        perform inbox_add(array(select id from people where status = 'active'), 'Wyniki: ' || el.title, 'Głosowanie zakończone — wyniki w aplikacji.', './glosowania');
+        perform inbox_add(array(select id from people where status = 'active'), 'Wyniki: ' || el.title, 'Głosowanie się skończyło. Zobacz wyniki w aplikacji.', './glosowania');
       end if;
     end if;
   end loop;
@@ -128,8 +128,8 @@ begin
   if cur.id is null then
     perform inbox_add(array(select id from people where status = 'active'), 'Głosowanie: ' || trim(e ->> 'title'),
       case when coalesce((e ->> 'allow_nominations')::boolean, false) then 'Możesz zgłaszać kandydatów' || coalesce(' do ' || to_char(ns at time zone 'Europe/Warsaw', 'DD.MM HH24:MI'), '') || '.'
-           when vs is not null then 'Głosowanie od ' || to_char(vs at time zone 'Europe/Warsaw', 'DD.MM HH24:MI') || '.'
-           else 'Wkrótce głosowanie.' end, './glosowania');
+           when vs is not null then 'Głosujemy od ' || to_char(vs at time zone 'Europe/Warsaw', 'DD.MM HH24:MI') || '.'
+           else 'Damy znać, gdy będzie można oddać głos.' end, './glosowania');
   end if;
   return eid;
 end $$;
@@ -179,7 +179,7 @@ begin
     if (select count(*) from election_candidates where election_id = e and accepted) < 1 then raise exception 'Najpierw ułóż listę do wyboru (co najmniej jedną pozycję).'; end if;
     update elections set status = 'voting', opened = coalesce(opened, now()), vote_start = case when vote_start is null or vote_start > now() then now() else vote_start end where id = e;
     if el.opened is null then
-      perform inbox_add(array(select id from people where status = 'active'), 'Głosowanie: ' || el.title, 'Głosowanie jest otwarte — oddaj głos w aplikacji (tajne).', './glosowania');
+      perform inbox_add(array(select id from people where status = 'active'), 'Głosowanie: ' || el.title, 'Możesz już oddać głos w aplikacji. Głosowanie jest tajne.', './glosowania');
     end if;
   elsif s = 'paused' then
     if ph <> 'voting' then raise exception 'Wstrzymać można trwające głosowanie.'; end if;
@@ -188,7 +188,7 @@ begin
     if ph not in ('voting', 'paused') then raise exception 'Zakończyć można trwające głosowanie.'; end if;
     update elections set status = 'closed', closed = now(), vote_end = now() where id = e;
     if el.results_public then
-      perform inbox_add(array(select id from people where status = 'active'), 'Wyniki: ' || el.title, 'Głosowanie zakończone — wyniki w aplikacji.', './glosowania');
+      perform inbox_add(array(select id from people where status = 'active'), 'Wyniki: ' || el.title, 'Głosowanie się skończyło. Zobacz wyniki w aplikacji.', './glosowania');
     end if;
   elsif s = 'nominations' then
     if exists (select 1 from election_voters where election_id = e) then raise exception 'Są już oddane głosy — nie można cofnąć.'; end if;

@@ -110,7 +110,7 @@ begin
   where ch.day = kids_today() and ch.code = btrim(c) and ch.out_at is null;
   if names is null then raise exception 'Nie ma dziecka z takim kodem (albo już odebrane).'; end if;
   update kid_checkins set out_at = now(), out_by = auth.uid() where day = kids_today() and code = btrim(c) and out_at is null;
-  perform inbox_add(array[par], 'Odebrano: ' || names, 'Dziecko wydane z Kids Club o ' || to_char(now() at time zone 'Europe/Warsaw', 'HH24:MI') || '.', './dzieci');
+  perform inbox_add(array[par], 'Odebrano: ' || names, 'Dziecko odebrane z Kids Club o ' || to_char(now() at time zone 'Europe/Warsaw', 'HH24:MI') || '.', './dzieci');
   return to_jsonb(names);
 end $$;
 

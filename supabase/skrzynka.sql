@@ -52,7 +52,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.status = 'pending' and (tg_op = 'INSERT' or old.status is distinct from 'pending') then
     perform inbox_add(array(select distinct p.id from people p join ranks r on r.id = any (p.roles) where p.status = 'active' and r.approve),
-      'Nowe zgłoszenie do zatwierdzenia',
+      case when tg_table_name = 'events' then 'Do zatwierdzenia: nowe wydarzenie' else 'Do zatwierdzenia: nowe ogłoszenie' end,
       coalesce(nullif(new.data ->> 'title', ''), case when tg_table_name = 'events' then 'Wydarzenie' else 'Ogłoszenie' end),
       case when tg_table_name = 'events' then './?wydarzenie=' else './?ogloszenie=' end || new.id);
   end if;
@@ -74,11 +74,11 @@ begin
     select coalesce(nullif(p.name, ''), split_part(p.email, '@', 1)) into who from people p where p.id = new.person;
     perform inbox_add(case when cardinality(m.leader_ids) > 0 then m.leader_ids
                       else array(select distinct p.id from people p join ranks r on r.id = any (p.roles) where p.status = 'active' and r.manage) end,
-      'Zgłoszenie do służby: ' || m.name, who || ' chce się zaangażować — zaakceptuj albo odrzuć.', './?sluzby=1');
+      'Zgłoszenie do służby: ' || m.name, who || ' chce dołączyć. Przyjmij albo odrzuć zgłoszenie.', './?sluzby=1');
   elsif tg_op = 'INSERT' and new.status = 'active' and new.person is distinct from auth.uid() then
-    perform inbox_add(array[new.person], 'Dodano Cię do służby: ' || m.name, 'Lider dodał Cię do tej służby.', './?sluzby=1');
+    perform inbox_add(array[new.person], 'Dodano Cię do służby: ' || m.name, 'Dobrze, że jesteś. Szczegóły znajdziesz w aplikacji.', './?sluzby=1');
   elsif tg_op = 'UPDATE' and old.status = 'pending' and new.status = 'active' then
-    perform inbox_add(array[new.person], 'Przyjęto Cię do służby: ' || m.name, 'Lider zaakceptował Twoje zgłoszenie.', './?sluzby=1');
+    perform inbox_add(array[new.person], 'Przyjęto Cię do służby: ' || m.name, 'Twoje zgłoszenie zostało przyjęte. Cieszymy się, że dołączasz.', './?sluzby=1');
   elsif tg_op = 'DELETE' and old.person = auth.uid() and old.status = 'active' then
     -- rezygnacja ze służby → liderzy (bez liderów — administratorzy)
     select coalesce(nullif(p.name, ''), split_part(p.email, '@', 1)) into who from people p where p.id = old.person;
@@ -86,7 +86,7 @@ begin
                       else array(select distinct p.id from people p join ranks r on r.id = any (p.roles) where p.status = 'active' and r.manage) end) x where x <> old.person),
       'Rezygnacja ze służby: ' || m.name, who || ' nie służy już w tej służbie.', './?sluzby=moja');
   elsif tg_op = 'DELETE' and old.person is distinct from auth.uid() then
-    perform inbox_add(array[old.person], 'Służba: ' || m.name, case when old.status = 'pending' then 'Lider nie przyjął zgłoszenia tym razem.' else 'Lider usunął Cię z tej służby.' end, './?sluzby=1');
+    perform inbox_add(array[old.person], 'Służba: ' || m.name, case when old.status = 'pending' then 'Tym razem zgłoszenie nie zostało przyjęte. W razie pytań porozmawiaj z liderem.' else 'Nie jesteś już na liście tej służby. W razie pytań porozmawiaj z liderem.' end, './?sluzby=1');
   end if;
   return null;
 end $$;

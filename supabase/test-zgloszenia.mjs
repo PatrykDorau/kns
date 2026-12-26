@@ -24,7 +24,7 @@ const id = ok(await M.rpc('bug_report', { t: 'Nie działa przycisk Zapisz', b: '
 ok(await P.rpc('bug_report', { t: 'Nie widzę kalendarza' })) // czekający też może zgłosić
 err(await M.rpc('bug_report', { t: '  ' }), /Wpisz/)
 // powiadomienie dla administratora i dewelopera
-assert.equal((await db.query(`select count(*)::int n from inbox where title like 'Zgłoszenie:%' and person in ($1, $2)`, [ad.id, dv.id])).rows[0].n, 4)
+assert.equal((await db.query(`select count(*)::int n from inbox where title like 'Nowe zgłoszenie:%' and person in ($1, $2)`, [ad.id, dv.id])).rows[0].n, 4)
 // lista: członek — tylko swoje; deweloper — wszystkie
 assert.equal(ok(await M.rpc('bugs_list')).length, 1)
 const all = ok(await D.rpc('bugs_list')); assert.equal(all.length, 2); assert.equal(all.find(b => b.id === id).reporter, 'Marek')

@@ -133,7 +133,7 @@ begin
   end if;
   if cur.id is null then
     perform inbox_add(array(select id from people where status = 'active'), 'Wybory: ' || (e ->> 'title'),
-      case when coalesce(e ->> 'kind', 'people') = 'people' then 'Zgłoś kandydatów — rada zatwierdzi listę, potem głosowanie.' else 'Wkrótce głosowanie.' end, './glosowania');
+      case when coalesce(e ->> 'kind', 'people') = 'people' then 'Zgłoś kandydatów. Rada zatwierdzi listę, a potem zagłosujemy.' else 'Damy znać, gdy będzie można oddać głos.' end, './glosowania');
   end if;
   return eid;
 end $$;
@@ -192,7 +192,7 @@ begin
     if (select count(*) from election_candidates where election_id = e and accepted) < 1 then raise exception 'Najpierw zatwierdź kandydatów (co najmniej jednego).'; end if;
     update elections set status = 'voting', opened = coalesce(opened, now()) where id = e;
     if el.opened is null then -- powiadomienie tylko przy pierwszym otwarciu (nie po każdym wznowieniu)
-      perform inbox_add(array(select id from people where status = 'active'), 'Głosowanie: ' || el.title, 'Głosowanie jest otwarte — oddaj głos w aplikacji (tajne).', './glosowania');
+      perform inbox_add(array(select id from people where status = 'active'), 'Głosowanie: ' || el.title, 'Możesz już oddać głos w aplikacji. Głosowanie jest tajne.', './glosowania');
     end if;
   elsif s = 'paused' then
     if el.status <> 'voting' then raise exception 'Wstrzymać można trwające głosowanie.'; end if;
@@ -201,7 +201,7 @@ begin
     if el.status not in ('voting', 'paused') then raise exception 'Zakończyć można trwające głosowanie.'; end if;
     update elections set status = 'closed', closed = now() where id = e;
     if el.results_public then
-      perform inbox_add(array(select id from people where status = 'active'), 'Wyniki: ' || el.title, 'Głosowanie zakończone — wyniki w aplikacji.', './glosowania');
+      perform inbox_add(array(select id from people where status = 'active'), 'Wyniki: ' || el.title, 'Głosowanie się skończyło. Zobacz wyniki w aplikacji.', './glosowania');
     end if;
   elsif s = 'nominations' then
     if exists (select 1 from election_voters where election_id = e) then raise exception 'Są już oddane głosy — nie można wrócić do zgłoszeń.'; end if;

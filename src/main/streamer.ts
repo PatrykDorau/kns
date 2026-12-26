@@ -68,10 +68,10 @@ function studioEncoder(enc, kbps, fps) {
 }
 // Czytelny powód, gdy koder FFmpeg nie ruszył (np. stary sterownik NVIDIA).
 function encoderTrouble(log, enc) {
-  if (/Driver does not support the required nvenc API version|minimum required Nvidia driver/i.test(log)) return 'Sterownik NVIDIA jest za stary dla kodera NVENC — zaktualizuj go (nvidia.com → Sterowniki) albo wybierz inny koder.'
-  if (/No NVENC capable devices|Cannot load nvcuda|nvenc.*(not|unsupported)|OpenEncodeSessionEx failed/i.test(log)) return 'Karta NVIDIA nie jest dostępna dla kodera NVENC — wybierz inny koder.'
-  if (enc === 'qsv' && /qsv|MFX|Error initializing an internal MFX session/i.test(log)) return 'Intel QuickSync nie działa na tym komputerze — wybierz inny koder.'
-  if (enc === 'amf' && /amf|AMF/i.test(log)) return 'Koder AMD AMF nie działa na tym komputerze — wybierz inny koder.'
+  if (/Driver does not support the required nvenc API version|minimum required Nvidia driver/i.test(log)) return 'Sterownik NVIDIA jest za stary dla kodera NVENC. Zaktualizuj go (nvidia.com → Sterowniki) albo wybierz inny koder.'
+  if (/No NVENC capable devices|Cannot load nvcuda|nvenc.*(not|unsupported)|OpenEncodeSessionEx failed/i.test(log)) return 'Karta NVIDIA nie jest dostępna dla kodera NVENC. Wybierz inny koder.'
+  if (enc === 'qsv' && /qsv|MFX|Error initializing an internal MFX session/i.test(log)) return 'Intel QuickSync nie działa na tym komputerze. Wybierz inny koder.'
+  if (enc === 'amf' && /amf|AMF/i.test(log)) return 'Koder AMD AMF nie działa na tym komputerze. Wybierz inny koder.'
   return ''
 }
 // Bez postępu (czas transmisji stoi) tyle ms = łącze zerwane. Przy starcie dłużej — łączenie i otwieranie kamery trwa.
@@ -135,7 +135,7 @@ class Streamer extends EventEmitter {
   progress(time) { if (time !== this.lastTime) { this.lastTime = time; this.lastStats = Date.now() } }
   // Strażnik ubił zawieszony FFmpeg — ponawiamy, dopóki transmisja ma trwać.
   lostLink(again) {
-    this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1, error: 'Nie ma połączenia z YouTube — ponawiam, aż wróci internet.' })
+    this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1, error: 'Nie ma połączenia z YouTube. Ponawiam, aż wróci internet.' })
     setTimeout(() => { if (this.want && !this.proc) again() }, 3000)
   }
 
@@ -217,14 +217,14 @@ class Streamer extends EventEmitter {
       // Koder karty niedostępny (inna karta, stary sterownik) → następny: NVIDIA → AMD → procesor (720p).
       if (encoder === 'nvenc' && /nvenc|nvcuda|CUDA|No capable devices|Driver does not support/i.test(log)) { this.launch('amf'); return }
       if (encoder === 'amf' && /amf|AMF|amfrt/i.test(log)) {
-        this.emitState({ error: 'Karta graficzna nie przyjęła kodowania — nadaję procesorem w 720p. Pomoże aktualizacja sterownika karty.' })
+        this.emitState({ error: 'Karta graficzna nie przyjęła kodowania. Nadaję procesorem w 720p. Pomoże aktualizacja sterownika karty.' })
         this.launch('x264')
         return
       }
       const reason = (log.match(/(Could not find|I\/O error|Connection|Error opening|Invalid data|Device or resource busy|Could not run graph)[^\n]*/i) || [])[0] || 'FFmpeg zakończył pracę (kod ' + code + ').'
       const busy = /Could not run graph|busy|Could not set video options/i.test(log)
       this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1,
-        error: busy ? 'Obraz z ATEM jest zajęty przez inny program (np. Discord albo ATEM Software Control z podglądem) — zamknij go.' : 'Przerwa w nadawaniu: ' + reason.trim() + ' — wznawiam za 3 s.' })
+        error: busy ? 'Obraz z ATEM jest zajęty przez inny program (np. Discord albo ATEM Software Control z podglądem). Zamknij go.' : 'Przerwa w nadawaniu: ' + reason.trim() + '. Wznawiam za 3 s.' })
       // zerwane łącze, chwilowy błąd — wznowienie, dopóki transmisja ma trwać
       setTimeout(() => { if (this.want && !this.proc) this.launch(encoder) }, 3000)
     })
@@ -323,7 +323,7 @@ class Streamer extends EventEmitter {
       if (o.dry || trouble) { this.want = null; clearInterval(this.statsTimer); this.emitState({ running: false, starting: false, error: trouble || (code ? 'Koder zakończył pracę: ' + ((log.match(/\n([^\n]*(Error|error|Invalid|failed)[^\n]*)/) || [])[1] || 'kod ' + code).trim() : '') }); return }
       if ((proc as any).cut) { this.lostLink(() => this.launchStudio()); return }
       const reason = (log.match(/(I\/O error|Connection|Error opening|Invalid data|Broken pipe)[^\n]*/i) || [])[0] || 'FFmpeg zakończył pracę (kod ' + code + ').'
-      this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1, error: 'Przerwa w nadawaniu: ' + reason.trim() + ' — wznawiam za 3 s.' })
+      this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1, error: 'Przerwa w nadawaniu: ' + reason.trim() + '. Wznawiam za 3 s.' })
       setTimeout(() => { if (this.want && !this.proc) this.launchStudio() }, 3000)
     })
   }

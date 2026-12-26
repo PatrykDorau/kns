@@ -42,7 +42,7 @@ begin
   select coalesce(nullif(name, ''), split_part(email, '@', 1)) into who from people where id = auth.uid();
   perform inbox_add(array(select p.id from people p join ranks r on r.id = any (p.roles)
       where p.status = 'active' and (r.manage or r.id = 'dev') and p.id <> auth.uid() group by p.id),
-    'Zgłoszenie: ' || left(trim(t), 100), 'Od: ' || who, './zgloszenia');
+    'Nowe zgłoszenie: ' || left(trim(t), 100), 'Od: ' || who, './zgloszenia');
   return rid;
 end $$;
 revoke all on function public.bug_report(text, text, text, text) from public, anon;
@@ -86,7 +86,7 @@ begin
     note = coalesce(nt, note), updated = now() where id = bid;
   if st in ('done', 'rejected') and st is distinct from old.status and old.person is not null and old.person <> auth.uid() then
     perform inbox_add(array[old.person], case st when 'done' then 'Zrobione: ' else 'Zgłoszenie: ' end || left(old.title, 100),
-      case st when 'done' then 'Dziękujemy — poprawka jest już w aplikacji.' else 'Tym razem tego nie zmienimy.' end || case when coalesce(nt, '') <> '' then ' ' || left(nt, 200) else '' end,
+      case st when 'done' then 'Dziękujemy, poprawka jest już w aplikacji.' else 'Dziękujemy za zgłoszenie. Tym razem tego nie zmienimy.' end || case when coalesce(nt, '') <> '' then ' ' || left(nt, 200) else '' end,
       './zgloszenia');
   end if;
 end $$;
