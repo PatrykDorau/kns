@@ -1,0 +1,27 @@
+# Po każdym wypchnięciu: typy, budowanie aplikacji i strony, testy bez urządzeń (npm test). Niczego nie publikuje.
+name: Testy
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: testy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run build:web
+      - run: npm test

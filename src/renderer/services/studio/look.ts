@@ -51,7 +51,7 @@ export function pendingWhat(): string[] {
   return out
 }
 // czy na tym wyglądzie widać kamerę (scena z kamerą, okno albo okienko z kamerą)
-export const showsCamera = (l: Look) => ['camera', 'life', 'points', 'duo', 'reply'].includes(l.scene) || (l.scene === 'split' && [l.split?.a, l.split?.b].includes(CAM_SRC)) || !!l.pip?.on || (l.pips || []).some(p => p.src === CAM_SRC)
+export const showsCamera = (l: Look) => ['camera', 'life', 'duo', 'reply'].includes(l.scene) || (l.scene === 'split' && [l.split?.a, l.split?.b].includes(CAM_SRC)) || !!l.pip?.on || (l.pips || []).some(p => p.src === CAM_SRC)
 // co zrobić po każdym „Na wizję” (przebieg nabożeństwa: następny punkt, ujęcie, napisy)
 export const takeHooks = new Set<() => void>()
 export function toProgram(fn) {
@@ -70,19 +70,12 @@ export function change(fn) {
   if (studio.direct) toProgram(fn)
 }
 export function setScene(id) { if (myScene(id)) { goScene(id); return } change(l => { l.scene = id; l.my = ''; l.sc = null }) }
-// Treść sceny z podglądu. Własna scena ma swoją kopię; reszta (i zawsze punkty kazania) — w ustawieniach.
+// Treść sceny z podglądu. Własna scena ma swoją kopię; reszta — w ustawieniach.
 export function setText<K extends TextScene>(kind: K, patch: Partial<Required<SceneText>[K]>) {
   const p = studio.preview, next = { ...sceneText(kind, p), ...patch }
-  if (kind !== 'points' && myScene(sceneKey(p))) p.sc = { ...(p.sc || {}), [kind]: next }
+  if (myScene(sceneKey(p))) p.sc = { ...(p.sc || {}), [kind]: next }
   else settings.sceneText = { ...(settings.sceneText || {}), [kind]: next }
   if (studio.direct && studio.program.scene === kind) toProgram(l => { l.sc = textCopy(p) })
-}
-// Punkty kazania: następny / poprzedni — gdy scena jest na wizji, od razu u widzów (jak slajdy), inaczej na podglądzie.
-export function stepPoint(d: number) {
-  const g = studio.program, air = g.scene === 'points', list = air ? sceneText('points', g).list : sceneText('points').list
-  const n = Math.max(0, Math.min(list.length, (air ? sceneText('points', g).n : sceneText('points').n) + d))
-  settings.sceneText = { ...(settings.sceneText || {}), points: { ...sceneText('points'), n } }
-  if (air) { const now = { ...sceneText('points', g), n }; toProgram(l => { l.sc = { points: now } }) }
 }
 // Przerwa techniczna: jednym przyciskiem od razu na wizję, dźwięk wyciszony (audio.ts pilnuje sceny); drugi raz — z powrotem to, co było.
 let lastAir: Partial<Look> | null = null
@@ -117,11 +110,11 @@ const myStyles = (m: MyScene) => { const k = BOARD_KIND[m.scene], p = k && setti
 function fromPreview(): Pick<MyScene, 'scene' | 'data' | 'preset'> {
   const p = studio.preview, d: Record<string, any> = {}, k = BOARD_KIND[p.scene]
   for (const x of DEF_KEYS) d[x] = copy(p[x])
-  if (hasText(p.scene) && p.scene !== 'points') d.sc = textCopy(p) // punkty kazania są wspólne
+  if (hasText(p.scene)) d.sc = textCopy(p)
   return { scene: p.scene, data: d, preset: (k && settings.presetOn?.[k]) || '' }
 }
 export const BAR_MAX = 10 // klawisze F1–F10
-const BAR_START = ['camera', 'projector', 'countdown', 'media', 'life', 'end', 'split', 'points']
+const BAR_START = ['camera', 'projector', 'countdown', 'media', 'life', 'end', 'split']
 export const sceneBar = (): string[] => (settings.sceneBar || BAR_START).filter(id => sceneName(id))
 export const allScenes = (): string[] => [...SCENES.map(s => s[0]), ...(settings.myScenes || []).map(s => s.id)]
 export function addMyScene(name: string, shot = ''): string {

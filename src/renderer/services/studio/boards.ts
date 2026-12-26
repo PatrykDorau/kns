@@ -1,4 +1,4 @@
-// Sceny z treścią: kazanie z punktami, slajd i kaznodzieja, odpowiedź po kazaniu, wieczerza, tytuł części, przerwa techniczna.
+// Sceny z treścią: slajd i kaznodzieja, odpowiedź po kazaniu, wieczerza, tytuł części, przerwa techniczna.
 import { settings } from '@/stores'
 import { CAM_SRC, H, W } from './state'
 import { S, background, fitLine, g, shadowBox, text, wrap } from './paint'
@@ -30,26 +30,6 @@ function block(str: string, x: number, y: number, w: number, size: number, max: 
   const lines = wrap(str, w, size, weight, max, font)
   lines.forEach((l, i) => text(l, x, y + size * 0.86 + i * lh, { size, weight, font, color: o.color || INK, alpha: o.alpha ?? 1 }))
   return y + lines.length * lh
-}
-export function drawPoints() {
-  const P = sceneText('points', S), a = autoText(), title = P.title || a.title, list = P.list.slice(0, Math.max(0, Math.min(P.list.length, P.n)))
-  camCrop(0, 0, W - PANEL, H, P.shift)
-  const p = panel()
-  let y = 84
-  if (title) y = block(title, p.x, y, p.w, 56, 3, { font: 'display', weight: 400, lh: 1.12 }) + 12
-  if (a.passage && !P.title) { const f = fitLine(a.passage, p.w, 30, 22, 700, 'sans'); text(f.str, p.x, y + 28, { size: f.size, weight: 700, font: 'sans', color: ACCENT }); y += 44 }
-  if (!list.length) return
-  y += 40
-  // wszystkie pokazane punkty muszą się zmieścić: mniejsze litery, a gdy i to za mało — najstarsze znikają
-  const room = H - y - 70, GAP = 30, tall = (l: string[], s: number) => l.reduce((n, t) => n + wrap(t, p.w - 30, s, 700, 4, 'sans').length * s * 1.24 + GAP, 0)
-  let size = 46, shown = list
-  while (tall(shown, size) > room && size > 34) size -= 2
-  while (shown.length > 1 && tall(shown, size) > room) shown = shown.slice(1)
-  shown.forEach((t, i) => {
-    const now = i === shown.length - 1, end = block(t, p.x + 30, y, p.w - 30, size, 4, { color: now ? '#fff' : SOFT, alpha: now ? 1 : 0.62 })
-    if (now) { g.fillStyle = ACCENT; g.fillRect(p.x, y + 4, 7, end - y - 10) }
-    y = end + GAP
-  })
 }
 export function drawReply() {
   const R = sceneText('reply', S), link = qrText(R.link || settings.prayerLink || '')

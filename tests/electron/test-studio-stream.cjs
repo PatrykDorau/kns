@@ -34,6 +34,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
   const info = await new Promise(r => execFile(ffmpegPath(), ['-hide_banner', '-i', out], (e, so, se) => r(String(se))))
   assert.match(info, /Video: h264/); assert.match(info, /Audio: aac/); assert.match(info, /1920x1080/)
   console.log('studio: wszystkie testy OK')
+  process.exit(0) // licznik nadajnika trzymałby proces
 })().catch(e => { console.error(e); process.exit(1) })
 
 // Zatkany internet: zaległość > ~4 s obrazu → pomijanie klatek do najbliższej kluczowej (po zejściu poniżej ~1 s), potem znów normalnie.

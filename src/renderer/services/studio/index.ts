@@ -2,8 +2,8 @@
 // state (stan), look (podgląd → wizja), scenes / cards / media / projector / camera (rysowanie), audio, encoder, loop.
 export { ANN_MEDIA, CAM_SRC, PROJ_MEDIA, SCENES, OVERLAYS, frames, studio } from './state'
 export { change, qrPending, qrReady, setQr, setVerse, toggleMusicTag, verseOff, verseToProgram } from './look'
-export { addPip, pipsPending, pipsToProgram, removePip, setPipBox, setSplit, bannerPending, bannerToProgram, differs, lowerPending, prayerPending, initLook, clearPreviewMedia, mediaPipToProgram, pipToProgram, previewOverlay, setDirect, setEndOverlay, setLowerThird, setMediaPos, setOverlayMode, setPip, setPrayer, setScene, goScene, saveSceneDefault, clearSceneDefault, sceneDefault, showMediaFull, showMediaOverlay, take, takeHooks, pendingWhat, showsCamera, versePending, toggleLyrics, lowerCovered, watchLower, BAR_MAX, addMyScene, allScenes, barMove, barToggle, breakOff, breakOn, copyMyScene, dropMyScene, editMyScene, myScene, sceneBar, sceneKey, sceneName, setText, stepPoint, updateMyScene } from './look'
-export { autoText, sceneText, toPoints } from './sceneText'
+export { addPip, pipsPending, pipsToProgram, removePip, setPipBox, setSplit, bannerPending, bannerToProgram, differs, lowerPending, prayerPending, initLook, clearPreviewMedia, mediaPipToProgram, pipToProgram, previewOverlay, setDirect, setEndOverlay, setLowerThird, setMediaPos, setOverlayMode, setPip, setPrayer, setScene, goScene, saveSceneDefault, clearSceneDefault, sceneDefault, showMediaFull, showMediaOverlay, take, takeHooks, pendingWhat, showsCamera, versePending, toggleLyrics, lowerCovered, watchLower, BAR_MAX, addMyScene, allScenes, barMove, barToggle, breakOff, breakOn, copyMyScene, dropMyScene, editMyScene, myScene, sceneBar, sceneKey, sceneName, setText, updateMyScene } from './look'
+export { autoText, sceneText } from './sceneText'
 export { startCameraHold } from './camera'
 export { addCountdown, countdownLeft, setCountdown, showSlide, slideCandidates, upcomingService } from './cards'
 export { airMedia, mediaCtl, mediaSlide, ovlShown } from './media'

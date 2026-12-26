@@ -117,7 +117,7 @@ export interface Settings {
   camViewKey?: string
   myScenes?: MyScene[] // własne sceny (zapisane z podglądu)
   sceneBar?: string[] // które sceny są na pasku i w jakiej kolejności (klawisze F1–F10)
-  sceneText?: SceneText & { svc?: string } // treść scen: punkty kazania, odpowiedź, wieczerza…; svc — nabożeństwo, z którego są punkty
+  sceneText?: SceneText // treść scen: odpowiedź, wieczerza, tytuł części…
   boardLook?: { bg: string, c1: string, c2: string, image: string, dim: number, ink?: string, draw?: boolean, accent?: string } // tło „Wieczerzy” i „Tytułu części”
   lyricsWhole?: boolean // napisy pieśni wers pod wersem, jak na slajdzie (domyślnie łączone w dwie linie)
   sceneThumbs?: boolean // pasek scen: miniatury (domyślnie) albo same napisy

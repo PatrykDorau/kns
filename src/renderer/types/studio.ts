@@ -3,10 +3,9 @@ import type { TextStyle } from './library'
 
 export type SceneId = 'camera' | 'projector' | 'countdown' | 'media' | 'life' | 'end' | 'split' | TextScene
 // Sceny z własną treścią (services/studio/sceneText.ts)
-export type TextScene = 'points' | 'duo' | 'reply' | 'supper' | 'title' | 'break'
+export type TextScene = 'duo' | 'reply' | 'supper' | 'title' | 'break'
 export interface SceneText {
-  points?: { title: string, list: string[], n: number, shift: number } // n — ile punktów już widać; shift — przesunięcie wycinka kamery
-  duo?: { src: string, side: 'left' | 'right' | string, shift: number }
+  duo?: { src: string, side: 'left' | 'right' | string, shift: number } // shift — przesunięcie wycinka kamery
   reply?: { head: string, text: string, link: string, label: string, shift: number }
   supper?: { title: string, text: string, ref: string }
   title?: { head: string, title: string, sub: string }

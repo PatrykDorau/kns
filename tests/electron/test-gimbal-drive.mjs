@@ -8,6 +8,7 @@ const stores = 'data:text/javascript,' + encodeURIComponent(`import { reactive }
 register('data:text/javascript,' + encodeURIComponent(`
 export async function resolve(spec, ctx, next) {
   if (spec === '@/stores') return { url: ${JSON.stringify(stores)}, shortCircuit: true }
+  if (spec === '@/services/diagLog') return { url: 'data:text/javascript,export const diagLog = () => {}', shortCircuit: true }
   if (spec === './duml') return next('./duml.ts', ctx)
   if (spec === 'vue') return next('vue', { ...ctx, parentURL: ${JSON.stringify(import.meta.url)} })
   return next(spec, ctx)
@@ -22,6 +23,7 @@ const notifier = { addEventListener() {}, async startNotifications() {} }
 const device = { name: 'DJI RS4-TEST', addEventListener() {}, gatt: { async connect() { return { async getPrimaryService() { return { async getCharacteristic(id) { return id === 0xfff5 ? writer : notifier } } } } } } }
 Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => device } }, configurable: true })
 
+globalThis.window ??= globalThis // w Node nie ma okna przeglądarki
 const G = await import('../../src/renderer/services/gimbal/index.ts')
 const { settings } = await import('@/stores')
 const wait = ms => new Promise(r => setTimeout(r, ms))

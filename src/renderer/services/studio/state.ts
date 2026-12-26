@@ -26,7 +26,6 @@ export const SCENES = [
   ['life', 'Życie kościoła'],
   ['end', 'Koniec'],
   ['split', 'Dwa okna'],
-  ['points', 'Kazanie z punktami'],
   ['duo', 'Slajd i kaznodzieja'],
   ['reply', 'Odpowiedź'],
   ['supper', 'Wieczerza'],

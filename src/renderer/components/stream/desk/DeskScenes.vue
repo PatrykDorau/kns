@@ -16,7 +16,6 @@ const SCENE_HELP: Record<string, string> = {
   media: 'Materiał z Biblioteki na cały ekran — wybierz go niżej w Bibliotece („Na ekran”).',
   life: 'Kamera i jadące obok ogłoszenia, do tego najbliższe wydarzenia i kod QR. Na czas, gdy kamerzysta chodzi między ludźmi.',
   split: 'Dwa okna tej samej wielkości obok siebie — np. kamera i rzutnik. Co jest w którym oknie — pod scenami.',
-  points: 'Kaznodzieja z lewej, z prawej tytuł i punkty kazania. Kolejny punkt: klawisz P.',
   duo: 'Duży slajd i obok kaznodzieja. Slajd czytelny także na telefonie.',
   reply: 'Kamera i obok zaproszenie z kodem QR: rozmowa, modlitwa, kontakt.',
   supper: 'Spokojna plansza z wersetem, bez obrazu z kamery. Muzykę włączysz w zakładce „Muzyka”.',

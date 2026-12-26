@@ -11,6 +11,7 @@
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder --win",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.main.json && vue-tsc --noEmit -p web/tsconfig.json",
+    "test": "node skrypty/testy.mjs",
     "build:main": "node skrypty/build-main.mjs",
     "dev:web": "vite --config web/vite.config.mjs",
     "build:web": "vite build --config web/vite.config.mjs",

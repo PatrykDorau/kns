@@ -13,7 +13,7 @@ import { drawCamera } from './camera'
 import { drawMedia, drawSlideOf, drawSplit, mediaOverlay, mediaSlide, mediaUrl } from './media'
 import { projectorFrame } from './projector'
 import { lowerCovered, toProgram } from './look'
-import { drawBreak, drawDuo, drawPoints, drawReply, drawSupper, drawTitle } from './boards'
+import { drawBreak, drawDuo, drawReply, drawSupper, drawTitle } from './boards'
 import type { Look } from '@/types'
 
 let lyricShown = '', lyricPrev = '', lyricAt = 0, lyricSeen = 0
@@ -53,7 +53,6 @@ export const SCENE_DRAW = {
   // Dwa okna tej samej wielkości obok siebie (np. kamera i rzutnik) na spokojnym tle
   split(t) { splitBackground(t); drawSplit(); overlays(t) },
   // sceny z treścią (boards.ts)
-  points(t) { drawPoints(); overlays(t) },
   duo(t) { splitBackground(t); drawDuo(); overlays(t) },
   reply(t) { drawReply(); overlays(t) },
   supper(t) { drawSupper(t); overlays(t) },
