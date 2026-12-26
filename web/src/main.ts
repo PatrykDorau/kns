@@ -12,6 +12,7 @@ import './styles/ui.css'
 import './styles/taste.css' // kierunek „true-black-flat” (taste-skill): ciepła czerń, kolor tylko na danych, Inter
 import './styles/monolit.css' // kierunek „Monolit + Wschód”: Bricolage Grotesque, wielkie cyfry, pole koloru, płaskie karty (oba tryby)
 
+import { fold } from './utils/fold'
 import { startMarquee } from './utils/marquee'
 import { startAutoHideHeader } from './utils/autoHideHeader'
 import { startViewportFix } from './utils/viewportFix'
@@ -21,7 +22,7 @@ import { startBackdrop } from './utils/backdrop'
 // pokazujemy dopiero z gotowymi stylami — bez mignięcia strony bez wyglądu.
 const css = document.querySelector<HTMLLinkElement>('link[data-kns-css]')
 if (css && !css.sheet) await new Promise(done => { css.addEventListener('load', done); css.addEventListener('error', done); setTimeout(done, 8000) })
-createApp(App).component('UiSelect', UiSelect).component('ImageLinkInput', ImageLinkInput).component('program-editor', ProgramEditor).component('thoughts-editor', ThoughtsEditor).mount('#app')
+createApp(App).directive('fold', fold).component('UiSelect', UiSelect).component('ImageLinkInput', ImageLinkInput).component('program-editor', ProgramEditor).component('thoughts-editor', ThoughtsEditor).mount('#app')
 startMarquee() // długie tytuły przesuwają się zamiast „…”
 startAutoHideHeader() // telefon: pasek u góry chowa się przy przewijaniu w dół
 startViewportFix() // telefon: szeroki widok po powrocie z logowania

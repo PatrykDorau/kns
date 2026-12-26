@@ -50,7 +50,7 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
       <RichEditor id="anText" v-model="currentAnn.text" placeholder="Co, kiedy, gdzie, dla kogo" />
     </section>
 
-    <section v-if="drive.uploadImage || currentAnn.image || annEditable" class="form-sec">
+    <section v-fold v-if="drive.uploadImage || currentAnn.image || annEditable" class="form-sec">
       <h3><svg class="i fs-ic"><use href="#image"/></svg>Grafika i film <small>opcjonalnie</small></h3>
       <p class="form-hint"><svg class="i"><use href="#info"/></svg><span>Grafikę wgrasz z telefonu albo komputera — albo wkleisz link z <b>Dysku Google</b> (plik udostępniony „Każda osoba mająca link”).</span></p>
       <div class="ann-proj" :class="{ off: !currentAnn.image }">
@@ -81,7 +81,7 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
       </template>
     </section>
 
-    <section class="form-sec">
+    <section v-fold class="form-sec">
       <h3><svg class="i fs-ic"><use href="#link"/></svg>Przycisk z linkiem <small>opcjonalnie</small></h3>
       <label for="anLink">Adres</label>
       <input id="anLink" v-model.trim="currentAnn.link" placeholder="np. formularz zapisów, strona wydarzenia" autocomplete="off" inputmode="url">
@@ -103,7 +103,7 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
     </section>
   </fieldset>
   <p v-if="currentAnn.author" class="note who">Autor: {{ currentAnn.author }}<template v-if="currentAnn.updated > 1">, {{ dateTime(currentAnn.updated) }}</template></p>
-  <section v-if="canNotify && annEditable" class="form-sec notify-box">
+  <section v-fold v-if="canNotify && annEditable" class="form-sec notify-box">
     <h3><svg class="i fs-ic"><use href="#bell"/></svg>Powiadomienia <small>opcjonalnie</small></h3>
     <button type="button" class="songsbtn" :disabled="busy" @click="openNotify"><svg class="i"><use href="#bell"/></svg>{{ notify.ids.length ? 'Powiadomię: ' + notifySummary : 'Wybierz, kogo powiadomić' }}<svg class="i chev"><use href="#chev"/></svg></button>
     <p class="note" style="margin:6px 0 0">Po zapisaniu powiadomienie pojawi się w aplikacji (dzwonek), a dodatkowo na telefonach osób, które je włączyły.</p>

@@ -38,10 +38,15 @@ export default defineComponent({
     // odmiana: 1 służba, 2–4 służby, 5+ (i 0) służb
     const pl = (n, one, few, many) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many)
     const ahead = computed(() => {
+      // służba w najbliższych dwóch dniach — od razu z rolą, bez wchodzenia dalej
+      const near = [...myDuties.value].sort((a, b) => a.day.localeCompare(b.day))[0]
+      const days = near ? Math.round((new Date(near.day + 'T12:00').getTime() - new Date(today() + 'T12:00').getTime()) / 864e5) : 99
+      const next = days <= 2 ? myDuties.value.filter(x => x.day === near.day) : []
       const inv = invites.value, duty = duties.list.filter(x => x.state === 'yes').length, task = mine.tasks.length
       return [
         { key: 'inv', mod: 'grafik', n: inv, label: pl(inv, 'zaproszenie', 'zaproszenia', 'zaproszeń') + ' do służby', go: () => app.openServe('mine') },
-        { key: 'duty', mod: 'grafik', n: duty, label: pl(duty, 'służba', 'służby', 'służb') + ' przed Tobą', go: () => app.openServe('mine') },
+        next.length ? { key: 'duty', mod: 'grafik', n: days === 0 ? 'Dziś' : days === 1 ? 'Jutro' : 'Pojutrze', label: 'służysz: ' + [...new Set(next.map(x => x.name))].join(', '), go: () => app.openServe('mine') }
+          : { key: 'duty', mod: 'grafik', n: duty, label: pl(duty, 'służba', 'służby', 'służb') + ' przed Tobą', go: () => app.openServe('mine') },
         { key: 'task', mod: 'zadania', n: task, label: pl(task, 'zadanie', 'zadania', 'zadań') + ' do zrobienia', go: () => app.openPage('zadania') },
       ].filter(a => app.modOn(a.mod))
     })
@@ -178,7 +183,8 @@ export default defineComponent({
     const toNotes = () => document.querySelector('.kh-web .sermon-notes, .kh-web .hm-last')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     // służby i cele do kolumny „Wspólnota” — gdyby pierwsze wczytanie (zaraz po zalogowaniu) wróciło puste
     onMounted(() => setTimeout(() => { if (app.api.enabled && app.ready.value) { if (!app.serve.list.length && !app.serve.busy) app.loadServe(); if (!app.goals.list.length && !app.goals.busy) app.loadGoals() } }, 2500))
-    return { ...app, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, theme, lbRow, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, waitPhotos, photosTitle }
+    async function hideShown() { lbPaused.value = true; if (await app.hidePhoto(shown.value)) lb.value = null; lbPaused.value = false }
+    return { ...app, hideShown, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, theme, lbRow, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, waitPhotos, photosTitle }
   },
 })
 </script>
@@ -226,7 +232,7 @@ export default defineComponent({
     <!-- zdjęcia na cały ekran jak relacja: pasek postępu, same przechodzą dalej; przesunięcie palcem albo stuknięcie w lewą/prawą część — wstecz/dalej -->
     <div v-if="lb !== null" class="hm-story" role="dialog" aria-modal="true" aria-label="Zdjęcia z ostatniego nabożeństwa" tabindex="-1" @keydown.esc="lb = null" @keydown.left="lbStep(-1)" @keydown.right="lbStep(1)" @pointerdown="lbDown" @pointermove="lbMove" @pointerup="lbUp" @pointercancel="lbUp" @dragstart.prevent>
       <div class="hm-st-bars"><i v-for="(u, i) in HERO_ART" :key="u" :class="{ done: i < shown }"><b v-if="i === shown" :key="'b' + shown" :class="{ run: !lbPaused && shown === lb }"></b></i></div>
-      <div class="hm-st-top"><b>{{ photosTitle }}</b><small v-if="photos?.date">{{ shortDate(photos.date) }}</small><button class="hm-st-x" aria-label="Zamknij" @click="lb = null"><svg class="i"><use href="#x"/></svg></button></div>
+      <div class="hm-st-top"><b>{{ photosTitle }}</b><small v-if="photos?.date">{{ shortDate(photos.date) }}</small><button v-if="canManage" class="hm-st-hide" title="Zniknie ze Startu u wszystkich" @click.stop="hideShown" @pointerdown.stop><svg class="i"><use href="#eye"/></svg>Ukryj zdjęcie</button><button class="hm-st-x" aria-label="Zamknij" @click="lb = null"><svg class="i"><use href="#x"/></svg></button></div>
       <div class="hm-st-track" :class="{ sliding: lbSliding }" :style="{ transform: 'translate3d(' + lbDx + 'px, 0, 0)' }">
         <!-- jedna lista z kluczem: po przesunięciu ten sam, już narysowany obrazek zmienia miejsce (nowy element mignąłby pustką) -->
         <img v-for="i in lbRow" :key="HERO_ART[i]" :class="{ prev: i < shown, next: i > shown }" :src="HERO_ART[i]" alt="" decoding="sync" draggable="false">

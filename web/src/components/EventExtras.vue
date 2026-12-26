@@ -82,7 +82,7 @@ export default defineComponent({
 
 <template>
   <!-- formularz wydarzenia -->
-  <section v-if="mode === 'form'" class="form-sec ex-sec">
+  <section v-fold v-if="mode === 'form'" class="form-sec ex-sec">
     <h3><svg class="i fs-ic"><use href="#plus"/></svg>Dodatki do wydarzenia <small>opcjonalnie</small></h3>
     <p class="note ex-lead">Pytania od słuchaczy i ankiety są otwarte do 30 dni po wydarzeniu<template v-if="until30"> (do {{ until30 }})</template>, potem trafiają do archiwum — wyniki dalej widać.</p>
 

@@ -560,12 +560,24 @@ export default defineComponent({
     const photos = ref(cachedPhotos) // { urls, date, count }
     const photosPending = ref(!cachedPhotos)
     setTimeout(() => { photosPending.value = false }, 3000)
-    const HERO_ART = computed(() => (photos.value?.urls?.length ? photos.value.urls : photosPending.value ? [] : ILLUSTRATIONS))
+    // Bez zdjęć ukrytych przez administratora (np. dziecko, którego rodzice nie zgodzili się na publikację) i bez żadnych,
+    // gdy „Zdjęcia na Starcie” są wyłączone w Administracji
+    const shownPhotos = computed(() => {
+      const p = photos.value, hide = new Set(modules.value.photoHide || [])
+      return p?.urls?.length && modOn('zdjecia') ? p.urls.map((url, i) => ({ url, file: p.files?.[i] || '' })).filter(x => !hide.has(x.file)) : []
+    })
+    async function hidePhoto(i) {
+      const f = shownPhotos.value[i]?.file
+      if (!f || !(await ask('Ukryć to zdjęcie na Starcie? Nikt go już tam nie zobaczy.', { ok: 'Ukryj' }))) return false
+      await guard(() => saveModules({ ...modules.value, photoHide: [...(modules.value.photoHide || []), f].slice(-300) }))
+      return true
+    }
+    const HERO_ART = computed(() => (shownPhotos.value.length ? shownPhotos.value.map(x => x.url) : photosPending.value ? [] : ILLUSTRATIONS))
     // Miejsce na zdjęcia trzymane od startu, póki się wczytują: ile było ostatnio (lista starsza niż 50 minut też to mówi).
     // Bez tego mozaika wskakiwała po chwili i spychała całą stronę w dół.
     const photosBefore = (() => { try { return JSON.parse(localStorage.getItem(PHOTOS_KEY) || 'null')?.data?.urls?.length || 0 } catch { return 0 } })()
     const photosLoading = ref(!cachedPhotos && photosBefore > 0)
-    const heroIsPhoto = computed(() => !!photos.value?.urls?.length)
+    const heroIsPhoto = computed(() => !!shownPhotos.value.length)
     async function loadPhotos() {
       if (!api.enabled || !drive.servicePhotos) { photosPending.value = photosLoading.value = false; return }
       try {
@@ -2102,6 +2114,7 @@ export default defineComponent({
       { id: 'cal', group: 'Podstawowe', icon: 'calendar', name: 'Kalendarz', desc: 'Wydarzenia, zapisy, tydzień na Starcie i kalendarz Google' },
       { id: 'svc', group: 'Podstawowe', icon: 'book', name: 'Nabożeństwa', desc: 'Plan nabożeństw: kazanie, pieśni, program, przemyślenia' },
       { id: 'anns', group: 'Podstawowe', icon: 'megaphone', name: 'Ogłoszenia', desc: 'Tablica ogłoszeń i ogłoszenia na Starcie' },
+      { id: 'zdjecia', group: 'Podstawowe', icon: 'image', name: 'Zdjęcia na Starcie', desc: 'Zdjęcia z ostatniego nabożeństwa, tylko dla zalogowanych. Jedno zdjęcie ukryjesz w jego podglądzie na Starcie.' },
       { id: 'gifts', group: 'Podstawowe', icon: 'gift', name: 'Wydawka', desc: 'Rzeczy do oddania — zakładka w Ogłoszeniach' },
       { id: 'stage', group: 'Podstawowe', icon: 'mic', name: 'Do ogłoszenia (prowadzący)', desc: 'Lista prowadzącego nabożeństwo: zatwierdza prośby członków, dodaje ogłoszenia z aplikacji i odhacza ogłoszone. Prosić może każdy członek' },
       { id: 'surveys', group: 'Podstawowe', icon: 'check', name: 'Ankiety', desc: 'Ankiety dla kościoła — zakładka w Ogłoszeniach' },
@@ -2931,7 +2944,7 @@ export default defineComponent({
     })
     return provideApp({
       prayView, openPray, page, PAGES, openPage, openLinksAdmin, MODULES, modOn, setModule, setModuleMute, setModuleNav, modules, setModuleOnly, setModuleAccess, modLimited, saveRank, deleteRank, myTaskCount, loadMyTasks, bugsView, bugs, BUG_STATUS, reportBug, sendBug, loadBugs, openBugs, bugsShown, bugCounts, updateBug, liveEvent, liveVotes, attendance, checkinBusy, canCheckIn, checkIn, checkinCode, checkinMsg, needsCode, codeReset, isMeeting, votesView, votes, votesOpen, openVotes, VOTE_STATUS, eventOf, voteEvents, eventVotes, goToVote, newVoteFor, loadElectionPeople, optionsOf, addOption, addPersonOption, addYesNo, moveOption, voteSchedule, voteFormProblem, voteEv, VOTE_EV_TYPES, voteEventsShown, newElection, editElection, saveElection, removeElection, nominate, reviewCand, setElectionStatus, toggleBallot, castVote,
-      sideNav, navOn, navTo, inApp, mapLink, theme, toggleTheme, HERO_ART, heroArt, heroStep, heroIsPhoto, photos, photosBefore, photosLoading, asDate, boardAll,
+      sideNav, navOn, navTo, inApp, mapLink, theme, toggleTheme, HERO_ART, heroArt, heroStep, heroIsPhoto, photos, hidePhoto, photosBefore, photosLoading, asDate, boardAll,
       events, types, typeOf, evTypeName, eventTypes, eventTypesFor, fillProgram, calSel, calQuery, CAL_PRESETS, calPreset, setCalPreset, toggleType, calView, month0, selDay, pickType, WEEK, todayStr, monthLabel, shiftMonth, calDays, agenda,
       openCalendar, openItem, currentEvent, pendingEvents, eventDirty, eventSavedOnce, openEvent, newEvent, typeChanged, closeEvent, saveEvent, removeEvent,
       tplView, tplType, tplDirty, openTemplates, openType, newType, closeType, saveTemplate, removeType, COLORS, cameFromCal: () => fromCal,

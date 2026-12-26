@@ -601,7 +601,8 @@ export function createSupa(config, client = makeClient(config.supabaseUrl, confi
       if (!v?.files?.length) return null
       const { data, error } = await sb.storage.from('zdjecia').createSignedUrls(v.files, 3600)
       if (error) return null
-      return { ...v, urls: (data || []).map(x => x.signedUrl).filter(Boolean) }
+      const ok = (data || []).map((x, i) => ({ url: x.signedUrl, file: v.files[i] })).filter(x => x.url)
+      return { ...v, files: ok.map(x => x.file), urls: ok.map(x => x.url) } // plik i link pod tym samym numerem (ukrywanie zdjęć)
     },
     async asbFileUrl(path) {
       const { data, error } = await sb.storage.from('asb').createSignedUrl(path, 3600)

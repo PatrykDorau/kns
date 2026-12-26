@@ -122,9 +122,20 @@ export function addWeb() {
 export const bible = shallowRef(null)
 export const bible2 = shallowRef(null) // drugi przekład
 export const bibleOpen = ref(false)
+// Przekład dołączony do aplikacji (assets/biblia/LICENCJA.md): Biblia działa od razu, bez szukania pliku.
+export const bibleBuiltin = shallowRef(null)
+export const bibleOwn = shallowRef([null, null]) // wczytane z plików na tym komputerze
+export const bibles = computed(() => [bibleOwn.value[0], bibleOwn.value[1], bibleBuiltin.value].filter(Boolean))
 export let bibleLoaded = false
+// główny: własny, a gdy go nie ma — dołączony; drugi: drugi własny albo dołączony
+function pickBibles() { const [a, b] = bibleOwn.value, all = [a, b, bibleBuiltin.value].filter(Boolean); bible.value = all[0] || null; bible2.value = all[1] || null }
 export async function loadBible() {
-  if (!bibleLoaded) { bible.value = await api.loadStore('bible'); bible2.value = await api.loadStore('bible2'); bibleLoaded = true }
+  if (!bibleLoaded) {
+    const [a, b, raw] = await Promise.all([api.loadStore('bible'), api.loadStore('bible2'), import('@/assets/biblia/ubg.json?raw').then(m => JSON.parse(m.default)).catch(() => null)])
+    bibleBuiltin.value = raw && { name: raw.name, builtin: true, note: '© 2018 Fundacja Wrota Nadziei, licencja CC BY-ND 4.0', books: raw.books.map((chapters, index) => ({ name: '', index, chapters })) }
+    bibleOwn.value = [a?.books ? a : null, b?.books ? b : null]
+    pickBibles(); bibleLoaded = true
+  }
   return bible.value
 }
 // slot: 0 — główny przekład, 1 — drugi
@@ -135,9 +146,16 @@ export async function importBible(slot: 0 | 1 = 0) {
   const known = data.books.filter(b => b.index >= 0).length
   if (known < 20) throw new Error(`Rozpoznano tylko ${known} ksiąg z ${data.books.length} — ten plik nie wygląda na pełną Biblię.`)
   await loadBible()
-  ;(slot ? bible2 : bible).value = data
+  bibleOwn.value = slot ? [bibleOwn.value[0], data] : [data, bibleOwn.value[1]]
+  pickBibles()
   await api.saveStore(slot ? 'bible2' : 'bible', data)
   return data
+}
+export async function dropBible(slot: 0 | 1) {
+  const [a, b] = bibleOwn.value
+  bibleOwn.value = slot ? [a, null] : [b, null] // drugi własny wchodzi na miejsce pierwszego
+  pickBibles()
+  await api.saveStore('bible', bibleOwn.value[0] || {}); await api.saveStore('bible2', bibleOwn.value[1] || {})
 }
 export function addPassage(ref, perSlide = 2, source = null, which = bible.value) {
   const r = parseRef(ref)

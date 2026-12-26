@@ -336,3 +336,13 @@ button.dec svg.i { width: 20px; height: 20px; }
   .sg-top .sg-sp { display: none; }
   .sg-top .sg-legend { flex-basis: 100%; }
 }
+
+.hm-st-hide { min-height: 40px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, .45) !important; color: #fff !important; font-size: 14px; }
+.hm-st-hide + .hm-st-x { margin-left: 8px; }
+
+/* zwijane sekcje formularzy (utils/fold.ts) */
+.form-sec[data-folded] > h3 { min-height: 32px; margin: 0 !important; cursor: pointer; }
+.form-sec[data-folded] > h3::after { content: ''; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; }
+.form-sec[data-folded="0"] > h3::after { transform: rotate(225deg); margin-top: 6px; }
+.form-sec[data-folded="1"] > :not(h3) { display: none !important; }
+.form-sec[data-folded="0"] > h3 { margin-bottom: 8px !important; }

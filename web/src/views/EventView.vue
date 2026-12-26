@@ -158,7 +158,7 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
       <RichEditor id="evDesc" v-model="currentEvent.description" placeholder="Co, dla kogo, co przygotować… (pasek wyżej: nagłówki, listy, pogrubienie, linki)" />
     </section>
 
-    <section v-if="drive.uploadImage || currentEvent.image || eventEditable" class="form-sec">
+    <section v-fold v-if="drive.uploadImage || currentEvent.image || eventEditable" class="form-sec">
       <h3><svg class="i fs-ic"><use href="#image"/></svg>Grafika <small>opcjonalnie</small></h3>
       <p class="form-hint"><svg class="i"><use href="#info"/></svg><span>Wgraj grafikę z telefonu albo komputera — albo wklej link z <b>Dysku Google</b> (plik udostępniony „Każda osoba mająca link”).</span></p>
       <img v-if="currentEvent.image" class="ann-img edit" :src="currentEvent.image" alt="">
@@ -177,7 +177,7 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
       <MinistryPicker id="evAud" :audience="eventIsPublic(currentEvent) ? 'public' : 'members'" :model-value="currentEvent.ministries || []" @update:audience="v => currentEvent.public = v === 'public'" @update:model-value="v => { currentEvent.ministries = v; if (v.length) currentEvent.public = false }" />
     </section>
 
-    <section v-if="canNotify || api.enabled" class="form-sec">
+    <section v-fold v-if="canNotify || api.enabled" class="form-sec">
       <h3><svg class="i fs-ic"><use href="#users"/></svg>Osoby i zapisy <small>opcjonalnie</small></h3>
       <template v-if="canNotify">
         <label>Osoby biorące udział (opcjonalnie)</label>
@@ -222,7 +222,7 @@ export default defineComponent({ components: { RichEditor, RichText, MinistryPic
     <template v-if="currentEvent.createdBy">Utworzył(a): {{ currentEvent.createdBy }}</template>
     <template v-if="currentEvent.updatedBy"><br>Ostatnia zmiana: {{ currentEvent.updatedBy }}<template v-if="currentEvent.updated">, {{ new Date(currentEvent.updated).toLocaleString('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) }}</template></template>
   </p>
-  <section v-if="canNotify" class="form-sec notify-box">
+  <section v-fold v-if="canNotify" class="form-sec notify-box">
     <h3><svg class="i fs-ic"><use href="#bell"/></svg>Powiadomienia <small>opcjonalnie</small></h3>
     <button type="button" class="songsbtn" :disabled="busy" @click="openNotify"><svg class="i"><use href="#bell"/></svg>{{ notify.ids.length ? 'Powiadomię: ' + notifySummary : 'Wybierz, kogo powiadomić' }}<svg class="i chev"><use href="#chev"/></svg></button>
     <p class="note" style="margin:6px 0 0">Po zapisaniu powiadomienie pojawi się w aplikacji (dzwonek), a dodatkowo na telefonach osób, które je włączyły.</p>

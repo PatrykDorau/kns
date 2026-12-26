@@ -173,11 +173,14 @@ function use() {
   selectedId.value = currentId.value
   managerOpen.value = false
 }
+const ioOpen = ref(false)
+// od razu widać tekst: zaznaczona pierwsza pieśń z listy
+watch(() => visible.value.length, n => { if (n && !current.value) currentId.value = visible.value[0].id }, { immediate: true, flush: 'post' })
 </script>
 
 <template>
-  <div class="overlay" @click.self="close" @keydown.esc="close">
-    <div class="modal manager" role="dialog" aria-modal="true" aria-label="Baza pieśni">
+  <div class="overlay" @click.self="close" @keydown.esc="ioOpen ? ioOpen = false : close()">
+    <div class="modal manager" @click="ioOpen = false" role="dialog" aria-modal="true" aria-label="Baza pieśni">
       <div class="modal-head">
         <h3>Baza pieśni <span class="pill">{{ draft.length }}</span></h3>
         <span v-if="dirty" class="unsaved">Niezapisane zmiany</span>
@@ -202,10 +205,15 @@ function use() {
                  placeholder="Numer, tytuł albo fragment tekstu" aria-label="Szukaj pieśni">
         </label>
         <button @click="create"><Icon name="plus" />Nowa</button>
-        <button @click="runImport(false)"><Icon name="import" />Import plików</button>
-        <button @click="runImport(true)"><Icon name="folder" />Import folderu</button>
-        <button :class="{ on: driveOpen }" title="Pieśni (np. z OpenSong) z folderu na Dysku Google" @click="driveOpen = !driveOpen"><Icon name="import" />Z Dysku Google</button>
-        <button :disabled="!draft.length" title="Zapisuje całą bazę do jednego pliku, który można potem zaimportować" @click="exportAll"><Icon name="export" />Eksport</button>
+        <span class="mgr-io">
+          <button :aria-expanded="ioOpen" aria-haspopup="menu" @click.stop="ioOpen = !ioOpen"><Icon name="import" />Import i eksport</button>
+          <span v-if="ioOpen" class="mgr-pop" role="menu" @click="ioOpen = false">
+            <button role="menuitem" @click="runImport(false)"><Icon name="import" />Z plików…</button>
+            <button role="menuitem" @click="runImport(true)"><Icon name="folder" />Z folderu…</button>
+            <button role="menuitem" title="Pieśni (np. z OpenSong) z folderu na Dysku Google" @click="driveOpen = !driveOpen"><Icon name="import" />Z Dysku Google…</button>
+            <button role="menuitem" :disabled="!draft.length" title="Cała baza w jednym pliku, który można potem zaimportować" @click="exportAll"><Icon name="export" />Zapisz bazę do pliku…</button>
+          </span>
+        </span>
       </div>
 
       <form v-if="driveOpen" class="drive-import" @submit.prevent="importDrive">
@@ -286,3 +294,10 @@ function use() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.mgr-io { position: relative; }
+.mgr-pop { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; width: 230px; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
+.mgr-pop button { justify-content: flex-start; gap: 10px; border: 0; background: transparent; }
+.mgr-pop button:hover:not(:disabled) { background: var(--panel3); }
+</style>

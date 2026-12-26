@@ -112,9 +112,10 @@ export default defineComponent({
 .tk-only { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .tk-fields select, .tk-fields input, .tk-st { padding-left: 12px !important; font-size: 15px; color: var(--text); min-height: 42px; }
 .tk-form { display: grid !important; gap: 10px; padding: 16px !important; margin-bottom: 14px; }
+.tk-fields :is(select, input) { width: 100%; min-width: 0; }
 .tk-form > input { font-size: 17px; font-weight: 600; }
 .tk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.tk-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+.tk-fields label { min-width: 0; margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 .tk-del { margin-left: auto; color: var(--bad-text) !important; }
 .tk-group { margin-bottom: 18px; }
 .tk-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; }

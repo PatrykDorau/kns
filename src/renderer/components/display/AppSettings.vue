@@ -2,6 +2,7 @@
 import { ask } from '@/utils/ask'
 import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { api, flush, output, remoteUrl, settings, uid } from '@/stores'
 import { share } from '@/services/screenShare'
 import { mirrorOut } from '@/services/projectorMirror'
@@ -57,14 +58,32 @@ async function importBackup() {
           <!-- Dla streamu: obraz rzutnika i napisy na laptop ze streamem -->
           <template v-if="tab === 'stream'">
             <h4>Dla streamu</h4>
-            <p class="st-help">Laptop ze streamem dostaje stąd obraz rzutnika i napisy pieśni — przez internet, w dowolnej sieci. W Stream ten komputer pojawi się na liście sam.</p>
+            <p class="st-help">Laptop ze streamem dostaje stąd obraz i napisy pieśni. Ten komputer pojawi się tam na liście sam.</p>
             <div class="st-card">
               <div class="st-row">
-                <span class="st-txt"><b>Materiały dla Streamu (zalecane)</b><small>Stream pokazuje to samo co rzutnik — zdjęcia, filmy, prezentacje, teksty i pieśni — z własnej kopii, w pełnej jakości. Pliki idą w tle bezpośrednio do laptopa ze streamem albo przez Dysk Google, a w trakcie pokazu przez internet idzie tylko „co pokazać”. Lżejsze i pewniejsze niż obraz ekranu; film na Streamie bez dźwięku (dźwięk z konsoli).</small></span>
+                <span class="st-txt"><b>Materiały dla Streamu (zalecane) <InfoTip>Stream pokazuje to samo co rzutnik — zdjęcia, filmy, prezentacje, teksty i pieśni — z własnej kopii, w pełnej jakości. Pliki idą w tle bezpośrednio do laptopa ze streamem albo przez Dysk Google, a w trakcie pokazu przez internet idzie tylko „co pokazać”. Lżejsze i pewniejsze niż obraz ekranu; film na Streamie bez dźwięku (dźwięk z konsoli).</InfoTip></b><small>Stream pokazuje to samo co rzutnik, z własnej kopii. Zostaw włączone.</small></span>
                 <input v-model="settings.mirrorStream" class="sw" type="checkbox" aria-label="Materiały dla Streamu">
               </div>
+              <div v-if="settings.mirrorStream && !settings.mirrorDirect && !settings.mirrorDrive" class="st-row sub"><span class="st-pill bad">Obie drogi wyłączone — Stream dostanie tylko teksty i pieśni</span></div>
+              <div v-if="settings.mirrorStream && settings.mirrorDrive" class="st-row sub" role="status">
+                <span :title="mirrorOut.errorHint" :class="['st-pill', mirrorOut.error ? 'bad' : mirrorOut.live || mirrorOut.sending ? 'wait' : 'ok']">{{ mirrorOut.error || (mirrorOut.live ? 'Wysyłam to, co na rzutniku: ' + mirrorOut.live.label + ' — ' + mirrorOut.live.pct + '%' : mirrorOut.sending ? 'Wysyłam bibliotekę: ' + mirrorOut.sending.label + ' — ' + mirrorOut.sending.pct + '% (zostało ' + mirrorOut.sending.left + ')' : mirrorOut.peers.some(pe => pe.state === 'połączony') ? 'Dysk w rezerwie — pliki idą bezpośrednio' : 'Wszystko wysłane na Dysk') }}</span>
+              </div>
+              <div class="st-row">
+                <span class="st-txt"><b>Obraz rzutnika <InfoTip>Cały ekran rzutnika (PowerPoint, strona, wszystko) — tylko na to, czego nie ma w materiałach. Bez dźwięku. W Stream: scena „Rzutnik”.</InfoTip></b><small>Cały ekran, gdy pokazujesz coś spoza Biblioteki.</small></span>
+                <input v-model="settings.screenShare" class="sw" type="checkbox" aria-label="Udostępniaj obraz rzutnika">
+              </div>
+              <div v-if="settings.screenShare" class="st-row sub">
+                <span :class="['st-pill', share.error ? 'bad' : share.viewers ? 'ok' : 'wait']">{{ share.error || (!output.open ? 'Obraz ruszy po „Rozpocznij wyświetlanie”' : share.viewers ? 'Stream odbiera obraz' + (share.viewers > 1 ? ' (' + share.viewers + ')' : '') : 'Czekam na laptop ze streamem') }}</span>
+              </div>
+              <div class="st-row">
+                <span class="st-txt"><b>Napisy pieśni</b><small>Bieżąca zwrotka — na transmisję w Stream. Wysyłane zawsze.</small></span>
+                <span class="st-pill ok">zawsze</span>
+              </div>
+            </div>
+
+            <details class="st-card st-more"><summary>Droga plików i adres rzutnika</summary>
               <div v-if="settings.mirrorStream" class="st-row sub">
-                <span class="st-txt"><b>Bezpośrednio do Streamu</b><small>Prosto z tego komputera na laptop ze streamem — jedno przesłanie, bez Dysku i bez zajmowania internetu (najszybciej w tej samej sieci). Ma pierwszeństwo przed Dyskiem.</small></span>
+                <span class="st-txt"><b>Bezpośrednio do Streamu <InfoTip>Prosto z tego komputera na laptop ze streamem — jedno przesłanie, bez Dysku i bez zajmowania internetu (najszybciej w tej samej sieci). Ma pierwszeństwo przed Dyskiem.</InfoTip></b><small>Najszybciej w tej samej sieci.</small></span>
                 <input v-model="settings.mirrorDirect" class="sw" type="checkbox" aria-label="Przesyłanie bezpośrednio do Streamu">
               </div>
               <div v-if="settings.mirrorStream && settings.mirrorDirect" class="st-peers">
@@ -75,30 +94,15 @@ async function importBackup() {
                 </label>
               </div>
               <div v-if="settings.mirrorStream" class="st-row sub">
-                <span class="st-txt"><b>Przez Dysk Google</b><small>Gdy komputery są w różnych sieciach albo połączenie bezpośrednie nie przejdzie. Przy obu włączonych — tylko awaryjnie.</small></span>
+                <span class="st-txt"><b>Przez Dysk Google <InfoTip>Gdy komputery są w różnych sieciach albo połączenie bezpośrednie nie przejdzie. Przy obu włączonych — tylko awaryjnie.</InfoTip></b><small>Gdy komputery są w różnych sieciach.</small></span>
                 <input v-model="settings.mirrorDrive" class="sw" type="checkbox" aria-label="Przesyłanie przez Dysk Google">
-              </div>
-              <div v-if="settings.mirrorStream && !settings.mirrorDirect && !settings.mirrorDrive" class="st-row sub"><span class="st-pill bad">Obie drogi wyłączone — Stream dostanie tylko teksty i pieśni</span></div>
-              <div v-if="settings.mirrorStream && settings.mirrorDrive" class="st-row sub" role="status">
-                <span :title="mirrorOut.errorHint" :class="['st-pill', mirrorOut.error ? 'bad' : mirrorOut.live || mirrorOut.sending ? 'wait' : 'ok']">{{ mirrorOut.error || (mirrorOut.live ? 'Wysyłam to, co na rzutniku: ' + mirrorOut.live.label + ' — ' + mirrorOut.live.pct + '%' : mirrorOut.sending ? 'Wysyłam bibliotekę: ' + mirrorOut.sending.label + ' — ' + mirrorOut.sending.pct + '% (zostało ' + mirrorOut.sending.left + ')' : mirrorOut.peers.some(pe => pe.state === 'połączony') ? 'Dysk w rezerwie — pliki idą bezpośrednio' : 'Wszystko wysłane na Dysk') }}</span>
-              </div>
-              <div class="st-row">
-                <span class="st-txt"><b>Obraz rzutnika</b><small>Cały ekran rzutnika (PowerPoint, strona, wszystko) — tylko na to, czego nie ma w materiałach. Bez dźwięku. W Stream: scena „Rzutnik”.</small></span>
-                <input v-model="settings.screenShare" class="sw" type="checkbox" aria-label="Udostępniaj obraz rzutnika">
-              </div>
-              <div v-if="settings.screenShare" class="st-row sub">
-                <span :class="['st-pill', share.error ? 'bad' : share.viewers ? 'ok' : 'wait']">{{ share.error || (!output.open ? 'Obraz ruszy po „Rozpocznij wyświetlanie”' : share.viewers ? 'Stream odbiera obraz' + (share.viewers > 1 ? ' (' + share.viewers + ')' : '') : 'Czekam na laptop ze streamem') }}</span>
-              </div>
-              <div class="st-row">
-                <span class="st-txt"><b>Napisy pieśni</b><small>Bieżąca zwrotka — na transmisję w Stream. Wysyłane zawsze.</small></span>
-                <span class="st-pill ok">zawsze</span>
               </div>
               <div v-if="settings.lyricsOnline || settings.screenShare || settings.mirrorStream" class="st-stack">
                 <span class="st-lbl">Adres tego rzutnika (do wklejenia ręcznie w Stream)</span>
                 <div class="st-copy"><input :value="onlineLink" readonly aria-label="Adres napisów" @focus="($event.target as HTMLInputElement).select()"><button class="small" @click="copyLyrics(onlineLink)"><Icon :name="copied === onlineLink ? 'check' : 'copy'" />{{ copied === onlineLink ? 'Skopiowano' : 'Kopiuj' }}</button><button class="small" title="Nowy adres — stary przestanie działać (Stream przejdzie na nowy sam)" @click="newLyricsKey">Nowy klucz</button></div>
                 <span class="st-hint">Kto zna adres, widzi napisy (a z udostępnianiem — także obraz rzutnika). Nie publikuj go.</span>
               </div>
-            </div>
+            </details>
 
             <!-- napisy w częściach: rzutnik — cała zwrotka, stream — po kilka linijek -->
             <div class="st-card">
@@ -132,14 +136,14 @@ async function importBackup() {
                 <input v-model="settings.copyFiles" class="sw" type="checkbox" aria-label="Kopiuj dodawane pliki">
               </div>
               <div class="st-row">
-                <span class="st-txt"><b>Płynny podgląd filmu</b><small>Podgląd w panelu pokazuje film z rzutnika płynnie. Gdy rzutnik zacznie gubić klatki, wyłącza się sam — film na sali jest ważniejszy.</small></span>
+                <span class="st-txt"><b>Płynny podgląd filmu <InfoTip>Podgląd w panelu pokazuje film z rzutnika płynnie. Gdy rzutnik zacznie gubić klatki, wyłącza się sam — film na sali jest ważniejszy.</InfoTip></b><small>Podgląd w panelu bez zacięć.</small></span>
                 <input class="sw" type="checkbox" :checked="settings.smoothPreview !== false" aria-label="Płynny podgląd filmu" @change="settings.smoothPreview = ($event.target as HTMLInputElement).checked">
               </div>
             </div>
             <!-- wezwania z Kids Club (moduł Kids Club w telefonie) -->
             <div class="st-card">
               <div class="st-row">
-                <span class="st-txt"><b>Wezwania z Kids Club</b><small>Nauczyciel w module Kids Club (telefon) wzywa rodzica numerem. Tu pojawia się wyraźne powiadomienie z dźwiękiem, a Ty decydujesz, czy i gdzie pokazać na rzutniku nakładkę „Prosimy o odbiór dziecka”. Na stream nie trafia.</small></span>
+                <span class="st-txt"><b>Wezwania z Kids Club <InfoTip>Nauczyciel w module Kids Club (telefon) wzywa rodzica numerem. Tu pojawia się wyraźne powiadomienie z dźwiękiem, a Ty decydujesz, czy i gdzie pokazać na rzutniku nakładkę „Prosimy o odbiór dziecka”. Na stream nie trafia.</InfoTip></b><small>Numer rodzica z telefonu nauczyciela. Ty decydujesz, czy go pokazać.</small></span>
                 <input class="sw" type="checkbox" :checked="settings.kidsCalls !== false" aria-label="Wezwania z Kids Club na rzutniku" @change="settings.kidsCalls = ($event.target as HTMLInputElement).checked">
               </div>
               <div v-if="settings.kidsCalls !== false" class="st-grid2">
@@ -181,3 +185,7 @@ async function importBackup() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.st-more summary { padding: 14px; cursor: pointer; font-weight: 600; }
+</style>

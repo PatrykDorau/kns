@@ -75,7 +75,7 @@ export function parseBibleXml(xml, fileName = 'Biblia') {
 }
 
 /* ---------- odnośniki ---------- */
-function findBook(text) {
+export function findBook(text) {
   const n = plain(text)
   if (!n) return -1
   // Najpierw dokładne skróty („J”, „1 J”), potem początki nazw („Jan”, „Rzym”).
@@ -132,6 +132,24 @@ export function refLabel(book, verses) {
   const a = verses[0], z = verses.at(-1)
   const tail = a.chapter === z.chapter ? (a.verse === z.verse ? `${a.verse}` : `${a.verse}–${z.verse}`) : `${a.verse}–${z.chapter},${z.verse}`
   return `${BOOKS[book][0]} ${a.chapter},${tail}`
+}
+
+// Szukanie słów w całej Biblii: wszystkie słowa w wersecie, bez różnicy ogonków i wielkości liter; najpierw dokładna fraza.
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ł/g, 'l')
+let folded = null, foldedOf = null // przygotowany tekst ostatnio przeszukiwanego przekładu (raz, ok. 30 tys. wersetów)
+export function searchVerses(bible, query, max = 40) {
+  const q = fold(query).replace(/[^a-z0-9 ]/g, ' ').trim().replace(/\s+/g, ' ')
+  if (q.length < 3 || !bible) return []
+  if (foldedOf !== bible) {
+    folded = []
+    for (const b of bible.books) if (b.index >= 0) b.chapters.forEach((vs, c) => vs.forEach((t, v) => { if (t) folded.push([b.index, c + 1, v + 1, t, fold(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ')]) }))
+    foldedOf = bible
+  }
+  const words = q.split(' '), exact = [], rest = []
+  for (const r of folded) {
+    if (r[4].includes(q)) { exact.push(r); if (exact.length >= max) break } else if (rest.length < max && words.every(w => r[4].includes(w))) rest.push(r)
+  }
+  return [...exact, ...rest].slice(0, max).map(([book, chapter, verse, text]) => ({ book, chapter, verse, text, ref: BOOKS[book][0] + ' ' + chapter + ',' + verse }))
 }
 
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹'

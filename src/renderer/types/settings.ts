@@ -71,6 +71,8 @@ export interface Settings {
   monitorOut?: string // odsłuch: wyjście dźwięku (nazwa urządzenia; puste — domyślne)
   monitorVol?: number // odsłuch: głośność 0…1
   studioGain?: number // wzmocnienie dźwięku z miksera w dB (suwak przy mierniku)
+  bibleName?: string // ostatnio używany przekład
+  biblePer?: number // wersetów na slajd
   audioLimit?: boolean // ogranicznik: szczyty nie przesterowują transmisji (domyślnie włączony)
   audioDelay?: number // opóźnienie dźwięku z miksera w ms (obraz z kamery dochodzi później niż dźwięk)
   adaptKbps?: boolean // słaby internet: przepływność sama spada i wraca w trakcie
