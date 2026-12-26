@@ -35,7 +35,7 @@ export interface Gimbal {
   log: string[]
 }
 
-interface Link { device: any, writer: any, focusBusy?: Set<number>, notifier?: any, onNote?: (ev: any) => void, seq: number, manual: boolean, chain: Promise<unknown>, waiting: Map<number, (f: Frame | null) => void>, timer: any, zoomTimer: any }
+interface Link { attaching?: boolean, heard?: boolean, stale?: boolean, device: any, writer: any, focusBusy?: Set<number>, notifier?: any, onNote?: (ev: any) => void, seq: number, manual: boolean, chain: Promise<unknown>, waiting: Map<number, (f: Frame | null) => void>, timer: any, zoomTimer: any }
 
 export const gimbals = reactive<Gimbal[]>([])
 export const scan = reactive({ busy: false, error: '' })
@@ -55,6 +55,7 @@ function answer(link: Link, f: Frame) {
   write(link, build(f.set, f.id, [0x00], f.seq, 0x80, 0x02, f.src)).catch(() => {})
 }
 function onFrame(g: Gimbal, link: Link, f: Frame) {
+  link.heard = true
   if ((f.attr & 0x40) && !(f.attr & 0x80) && f.dst === 0x02) answer(link, f)
   if (f.attr & 0x80) { const done = link.waiting.get(f.seq); if (done) { link.waiting.delete(f.seq); done(f) } }
   // bateria (zestaw 0x0D, 0x02 — od modułu zasilania): napięcie mV, prąd mA (+ ładowanie), pojemność, temperatura 0,1°C, procent
@@ -73,7 +74,34 @@ function onFrame(g: Gimbal, link: Link, f: Frame) {
   }
 }
 
+// Bluetooth potrafi nie odpowiedzieć wcale (ani błędu, ani połączenia) — bez limitu czasu „łączę…” i „Szukam…” trwały
+// bez końca, a wszystkie przyciski były zablokowane; pomagał dopiero restart aplikacji.
+const CONNECT_MS = 8000
+const within = <T,>(p: Promise<T>, ms: number, what: string) => {
+  let t = 0
+  return Promise.race([p, new Promise<never>((_, no) => { t = window.setTimeout(() => no(new Error('timeout: ' + what)), ms) })]).finally(() => clearTimeout(t))
+}
+// Gimbal przyjmuje jedno połączenie: niezwolnione (przerwane w połowie łączenie) sprawia, że przestaje się zgłaszać
+// i wyszukiwanie go nie widzi. Dlatego po każdej nieudanej próbie i przed szukaniem — wyraźne rozłączenie.
+const release = (link?: Link) => { if (link) { link.writer = null; try { link.device.gatt.disconnect() } catch { /* już rozłączony */ } } }
+
+// stara, spóźniona próba nie może zerwać nowego połączenia z tym samym gimbalem
+const mine = (g: Gimbal, link: Link) => { const l = links.get(g.key); return !l || l === link }
+
 async function attach(g: Gimbal, link: Link) {
+  link.attaching = true; link.heard = false
+  try {
+    await within(open(g, link), CONNECT_MS, 'połączenie')
+  } catch (e) { if (mine(g, link)) release(link); throw e } finally { link.attaching = false }
+  if (link.manual || links.get(g.key) !== link) { if (mine(g, link)) release(link); return } // w międzyczasie rozłączony ręcznie albo usunięty
+  // połączenie jest, ale gimbal milczy (ani odpowiedzi, ani położenia) — to nie jest połączony gimbal
+  if (!(await check(g)) && !link.heard) { link.attaching = true; release(link); link.attaching = false; throw new Error('timeout: gimbal milczy') }
+  g.state = 'on'; g.error = ''
+  note(g, 'połączono')
+  const p = pendingGo.get(g.key) // ujęcie kliknięte w czasie łączenia
+  if (p) { pendingGo.delete(g.key); if (Date.now() - p.at < 10000) goTo(g, p.shot) }
+}
+async function open(g: Gimbal, link: Link) {
   const server = await link.device.gatt.connect()
   const svc = await server.getPrimaryService(SVC)
   const notifier = await svc.getCharacteristic(NOTIFY)
@@ -85,18 +113,13 @@ async function attach(g: Gimbal, link: Link) {
   link.onNote = (ev: any) => { const v: DataView = ev.target.value; parse(new Uint8Array(v.buffer, v.byteOffset, v.byteLength).slice()) }
   notifier.addEventListener('characteristicvaluechanged', link.onNote)
   await notifier.startNotifications()
-  g.state = 'on'; g.error = ''
-  note(g, 'połączono')
-  await check(g)
-  const p = pendingGo.get(g.key) // ujęcie kliknięte w czasie łączenia
-  if (p) { pendingGo.delete(g.key); if (Date.now() - p.at < 10000) goTo(g, p.shot) }
 }
 
 // błąd połączenia po polsku (Bluetooth podaje go po angielsku)
-const why = (e: any) => /GATT|disconnected|NetworkError|connect/i.test(String(e?.message || e)) ? 'gimbal nie odpowiada — sprawdź, czy jest włączony i czy nie łączy się z nim telefon' : String(e?.message || e)
+const why = (e: any) => /GATT|disconnected|NetworkError|connect|timeout/i.test(String(e?.message || e)) ? 'gimbal nie odpowiada — sprawdź, czy jest włączony i czy nie łączy się z nim telefon' : String(e?.message || e)
 // łączenie z jedną ponowną próbą (gimbal chwilę po rozłączeniu bywa jeszcze zajęty)
 async function attachRetry(g: Gimbal, link: Link) {
-  try { await attach(g, link) } catch { await new Promise(r => setTimeout(r, 1500)); await attach(g, link) }
+  try { await attach(g, link) } catch { await new Promise(r => setTimeout(r, 1500)); if (link.manual || links.get(g.key) !== link) return; await attach(g, link) }
 }
 
 const fresh = (name: string): Gimbal => reactive({ key: nextKey++, state: 'connecting', name, error: '', asleep: false, locked: false, pose: null, motors: Object.fromEntries(FOCUS_MOTORS.map(a => [a, { addr: a, seen: false, calibrated: false, pos: null }])), battery: null, ping: 0, moving: '', log: [] }) as Gimbal
@@ -107,8 +130,10 @@ export async function addGimbal() {
   if (!bt) { scan.error = 'Ten komputer nie udostępnia Bluetooth.'; return }
   scan.busy = true; scan.error = ''
   try {
+    // rozłączone na liście: zwolnione, żeby gimbal znów się zgłaszał i dał się znaleźć
+    for (const g of gimbals) if (g.state === 'off') release(links.get(g.key))
     await api.btSkip(gimbals.filter(g => g.state !== 'off').map(g => g.name))
-    const device = await bt.requestDevice({ filters: [{ namePrefix: 'DJI RS' }], optionalServices: [SVC] })
+    const device: any = await within(bt.requestDevice({ filters: [{ namePrefix: 'DJI RS' }], optionalServices: [SVC] }), 20000, 'szukanie')
     const old = gimbals.find(g => g.name === device.name) // ten sam gimbal po rozłączeniu — wraca na swoje miejsce
     const g = old || fresh(device.name || 'DJI RS')
     if (!old) gimbals.push(g)
@@ -116,7 +141,8 @@ export async function addGimbal() {
     links.set(g.key, link)
     device.addEventListener('gattserverdisconnected', () => drop(g, link))
     g.state = 'connecting'
-    try { await attachRetry(g, link) } catch (e: any) { g.state = 'off'; g.error = 'Nie udało się połączyć: ' + why(e) + '.'; note(g, 'błąd połączenia: ' + (e?.message || e)) }
+    scan.busy = false // znaleziony — dalej łączenie; w tym czasie można szukać kolejnego albo przerwać
+    try { await attachRetry(g, link) } catch (e: any) { if (link.manual || links.get(g.key) !== link) return; link.stale = true; g.state = 'off'; g.error = 'Nie udało się połączyć: ' + why(e) + '.'; note(g, 'błąd połączenia: ' + (e?.message || e)) }
   } catch (e: any) {
     scan.error = e?.name === 'NotFoundError'
       ? (gimbals.some(g => g.state === 'on') ? 'Nie widzę kolejnego gimbala. Włącz go i zamknij aplikację Ronin na telefonie.' : 'Nie widzę gimbala. Włącz go, zamknij aplikację Ronin na telefonie i spróbuj ponownie.')
@@ -129,7 +155,7 @@ function drop(g: Gimbal, link: Link) {
   link.writer = null; g.moving = ''
   for (const done of link.waiting.values()) done(null)
   link.waiting.clear()
-  if (link.manual || links.get(g.key) !== link) return
+  if (link.manual || link.attaching || links.get(g.key) !== link) return // w trakcie łączenia próbę ponawia ten, kto łączy
   note(g, 'rozłączono — łączę ponownie')
   autoReconnect(g, link)
 }
@@ -144,6 +170,7 @@ async function autoReconnect(g: Gimbal, link: Link) {
     await new Promise(r => setTimeout(r, i < 3 ? 500 : 2500))
   }
   if (link.manual || links.get(g.key) !== link) return
+  link.stale = true
   g.state = 'off'; g.pose = null
   g.error = 'Gimbal się rozłączył (wyłączony, za daleko albo połączył się z telefonem).'
   note(g, 'nie udało się połączyć ponownie')
@@ -152,15 +179,16 @@ async function autoReconnect(g: Gimbal, link: Link) {
 // Ponowne połączenie z tym samym gimbalem (bez szukania).
 export async function reconnect(g: Gimbal) {
   const link = links.get(g.key)
-  if (!link) return addGimbal()
+  if (!link || link.stale) return addGimbal() // zapamiętane urządzenie już raz zawiodło — szukamy go od nowa, jak po restarcie aplikacji
   link.manual = false; g.state = 'connecting'; g.error = ''
-  try { await attachRetry(g, link) } catch (e: any) { g.state = 'off'; g.error = 'Nie udało się połączyć: ' + why(e) + '.'; note(g, 'błąd połączenia: ' + (e?.message || e)) }
+  try { await attachRetry(g, link) } catch (e: any) { if (link.manual || links.get(g.key) !== link) return; link.stale = true; g.state = 'off'; g.error = 'Nie udało się połączyć: ' + why(e) + '. Kliknij „Połącz” jeszcze raz — poszukam go od nowa.'; note(g, 'błąd połączenia: ' + (e?.message || e)) }
 }
 
 // Ręczne rozłączenie (np. żeby połączyć gimbal z telefonem) — bez samoczynnego łączenia; „Połącz” łączy znów.
 export function disconnectGimbal(g: Gimbal) {
   const link = links.get(g.key)
   if (!link) return
+  if (g.state === 'connecting') link.stale = true // przerwane łączenie — następne „Połącz” zaczyna od szukania
   link.manual = true; halt(g); pendingGo.delete(g.key)
   try { link.device.gatt.disconnect() } catch {}
   drop(g, link)

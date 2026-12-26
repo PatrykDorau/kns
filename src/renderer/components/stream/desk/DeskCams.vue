@@ -126,9 +126,10 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
           <b>{{ tune(g).rate }}°/s</b>
         </label>
         <span class="cams-tools" :class="{ solo: folded }">
+          <button v-if="g.state === 'connecting'" class="small" title="Przerwij łączenie" @click="disconnectGimbal(g)">Przerwij</button>
           <button v-if="g.state === 'off'" class="small" title="Połącz z tym gimbalem" @click="reconnect(g)"><Icon name="refresh" />Połącz</button>
           <button class="iconbtn" :title="'Ustawienia gimbala — pan ' + tune(g).speedX + '%, tilt ' + tune(g).speedY + '%, płynność ' + tune(g).smooth + '%, joystick: ' + (tune(g).axis ? 'jedna oś' : 'także po skosie')" aria-label="Ustawienia gimbala" @click="lensOpen = g"><Icon name="gear" /></button>
-          <button v-if="g.state !== 'off' && !folded" class="iconbtn" title="Rozłącz gimbal (np. żeby połączyć go z telefonem); aplikacja nie będzie łączyć się sama" aria-label="Rozłącz gimbal" @click="disconnectGimbal(g)"><Icon name="logout" /></button>
+          <button v-if="g.state === 'on' && !folded" class="iconbtn" title="Rozłącz gimbal (np. żeby połączyć go z telefonem); aplikacja nie będzie łączyć się sama" aria-label="Rozłącz gimbal" @click="disconnectGimbal(g)"><Icon name="logout" /></button>
           <button v-if="gi === 0" class="iconbtn" :aria-expanded="!folded" :title="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie (zostają ujęcia)'" :aria-label="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie'" @click="toggleFold"><Icon :name="folded ? 'down' : 'up'" /></button>
         </span>
       </div>
