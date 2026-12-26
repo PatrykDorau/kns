@@ -92,12 +92,6 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
         <button class="desk-corner" title="Do okienka PIP w rogu" @click="addPip(pvFullOvl.id); setOverlayMode('off')">PIP</button>
         <button class="desk-x" title="Zdejmij nakładkę" aria-label="Zdejmij nakładkę" @click="setOverlayMode('off')"><Icon name="x" /></button>
       </template>
-
-<style scoped>
-.ovl-more { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px dashed var(--line) !important; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; }
-.ovl-more:hover { color: var(--text); }
-.ovl-more :deep(svg) { width: 13px; height: 13px; }
-</style>
     </span>
     <button v-if="on('end') && showBn" class="ovl-btn" :class="{ on: studio.preview.endOvl, live: studio.program.endOvl && air('end') }" :aria-pressed="!!studio.preview.endOvl" title="Baner na obrazie z kamery: napis i kod QR — wybierz preset i wyślij na wizję; wyłączenie od razu" @click="toggleOverlay(bnOn, setEndOverlay, 'endOvl')"><Icon name="image" />Baner</button>
     <button v-if="on('qr') && showQr" class="ovl-btn" :class="{ on: studio.preview.qr, live: studio.program.qr && air('qr') }" :aria-pressed="!!studio.preview.qr" title="Kod QR z własnym linkiem — wpisz link i wyślij na wizję; wyłączenie od razu" @click="qrOn ? setQr(false) : studio.preview.qr = true"><Icon name="qr" />Kod QR</button>
@@ -109,3 +103,9 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
   <QrPanel v-if="anyOverlay && on('qr') && studio.preview.qr" />
   <PresetPicker v-if="anyOverlay && on('end') && studio.preview.endOvl" kind="banner" />
 </template>
+
+<style scoped>
+.ovl-more { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px dashed var(--line) !important; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; }
+.ovl-more:hover { color: var(--text); }
+.ovl-more :deep(svg) { width: 13px; height: 13px; }
+</style>

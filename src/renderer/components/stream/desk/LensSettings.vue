@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { api } from '@/stores'
 import { FOCUS, calState, calibrateFocus, clearFocusCal, focusCal, realignFocus, stopFocusCal, HOLD_MAX, HOLD_MIN, STEP_MAX, STEP_MIN, ZOOM, afMethod, setAfMethod, atemInput, autoFocusOn, afBlock, camSignal, camNow, camThere, label, motorName, motorsOf, setAtemInput, setAutoFocus, setTune, tune, type Gimbal } from '@/services/gimbal'
 import { useAtem } from '@/composables/stream/useAtem'
@@ -110,7 +111,7 @@ async function check() {
           <p v-if="afMethod(g) && block" class="ls-note warn">Autofocus teraz nie zadziała: {{ block.charAt(0).toLowerCase() + block.slice(1) }}.</p>
 
           <template v-if="motorSeen || cal">
-            <h4>Kalibracja silnika F</h4>
+            <h4>Kalibracja silnika F <InfoTip>Pierścień obiektywu kręci się bez końca, więc koniec ostrości widać tylko w obrazie. Po kalibracji ta sama pozycja silnika to zawsze ta sama ostrość.</InfoTip></h4>
             <div class="ls-card">
               <div class="ls-cal-head">
                 <span v-if="cal" class="ls-badge ok">Skalibrowany</span>
@@ -131,14 +132,14 @@ async function check() {
                 <button v-else class="small" @click="stopFocusCal(g)">Przerwij</button>
               </div>
             </div>
-            <p class="ls-hint">Pierścień obiektywu kręci się bez końca, więc koniec ostrości widać tylko w obrazie. Po kalibracji ta sama pozycja silnika to zawsze ta sama ostrość. Nie kalibruj w trakcie transmisji.</p>
+            <p class="ls-hint">Nie kalibruj w trakcie transmisji.</p>
           </template>
         </div>
 
         <!-- RUCH -->
         <div v-else-if="tab === 'move'" class="ls-body" role="tabpanel">
           <div class="ls-grid">
-            <label class="ls-lbl" for="ls-sx">Szybkość w bok (pan)</label>
+            <span class="ls-lbl"><label for="ls-sx">Szybkość w bok (pan)</label> <InfoTip>Szybkość dotyczy pełnego wychylenia joysticka (także z telefonu). Z wciśniętym Shift kamera jedzie wolniej.</InfoTip></span>
             <span class="ls-row"><input id="ls-sx" type="range" min="5" max="100" step="5" :value="tune(g).speedX" @input="setTune(g, { speedX: val($event) })"><b class="ls-val">{{ tune(g).speedX }}%</b></span>
             <label class="ls-lbl" for="ls-sy">Szybkość w górę / dół (tilt)</label>
             <span class="ls-row"><input id="ls-sy" type="range" min="5" max="100" step="5" :value="tune(g).speedY" @input="setTune(g, { speedY: val($event) })"><b class="ls-val">{{ tune(g).speedY }}%</b></span>
@@ -150,7 +151,6 @@ async function check() {
               <button type="button" class="small" :class="{ on: !tune(g).axis }" :aria-pressed="!tune(g).axis" @click="setTune(g, { axis: false })">Także po skosie</button>
             </span>
           </div>
-          <p class="ls-hint">Szybkość dotyczy pełnego wychylenia joysticka (także z telefonu). Z wciśniętym Shift kamera jedzie wolniej.</p>
         </div>
 
         <!-- PRZYCISKI -->
@@ -160,10 +160,9 @@ async function check() {
               <label class="ls-lbl" :for="'ls-st' + m.addr">{{ m.name }}: jedno kliknięcie</label>
               <span class="ls-row"><input :id="'ls-st' + m.addr" type="range" :min="STEP_MIN" :max="STEP_MAX" step="10" :value="stepOf(m.addr)" @input="setStep(m.addr, val($event))"><b class="ls-val">{{ pct(stepOf(m.addr)) }}</b></span>
             </template>
-            <label class="ls-lbl" for="ls-hold">Przytrzymanie</label>
+            <span class="ls-lbl"><label for="ls-hold">Przytrzymanie</label> <InfoTip>Kliknięcie przesuwa silnik o podaną część zakresu. Przytrzymanie jedzie płynnie, aż puścisz; liczba to czas przejazdu przez cały zakres.</InfoTip></span>
             <span class="ls-row"><input id="ls-hold" type="range" :min="HOLD_MIN" :max="HOLD_MAX" step="100" :value="tune(g).hold" @input="setTune(g, { hold: val($event) })"><b class="ls-val">{{ (4095 / tune(g).hold).toFixed(1).replace('.', ',') }} s</b></span>
           </div>
-          <p class="ls-hint">Kliknięcie przesuwa silnik o podaną część zakresu. Przytrzymanie jedzie płynnie, aż puścisz; liczba to czas przejazdu przez cały zakres.</p>
         </div>
 
         <!-- DIAGNOSTYKA -->

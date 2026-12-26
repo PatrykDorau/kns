@@ -86,7 +86,11 @@ export interface Settings {
   gimbalAfMethod?: Record<string, 'motor' | 'atem'> // autofocus: silnikiem F (obraz z ATEM po USB) albo kamerą przez ATEM
   gimbalFocusCal?: Record<string, { rate: number, L: number, o: number, at: number }> // kalibracja silnika F na obiektywie bez ograniczników (okno ostrości)
   gimbalLens?: Record<string, number> // ostatnio wysłana ostrość przez ATEM (0–1)
-  gimbalTune?: Record<string, { speed?: number, speedX?: number, speedY?: number, smooth: number, axis?: boolean, time?: number, stepF?: number, stepZ?: number, hold?: number, afMin?: number, afMax?: number }> // szybkość, płynność, jedna oś joysticka, czas przejścia do ujęć, osobno dla każdego gimbala
+  gimbalArrows?: boolean // strzałki na klawiaturze sterują gimbalem w całym Studiu
+  gimbalArrowsFor?: string // którym (nazwa), gdy jest kilka
+  gimbalMore?: boolean // Lock i roll przy joysticku rozwinięte
+  gimbalMapFull?: boolean // mapa ujęć: cały zakres zamiast dopasowania do ujęć
+  gimbalTune?: Record<string, { speed?: number, speedX?: number, speedY?: number, smooth: number, axis?: boolean, time?: number, rate?: number, stepF?: number, stepZ?: number, hold?: number, afMin?: number, afMax?: number }> // szybkość, płynność, jedna oś joysticka, czas przejścia do ujęć, osobno dla każdego gimbala
   gimbalAtem?: Record<string, number> // wejście ATEM z kamerą na tym gimbalu (do autofocusa i podglądu ujęcia)
   camCtl?: Record<number, { iris?: number, iso?: number, kelvin?: number, tint?: number, shutter?: number, gain?: number }> // ostatnio wysłane ustawienia kamery Blackmagic (według wejścia ATEM)
   gimbalAutoFocus?: Record<string, boolean> // autofocus przez ATEM po dojechaniu do ujęcia

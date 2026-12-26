@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { settings, uid } from '@/stores'
 import { ask } from '@/utils/ask'
 import { H, W, studio } from '@/services/studio/state'
 import { drawPreset } from '@/services/studio/scenes'
 import { recordText } from '@/services/studio/paint'
-import { PRESET_KINDS, blankPreset, dropPreset, ensurePresets, presetEdited, presetsOf } from '@/services/studio/presets'
+import { PRESET_KINDS, blankPreset, dropPreset, ensurePresets, presetEdited, presetThumb, presetsOf } from '@/services/studio/presets'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import type { Preset } from '@/types'
 import { applyLooks, looksFromDrive, looksFromFile, looksToDrive, looksToFile } from '@/services/studio/looksSync'
@@ -24,6 +25,13 @@ const { prepKind, prepId } = useDesk()
 ensurePresets()
 const list = computed(() => presetsOf(prepKind.value))
 const preset = computed<Preset | null>(() => list.value.find(p => p.id === prepId.value) || list.value[0] || null)
+// lista z miniaturami: preset poznaje się po wyglądzie, nie po opisie; rysowane po chwili spokoju, nie przy każdym ruchu suwaka
+const thumbs = ref<Record<string, string>>({})
+let thumbTimer = 0
+const redrawThumbs = () => { thumbs.value = Object.fromEntries(list.value.map(p => [p.id, presetThumb(p)])) }
+watch(() => JSON.stringify(list.value), () => { clearTimeout(thumbTimer); thumbTimer = window.setTimeout(redrawThumbs, 400) })
+onMounted(() => { redrawThumbs(); thumbTimer = window.setTimeout(redrawThumbs, 1500) })
+onBeforeUnmount(() => clearTimeout(thumbTimer))
 function add() { const p = blankPreset(prepKind.value); settings.studioPresets.push(p); prepId.value = p.id }
 function duplicate() { const p = preset.value, c = { ...JSON.parse(JSON.stringify(p)), id: uid(), name: p.name + ' (kopia)' }; settings.studioPresets.push(c); prepId.value = c.id }
 async function remove() { if (await ask('Usunąć preset „' + preset.value.name + '”?')) { dropPreset(preset.value); prepId.value = '' } }
@@ -221,7 +229,7 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
     </div>
     <div class="prep-body">
       <aside class="prep-list" aria-label="Presety">
-        <button v-for="p in list" :key="p.id" :class="{ on: preset?.id === p.id }" :aria-pressed="preset?.id === p.id" @click="prepId = p.id"><b>{{ p.name }}</b><small v-if="p.desc">{{ p.desc }}</small></button>
+        <button v-for="p in list" :key="p.id" :class="{ on: preset?.id === p.id }" :aria-pressed="preset?.id === p.id" :title="p.desc || p.name" @click="prepId = p.id"><img v-if="thumbs[p.id]" :src="thumbs[p.id]" alt=""><b>{{ p.name }}</b></button>
         <button class="prep-add" @click="add"><Icon name="plus" />Nowy preset</button>
       </aside>
       <div v-if="preset" class="prep-main">
@@ -229,7 +237,7 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
         <div class="prep-side">
         <div class="prep-preview">
           <canvas ref="canvas" class="prep-canvas" width="800" height="450" tabindex="0" aria-label="Podgląd presetu — kliknij napis, żeby go przesunąć albo zmienić wygląd; prawy przycisk dodaje pole tekstowe" :style="{ cursor: hover ? 'move' : 'default' }" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @pointerleave="hover = ''" @keydown="onKey" @contextmenu="context"></canvas>
-          <p class="tx-hint" title="Przeciągnięty napis przyciąga się do środka — z Alt bez przyciągania.">Kliknij napis — przesuń albo zmień wygląd. Prawy przycisk — nowe pole. <button v-if="edited" class="tx-link" @click="resetAll">Przywróć wszystkie napisy</button></p>
+          <p class="tx-hint">Kliknij napis, żeby go zmienić <InfoTip>Przeciągnij napis, żeby go przesunąć (sam przyciąga się do środka, z Alt bez przyciągania). Prawy przycisk na podglądzie dodaje nowe pole tekstowe.</InfoTip> <button v-if="edited" class="tx-link" @click="resetAll">Przywróć wszystkie napisy</button></p>
           <div v-if="menu" class="tx-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" role="menu" @pointerdown.stop>
             <button role="menuitem" @click="addText"><Icon name="plus" />Dodaj pole tekstowe</button>
           </div>

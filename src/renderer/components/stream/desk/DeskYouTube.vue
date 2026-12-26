@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { settings } from '@/stores'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import EndCardSettings from './EndCardSettings.vue'
@@ -15,6 +16,7 @@ const { yt, ytBusy, ytError, signal, loadYt, ytLogin, ytLogout, liveOn, engine }
     <div class="desk-head">
       <button class="desk-fold" :aria-expanded="!settings.ytFolded" :title="settings.ytFolded ? 'Rozwiń' : 'Zwiń'" @click="settings.ytFolded = !settings.ytFolded"><Icon :name="settings.ytFolded ? 'right' : 'down'" /></button>
       <h2 class="desk-fold-title" @click="settings.ytFolded = !settings.ytFolded">YouTube</h2>
+      <InfoTip v-if="!yt.loggedIn">Połącz aplikację z kanałem kościoła — w przeglądarce wybierz konto (albo konto marki) kanału.</InfoTip>
       <small v-if="yt.loggedIn" class="muted">{{ yt.channel }}</small>
       <span v-if="yt.loggedIn && signal.text" class="desk-badge" :class="signal.cls">{{ signal.text }}</span>
       <span class="spacer"></span>
@@ -23,7 +25,6 @@ const { yt, ytBusy, ytError, signal, loadYt, ytLogin, ytLogout, liveOn, engine }
     </div>
     <p v-if="ytError" class="note bad">{{ ytError }}</p>
     <template v-if="!yt.loggedIn">
-      <p class="note">Połącz aplikację z kanałem kościoła — w przeglądarce wybierz konto (albo konto marki) kanału.</p>
       <button class="primary desk-yt-login" :disabled="ytBusy" @click="ytLogin"><Icon name="play" />{{ ytBusy ? 'Czekam na logowanie w przeglądarce…' : 'Połącz z YouTube' }}</button>
     </template>
     <template v-else-if="!settings.ytFolded">

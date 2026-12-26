@@ -222,12 +222,13 @@ const refused = (g: Gimbal, f: Frame | null | undefined, what: string) => {
 export const MAX_SPEED = 450
 const STALE = 600
 // axis — ruch w jednej osi: oś wybiera pierwsze wyraźne wychylenie (w bok — sam obrót, w górę/dół — samo pochylenie), aż do puszczenia.
-// time — domyślny czas przejazdu do ujęcia w sekundach (ujęcie może mieć własny).
+// rate — szybkość przejazdu do ujęcia w °/s: czas wynika z odległości (ujęcie może mieć własny, stały czas).
 // speedX / speedY — szybkość obrotu (pan) i pochylenia (tilt) osobno, % pełnej.
 // stepF / stepZ — o ile przesuwa silnik F / Z jedno kliknięcie −/+ (jednostki 0–4095); hold — szybkość przy przytrzymaniu −/+ (jednostki na sekundę).
 // afMin / afMax — zakres, w którym autofocus silnikiem może ruszać pierścień ostrości (bez dojeżdżania do ograniczników obiektywu)
-export interface Tune { speedX: number, speedY: number, smooth: number, axis: boolean, time: number, stepF: number, stepZ: number, hold: number, afMin: number, afMax: number }
-export const TIME_MIN = 0.5, TIME_MAX = 10
+export interface Tune { speedX: number, speedY: number, smooth: number, axis: boolean, rate: number, stepF: number, stepZ: number, hold: number, afMin: number, afMax: number }
+export const TIME_MIN = 0.5, TIME_MAX = 10 // s — tyle przyjmuje polecenie przejazdu
+export const RATE_MIN = 5, RATE_MAX = 90 // °/s
 export const STEP_MIN = 10, STEP_MAX = 600, HOLD_MIN = 200, HOLD_MAX = 3000
 export function tune(g: Gimbal): Tune {
   const t = settings.gimbalTune?.[g.name]
@@ -235,7 +236,7 @@ export function tune(g: Gimbal): Tune {
   const st = (v: number | undefined) => Math.max(STEP_MIN, Math.min(STEP_MAX, v ?? 80))
   return {
     speedX: sp(t?.speedX), speedY: sp(t?.speedY), smooth: Math.max(0, Math.min(100, t?.smooth ?? 30)),
-    axis: t?.axis ?? true, time: Math.max(TIME_MIN, Math.min(TIME_MAX, t?.time ?? 2)),
+    axis: t?.axis ?? true, rate: Math.max(RATE_MIN, Math.min(RATE_MAX, t?.rate ?? 30)),
     stepF: st(t?.stepF), stepZ: st(t?.stepZ), hold: Math.max(HOLD_MIN, Math.min(HOLD_MAX, t?.hold ?? 1200)),
     afMin: Math.max(0, Math.min(4000, t?.afMin ?? 150)), afMax: Math.max(95, Math.min(4095, t?.afMax ?? 3945)),
   }
@@ -266,6 +267,7 @@ export function drive(g: Gimbal, x: number, y: number, max?: number, remote = fa
   if (Math.abs(x) < 0.04 && Math.abs(y) < 0.04 && Math.abs(r) < 0.04) { stopMove(g); return [0, 0] }
   target.set(g.key, { x, y, r, maxX, maxY, at: Date.now(), remote })
   g.moving = (x > 0.3 ? 'r' : x < -0.3 ? 'l' : '') + (y > 0.3 ? 'u' : y < -0.3 ? 'd' : '')
+  fixSeq.set(g.key, (fixSeq.get(g.key) || 0) + 1) // ręczny ruch odwołuje poprawkę ujęcia
   if (link.timer) return [x, y]
   g.error = ''
   vel.set(g.key, { yaw: 0, pitch: 0, roll: 0 })
@@ -306,13 +308,37 @@ export async function setLock(g: Gimbal, on: boolean) {
   if (f && f.data[0] === 0) g.lock = on
 }
 export async function center(g: Gimbal) {
+  fixSeq.set(g.key, (fixSeq.get(g.key) || 0) + 1)
   g.error = ''
   refused(g, await send(g, 0x04, CMD.center, centerData()).catch(e => { g.error = e.message; return undefined }), 'środek')
 }
 
 // Ujęcie: obrót i pochylenie w stopniach (bezwzględnie) w podanym czasie (własny czas ujęcia albo domyślny gimbala);
 // focus motor jedzie w tym samym czasie, więc ostrość/zoom dochodzi razem z kadrem.
-export const shotTime = (g: Gimbal, shot: { time?: number | null }) => Math.max(TIME_MIN, Math.min(TIME_MAX, shot.time ?? tune(g).time))
+// własny czas ujęcia albo odległość ÷ szybkość (krótki ruch — krótko, długi — dłużej); daleki zoom nie jedzie szybciej niż silnik lubi
+const ZOOM_RATE = 2000 // jednostek silnika na sekundę
+export function shotTime(g: Gimbal, shot: { yaw?: number, pitch?: number, time?: number | null, zoom2?: number | null, zoomMode?: ZoomMode }) {
+  const cap = (s: number) => Math.max(TIME_MIN, Math.min(TIME_MAX, s))
+  if (shot.time != null) return cap(shot.time)
+  const p = g.pose, z = g.motors[ZOOM]
+  if (!p || shot.yaw == null || shot.pitch == null) return 2
+  const angle = Math.max(Math.hypot(shot.yaw - p.yaw, shot.pitch - p.pitch), Math.abs(p.roll))
+  const zoom = shot.zoom2 != null && shot.zoomMode !== 'keep' && z?.seen && z.pos != null ? Math.abs(shot.zoom2 - z.pos) / ZOOM_RATE : 0
+  return cap(Math.max(angle / tune(g).rate, zoom))
+}
+// Położenie przychodzi ok. raz na sekundę, więc tuż po ruchu jest nieaktualne. Czeka, aż dwa kolejne odczyty będą takie same.
+export async function settledPose(g: Gimbal, max = 3500): Promise<Pose | null> {
+  const t0 = Date.now()
+  let last = g.pose, seen = 0
+  while (Date.now() - t0 < max && g.state === 'on') {
+    await sleep(60)
+    const p = g.pose
+    if (!p || p === last) continue
+    if (last && Math.abs(p.yaw - last.yaw) <= 0.2 && Math.abs(p.pitch - last.pitch) <= 0.2 && ++seen) return p
+    last = p
+  }
+  return g.pose
+}
 // Kliknięcie ujęcia czasem „nie działało”: (1) w trakcie samoczynnego ponownego łączenia (gimbal na chwilę bez połączenia) —
 // teraz ujęcie czeka i rusza zaraz po połączeniu (do 10 s); (2) joystick jeszcze wyhamowywał (płynność) i ramki prędkości
 // zagłuszały polecenie — teraz najpierw zatrzymanie; (3) zgubione potwierdzenie — do 3 prób.
@@ -339,6 +365,7 @@ export async function goTo(g: Gimbal, shot: Target) {
   const link = links.get(g.key)
   if (!link?.writer) { pendingGo.set(g.key, { shot, at: Date.now() }); note(g, 'ujęcie czeka na połączenie'); return }
   pendingGo.delete(g.key)
+  const run = (fixSeq.get(g.key) || 0) + 1; fixSeq.set(g.key, run)
   if (link.timer) { halt(g); await sleep(150) }
   const seconds = shotTime(g, shot)
   let f: Frame | null = null
@@ -357,6 +384,33 @@ export async function goTo(g: Gimbal, shot: Target) {
   // autofocus, gdy kamera dojedzie (kolejne kliknięcie ujęcia odwołuje poprzedni); silnikiem — od ostrości z ujęcia
   const n = (afSeq.get(g.key) || 0) + 1; afSeq.set(g.key, n)
   if (fMode === 'af') setTimeout(() => { if (afSeq.get(g.key) === n && !afBlock(g)) autofocusAny(g, shot.zoom ?? undefined) }, seconds * 1000 + 400)
+  fixAim(g, shot, run, seconds)
+}
+// Po ręcznym przestawieniu gimbala polecony kąt i podawane położenie potrafią się rozjechać. Gdy kamera stanie obok ujęcia,
+// jeden raz dojeżdża o zmierzoną różnicę. Ruch joystickiem albo kolejne ujęcie odwołuje poprawkę.
+const fixSeq = new Map<number, number>()
+const FIX_MIN = 0.4, FIX_MAX = 15
+async function fixAim(g: Gimbal, shot: Target, run: number, seconds: number) {
+  const mine = () => fixSeq.get(g.key) === run && g.state === 'on' && !g.asleep && !links.get(g.key)?.timer
+  const off = (p: Pose) => ({ yaw: shot.yaw - p.yaw, pitch: shot.pitch - p.pitch })
+  await sleep(seconds * 1000 + 300)
+  if (!mine()) return
+  const p = await settledPose(g)
+  if (!p || !mine()) return
+  const d = off(p), miss = Math.max(Math.abs(d.yaw), Math.abs(d.pitch))
+  if (miss < FIX_MIN) return
+  diagLog('ujęcie', 'kamera stanęła obok ujęcia o ' + miss.toFixed(1) + '°', { cel: { yaw: shot.yaw, pitch: shot.pitch }, jest: p })
+  if (miss <= FIX_MAX) {
+    await send(g, 0x04, CMD.goto, gotoData(shot.yaw + d.yaw, 0, shot.pitch + d.pitch, 1)).catch(() => null)
+    await sleep(1300)
+    if (!mine()) return
+    const q = await settledPose(g)
+    if (!q || !mine()) return
+    const r = off(q), left = Math.max(Math.abs(r.yaw), Math.abs(r.pitch))
+    note(g, 'poprawka ujęcia: ' + miss.toFixed(1) + '° → ' + left.toFixed(1) + '°')
+    if (left < 1) return
+  }
+  g.error = 'Kamera stoi obok ujęcia — popraw kadr albo wybierz ujęcie jeszcze raz.'
 }
 
 /* ---------- autofocus kamery Blackmagic przez ATEM (sterowanie kamerą po HDMI) ---------- */
@@ -516,11 +570,12 @@ export async function refreshThumb(g: Gimbal, i: number) {
 // Prawy klik na mapie: kamera jedzie w to miejsce, a po dojechaniu zapisuje się ujęcie z domyślną nazwą (z podglądem).
 export async function addShotAt(g: Gimbal, yaw: number, pitch: number) {
   const list = shotsOf(g)
-  const shot: Shot = { name: 'Ujęcie ' + (list.length + 1), yaw, pitch, ...motorPos(g) }
+  const shot: Shot = { name: 'Ujęcie ' + (list.length + 1), yaw, pitch, color: nextColor(list), ...motorPos(g) }
   putShots(g, [...list, shot])
   const i = list.length
+  const seconds = shotTime(g, shot) // przed ruchem — potem odległość jest już inna
   await goTo(g, shot)
-  await sleep(shotTime(g, shot) * 1000 + 500)
+  await sleep(seconds * 1000 + 500)
   if (shotsOf(g)[i]?.name === shot.name) refreshThumb(g, i)
   return i
 }
@@ -601,22 +656,27 @@ export function stopZoom(g: Gimbal, addr = FOCUS) {
 
 /* ---------- ujęcia i nazwy (zapamiętane według nazwy Bluetooth gimbala) ---------- */
 // szkic w edytorze ujęcia (i = −1 — nowe ujęcie; pose — nowe położenie, jeszcze niezapisane)
-export interface ShotDraft { key: number, i: number, name: string, time: number | null, focusMode?: FocusMode, zoomMode?: ZoomMode, pose: { yaw: number, pitch: number, zoom: number | null, zoom2?: number | null, fu?: number | null, lens?: number | null } | null }
+export interface ShotDraft { key: number, i: number, name: string, time: number | null, focusMode?: FocusMode, zoomMode?: ZoomMode, color?: string, pose: { yaw: number, pitch: number, zoom: number | null, zoom2?: number | null, fu?: number | null, lens?: number | null } | null }
 // pozycje silników do ujęcia: zoom — silnik F (ostrość; nazwa z czasów jednego silnika), zoom2 — silnik Z
 export const motorPos = (g: Gimbal) => {
   const f = g.motors[FOCUS]?.seen ? g.motors[FOCUS].pos : null, cal = focusCal(g)
   return { zoom: f, zoom2: g.motors[ZOOM]?.seen ? g.motors[ZOOM].pos : null, fu: cal && f != null ? Math.max(0, Math.min(1, (f - cal.o) / cal.L)) : null, lens: atemInput(g) ? lensFocus(g) : null }
 }
-export interface Shot { name: string, yaw: number, pitch: number, zoom: number | null, zoom2?: number | null, time?: number | null, thumb?: string, focusMode?: FocusMode, zoomMode?: ZoomMode, fu?: number | null, lens?: number | null } // fu — ostrość silnikiem F po kalibracji (0–1 w oknie), lens — ostrość przez ATEM (0–1) // time — własny czas przejścia (s), brak — domyślny; thumb — klatka z kamery (JPEG)
+export interface Shot { name: string, yaw: number, pitch: number, zoom: number | null, zoom2?: number | null, time?: number | null, thumb?: string, color?: string, focusMode?: FocusMode, zoomMode?: ZoomMode, fu?: number | null, lens?: number | null } // fu — ostrość silnikiem F po kalibracji (0–1 w oknie), lens — ostrość przez ATEM (0–1) // time — własny czas przejścia (s), brak — domyślny; thumb — klatka z kamery (JPEG)
 export const label = (g: Gimbal) => settings.gimbalNames?.[g.name] || g.name
 export function rename(g: Gimbal, v: string) { settings.gimbalNames = { ...(settings.gimbalNames || {}), [g.name]: v.trim().slice(0, 24) } }
-export const shotsOf = (g: Gimbal): Shot[] => settings.gimbalShots?.[g.name] || []
+// kolor ujęcia (kropka na mapie i na kafelku); bez czerwieni i zieleni — te znaczą wizję i podgląd. Bez wyboru — kolejny z listy
+export const SHOT_COLORS = ['#5aa2ff', '#b794f6', '#f58ac0', '#2dd4bf', '#b5e04a', '#fb9a4b', '#f7d154', '#c3c8d0']
+export const shotsOf = (g: Gimbal): Shot[] => (settings.gimbalShots?.[g.name] || []).map((s: Shot, i: number) => s.color ? s : { ...s, color: SHOT_COLORS[i % SHOT_COLORS.length] })
+export const nextColor = (list: Shot[]) => SHOT_COLORS.find(c => !list.some(s => s.color === c)) || SHOT_COLORS[list.length % SHOT_COLORS.length]
+// kamera stoi w tym ujęciu (ostatnio wybrane bywa już przestawione joystickiem)
+export const atShot = (g: Gimbal, s: { yaw: number, pitch: number }) => !!g.pose && Math.abs(g.pose.yaw - s.yaw) < 1 && Math.abs(g.pose.pitch - s.pitch) < 1
 const putShots = (g: Gimbal, list: Shot[]) => { settings.gimbalShots = { ...(settings.gimbalShots || {}), [g.name]: list } }
 // zapisuje obecne położenie (i zoom, jeśli silnik odpowiada) jako ujęcie; false — gimbal nie podał jeszcze położenia
 export function saveShot(g: Gimbal, name = '') {
   if (!g.pose) return false
   const list = shotsOf(g)
-  putShots(g, [...list, { name: name.trim().slice(0, 20) || 'Ujęcie ' + (list.length + 1), yaw: g.pose.yaw, pitch: g.pose.pitch, ...motorPos(g) }])
+  putShots(g, [...list, { name: name.trim().slice(0, 20) || 'Ujęcie ' + (list.length + 1), yaw: g.pose.yaw, pitch: g.pose.pitch, color: nextColor(list), ...motorPos(g) }])
   refreshThumb(g, list.length)
   return true
 }

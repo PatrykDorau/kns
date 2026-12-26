@@ -14,7 +14,7 @@
 // Bezpieczeństwo: ruch i zoom z telefonu stają same, gdy przez chwilę nie przyjdzie nowe polecenie (zerwane połączenie).
 import { reactive, watch } from 'vue'
 import { api, liveChannel, settings, uid } from '@/stores'
-import { FOCUS, ZOOM, atemInput, center, drive, gimbals, goShot, label, lastShot, motorsOf, saveShot, shotsOf, startZoom, stopMove, stopZoom, type Gimbal } from '.'
+import { FOCUS, ZOOM, atemInput, center, drive, gimbals, goShot, label, lastShot, motorsOf, saveShot, settledPose, shotsOf, startZoom, stopMove, stopZoom, type Gimbal } from '.'
 import { cameraSnapshot, cameraTrack } from '@/services/studio/camera'
 import type { AtemState } from '@/types'
 
@@ -54,7 +54,7 @@ function onMsg(m: any) {
   else if (m.t === 'stop') stopMove(g)
   else if (m.t === 'shot') { goShot(g, +m.i); push() }
   else if (m.t === 'center') center(g)
-  else if (m.t === 'save') { saveShot(g); push() }
+  else if (m.t === 'save') { settledPose(g).then(() => { saveShot(g); push() }) }
   else if (m.t === 'zoom') {
     const d = Math.sign(+m.d || 0), addr = m.m === 'z' ? ZOOM : FOCUS, zk = g.key + ':' + addr
     if (!d) { zoomAt.delete(zk); stopZoom(g, addr) } else { zoomAt.set(zk, { g, addr, at: Date.now() }); startZoom(g, d, addr) }

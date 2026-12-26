@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { FOCUS, saveManualCal, startZoom, stopZoom, type Gimbal } from '@/services/gimbal'
 
@@ -41,12 +42,11 @@ const num = (e: Event) => Math.max(0, Math.min(500, Math.round(+(e.target as HTM
 <template>
   <div class="fcm">
     <div class="fcm-row">
-      <span class="fcm-lbl">Szybkość</span>
+      <span class="fcm-lbl">Szybkość <InfoTip>Tę samą szybkość silnik będzie miał zawsze. Szybciej — cały zakres ostrości na mniejszym kawałku ruchu silnika; jeśli silnik dojdzie do końca swojego zakresu przed końcem ostrości, wybierz szybciej.</InfoTip></span>
       <span class="fcm-seg" role="group" aria-label="Szybkość silnika w kalibracji">
         <button v-for="[v, name] in RATES" :key="v" type="button" class="small" :class="{ on: rate === v }" :aria-pressed="rate === v" @click="setRate(v)">{{ name }}</button>
       </span>
     </div>
-    <p class="fcm-hint">Tę samą szybkość silnik będzie miał zawsze. Szybciej — cały zakres ostrości na mniejszym kawałku ruchu silnika; jeśli silnik dojdzie do końca swojego zakresu przed końcem ostrości, wybierz szybciej.</p>
 
     <ol class="fcm-steps">
       <li :class="{ on: step === 1, done: step > 1 }">Kręć w jedną stronę, aż obraz przestanie się zmieniać → <b>To jest koniec</b><span v-if="a != null"> · {{ a }}</span></li>

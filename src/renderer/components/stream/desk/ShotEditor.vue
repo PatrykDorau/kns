@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import GimbalStick from './GimbalStick.vue'
 import GimbalMap from './GimbalMap.vue'
 import { cameraTrack } from '@/services/studio/camera'
-import { FOCUS, ZOOM, focusCal, afMethod, autoFocusOn, type FocusMode, type ZoomMode, motorKey, motorName, motorPos, motorsOf, center, focusHeld, setZoom, dropShot, editShot, refreshThumb, gimbals, goShot, label, moveShot, saveShot, shotsOf, tune, type Gimbal, type ShotDraft } from '@/services/gimbal'
+import { FOCUS, ZOOM, focusCal, afMethod, autoFocusOn, type FocusMode, type ZoomMode, motorKey, motorName, motorPos, motorsOf, center, focusHeld, setZoom, dropShot, editShot, refreshThumb, gimbals, goShot, label, moveShot, saveShot, SHOT_COLORS, nextColor, settledPose, shotsOf, tune, type Gimbal, type ShotDraft } from '@/services/gimbal'
 
 // Okno (modal) ujęcia: na górze obraz z kamery (ATEM po USB) i sterowanie — joystick, środek, focus motor, mapa —
 // żeby ustawić kadr bez zamykania okna. Edytor ujęcia. Nowe: 1) ustaw kamerę (joystick, mapa, focus motor), 2) nazwa i czas przejścia, 3) „Zapisz ujęcie”.
-// Istniejące (ołówek przy ujęciu): szkic zmian — nazwa, czas przejścia, „Weź obecne położenie”; wszystko naraz zapisuje
+// Istniejące (ołówek przy ujęciu): szkic zmian — nazwa, czas przejścia, nowe położenie po ruchu kamerą (albo „Weź obecne położenie”); wszystko naraz zapisuje
 // „Zapisz zmiany” (Enter), „Anuluj”/Esc porzuca. Kolejność i usuwanie (z potwierdzeniem) działają od razu.
 const props = defineProps<{ ed: ShotDraft, g: Gimbal }>()
 const emit = defineEmits<{ close: [] }>()
 const shot = computed(() => props.ed.i >= 0 ? shotsOf(props.g)[props.ed.i] || null : null)
-const dirty = computed(() => { const e = props.ed, s = shot.value; return !!s && (e.name.trim() !== s.name || (e.time ?? null) !== (s.time ?? null) || !!e.pose || e.focusMode !== s.focusMode || e.zoomMode !== s.zoomMode) })
+const dirty = computed(() => { const e = props.ed, s = shot.value; return !!s && (e.name.trim() !== s.name || (e.time ?? null) !== (s.time ?? null) || !!e.pose || (e.color || s.color) !== s.color || e.focusMode !== s.focusMode || e.zoomMode !== s.zoomMode) })
 // co robią silniki po przejściu do ujęcia — bez wyboru: ostrość wg „autofocus po każdym ujęciu”, zoom — zapisany
 const fMode = computed<FocusMode>(() => props.ed.focusMode ?? (autoFocusOn(props.g) ? 'af' : 'go'))
 const zMode = computed<ZoomMode>(() => props.ed.zoomMode ?? 'go')
@@ -22,6 +23,7 @@ const hasZ = computed(() => !!props.g.motors[ZOOM]?.seen || shot.value?.zoom2 !=
 const F_OPTS: [FocusMode, string, string][] = [['go', 'Zapisana', 'Silnik F jedzie do ostrości zapisanej w ujęciu'], ['af', 'Autofocus', 'Po dojechaniu kamera sama ustawia ostrość (silnikiem F albo przez ATEM — zębatka przy „Autofocus”)'], ['keep', 'Nie ruszaj', 'Ostrość zostaje — ustawisz ręcznie']]
 const Z_OPTS: [ZoomMode, string, string][] = [['go', 'Zapisany', 'Silnik Z jedzie do zoomu zapisanego w ujęciu'], ['keep', 'Nie ruszaj', 'Zoom zostaje — ustawisz ręcznie po zmianie ujęcia']]
 const motors = computed(() => motorsOf(props.g))
+const color = computed(() => props.ed.color || shot.value?.color || nextColor(shotsOf(props.g)))
 const TIMES = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10]
 const sec = (n: number) => String(n).replace('.', ',') + ' s'
 const deg = (n: number) => n.toFixed(1).replace('.', ',') + '°'
@@ -52,15 +54,45 @@ function focusName() { nextTick(() => { const el = root.value?.querySelector('in
 onMounted(focusName)
 watch(() => [props.ed.key, props.ed.i], () => { asking.value = false; err.value = '' })
 
-function save() {
+// Istniejące ujęcie: ruch kamerą w tym oknie (joystick, mapa, silniki) od razu wchodzi do szkicu — „Zapisz zmiany” go zapisze.
+// Samo otwarcie okna i „Jedź do ujęcia” niczego nie zmieniają: liczy się ruch od położenia bazowego.
+const base = ref<{ yaw: number, pitch: number, f: number | null, z: number | null } | null>(null)
+const homing = ref(false)
+let homeTimer = 0
+const now = () => { const g = props.g; return g.pose ? { yaw: g.pose.yaw, pitch: g.pose.pitch, f: g.motors[FOCUS]?.pos ?? null, z: g.motors[ZOOM]?.pos ?? null } : null }
+const away = (a: number | null, b: number | null, d: number) => a != null && b != null && Math.abs(a - b) > d
+watch(() => [props.ed.key, props.ed.i], () => { base.value = now() }, { immediate: true })
+watch(() => [props.g.pose, props.g.motors[FOCUS]?.pos, props.g.motors[ZOOM]?.pos], () => {
+  if (props.ed.i < 0 || homing.value) return
+  const n = now(), b = base.value
+  if (!n) return
+  if (!b) { base.value = n; return }
+  if (props.ed.pose || away(n.yaw, b.yaw, 0.5) || away(n.pitch, b.pitch, 0.5) || away(n.f, b.f, 25) || away(n.z, b.z, 25)) takeHere()
+})
+async function goHome() {
+  const g = props.g
+  props.ed.pose = null; homing.value = true; clearTimeout(homeTimer)
+  await goShot(g, props.ed.i)
+  await new Promise(r => { homeTimer = window.setTimeout(r, 1500) })
+  await settledPose(g, 12000)
+  base.value = now(); homing.value = false
+}
+function undoPose() { props.ed.pose = null; base.value = now() }
+onBeforeUnmount(() => clearTimeout(homeTimer))
+
+const saving = ref(false)
+async function save() {
   const e = props.ed, g = props.g
+  if (saving.value) return
+  // świeże położenie: tuż po puszczeniu joysticka gimbal jeszcze hamuje, a odczyt jest sprzed chwili
+  if (e.i < 0 || e.pose) { saving.value = true; try { await settledPose(g) } finally { saving.value = false } if (e.i >= 0) takeHere() }
   if (e.i < 0) {
     if (!saveShot(g, e.name)) { err.value = 'Gimbal nie podał jeszcze położenia — poczekaj chwilę.'; return }
-    const extra = { ...(e.time != null ? { time: e.time } : {}), ...(e.focusMode ? { focusMode: e.focusMode } : {}), ...(e.zoomMode ? { zoomMode: e.zoomMode } : {}) }
+    const extra = { color: color.value, ...(e.time != null ? { time: e.time } : {}), ...(e.focusMode ? { focusMode: e.focusMode } : {}), ...(e.zoomMode ? { zoomMode: e.zoomMode } : {}) }
     if (Object.keys(extra).length) editShot(g, shotsOf(g).length - 1, extra)
     emit('close'); return
   }
-  if (dirty.value) { editShot(g, e.i, { name: e.name, time: e.time, focusMode: e.focusMode, zoomMode: e.zoomMode, ...(e.pose || {}) }); if (e.pose) refreshThumb(g, e.i) } // nowe położenie — nowy podgląd
+  if (dirty.value) { editShot(g, e.i, { name: e.name, time: e.time, color: color.value, focusMode: e.focusMode, zoomMode: e.zoomMode, ...(e.pose || {}) }); if (e.pose) refreshThumb(g, e.i) } // nowe położenie — nowy podgląd
   emit('close')
 }
 function takeHere() { const g = props.g, mp = motorPos(g); if (g.pose) props.ed.pose = { yaw: g.pose.yaw, pitch: g.pose.pitch, zoom: mp.zoom ?? shot.value?.zoom ?? null, zoom2: mp.zoom2 ?? shot.value?.zoom2 ?? null, fu: mp.fu ?? shot.value?.fu ?? null, lens: mp.lens ?? shot.value?.lens ?? null } }
@@ -81,6 +113,7 @@ function del() {
   <form ref="root" class="modal sed" role="dialog" aria-modal="true" :aria-label="ed.i < 0 ? 'Nowe ujęcie' : 'Edycja ujęcia'" @submit.prevent="save">
     <div class="sed-head">
       <b>{{ ed.i < 0 ? 'Nowe ujęcie' : 'Edycja ujęcia „' + (shot?.name || '') + '”' }}<template v-if="gimbals.length > 1"> · {{ label(g) }}</template></b>
+      <InfoTip>{{ ed.i < 0 ? 'Ustaw kadr joystickiem, na mapie albo silnikami, nazwij ujęcie i zapisz. Pojawi się w pasku „Kamery” i jako punkt na mapie.' : 'Porusz kamerą, a nowe położenie samo wejdzie do zmian. Zapisuje je „Zapisz zmiany”, a „cofnij” przywraca poprzednie.' }}</InfoTip>
       <button type="button" class="iconbtn" aria-label="Zamknij bez zapisywania" title="Zamknij bez zapisywania (Esc)" @click="emit('close')"><Icon name="x" /></button>
     </div>
 
@@ -100,17 +133,13 @@ function del() {
     </div>
     <GimbalMap class="sed-map" :g="g" :disabled="!live" :edit="ed.i >= 0 ? ed.i : undefined" :draft="ed.pose" />
 
-    <ol v-if="ed.i < 0" class="sed-steps">
-      <li>Ustaw kadr: joystick, klik na mapie, silniki focus i zoom — obraz z kamery widać wyżej.</li>
-      <li>Nazwij ujęcie i wybierz czas przejścia.</li>
-      <li>Zapisz — przycisk ujęcia pojawi się w górnej linii i jako punkt na mapie.</li>
-    </ol>
 
     <div class="sed-fields">
       <label><span>Nazwa</span><input v-model="ed.name" maxlength="20" placeholder="np. Ambona" aria-label="Nazwa ujęcia"></label>
-      <label title="Ile trwa przejazd kamery (i focus motora) do tego ujęcia. Domyślny czas — w ustawieniach pod mapą."><span>Przejście</span>
+      <div class="sed-colors" role="radiogroup" aria-label="Kolor ujęcia na mapie"><span>Kolor</span><button v-for="(c, n) in SHOT_COLORS" :key="c" type="button" role="radio" class="sed-c" :class="{ on: color === c }" :style="{ background: c }" :aria-checked="color === c" :aria-label="'Kolor ' + (n + 1)" @click="ed.color = c"></button></div>
+      <label title="Ile trwa przejazd kamery (i focus motora) do tego ujęcia. Bez wyboru czas wynika z odległości i szybkości ustawionej nad mapą."><span>Przejście</span>
         <select v-model="ed.time" aria-label="Czas przejścia do ujęcia">
-          <option :value="null">domyślne ({{ sec(tune(g).time) }})</option>
+          <option :value="null">wg odległości ({{ tune(g).rate }}°/s)</option>
           <option v-for="t in TIMES" :key="t" :value="t">{{ sec(t) }}</option>
         </select>
       </label>
@@ -133,20 +162,20 @@ function del() {
       <template v-else-if="shot">
         <span>Położenie: <b :class="{ old: ed.pose }">{{ fmt(shot, shot.zoom, shot.zoom2) }}</b><template v-if="ed.pose"> → <b class="new">{{ fmt(ed.pose, ed.pose.zoom, ed.pose.zoom2) }}</b></template></span>
         <span class="sed-pos-btns">
-          <button type="button" class="small" :disabled="!live" title="Kamera jedzie do zapisanego położenia — potem popraw kadr joystickiem albo na mapie" @click="goShot(g, ed.i)"><Icon name="camera" />Jedź do ujęcia</button>
+          <button type="button" class="small" :disabled="!live || homing" title="Kamera jedzie do zapisanego położenia — potem popraw kadr joystickiem albo na mapie" @click="goHome"><Icon name="camera" />{{ homing ? 'Jadę…' : 'Jedź do ujęcia' }}</button>
           <button type="button" class="small" :disabled="!g.pose" title="Podmienia położenie ujęcia na obecne (kamera i focus); zapisze się z „Zapisz zmiany”" @click="takeHere"><Icon name="pin" />Weź obecne położenie</button>
-          <button v-if="ed.pose" type="button" class="linkbtn" @click="ed.pose = null">cofnij</button>
+          <button v-if="ed.pose" type="button" class="linkbtn" @click="undoPose">cofnij</button>
         </span>
       </template>
     </div>
 
     <div class="sed-foot">
       <template v-if="ed.i < 0">
-        <button type="submit" class="primary" :disabled="!g.pose || !ed.name.trim()"><Icon name="check" />Zapisz ujęcie</button>
+        <button type="submit" class="primary" :disabled="saving || !g.pose || !ed.name.trim()"><Icon name="check" />{{ saving ? 'Zapisuję…' : 'Zapisz ujęcie' }}</button>
         <button type="button" @click="emit('close')">Anuluj</button>
       </template>
       <template v-else-if="shot">
-        <button type="submit" class="primary" :disabled="!dirty || !ed.name.trim()"><Icon name="check" />Zapisz zmiany</button>
+        <button type="submit" class="primary" :disabled="saving || homing || !dirty || !ed.name.trim()"><Icon name="check" />{{ saving ? 'Zapisuję…' : 'Zapisz zmiany' }}</button>
         <button type="button" @click="emit('close')">Anuluj</button>
         <span v-if="dirty" class="sed-warn">Niezapisane zmiany</span>
         <span class="sed-end">
@@ -183,10 +212,14 @@ function del() {
 .sed :deep(.icon) { width: 16px; height: 16px; flex: none; }
 .sed-head { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .sed-head .iconbtn { margin-left: auto; }
-.sed-steps { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
 .sed-fields { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .sed-fields label { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .sed-fields input { width: 220px; }
+.sed-colors { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.sed-colors span { margin-right: 2px; }
+.sed .sed-c { width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 50%; }
+.sed .sed-c:hover { filter: brightness(1.12); }
+.sed .sed-c.on { outline: 2px solid var(--text); outline-offset: 2px; }
 .sed-modes { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
 .sed-mode { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .sed-seg { display: inline-flex; gap: 4px; }

@@ -34,12 +34,14 @@ onMounted(() => { loadOuts(); navigator.mediaDevices?.addEventListener('devicech
 onBeforeUnmount(() => navigator.mediaDevices?.removeEventListener('devicechange', loadOuts))
 const outMissing = computed(() => !!settings.monitorOut && !outs.value.some(d => d.label === settings.monitorOut))
 const monVol = computed(() => Math.round((settings.monitorVol ?? 0.8) * 100))
+// bez wyboru użytkownika: w układzie „kolumna” zwinięty (podgląd i wizja mieszczą się bez przewijania), w klasycznym rozwinięty
+const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'cols')
 </script>
 
 <template>
-  <div class="am" :class="['am-' + level, { 'am-fold': settings.audioFolded }]" role="group" aria-label="Dźwięk transmisji">
+  <div class="am" :class="['am-' + level, { 'am-fold': folded }]" role="group" aria-label="Dźwięk transmisji">
     <!-- zwinięty: sam wskaźnik, stan i odsłuch w jednym wierszu — więcej miejsca na podgląd i wizję -->
-    <button type="button" class="am-tog" :aria-expanded="!settings.audioFolded" :title="settings.audioFolded ? 'Rozwiń dźwięk (mikrofon, wzmocnienie, słuchawki)' : 'Zwiń dźwięk do jednego wiersza — więcej miejsca na podgląd i wizję'" @click="settings.audioFolded = !settings.audioFolded"><Icon :name="settings.audioFolded ? 'down' : 'up'" /></button>
+    <button type="button" class="am-tog" :aria-expanded="!folded" :title="folded ? 'Rozwiń dźwięk (mikrofon, wzmocnienie, słuchawki)' : 'Zwiń dźwięk do jednego wiersza — więcej miejsca na podgląd i wizję'" @click="settings.audioFolded = !folded"><Icon :name="folded ? 'down' : 'up'" /></button>
     <label class="am-src" title="Źródło dźwięku — zmiana także w trakcie transmisji, bez przerwy"><Icon name="volume" />
       <select :value="settings.studioAudio" aria-label="Źródło dźwięku (mikrofon)" @change="chooseAudio(($event.target as HTMLSelectElement).value)">
         <option value="">bez mikrofonu (tylko muzyka)</option>

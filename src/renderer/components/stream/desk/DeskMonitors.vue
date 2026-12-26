@@ -165,8 +165,8 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
   </div>
   <div class="mons-side">
   <div class="desk-take">
-    <button class="desk-take-btn" :class="{ ready: pending }" :disabled="studio.direct || !pending" title="Podgląd przechodzi na wizję (płynnie)" @click="take">Na wizję ▸</button>
-    <small class="muted">{{ studio.direct ? 'Zmiany idą od razu na wizję' : pending ? 'Podgląd różni się od wizji — sprawdź i kliknij „Na wizję”' : 'Podgląd = wizja' }}</small>
+    <button class="desk-take-btn" :class="{ ready: pending }" :disabled="studio.direct || !pending" :title="pending ? 'Podgląd różni się od wizji — sprawdź i wyślij (płynnie)' : 'Podgląd i wizja są takie same'" @click="take">Na wizję ▸</button>
+    <small v-if="studio.direct" class="muted">Zmiany idą od razu na wizję</small>
     <span class="spacer"></span>
     <span v-if="music.playing" class="desk-music-pill" :title="'Podkład: ' + musicName"><MusicEq /><span>{{ musicName }}</span><button class="small" @click="stopMusic(3)">Wycisz</button></span>
   </div>

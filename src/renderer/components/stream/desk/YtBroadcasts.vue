@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { prettyDate, serviceTime } from '@/stores'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { B_STATUS, PRIVACY, when, ytTitle } from '@/composables/stream/useYouTube'
@@ -10,7 +11,7 @@ const { service, upcoming, forService, serviceStarted, ytBusy, copied, copy, ref
 
 <template>
   <details class="desk-set">
-    <summary>Zaplanowane transmisje ({{ upcoming.length }})</summary>
+    <summary>Zaplanowane transmisje ({{ upcoming.length }}) <InfoTip>„Zaplanuj” tworzy na kanale zapowiedź transmisji z tytułem i opisem z nabożeństwa — widzowie widzą ją wcześniej i mogą ustawić przypomnienie. W dniu nabożeństwa wybierasz ją w polu „Transmisja” i klikasz „Rozpocznij”.</InfoTip></summary>
     <div class="desk-list">
       <div v-for="b in upcoming" :key="b.id" class="desk-bc" :class="{ live: b.status === 'live' }">
         <span class="desk-bc-text">
@@ -27,6 +28,6 @@ const { service, upcoming, forService, serviceStarted, ytBusy, copied, copy, ref
       <span><b>{{ ytTitle(service) }}</b><small class="muted">{{ prettyDate(service.date) }}, {{ serviceTime(service) }}</small></span>
       <button class="small" :disabled="ytBusy || serviceStarted" :title="serviceStarted ? 'Godzina nabożeństwa już minęła — YouTube planuje tylko przyszłe transmisje' : 'Tworzy na kanale zapowiedź transmisji (YouTube Studio → Transmisje na żywo → Zaplanowane)'" @click="createForService"><Icon name="plus" />Zaplanuj</button>
     </div>
-    <p class="note">„Zaplanuj” tworzy na kanale zapowiedź transmisji z tytułem i opisem z nabożeństwa — widzowie widzą ją wcześniej i mogą ustawić przypomnienie. W dniu nabożeństwa wybierasz ją w polu „Transmisja” i klikasz „Rozpocznij”.<template v-if="service && serviceStarted"> Godzina wybranego nabożeństwa już minęła, więc nie da się go zaplanować.</template></p>
+    <p v-if="service && serviceStarted" class="note">Godzina wybranego nabożeństwa już minęła, więc nie da się go zaplanować.</p>
   </details>
 </template>

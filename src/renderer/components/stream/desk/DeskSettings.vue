@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { api, settings } from '@/stores'
 import { lyricsKey } from '@/services/lyricsFeed'
 import { remote as remoteScreen } from '@/services/screenShare'
@@ -87,7 +88,7 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
       </div>
       <!-- obraz i dźwięk -->
       <div v-if="tab === 'src'" class="st-card">
-        <div class="st-card-h"><span class="ic"><Icon name="camera" /></span><span><b>Kamera i dźwięk</b><small>Skąd idzie obraz (ATEM po USB) i dźwięk transmisji. Poziom dźwięku widać pod wizją.</small></span></div>
+        <div class="st-card-h"><span class="ic"><Icon name="camera" /></span><span><b>Kamera i dźwięk <InfoTip>Skąd idzie obraz (ATEM po USB) i dźwięk transmisji. Poziom dźwięku widać pod wizją.</InfoTip></b></span></div>
         <div class="st-grid2">
           <template v-if="engine === 'studio'">
             <label>Kamera<select :value="settings.studioCamera" :disabled="liveOn" @change="chooseCamera(($event.target as HTMLSelectElement).value)"><option v-if="!studioDevices.video.length" value="">— brak —</option><option v-for="d in studioDevices.video" :key="d.deviceId" :value="d.label">{{ d.label || 'Kamera' }}</option></select></label>
@@ -104,7 +105,7 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
 
       <!-- rzutnik i napisy -->
       <div v-if="tab === 'proj'" class="st-card">
-        <div class="st-card-h"><span class="ic"><Icon name="monitor" /></span><span><b>Rzutnik i napisy</b><small>Skąd scena „Rzutnik” bierze obraz i skąd przychodzą napisy pieśni.</small></span></div>
+        <div class="st-card-h"><span class="ic"><Icon name="monitor" /></span><span><b>Rzutnik i napisy <InfoTip>Skąd scena „Rzutnik” bierze obraz i skąd przychodzą napisy pieśni.</InfoTip></b></span></div>
         <div class="st-stack">
           <span class="st-lbl">Rzutnik jest</span>
           <div class="st-seg" role="group" aria-label="Gdzie jest rzutnik">
@@ -126,9 +127,8 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
             </div>
             <!-- pole na adres: wybrane „Wklej adres ręcznie…” albo żaden rzutnik z listy nie jest wybrany -->
             <template v-if="manualKey || !pickedProjector">
-              <span class="st-lbl">Adres rzutnika (napisy i obraz)</span>
+              <span class="st-lbl">Adres rzutnika (napisy i obraz) <InfoTip>To adres, przez który laptop przy rzutniku wysyła napisy pieśni (i obraz rzutnika). Na tamtym laptopie: Ustawienia aplikacji → Dla streamu → „Adres tego rzutnika” → Kopiuj. Zwykle nie trzeba — laptop sam pojawia się na liście powyżej.</InfoTip></span>
               <input v-model="settings.streamLyricsKey" class="desk-lyr" placeholder="Wklej adres skopiowany z laptopa przy rzutniku" aria-label="Adres rzutnika">
-              <span class="st-hint">To adres, przez który laptop przy rzutniku wysyła napisy pieśni (i obraz rzutnika). Na tamtym laptopie: Ustawienia aplikacji → Dla streamu → „Adres tego rzutnika” → Kopiuj. Zwykle nie trzeba — laptop sam pojawia się na liście powyżej.</span>
             </template>
             <span v-if="!otherProjectors.length" class="st-hint">Na laptopie przy rzutniku: Ustawienia aplikacji → Dla streamu → włącz „Obraz rzutnika” albo „Napisy pieśni”.</span>
           </div>
@@ -149,22 +149,20 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
 
       <!-- jakość -->
       <div v-if="tab === 'quality'" class="st-card">
-        <div class="st-card-h"><span class="ic"><Icon name="chart" /></span><span><b>Jakość</b><small>Internet w kościele musi wysyłać ok. 1,5× przepływności (speedtest.net → „Upload”).</small></span></div>
+        <div class="st-card-h"><span class="ic"><Icon name="chart" /></span><span><b>Jakość <InfoTip>Internet w kościele musi wysyłać ok. 1,5× przepływności (speedtest.net → „Upload”).</InfoTip></b></span></div>
         <div class="st-grid2">
           <label>Rozdzielczość<select v-model="settings.streamQuality" :disabled="liveOn"><option value="1080">1080p</option><option value="720">720p (słabszy internet albo komputer)</option></select></label>
           <label title="Tyle, ile wysyła ATEM: ATEM Software Control → Ustawienia → Standard wideo (np. 1080p50 → 50)">Klatki na sekundę<select v-model.number="settings.streamFps" :disabled="liveOn"><option :value="25">25</option><option :value="30">30</option><option :value="50">50</option><option :value="60">60</option></select></label>
         </div>
         <div class="st-stack">
-          <label>Przepływność</label>
-          <select v-model.number="settings.streamKbps" :disabled="liveOn"><option :value="0">automatycznie ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select>
-          <span class="st-hint">YouTube zaleca dla 1080p 4,5–9 Mb/s. Klatki ustaw jak w ATEM. Przy „słabym sygnale” — zmniejsz.</span>
+          <span class="st-lbl">Przepływność <InfoTip>YouTube zaleca dla 1080p 4,5–9 Mb/s. Klatki ustaw jak w ATEM. Przy „słabym sygnale” — zmniejsz.</InfoTip></span>
+          <select v-model.number="settings.streamKbps" aria-label="Przepływność" :disabled="liveOn"><option :value="0">automatycznie ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select>
         </div>
         <div v-if="engine === 'studio'" class="st-stack">
-          <label>Koder</label>
+          <span class="st-lbl">Koder <InfoTip>{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</InfoTip></span>
           <select :value="settings.streamEncoder || 'native'" :disabled="liveOn" aria-label="Koder" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">
             <option v-for="[id, name] in ENCODERS" :key="id" :value="id">{{ name }}</option>
           </select>
-          <span class="st-hint">{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</span>
           <span v-if="!['gpu', 'native'].includes(settings.streamEncoder || 'native') && (+settings.streamFps || 30) > 30" class="st-hint st-warn">Koder FFmpeg przy {{ settings.streamFps }} kl./s: każda klatka 1080p jest kopiowana z karty do FFmpeg — laptop nie nadąża, klatki giną, a dźwięk (np. muzyka) potrafi zniknąć. Z FFmpeg ustaw 30 kl./s albo wybierz „Natywny, jak OBS”.</span>
         </div>
         <!-- czy karta graficzna nadąży z kodowaniem -->

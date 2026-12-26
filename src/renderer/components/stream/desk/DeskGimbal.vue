@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import qrcode from 'qrcode-generator'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { settings } from '@/stores'
 import { addGimbal, check, motorName, motorsOf, gimbals, label, reconnect, removeGimbal, rename, scan } from '@/services/gimbal'
 import { newRemoteKey, remote, remoteVideo, startRemote } from '@/services/gimbal/remote'
@@ -22,10 +23,10 @@ const askNew = ref(false)
     <div class="desk-head">
       <button class="desk-fold" :aria-expanded="!settings.gimbalFolded" :title="settings.gimbalFolded ? 'Rozwiń' : 'Zwiń'" @click="fold"><Icon :name="settings.gimbalFolded ? 'right' : 'down'" /></button>
       <h2 class="desk-fold-title" @click="fold">Gimbale DJI</h2>
+      <InfoTip>Sterowanie i ujęcia są w pasku „Kamery” pod scenami. Gimbal łączy się przez Bluetooth tylko z jednym urządzeniem naraz — zamknij aplikację Ronin na telefonie.</InfoTip>
       <span v-if="live()" class="desk-badge ok">{{ live() }} połącz.</span>
     </div>
     <template v-if="!settings.gimbalFolded">
-      <p class="desk-help">Sterowanie i ujęcia są w pasku „Kamery” pod scenami. Gimbal łączy się przez Bluetooth tylko z jednym urządzeniem naraz — zamknij aplikację Ronin na telefonie.</p>
 
       <article v-for="g in gimbals" :key="g.key" class="gb-card">
         <div class="gb-top">
@@ -52,7 +53,7 @@ const askNew = ref(false)
       <div class="gb-remote">
         <label class="gb-switch"><input v-model="settings.gimbalRemote" type="checkbox"> Pilot kamer na telefonie</label>
         <template v-if="settings.gimbalRemote && remote.url">
-          <p class="desk-help">Zeskanuj telefonem. Każdy operator wybiera na telefonie swoją kamerę: ujęcia, joystick, focus i zoom, a u góry podgląd wizji (obraz z ATEM po USB; najlepiej telefon w tym samym Wi-Fi co komputer). {{ remote.phones ? 'Telefon połączony.' : '' }}{{ remoteVideo.viewers ? ' Podgląd ogląda: ' + remoteVideo.viewers + '.' : '' }}</p>
+          <p class="desk-help">Zeskanuj telefonem. <InfoTip>Każdy operator wybiera na telefonie swoją kamerę: ujęcia, joystick, focus i zoom, a u góry podgląd wizji (obraz z ATEM po USB; najlepiej telefon w tym samym Wi-Fi co komputer).</InfoTip> {{ remote.phones ? 'Telefon połączony.' : '' }}{{ remoteVideo.viewers ? ' Podgląd ogląda: ' + remoteVideo.viewers + '.' : '' }}</p>
           <div class="gb-qr" v-html="qr"></div>
           <div class="gb-url"><input :value="remote.url" readonly aria-label="Adres pilota kamer" @focus="($event.target as HTMLInputElement).select()"><button class="small" @click="copy"><Icon name="copy" />{{ copied ? 'Skopiowano' : 'Kopiuj' }}</button></div>
           <button v-if="!askNew" class="small" @click="askNew = true"><Icon name="refresh" />Nowy kod</button>

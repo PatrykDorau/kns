@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, toRef } from 'vue'
+import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { KEY_HELP, useDeskKeys } from '@/composables/stream/useDeskKeys'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
@@ -51,6 +51,15 @@ const onWide = () => { wide.value = wideMq.matches }
 wideMq.addEventListener('change', onWide)
 onBeforeUnmount(() => wideMq.removeEventListener('change', onWide))
 const drawer = computed(() => settings.deskLayout === 'cols' && engine.value === 'studio' && wide.value)
+// Wysuwana kolumna zasłania sceny: na wejściu schowana, a Esc i klik w pulpit ją chowają (okna i dymki — nie)
+watch(drawer, d => { if (d) settings.railFolded = true }, { immediate: true })
+function closeDrawer(e: Event) {
+  if (!drawer.value || settings.railFolded) return
+  const t = e.target as HTMLElement
+  if (e instanceof KeyboardEvent ? e.key === 'Escape' && !document.querySelector('.overlay') : !!t.closest?.('.desk-left')) settings.railFolded = true
+}
+addEventListener('keydown', closeDrawer); addEventListener('pointerdown', closeDrawer)
+onBeforeUnmount(() => { removeEventListener('keydown', closeDrawer); removeEventListener('pointerdown', closeDrawer) })
 // Bateria gimbala w nagłówku (≤ 20%, nie ładuje się) — w panelu Kamery łatwo ją przeoczyć, gdy jest zwinięty
 const lowBatt = computed(() => gimbals.filter(g => g.battery && Date.now() - g.battery.at < 60000 && g.battery.pct <= 20 && !g.battery.charging))
 // czat przypięty (domyślnie w układzie „kolumna”): w lewej kolumnie pod podglądem i wizją

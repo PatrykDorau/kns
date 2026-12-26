@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import SyncButton from '@/components/common/SyncButton.vue'
 import Brand from '@/components/common/Brand.vue'
 import Countdown from '@/components/display/Countdown.vue'
@@ -216,11 +217,12 @@ onBeforeUnmount(() => {
             <div class="desk-head">
               <button class="desk-fold" :aria-expanded="!settings.cueFolded" :title="settings.cueFolded ? 'Rozwiń' : 'Zwiń'" @click="settings.cueFolded = !settings.cueFolded"><Icon :name="settings.cueFolded ? 'right' : 'down'" /></button>
               <h2 class="desk-fold-title" @click="settings.cueFolded = !settings.cueFolded">Sygnały dla kamerzysty</h2>
+              <InfoTip>Sygnał wysyłasz klawiszami 1, 2, 3 albo przyciskami w zwiniętej kolumnie.</InfoTip>
               <span class="desk-dot" :class="!settings.cue ? 'off' : phones ? 'ok' : 'wait'" :title="!settings.cue ? 'Wyłączone' : phones ? 'Telefony: ' + phones : 'Włączone — żaden telefon nie jest połączony'"></span>
             </div>
             <template v-if="!settings.cueFolded">
               <label class="cue-on">
-                <span><b>{{ settings.cue ? 'Włączone' : 'Wyłączone' }}</b><small>Klawisze 1, 2, 3 i przyciski w zwiniętej kolumnie</small></span>
+                <span><b>{{ settings.cue ? 'Włączone' : 'Wyłączone' }}</b></span>
                 <input v-model="settings.cue" class="sw" type="checkbox" role="switch" aria-label="Sygnały dla kamerzysty" @change="applyCue()">
               </label>
               <p v-if="cueRemote.error" class="note bad">{{ cueRemote.error }}</p>

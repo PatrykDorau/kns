@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import InfoTip from '@/components/common/InfoTip.vue'
 import { api, settings } from '@/stores'
 
 // Ustawienia kamery Blackmagic (np. Pocket 4K) przez ATEM — po USB albo po sieci (sterowanie kamerą jak w ATEM Software Control).
@@ -38,10 +39,9 @@ const pct = (v: number | undefined) => v == null ? '—' : Math.round(v * 100) +
     <div class="overlay cs-overlay" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
       <div class="modal cs" role="dialog" aria-modal="true" :aria-label="'Ustawienia kamery ' + input">
         <div class="modal-head">
-          <h3>Kamera {{ input }}<template v-if="title"> · {{ title }}</template></h3>
+          <h3>Kamera {{ input }}<template v-if="title"> · {{ title }}</template> <InfoTip>Przez ATEM (wejście {{ input }}). W kamerze: Ustawienia → Setup → numer kamery ATEM = {{ input }}. Kamera nie podaje swoich ustawień — widać ostatnio wysłane.</InfoTip></h3>
           <button class="iconbtn" aria-label="Zamknij" @click="emit('close')"><Icon name="x" /></button>
         </div>
-        <p class="cs-hint">Przez ATEM (wejście {{ input }}). W kamerze: Ustawienia → Setup → numer kamery ATEM = {{ input }}. Kamera nie podaje swoich ustawień — widać ostatnio wysłane.</p>
 
         <div class="cs-grid">
           <span class="cs-lbl">Ostrość</span>
