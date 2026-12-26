@@ -19,7 +19,9 @@ import { useYouTube, ytTitle } from './useYouTube'
 
 export const SCENE_NAME: Record<string, string> = Object.fromEntries(SCENES)
 export const CORNERS = [['tl', '↖', 'Lewy górny róg'], ['tr', '↗', 'Prawy górny róg'], ['bl', '↙', 'Lewy dolny róg'], ['br', '↘', 'Prawy dolny róg']]
-export type DeskTab = 'media' | 'proj' | 'slides' | 'music'
+export type BaseTab = 'media' | 'proj' | 'slides' | 'music'
+export type InfoTab = 'scene' | 'lower' | 'verse' | 'prayer' | 'banner' | 'qr' // ustawienia tego, co właśnie włączone
+export type DeskTab = BaseTab | InfoTab
 
 function createDesk(service: Ref<Service | null>) {
   const atem = useAtem()
@@ -54,7 +56,32 @@ function createDesk(service: Ref<Service | null>) {
   const deskMode = ref<'live' | 'prep'>('live') // Studio albo Przygotowanie (presety)
   const prepKind = ref<PresetKind>('cd')
   const prepId = ref('') // preset otwarty w Przygotowaniu
-  watch(() => studio.preview.scene, sc => { if (sc === 'media') deskTab.value = 'media' })
+  // Ustawienia sceny i włączonych nakładek są zakładkami obok Biblioteki (a nie nad nią): pojawiają się i otwierają po włączeniu,
+  // znikają po zdjęciu — wtedy wraca poprzednie źródło.
+  const verseOpen = ref(!!studio.program.verse)
+  let baseTab: BaseTab = 'media'
+  const infoTabs = computed<InfoTab[]>(() => {
+    const p = studio.preview, l: InfoTab[] = []
+    if (['countdown', 'end', 'life', 'split', 'projector'].includes(p.scene) || studio.program.scene === 'countdown') l.push('scene')
+    if (p.lowerThird) l.push('lower')
+    if (verseOpen.value) l.push('verse')
+    if (p.prayer) l.push('prayer')
+    if (p.endOvl) l.push('banner')
+    if (p.qr) l.push('qr')
+    return l
+  })
+  const isInfo = (t: DeskTab): t is InfoTab => !['media', 'proj', 'slides', 'music'].includes(t)
+  watch(deskTab, t => { if (!isInfo(t)) baseTab = t })
+  watch(infoTabs, (now, was) => {
+    const fresh = now.filter(t => !was.includes(t))
+    if (fresh.length) deskTab.value = fresh[fresh.length - 1]
+    else if (isInfo(deskTab.value) && !now.includes(deskTab.value)) deskTab.value = baseTab
+  })
+  watch(() => studio.preview.scene, sc => {
+    if (sc === 'media') deskTab.value = 'media'
+    else if (['countdown', 'end', 'life', 'split'].includes(sc)) deskTab.value = 'scene'
+    else if (deskTab.value === 'scene') deskTab.value = baseTab
+  })
 
   // ikonka w zwiniętej kolumnie: rozwija kolumnę i daną sekcję
   function unrail(which: 'yt' | 'cue' | 'svc') { settings.railFolded = false; settings[({ yt: 'ytFolded', cue: 'cueFolded', svc: 'svcFolded' } as const)[which]] = false }
@@ -95,6 +122,7 @@ function createDesk(service: Ref<Service | null>) {
       : b ? { v: (youtube.thumbOf(b.id) ? 'plan się zmienił' : 'nieustawiona') + ' — kliknij, żeby ustawić z planu', cls: 'wait', act: () => youtube.askThumb(b, svc) }
       : { v: auto ? 'ustawi się przy starcie (z planu)' : 'wyłączona', cls: auto ? 'ok' : '' }
     return [
+      { k: 'YouTube', v: youtube.yt.value.loggedIn ? youtube.yt.value.channel || 'połączony' : 'niepołączony — połącz konto kanału', cls: youtube.yt.value.loggedIn ? 'ok' : 'bad', act: youtube.yt.value.loggedIn ? undefined : () => youtube.ytLogin() },
       { k: 'Kamera', v: cam || 'brak — wybierz', cls: cam ? 'ok' : 'bad', cfg: true },
       { k: 'Dźwięk', v: !mic ? 'bez dźwięku' : heard ? mic : 'cisza: ' + mic, cls: mic && heard ? 'ok' : 'wait', cfg: true },
       { k: 'Rzutnik', ...proj, cfg: true },
@@ -125,7 +153,7 @@ function createDesk(service: Ref<Service | null>) {
   // klik w punkt: jego poprawka (miniatura, tytuł, nagrywanie) albo ustawienia nadawania
   function fixReady(r: { act?: () => void, cfg?: boolean }) { if (r.act) r.act(); else if (r.cfg) openCfg() }
 
-  return { service, ...atem, ...youtube, ...devices, ...broadcast, ...liveChat, ...health, ...projectors, ...media, pip, deskTab, deskMode, prepKind, prepId, unrail, openCfg, lyricsInfo, readiness, ownChecks, ownDone, tickOwn, addOwn, dropOwn, readyCount, readyTotal, fixReady }
+  return { service, ...atem, ...youtube, ...devices, ...broadcast, ...liveChat, ...health, ...projectors, ...media, pip, verseOpen, infoTabs, deskTab, deskMode, prepKind, prepId, unrail, openCfg, lyricsInfo, readiness, ownChecks, ownDone, tickOwn, addOwn, dropOwn, readyCount, readyTotal, fixReady }
 }
 
 export type Desk = ReturnType<typeof createDesk>

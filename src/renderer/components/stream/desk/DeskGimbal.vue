@@ -5,11 +5,10 @@ import Icon from '@/components/common/Icon.vue'
 import InfoTip from '@/components/common/InfoTip.vue'
 import { settings } from '@/stores'
 import { addGimbal, check, motorName, motorsOf, gimbals, label, reconnect, removeGimbal, rename, scan } from '@/services/gimbal'
-import { newRemoteKey, remote, remoteVideo, startRemote } from '@/services/gimbal/remote'
+import { newRemoteKey, remote, remoteVideo } from '@/services/gimbal/remote'
 
 // Gimbale DJI (prawa kolumna Streamu): łączenie, nazwy, stan silnika zoomu, pilot kamer na telefonie (kod QR) i dziennik.
 // Samo sterowanie (ujęcia, joystick, zoom) — w pasku „Kamery” pod scenami.
-startRemote()
 const fold = () => { settings.gimbalFolded = !settings.gimbalFolded }
 const live = () => gimbals.filter(g => g.state === 'on').length
 const qr = computed(() => { if (!remote.url) return ''; const q = qrcode(0, 'M'); q.addData(remote.url); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) })

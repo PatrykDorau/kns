@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { settings } from '@/stores'
-import { differs, music, previewCanvas, programMonitor, reconnectCamera, setFps, stopMusic, studio, take } from '@/services/studio'
+import { differs, pendingWhat, music, previewCanvas, programMonitor, reconnectCamera, setFps, stopMusic, studio, take } from '@/services/studio'
 import { api } from '@/stores'
 import Icon from '@/components/common/Icon.vue'
 import MusicEq from './MusicEq.vue'
@@ -11,6 +11,7 @@ import type { Look } from '@/types'
 // rzutnik widać na tym wyglądzie (scena „Rzutnik” albo okienko z rzutnikiem) — wtedy stan łącza z rzutnikiem obok
 const showsProj = (L: Look) => L.scene === 'projector' || (L.omedia === PROJ_MEDIA && L.ovl !== 'off' && L.scene !== 'media')
 import AudioMeter from './AudioMeter.vue'
+import RunBar from './RunBar.vue'
 import LiveChat from './LiveChat.vue'
 // chat — czat na żywo przypięty w tej kolumnie, pod dźwiękiem (układ „kolumna”)
 const props = defineProps<{ chat?: boolean }>()
@@ -23,6 +24,8 @@ watch(stageEl, el => { if (el) { setFps(settings.streamFps); el.appendChild(prog
 watch(pvEl, el => { if (el) el.appendChild(previewCanvas()) }, { flush: 'post' })
 
 const pending = computed(() => !studio.direct && differs())
+const what = computed(() => { const l = pending.value ? pendingWhat() : []; return l.slice(0, 2).join(', ') + (l.length > 2 ? ' +' + (l.length - 2) : '') })
+const whatAll = computed(() => (pending.value ? pendingWhat().join(', ') : ''))
 
 // Kamera na wizji: z ATEM po sieci — nazwa wejścia, które mikser ma na wyjściu (np. „Sony”); bez tego — urządzenie USB.
 const atem = ref<any>(null)
@@ -165,13 +168,14 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
   </div>
   <div class="mons-side">
   <div class="desk-take">
-    <button class="desk-take-btn" :class="{ ready: pending }" :disabled="studio.direct || !pending" :title="pending ? 'Podgląd różni się od wizji — sprawdź i wyślij (płynnie)' : 'Podgląd i wizja są takie same'" @click="take">Na wizję ▸</button>
+    <button class="desk-take-btn" :class="{ ready: pending }" :disabled="studio.direct || !pending" :title="pending ? 'Widzowie zobaczą: ' + (whatAll || 'podgląd') : 'Podgląd i wizja są takie same'" @click="take"><b>Na wizję ▸</b><small v-if="what">{{ what }}</small></button>
     <small v-if="studio.direct" class="muted">Zmiany idą od razu na wizję</small>
     <span class="spacer"></span>
     <span v-if="music.playing" class="desk-music-pill" :title="'Podkład: ' + musicName"><MusicEq /><span>{{ musicName }}</span><button class="small" @click="stopMusic(3)">Wycisz</button></span>
   </div>
   <!-- dźwięk transmisji: zawsze na widoku, obok obrazu -->
   <AudioMeter />
+  <RunBar />
   </div>
   </div>
   <div v-if="chat" class="mons-chat"><LiveChat docked /></div>

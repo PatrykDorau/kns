@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { parseRef, passage, refLabel, sup, toSlides } from '@/services/bible'
 import { bible, bible2, importBible, loadBible, nearestService, settings } from '@/stores'
-import { setVerse, studio, verseOff, verseToProgram } from '@/services/studio'
+import { setVerse, studio, verseOff } from '@/services/studio'
 import { VERSE_DEFAULT } from '@/services/studio/cards'
 import PresetPicker from './PresetPicker.vue'
 
@@ -33,11 +33,11 @@ const hint = computed(() => {
   return book.value && !verses.value.length ? 'W tym przekładzie nie ma takiego fragmentu.' : ''
 })
 const onAir = computed(() => !!studio.program.verse)
-const sent = computed(() => JSON.stringify(studio.program.verse || null) === JSON.stringify(payload.value))
+const emit = defineEmits<{ close: [] }>()
 let moved = false
 watch([refText, per, which], () => { at.value = 0 })
 // podgląd idzie za wyborem; na wizji zmienia się tylko slajd tego samego fragmentu
-watch(payload, v => { setVerse(v, !!v && onAir.value && moved); moved = false }, { immediate: true })
+watch(payload, v => { setVerse(v, !!v && (studio.direct || (onAir.value && moved))); moved = false }, { immediate: true })
 
 function go(d: number) { moved = true; at.value = Math.max(0, Math.min(slides.value.length - 1, at.value + d)) }
 async function load(slot: 0 | 1) {
@@ -73,14 +73,13 @@ async function load(slot: 0 | 1) {
       <button class="iconbtn" :disabled="at >= slides.length - 1" title="Następny" aria-label="Następny werset" @click="go(1)"><Icon name="right" /></button>
       <span class="spacer"></span>
       <button v-if="bible && !bible2" class="small" title="Plik zostaje na tym komputerze" @click="load(1)"><Icon name="import" />Dodaj drugi przekład…</button>
-      <button class="desk-send" :class="{ ready: payload && !sent }" :disabled="!payload || sent" @click="verseToProgram"><Icon name="play" />Na wizję</button>
-      <button class="desk-x" :disabled="!onAir" title="Zdejmij z wizji" aria-label="Zdejmij werset" @click="verseOff"><Icon name="x" /></button>
+      <button class="desk-x" title="Zdejmij werset" aria-label="Zdejmij werset" @click="verseOff(); emit('close')"><Icon name="x" /></button>
     </div>
   </section>
 </template>
 
 <style scoped>
-.verse-panel { display: grid; gap: 8px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.verse-panel { display: grid; gap: 8px; }
 .verse-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .verse-row .searchbox { flex: 1 1 200px; }
 .verse-row select { max-width: 220px; }

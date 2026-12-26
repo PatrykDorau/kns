@@ -85,7 +85,7 @@ async function fromService() {
       <span class="desk-media-meta"><b :title="label(it)">{{ label(it) }}</b><small>{{ mediaKind(it) }}<template v-if="it.type === 'scene'"> · {{ (it.entries || []).length }} slajdów</template></small></span>
       <span class="desk-media-act">
         <button :class="{ on: pvFull?.id === it.id }" title="Na cały ekran (scena Media)" @click="showMediaFull(it.id)"><Icon name="monitor" />Na ekran</button>
-        <button :class="{ on: pvOver?.id === it.id || !!pipOf(it.id) }" :title="it.type === 'text' ? 'Napis na całym kadrze — od razu na wizję (po potwierdzeniu)' : 'PIP: w okienku w rogu — najpierw na podglądzie (kilka naraz — w „Nakładkach”)'" @click="it.type === 'text' ? (pvOver?.id === it.id ? setOverlayMode('off') : overlayItem(it)) : togglePip(it.id)"><Icon name="layers" />Nakładka</button>
+        <button :class="{ on: pvOver?.id === it.id || !!pipOf(it.id) }" :title="it.type === 'text' ? 'Napis na całym kadrze — na podgląd' : 'PIP: w okienku w rogu — najpierw na podglądzie (kilka naraz — w „Nakładkach”)'" @click="it.type === 'text' ? (pvOver?.id === it.id ? setOverlayMode('off') : overlayItem(it)) : togglePip(it.id)"><Icon name="layers" />Nakładka</button>
       </span>
       <label v-if="it.type === 'scene'" class="desk-media-auto" title="Slajdy zmieniają się same, gdy prezentacja jest na wizji">
         <input type="checkbox" :checked="!!it.mAuto" @change="it.mAuto = ($event.target as HTMLInputElement).checked"> same co

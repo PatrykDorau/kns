@@ -1868,3 +1868,10 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .desk-media-it .desk-ann-src { flex-wrap: wrap; }
 .desk-media-it .desk-ann-src select { flex: 1 1 100%; width: 100%; min-width: 0; }
 .desk-media-act button svg { width: 14px; height: 14px; flex: none; }
+
+/* „Na wizję” mówi, co wyśle */
+.desk-take-btn small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 600; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 1000px) {
+  /* niskie okno: ekrany oddają trochę miejsca paskowi przebiegu, żeby kolumna się nie przewijała */
+  .desk.cols .mon-scr { max-width: calc((100vh - 325px) / 2 * 16 / 9); }
+}

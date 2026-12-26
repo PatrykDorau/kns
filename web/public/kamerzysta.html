@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111">
+<title>Kamerzysta — Kościół Na Skale</title>
+<!-- Ekran kamerzysty: na żywo obraz z wizji (ATEM po USB z komputera Streamu, bezpośrednio przez WebRTC) i ramka: czerwona —
+     jego kamera jest na wizji, żółta — przygotuj się, szara — poza wizją. Adres: /kamerzysta?k=KLUCZ (kod QR: Stream →
+     „Sygnały dla kamerzysty”). Tylko pokazuje, niczym nie steruje. Stan przychodzi co 4 s; gdy przestaje, ekran wyraźnie mówi,
+     że nie wiadomo — nieaktualna ramka byłaby gorsza niż żadna. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 16px/1.35 Inter, system-ui, "Segoe UI", sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; --c: #4a4a4a; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--c); }
+  #app.live { --c: #e5202a; } #app.ready { --c: #f0a51e; } #app.lost { --c: #1c1c1c; }
+  #top { flex: none; display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 10px 16px; text-align: center; font-size: clamp(26px, 8vw, 52px); font-weight: 800; line-height: 1.05; }
+  #app.ready #top { color: #221500; }
+  #box { position: relative; flex: 1; min-height: 0; margin: 0 10px; background: #000; border-radius: 10px; overflow: hidden; }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #c9c9c9; background: rgba(0, 0, 0, .55); }
+  #foot { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 58px; font-size: 15px; }
+  #app.ready #foot { color: #221500; }
+  #info { flex: 1; min-width: 0; }
+  button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, .35); color: #fff; font: 600 15px/1 inherit; font-family: inherit; }
+  @media (orientation: landscape) { #top { min-height: 0; padding: 6px; font-size: 30px; } #foot { min-height: 0; padding: 6px 12px; } button { min-height: 36px; } }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app" class="lost">
+  <div id="top" role="status" aria-live="assertive">Łączę…</div>
+  <div id="box"><video id="vid" muted playsinline autoplay></video><div id="msg">Szukam komputera ze Streamem…</div></div>
+  <div id="foot"><span id="info"></span><button id="snd">Włącz dźwięk</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+  const $ = id => document.getElementById(id)
+  const key = (new URLSearchParams(location.search).get('k') || '').replace(/[^\w-]/g, '')
+  const me = Math.random().toString(36).slice(2, 12)
+  const TXT = { live: 'JESTEŚ NA WIZJI', ready: 'PRZYGOTUJ SIĘ', off: 'POZA WIZJĄ' }
+  let ch = null, ok = false, retry = 0, state = '', heard = 0, audio = null
+
+  // ---- stan
+  function show(s, m) {
+    const changed = s !== state
+    state = s
+    $('app').className = s
+    $('top').textContent = s === 'lost' ? 'BRAK POŁĄCZENIA' : TXT[s]
+    if (m) $('info').textContent = s === 'live' ? 'Trzymaj kadr' : s === 'ready' && !m.cam ? 'Na streamie teraz: ' + m.scene : m.cam ? (m.prog ? 'Na wizji: ' + m.prog : '') : 'Na streamie: ' + m.scene
+    if (s === 'lost') $('info').textContent = heard ? 'Nie wiadomo, czy jesteś na wizji' : ''
+    if (changed && s !== 'lost') signal(s)
+  }
+  // dwa krótkie wysokie — na wizji; jeden średni — uwaga; jeden długi niski — poza wizją (jak w sygnałach w aplikacji)
+  function signal(s) {
+    navigator.vibrate && navigator.vibrate(s === 'live' ? [180, 90, 180] : s === 'ready' ? [120] : [350])
+    if (!audio) return
+    const tone = (f, at, d) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, audio.currentTime + at); g.gain.exponentialRampToValueAtTime(.35, audio.currentTime + at + .02); g.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + at + d); o.connect(g).connect(audio.destination); o.start(audio.currentTime + at); o.stop(audio.currentTime + at + d) }
+    if (s === 'live') { tone(1200, 0, .14); tone(1200, .22, .14) } else if (s === 'ready') tone(800, 0, .22); else tone(330, 0, .5)
+  }
+  $('snd').onclick = () => { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); $('snd').classList.add('hide'); if (TXT[state]) signal(state) }
+
+  // ---- podgląd (WebRTC)
+  const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
+  let pc = null, asked = 0, frame = false
+  const send = m => { if (ok) ch.send({ type: 'broadcast', event: 'm', payload: m }).catch(() => {}) }
+  const msg = t => { $('msg').textContent = t; $('msg').classList.toggle('hide', !t) }
+  function closePc(tell) { if (pc) { pc.close(); pc = null } if (tell) send({ t: 'bye', id: me }); $('vid').srcObject = null; frame = false }
+  function want() { closePc(false); asked = Date.now(); msg('Łączę podgląd…'); send({ t: 'want', id: me }) }
+  async function offer(sdp) {
+    closePc(false)
+    const p = pc = new RTCPeerConnection({ iceServers: ICE })
+    p.ontrack = e => { $('vid').srcObject = e.streams[0] || new MediaStream([e.track]); $('vid').play().catch(() => {}) }
+    p.onicecandidate = e => { if (e.candidate) send({ t: 'ice', from: me, c: e.candidate.toJSON() }) }
+    p.onconnectionstatechange = () => { if (p !== pc) return; if (['failed', 'disconnected'].includes(p.connectionState)) { msg('Podgląd się rozłączył — ponawiam. Najlepiej działa w tym samym Wi-Fi co komputer.'); setTimeout(() => { if (p === pc) want() }, 4000) } }
+    await p.setRemoteDescription({ type: 'offer', sdp }); await p.setLocalDescription(await p.createAnswer())
+    send({ t: 'answer', id: me, sdp: p.localDescription.sdp })
+  }
+  $('vid').addEventListener('playing', () => { frame = true; msg('') })
+
+  function onMsg(m) {
+    if (m.t === 'state' && TXT[m.state]) { const back = Date.now() - heard > 10000; heard = Date.now(); show(m.state, m); if (back && !frame) want() }
+    else if (m.t === 'offer' && m.to === me) offer(m.sdp).catch(() => msg('Podgląd nie działa w tej przeglądarce. Ramka działa dalej.'))
+    else if (m.t === 'ice' && m.to === me && pc) pc.addIceCandidate(m.c).catch(() => {})
+  }
+  function open() {
+    const c = sb.channel('kamerzysta-' + key, { config: { broadcast: { self: false } } })
+    ch = c; ok = false
+    c.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload) onMsg(payload) })
+    c.subscribe(s => {
+      if (ch !== c) return
+      if (s === 'SUBSCRIBED') { ok = true; retry = 0; send({ t: 'hello', id: me }) }
+      else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(s)) { ok = false; setTimeout(() => { const old = ch; open(); sb.removeChannel(old).catch(() => {}) }, Math.min(10000, 1000 * 2 ** retry++)) }
+    })
+  }
+  const sb = supabase.createClient('https://igkjlgdpvgdeqfqctnnf.supabase.co', 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI', { auth: { persistSession: false, autoRefreshToken: false } })
+  if (!key) { $('top').textContent = 'Kamerzysta'; msg('Zeskanuj kod QR z komputera: Stream → „Sygnały dla kamerzysty” → „Podgląd na telefonie”.'); $('snd').classList.add('hide') }
+  else {
+    open()
+    setInterval(() => {
+      if (Date.now() - heard > 10000 && state !== 'lost') show('lost')
+      if (heard && !frame && Date.now() - asked > 15000 && Date.now() - heard < 10000) want()
+    }, 1000)
+    setInterval(() => send({ t: 'hello', id: me }), 8000)
+    const wake = () => navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {})
+    wake()
+    document.addEventListener('visibilitychange', () => { if (document.hidden) closePc(true); else { wake(); audio && audio.resume(); send({ t: 'hello', id: me }); want() } })
+    addEventListener('pagehide', () => closePc(true))
+  }
+</script>
+</body>
+</html>

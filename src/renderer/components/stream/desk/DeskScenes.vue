@@ -19,7 +19,7 @@ const SCENE_HELP: Record<string, string> = {
 
 // Przyciski scen transmisji: zaznaczona — na podglądzie (zielona ramka), na wizji — czerwona.
 // Miniatury (stałe obrazki, domyślnie) albo same napisy — przełącznik na końcu paska.
-// Dwuklik: scena od razu na wizję z jej domyślnym wyglądem. Prawy przycisk: zapisz / usuń domyślny wygląd.
+// Dwuklik: scena z jej domyślnym wyglądem (też na podgląd). Prawy przycisk: zapisz / usuń domyślny wygląd.
 const thumbs = () => settings.sceneThumbs !== false
 // Miniatury są stałe, ale po zmianie wyglądu (preset planszy, nakładki, tło, materiał na podglądzie) rysują się od nowa —
 // raz, pół sekundy po ostatniej zmianie (bez pracy w tle, gdy nic się nie zmienia)
@@ -34,7 +34,7 @@ function openMenu(e: MouseEvent, id: string, name: string) {
 }
 function save() { const id = menu.value!.id; saveSceneDefault(id); refreshThumbs(id); menu.value = null }
 function clear() { const id = menu.value!.id; clearSceneDefault(id); refreshThumbs(id); menu.value = null }
-const tip = (id: string, name: string, key: string) => (studio.program.scene === id ? 'Na wizji · ' : '') + SCENE_HELP[id] + '\n\nKlik — na podgląd (' + key + '). Dwuklik — od razu na wizję' + (sceneDefault(id) ? ' z domyślnym wyglądem' : '') + '. Prawy przycisk — domyślny wygląd „' + name + '”.'
+const tip = (id: string, name: string, key: string) => (studio.program.scene === id ? 'Na wizji · ' : '') + SCENE_HELP[id] + '\n\nKlik — na podgląd (' + key + '). ' + (sceneDefault(id) ? 'Dwuklik — z domyślnym wyglądem. ' : '') + ' Prawy przycisk — domyślny wygląd „' + name + '”.'
 </script>
 
 <template>
@@ -43,7 +43,7 @@ const tip = (id: string, name: string, key: string) => (studio.program.scene ===
     <button v-for="([id, name], i) in SCENES" :key="id" class="sc" :class="{ on: studio.preview.scene === id, live: studio.program.scene === id }" :aria-pressed="studio.preview.scene === id" :title="tip(id, name, SCENE_KEYS[i])" @click="setScene(id)" @dblclick="goScene(id)" @contextmenu.prevent="openMenu($event, id, name)">
       <SceneThumb v-if="thumbs()" :id="id" />
       <span class="sc-name">{{ name }}</span><kbd class="scene-key">{{ SCENE_KEYS[i] }}</kbd>
-      <i v-if="sceneDefault(id)" class="sc-def" title="Ma domyślny wygląd — dwuklik daje go od razu na wizję">★</i>
+      <i v-if="sceneDefault(id)" class="sc-def" title="Ma domyślny wygląd — dwuklik ustawia go na podglądzie">★</i>
       <em v-if="thumbs() && studio.program.scene === id" class="sc-tag pg">WIZJA</em>
       <em v-else-if="thumbs() && studio.preview.scene === id && !studio.direct" class="sc-tag pv">PODGLĄD</em>
     </button>
@@ -55,7 +55,7 @@ const tip = (id: string, name: string, key: string) => (studio.program.scene ===
       <b>Domyślny wygląd „{{ menu.name }}”</b>
       <button role="menuitem" :disabled="studio.preview.scene !== menu.id" @click="save"><Icon name="check" />Zapisz obecny podgląd</button>
       <small v-if="studio.preview.scene !== menu.id">Najpierw ustaw tę scenę na podglądzie z nakładkami, jakie chcesz.</small>
-      <small v-else>Zapisze nakładki, okienka PIP i materiał z podglądu. Dwuklik na scenie da je od razu na wizję.</small>
+      <small v-else>Zapisze nakładki, okienka PIP i materiał z podglądu. Dwuklik na scenie ustawi je na podglądzie.</small>
       <button v-if="sceneDefault(menu.id)" role="menuitem" @click="clear"><Icon name="x" />Usuń domyślny</button>
     </div>
   </Teleport>

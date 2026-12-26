@@ -165,6 +165,12 @@
   to = "/kamery.html"
   status = 200
 
+# ekran kamerzysty (telefon) — podgląd wizji i ramka „jesteś na wizji”
+[[redirects]]
+  from = "/kamerzysta"
+  to = "/kamerzysta.html"
+  status = 200
+
 # ekran sceny (kaznodzieja, zespół) — telewizor, tablet; to, co na rzutniku, czas kazania, wiadomości od technika
 [[redirects]]
   from = "/scena"

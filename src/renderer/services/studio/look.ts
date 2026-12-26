@@ -2,7 +2,7 @@
 // (z przenikaniem) — chyba że włączone „Od razu na wizję”.
 import { itemById, settings } from '@/stores'
 import type { Look } from '@/types'
-import { studio } from './state'
+import { CAM_SRC, SCENES, studio } from './state'
 import { CD_DEFAULT, END_DEFAULT, LIFE_DEFAULT, QR_DEFAULT, bannerSet, lowerNow } from './cards'
 
 // Bieżący wygląd plansz z ustawień (kopia) — wizja dostaje go przy „Na wizję”, podgląd zawsze rysuje z ustawień.
@@ -23,7 +23,29 @@ const same = (a, b) => a.scene === b.scene && a.lowerThird === b.lowerThird && a
   && !!a.endOvl === !!b.endOvl && !!a.prayer === !!b.prayer && !!a.qr === !!b.qr && sameStyles(a, b) && a.media === b.media && a.omedia === b.omedia && a.ovl === b.ovl && a.mpos.corner === b.mpos.corner && a.mpos.size === b.mpos.size
   && JSON.stringify(a.pips || []) === JSON.stringify(b.pips || []) && (a.scene !== 'split' || JSON.stringify(a.split || null) === JSON.stringify(b.split || null))
 // kod QR bez linku nie ma czego wysłać — nie liczy się jako zmiana
-export const differs = () => !same({ ...studio.preview, qr: studio.preview.qr && qrReady() }, studio.program) || bannerPending() || prayerPending() || lowerPending() || qrPending()
+export const versePending = () => !!studio.preview.verse && JSON.stringify(studio.preview.verse) !== JSON.stringify(studio.program.verse || null)
+export const differs = () => !same({ ...studio.preview, qr: studio.preview.qr && qrReady() }, studio.program) || bannerPending() || prayerPending() || lowerPending() || qrPending() || versePending()
+// co zmieni „Na wizję” — do napisu na przycisku, żeby było wiadomo, co się wyśle
+export function pendingWhat(): string[] {
+  const p = studio.preview, g = studio.program, out: string[] = []
+  const pick = (k: string) => JSON.stringify(p[k] || null) !== JSON.stringify(g[k] || null)
+  if (p.scene !== g.scene) out.push('scena ' + (SCENES.find(s => s[0] === p.scene)?.[1] || p.scene))
+  else if ((p.scene === 'media' && p.media !== g.media) || (p.scene === 'split' && pick('split'))) out.push('nowa zawartość')
+  else if (!sameStyles(p, g)) out.push('wygląd planszy')
+  const flag = (now: boolean, was: boolean, changed: boolean, name: string) => { if (now && (!was || changed)) out.push(name); else if (!now && was) out.push('bez: ' + name) }
+  flag(!!p.lowerThird, !!g.lowerThird, lowerPending(), 'pasek mówcy')
+  flag(!!p.verse, !!p.verse && !!g.verse, versePending(), 'werset')
+  flag(!!p.prayer, !!g.prayer, prayerPending(), 'modlitwa')
+  flag(!!p.endOvl, !!g.endOvl, bannerPending(), 'baner')
+  flag(!!p.qr && qrReady(), !!g.qr, qrPending(), 'kod QR')
+  if (pick('pips') || !!p.pip.on !== !!g.pip.on || (p.pip.on && pick('pip'))) out.push('okienka PIP')
+  if (p.ovl !== g.ovl || (p.ovl !== 'off' && p.omedia !== g.omedia)) out.push(p.ovl === 'off' ? 'bez: napis na kadrze' : 'napis na kadrze')
+  return out
+}
+// czy na tym wyglądzie widać kamerę (scena z kamerą, okno albo okienko z kamerą)
+export const showsCamera = (l: Look) => ['camera', 'life'].includes(l.scene) || (l.scene === 'split' && [l.split?.a, l.split?.b].includes(CAM_SRC)) || !!l.pip?.on || (l.pips || []).some(p => p.src === CAM_SRC)
+// co zrobić po każdym „Na wizję” (przebieg nabożeństwa: następny punkt, ujęcie, napisy)
+export const takeHooks = new Set<() => void>()
 export function toProgram(fn) {
   const before = snap(studio.program)
   fn(studio.program)
@@ -40,8 +62,8 @@ export function change(fn) {
   if (studio.direct) toProgram(fn)
 }
 export function setScene(id) { change(l => { l.scene = id }) }
-// Domyślny wygląd sceny (nakładki, okienka, materiał, „Dwa okna”) — zapisany z podglądu; dwuklik na scenie: od razu na wizję
-// z tym wyglądem (bez domyślnego — scena z obecnymi nakładkami podglądu). Napisy pieśni i werset — bez zmian.
+// Domyślny wygląd sceny (nakładki, okienka, materiał, „Dwa okna”) — zapisany z podglądu; dwuklik na scenie daje go
+// na podgląd (bez domyślnego — scena z obecnymi nakładkami podglądu). Napisy pieśni i werset — bez zmian.
 const DEF_KEYS = ['lowerThird', 'endOvl', 'prayer', 'qr', 'pip', 'media', 'omedia', 'ovl', 'mpos', 'pips', 'split'] as const
 export const sceneDefault = (id: string) => settings.sceneDefaults?.[id] || null
 export function saveSceneDefault(id: string) {
@@ -52,14 +74,14 @@ export function saveSceneDefault(id: string) {
 export function clearSceneDefault(id: string) { const all = { ...(settings.sceneDefaults || {}) }; delete all[id]; settings.sceneDefaults = all }
 // wygląd sceny do miniatury: domyślny albo obecny podgląd z tą sceną (kopia)
 export const sceneLook = (id: string): Look => ({ ...copy(studio.preview), ...copy(sceneDefault(id) || {}), scene: id })
+// dwuklik: scena z domyślnym wyglądem — na podgląd (na wizję tylko przyciskiem „Na wizję”)
 export function goScene(id: string) {
   const d = sceneDefault(id)
   change(l => { if (d) Object.assign(l, copy(d)); l.scene = id; if (l.lowerThird) l.lowerAt = performance.now() })
-  if (!studio.direct) take()
 }
-// Nakładki (pasek mówcy, modlitwa, baner, napis na cały kadr) — od razu na wizji i podglądzie (pulpit pyta wcześniej
-// o potwierdzenie); wyłączenie — od razu. PIP (kamera, materiał w rogu) — najpierw na podgląd, na wizję przyciskiem
-// „Na wizję” przy PIP (albo całym „Na wizję”); wyłączenie PIP — od razu z wizji i podglądu.
+// Nakładki i okienka PIP: włączenie i zmiany — na podgląd, na wizję jednym przyciskiem „Na wizję”; zdjęcie — od razu
+// z wizji i podglądu. Wyjątek: napisy pieśni i „Teraz gra” (jeden przełącznik dla obu). Funkcje set…(true) — tylko przy
+// „Od razu na wizję”.
 function both(fn) { fn(studio.preview); toProgram(fn) }
 // wyjazd tylko tam, gdzie pasek był — schowanie z samego podglądu nie gra animacji na wizji
 const lt = v => l => { if (v) l.lowerAt = performance.now(); else if (l.lowerThird) l.lowerOff = performance.now(); l.lowerThird = v }
@@ -135,7 +157,7 @@ export function pipToProgram() { const p = { ...studio.preview.pip }; toProgram(
 export function mediaPipToProgram() { const { omedia, ovl } = studio.preview, mpos = { ...studio.preview.mpos }; toProgram(l => { l.omedia = omedia; l.ovl = ovl; l.mpos = mpos }) }
 // „Na wizję”: podgląd przechodzi na wizję (przenikanie), podgląd zostaje bez zmian.
 // (napisy mają jeden przełącznik dla podglądu i wizji — „Na wizję” ich nie zmienia)
-export function take() { const p = snap(studio.preview); toProgram(l => { Object.assign(l, { scene: p.scene, lowerThird: p.lowerThird, lowerLook: p.lowerThird ? lowerSet() : l.lowerLook, endOvl: p.endOvl, banner: p.endOvl ? bannerCopy() : null, prayer: p.prayer, prayerLook: p.prayer ? prayerSet() : null, qr: !!p.qr && qrReady(), qrLook: p.qr && qrReady() ? qrSet() : null, styles: studio.direct ? null : liveStyles(), pip: p.pip, media: p.media, omedia: p.omedia, ovl: p.ovl, mpos: p.mpos, pips: p.pips, split: p.split }) }); onAirPreset('cd', 'end', 'life', 'banner', 'prayer', 'lower', 'qr') }
+export function take() { const p = snap(studio.preview); toProgram(l => { Object.assign(l, { scene: p.scene, lowerThird: p.lowerThird, lowerLook: p.lowerThird ? lowerSet() : l.lowerLook, endOvl: p.endOvl, banner: p.endOvl ? bannerCopy() : null, prayer: p.prayer, prayerLook: p.prayer ? prayerSet() : null, qr: !!p.qr && qrReady(), qrLook: p.qr && qrReady() ? qrSet() : null, styles: studio.direct ? null : liveStyles(), pip: p.pip, media: p.media, omedia: p.omedia, ovl: p.ovl, mpos: p.mpos, pips: p.pips, split: p.split, verse: p.verse || l.verse }) }); onAirPreset('cd', 'end', 'life', 'banner', 'prayer', 'lower', 'qr'); if (p.verse) onAirPreset('verse'); for (const f of takeHooks) f() }
 export function setDirect(v) { studio.direct = !!v; if (v) take(); else studio.program.styles = liveStyles() }
 // Wygląd na start (zapamiętane okienko): ten sam na podglądzie i wizji.
 export function initLook(pip) { for (const l of [studio.preview, studio.program]) l.pip = { ...l.pip, ...pip }; studio.program.styles = studio.direct ? null : liveStyles() }

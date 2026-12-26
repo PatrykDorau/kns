@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import Icon from '@/components/common/Icon.vue'
 import { nearestService, settings } from '@/stores'
 import { sermonThumb } from '@/services/studio/cards'
-import ReadyList from './ReadyList.vue'
 import GoLiveModal from './GoLiveModal.vue'
 import { cancelStart, leftText, planned } from './plannedStart'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { PRIVACY, when } from '@/composables/stream/useYouTube'
 
-// Start transmisji: co nadajemy, gotowość, start i koniec. Lista sprawdza się sama i pokazuje to, co wymaga uwagi;
-// własne punkty odhacza się ręcznie, a następnego dnia wracają puste. Konto i klucz YouTube są w osobnej sekcji.
-const { yt, ytBusy, upcoming, chosenId, chosen, newTitle, nextTitle, privacy, live, liveOn, liveError, liveBroadcast, stopLive, engine, lyricsInfo, readyCount, readyTotal, service, thumbBusy, thumbError, thumbKey, thumbOf, askThumb } = useDesk()
-const all = ref(false), modal = ref(false)
+// Start transmisji: co nadajemy, start i koniec. Lista „Przed startem” jest w nagłówku pulpitu, konto i klucz YouTube — w osobnej sekcji.
+const { yt, ytBusy, upcoming, chosenId, chosen, newTitle, nextTitle, privacy, live, liveOn, liveError, liveBroadcast, stopLive, engine, lyricsInfo, service, thumbBusy, thumbError, thumbKey, thumbOf, askThumb } = useDesk()
+const modal = ref(false)
 const svc = computed(() => service.value || nearestService.value)
 // podgląd miniatury z planu (karta kazania) — odświeżany po zmianie planu albo zdjęcia
 const thumb = ref(''), thumbBig = ref(false)
@@ -51,10 +48,6 @@ watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.valu
         <button v-if="chosen" class="small thumb-set" :disabled="thumbBusy" title="Wyślij miniaturę na YouTube od razu" @click="askThumb(chosen, svc)">{{ thumbBusy ? 'Wysyłam…' : 'Ustaw teraz' }}</button>
         <p v-if="thumbError" class="note bad">{{ thumbError }}</p>
       </div>
-      <button class="ready-head" :class="{ full: readyCount === readyTotal }" :aria-expanded="all" @click="all = !all">
-        <b>Gotowość {{ readyCount }} z {{ readyTotal }}</b><span>{{ all ? 'Zwiń' : 'Pokaż listę' }}</span><Icon :name="all ? 'up' : 'down'" />
-      </button>
-      <ReadyList v-if="all" all />
       <button v-if="planned.at" class="desk-golive" title="Zaplanowany start — kliknij, żeby anulować" @click="cancelStart"><i></i>Start za {{ leftText() }} · anuluj</button>
       <button v-else class="desk-golive" :disabled="ytBusy || (engine === 'simple' && !settings.streamVideo)" :title="'Rozpocznij: ' + nextTitle" @click="modal = true"><i></i>Rozpocznij transmisję…</button>
       <GoLiveModal v-if="modal" @close="modal = false" />
@@ -70,10 +63,6 @@ watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.valu
 </template>
 
 <style scoped>
-.ready-head { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 8px 10px; border: 0; border-radius: 10px; background: var(--panel2); text-align: left; }
-.ready-head b { flex: 1; color: var(--warn, #e5a93b); }
-.ready-head.full b { color: var(--ok); }
-.ready-head span { color: var(--muted); font-size: 12px; font-weight: 500; }
 .ythumb { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin-top: 10px; padding: 8px; border-radius: 12px; background: var(--panel2); }
 .thumb-img { display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; background: var(--panel3); cursor: zoom-in; }
 .thumb-img img { display: block; width: 100%; height: 100%; object-fit: cover; }

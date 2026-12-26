@@ -1,8 +1,8 @@
 // Studio streamu: cały obraz transmisji składa aplikacja (płótno 1920×1080). Moduły według tematu:
 // state (stan), look (podgląd → wizja), scenes / cards / media / projector / camera (rysowanie), audio, encoder, loop.
 export { ANN_MEDIA, CAM_SRC, PROJ_MEDIA, SCENES, OVERLAYS, frames, studio } from './state'
-export { qrPending, qrReady, setQr, setVerse, toggleMusicTag, verseOff, verseToProgram } from './look'
-export { addPip, pipsPending, pipsToProgram, removePip, setPipBox, setSplit, bannerPending, bannerToProgram, differs, lowerPending, prayerPending, initLook, clearPreviewMedia, mediaPipToProgram, pipToProgram, previewOverlay, setDirect, setEndOverlay, setLowerThird, setMediaPos, setOverlayMode, setPip, setPrayer, setScene, goScene, saveSceneDefault, clearSceneDefault, sceneDefault, showMediaFull, showMediaOverlay, take, toggleLyrics } from './look'
+export { change, qrPending, qrReady, setQr, setVerse, toggleMusicTag, verseOff, verseToProgram } from './look'
+export { addPip, pipsPending, pipsToProgram, removePip, setPipBox, setSplit, bannerPending, bannerToProgram, differs, lowerPending, prayerPending, initLook, clearPreviewMedia, mediaPipToProgram, pipToProgram, previewOverlay, setDirect, setEndOverlay, setLowerThird, setMediaPos, setOverlayMode, setPip, setPrayer, setScene, goScene, saveSceneDefault, clearSceneDefault, sceneDefault, showMediaFull, showMediaOverlay, take, takeHooks, pendingWhat, showsCamera, versePending, toggleLyrics } from './look'
 export { startCameraHold } from './camera'
 export { addCountdown, countdownLeft, setCountdown, showSlide, slideCandidates, upcomingService } from './cards'
 export { airMedia, mediaCtl, mediaSlide, ovlShown } from './media'

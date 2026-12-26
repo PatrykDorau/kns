@@ -9,8 +9,8 @@ import { useDesk } from '@/composables/stream/useStreamDesk'
 import type { Preset, PresetKind } from '@/types'
 import SpeakerPhotos from './SpeakerPhotos.vue'
 
-// Studio: wybór gotowego presetu — miniatura, nazwa, opis. Kliknięcie: na podgląd; na wizję przyciskiem na wybranym kafelku.
-// Plansze idą na wizję jak główne „Na wizję”, nakładki (baner, modlitwa) — same, bez zmiany reszty wizji.
+// Studio: wybór gotowego presetu. Kliknięcie: na podgląd; na wizję — „Na wizję”. Przycisk na kafelku zostaje tylko
+// w trybie „Od razu na wizję” (tam nie ma podglądu do wysłania).
 const props = defineProps<{ kind: PresetKind }>()
 const { deskMode, prepKind, prepId } = useDesk()
 ensurePresets()
@@ -53,13 +53,13 @@ function open(p: Preset | null) { prepKind.value = props.kind; prepId.value = p?
         </span>
       </button>
       <button class="pz-edit" :title="'Edytuj: ' + p.name" :aria-label="'Edytuj preset ' + p.name" @click="open(p)"><Icon name="pencil" /></button>
-      <div v-if="chosen === p.id && (queueLen > 1 || pending)" class="pz-acts">
+      <div v-if="chosen === p.id && (queueLen > 1 || (studio.direct && pending))" class="pz-acts">
         <span v-if="queueLen > 1" class="pz-queue">
           <button class="small" title="Poprzedni baner w kolejce" aria-label="Poprzedni baner" @click="stepBanner(-1)"><Icon name="left" /></button>
           <span role="status">{{ queueAt }} / {{ queueLen }}</span>
           <button class="small" title="Następny baner w kolejce" aria-label="Następny baner" @click="stepBanner(1)"><Icon name="right" /></button>
         </span>
-        <button v-if="pending" class="desk-send ready" :title="overlay ? 'Ten preset na wizję (reszta wizji bez zmian)' : 'Podgląd na wizję'" @click="send"><Icon name="play" />Na wizję</button>
+        <button v-if="studio.direct && pending" class="desk-send ready" :title="overlay ? 'Ten preset na wizję (reszta wizji bez zmian)' : 'Podgląd na wizję'" @click="send"><Icon name="play" />Na wizję</button>
       </div>
     </div>
     <SpeakerPhotos v-if="kind === 'lower'" quick />

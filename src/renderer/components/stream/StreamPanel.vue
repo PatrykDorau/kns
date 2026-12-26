@@ -7,6 +7,8 @@ import Brand from '@/components/common/Brand.vue'
 import Countdown from '@/components/display/Countdown.vue'
 import StreamDesk from '@/components/stream/StreamDesk.vue'
 import { reconnectCamera, studio } from '@/services/studio'
+import { camView, newCamKey, setTally, startCamView } from '@/services/camView'
+import qrcode from 'qrcode-generator'
 import { api, cameraLock, cloud, servicePlace, serviceTime, nearestService, now, prettyDate, role, services, settings, songs, sortedServices, uid, today, DEFAULT_TIME } from '@/stores'
 import { addMinutes, categoryName } from '@web/services/church'
 
@@ -62,9 +64,10 @@ async function applyCue(announce = true) {
   cueState.value = 'off'
   cueRemote.value = { phones: 0, got: 0, error: '' }
 }
-async function sendCue(state) {
+async function sendCue(state, fromAtem = false) {
   if (!settings.cue) return
   cueState.value = state
+  if (!fromAtem) setTally(state)
   // równolegle: ntfy (proces główny) i powiadomienie na telefony zapisane na sygnały (baza → /api/push)
   cloud?.cuePush?.(state).then(r => { cuePushed.value = r?.error ? { error: r.error } : { sent: r?.sent || 0 } })
   await api.sendCue(state)
@@ -160,7 +163,13 @@ const program = computed(() => {
 })
 const programText = computed(() => program.value.map(p => p.time + ' ' + p.name + (p.detail ? ' — ' + p.detail : '')).join('\n'))
 
+// ATEM: kamera kamerzysty weszła na wizję albo z niej zeszła — sygnał idzie sam (jak kliknięcie)
+const atemInputs = computed(() => (camView.atem?.inputs || []).filter(i => i.camera !== false && i.id > 0))
+const camMissing = computed(() => !!settings.camInput && !atemInputs.value.some(i => i.id === settings.camInput))
+const camQr = computed(() => { if (!camView.url) return ''; const q = qrcode(0, 'M'); q.addData(camView.url); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) })
+
 onMounted(() => {
+  startCamView(s => { if (settings.cue) sendCue(s, true) })
   const offClients = api.onCueClients(n => { cueClients.value = n })
   const offRemote = api.onCueRemote(r => { cueRemote.value = r })
   const offQuota = api.onCueQuota(q => { quota.value = q })
@@ -234,6 +243,23 @@ onBeforeUnmount(() => {
                 <p v-if="cuePushed" class="cue-state" :class="{ none: cuePushed.error || !cuePushed.sent }" :title="cuePushed.error || 'Telefony, które na ekranie Kamera włączyły „Sygnały jako powiadomienie” (także zegarki)'">{{ cuePushed.error ? 'Powiadomienie: ' + cuePushed.error : 'Powiadomienia: ' + cuePushed.sent + (cuePushed.sent === 1 ? ' telefon' : ' telefony') }}</p>
                 <p v-if="quota?.limit" class="cue-quota" :class="{ low: quota.left < 30 }" title="Darmowa usługa przesyłania sygnałów (ntfy) ma dzienny limit wiadomości na jedno łącze internetowe. Liczą się sygnały i potwierdzenia z telefonów w tej samej sieci.">Wysłane dziś: {{ quota.used }} z {{ quota.limit }}</p>
               </template>
+              <label class="desk-field">Kamera kamerzysty
+                <select v-model.number="settings.camInput" aria-label="Wejście ATEM z kamerą kamerzysty">
+                  <option :value="0">sygnały tylko ręcznie</option>
+                  <option v-if="camMissing" :value="settings.camInput">wejście {{ settings.camInput }}</option>
+                  <option v-for="i in atemInputs" :key="i.id" :value="i.id">{{ i.name }}</option>
+                </select>
+              </label>
+              <p v-if="settings.camInput" class="cue-state" :class="{ none: !camView.auto }" role="status">{{ camView.auto ? 'Sygnały idą same z ATEM · teraz: ' + ({ live: 'na wizji', ready: 'przygotuj się', off: 'poza wizją' })[camView.tally] : 'ATEM nie jest połączony — na razie działają przyciski' }}</p>
+              <label class="cue-on">
+                <span><b>Podgląd na telefonie</b> <InfoTip>Kamerzysta widzi na telefonie obraz z wizji ATEM i wielką ramkę: czerwoną, gdy jego kamera jest na wizji. Kod niczym nie steruje.</InfoTip></span>
+                <input v-model="settings.camView" class="sw" type="checkbox" role="switch" aria-label="Podgląd dla kamerzysty na telefonie">
+              </label>
+              <template v-if="settings.camView && camView.url">
+                <p class="cue-state" :class="{ none: !camView.phones }" role="status">{{ camView.phones ? 'Telefony: ' + camView.phones + (camView.video ? ' · podgląd działa' : ' · łączę podgląd…') : 'Zeskanuj telefonem kamerzysty' }}</p>
+                <div class="cam-qr" v-html="camQr"></div>
+                <div class="cam-url"><button class="small" @click="copy('cam', camView.url)"><Icon :name="copied === 'cam' ? 'check' : 'copy'" />{{ copied === 'cam' ? 'Skopiowano' : 'Kopiuj link' }}</button><button class="small" title="Stary kod przestanie działać" @click="newCamKey"><Icon name="refresh" />Nowy kod</button></div>
+              </template>
               <details class="desk-help">
                 <summary>Jak połączyć telefon</summary>
                 <p>Na telefonie kamerzysty otwórz aplikację <b>Kościół Na Skale</b> → <b>Kamera</b> i załóż słuchawkę. Działa w każdej sieci.</p>
@@ -291,3 +317,9 @@ onBeforeUnmount(() => {
     </main>
   </div>
 </template>
+
+<style scoped>
+.cam-qr { width: 170px; padding: 8px; background: #fff; border-radius: 10px; }
+.cam-qr :deep(svg) { display: block; width: 100%; height: auto; }
+.cam-url { display: flex; gap: 6px; margin-top: 8px; }
+</style>

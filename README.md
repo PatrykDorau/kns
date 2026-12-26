@@ -41,8 +41,9 @@ oraz aplikacja na telefon (strona PWA) dla całej wspólnoty.
 - Studio bez OBS: sceny (Kamera, Rzutnik, Odliczanie, Materiał, Życie kościoła, Koniec, Dwa okna), podgląd i wizja, przejścia.
 - Nakładki: pasek mówcy, werset, modlitwa, baner, kod QR z własnym linkiem, napisy pieśni, „Teraz gra”, okienka PIP.
 - Nadawanie prosto na YouTube (natywny koder sprzętowy), nagrywanie kamery, miniatura i tytuł z planu nabożeństwa.
-- **Krok po kroku** — krótki przewodnik od włączenia sprzętu do startu transmisji.
-- Lista gotowości przed startem, zużycie CPU/GPU/RAM, sygnały dla kamerzysty na jego telefon.
+- **Przebieg nabożeństwa** — co trwa i co następne; jedno kliknięcie ustawia scenę, ujęcie i nakładki na podglądzie.
+- Lista „Przed startem” z instrukcjami, zużycie CPU/GPU/RAM.
+- **Ekran kamerzysty** (`/kamerzysta`) — na telefonie podgląd wizji ATEM i ramka „jesteś na wizji”, sama według ATEM.
 - Materiały z Rzutnika trafiają do Streamu same (bezpośrednio w sieci lokalnej albo przez Dysk Google).
 
 ### 📱 Aplikacja kościoła (`web/`)

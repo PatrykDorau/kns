@@ -5,6 +5,9 @@ import type { Preset, PresetKind } from './studio'
 // Widok aplikacji: służba albo ekran organizacji (kalendarz, osoby).
 export type Role = 'display' | 'stream' | 'planner' | 'calendar' | 'people'
 
+// Przebieg nabożeństwa: co ma się ustawić przy punkcie programu
+export interface RunLook { scene: string, shot?: string, lower?: boolean, prayer?: boolean, lyrics?: boolean }
+
 export interface Settings {
   fadeMs: number // 0 = bez przejścia
   copyFiles: boolean
@@ -99,7 +102,12 @@ export interface Settings {
   cfgFolded: boolean
   monSize?: string // rozmiar podglądu i wizji w lewej kolumnie: s | m | l
   audioFolded?: boolean // panel dźwięku pod wizją zwinięty do jednego wiersza
-  sceneDefaults?: Record<string, Record<string, any>> // domyślny wygląd sceny (dwuklik — od razu na wizję)
+  sceneDefaults?: Record<string, Record<string, any>> // domyślny wygląd sceny (dwuklik — na podgląd)
+  runLooks?: Record<string, RunLook> // przebieg nabożeństwa: co ustawić przy rodzaju punktu programu
+  runAt?: { svc: string, key: string } // przebieg: punkt, który trwa (zostaje po ponownym uruchomieniu)
+  camInput?: number // wejście ATEM z kamerą kamerzysty — sygnały i ramka na jego telefonie same
+  camView?: boolean // podgląd dla kamerzysty na telefonie (WebRTC)
+  camViewKey?: string
   sceneThumbs?: boolean // pasek scen: miniatury (domyślnie) albo same napisy
   ovlMore?: boolean // Nakładki: pokazane też rzadziej używane (Modlitwa, PIP, Baner, Kod QR)
   chatDock?: boolean // czat przypięty obok pulpitu (zamiast pływającego okienka)

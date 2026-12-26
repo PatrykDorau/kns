@@ -16,7 +16,6 @@ import DeskScenes from './desk/DeskScenes.vue'
 import DeskTabs from './desk/DeskTabs.vue'
 import DeskPrepare from './desk/DeskPrepare.vue'
 import DeskStart from './desk/DeskStart.vue'
-import SceneTab from './desk/SceneTab.vue'
 import DeskAirControls from './desk/DeskAirControls.vue'
 import DeskAtem from './desk/DeskAtem.vue'
 import DeskGimbal from './desk/DeskGimbal.vue'
@@ -24,22 +23,22 @@ import DeskCams from './desk/DeskCams.vue'
 import DeskRecord from './desk/DeskRecord.vue'
 import { rec } from '@/services/studio/record'
 import { gimbals, label as gimbalLabel } from '@/services/gimbal'
+import { startRemote } from '@/services/gimbal/remote'
 import DeskYouTube from './desk/DeskYouTube.vue'
 import DeskSettings from './desk/DeskSettings.vue'
 import LiveChat from './desk/LiveChat.vue'
-import StreamGuide from './desk/StreamGuide.vue'
 import ProjectorAutoLink from './desk/ProjectorAutoLink.vue'
 import GimbalChip from './desk/GimbalChip.vue'
 
 // Pulpit streamu: po lewej obraz (podgląd i wizja ze scenami, nakładkami i mediami — albo kamery w trybie prostym)
 // i ATEM; po prawej YouTube i ustawienia nadawania. Stan i działania — composables/stream (useDesk w częściach).
 const props = withDefaults(defineProps<{ service?: Service | null }>(), { service: null })
+startRemote() // pilot kamer na telefonie działa także przy schowanej prawej kolumnie
 const { live, liveOn, engine, unrail, deskMode, chat } = provideDesk(toRef(props, 'service'))
 const unread = () => (chat.unread > 99 ? '99+' : chat.unread)
 // skróty klawiszowe (Studio): F1–F6 — sceny, N — napisy (na wizję — tylko przyciskiem)
 useDeskKeys(() => engine.value === 'studio' && deskMode.value === 'live')
 const keysOpen = ref(false)
-const guideOpen = ref(false) // „Krok po kroku”: przygotowanie transmisji
 // „Bez nagrania” w nagłówku: rozwija prawą kolumnę i sekcję „Nagrywanie”
 function showRec() {
   settings.railFolded = false; settings.recFolded = false
@@ -88,7 +87,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
           <button v-for="g in lowBatt" :key="g.key" class="desk-batt" :title="'Bateria gimbala ' + gimbalLabel(g) + ': ' + g.battery!.pct + '% — podłącz ładowanie'" @click="settings.camsFolded = false"><Icon name="gimbal" />{{ gimbals.length > 1 ? gimbalLabel(g) + ' ' : '' }}{{ g.battery!.pct }}%</button>
           <GimbalChip v-if="engine === 'studio'" />
           <SysUsage v-if="engine === 'studio'" />
-          <ReadyPop v-if="!liveOn" @guide="guideOpen = true" />
+          <ReadyPop v-if="!liveOn" />
           <!-- start i koniec transmisji, gdy sekcja „Transmisja” z prawej kolumny jest schowana -->
           <DeskGoLive v-if="engine === 'studio' && (settings.railFolded || drawer)" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
@@ -99,7 +98,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
         <!-- statystyki: w prawej kolumnie; gdy zwinięta — pod jej przyciskami, a tu tylko podpowiedź o problemie -->
         <DeskHealth v-if="liveOn && settings.railFolded" alert />
         <template v-if="engine === 'studio'">
-          <!-- 1. podgląd i wizja, „Na wizję”, sceny; 2. ustawienia wybranej sceny; 3. nakładki; 4. co gra na wizji; 5. źródła -->
+          <!-- 1. podgląd i wizja, „Na wizję”, sceny; 2. gimbal; 3. nakładki; 4. co gra na wizji; 5. ustawienia i źródła -->
           <!-- w Przygotowaniu bez transmisji podgląd i wizja niepotrzebne — miejsce dla presetów -->
           <DeskMonitors v-if="!prepFull" :chat="chatDocked" />
           <!-- reszta pulpitu; w układzie „kolumna” przewija się sama, podgląd i wizja stoją obok -->
@@ -109,7 +108,6 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
             <template v-else>
             <DeskScenes />
             <DeskCams />
-            <div class="desk-scene-panel"><SceneTab /></div>
             <DeskOverlays />
             <DeskAirControls />
             <DeskTabs />
@@ -137,7 +135,6 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
           <button role="tab" class="rail-btn" :class="{ on: deskMode === 'live' }" :aria-selected="deskMode === 'live'" title="Studio" aria-label="Studio" @click="deskMode = 'live'"><Icon name="monitor" /></button>
           <button role="tab" class="rail-btn" :class="{ on: deskMode === 'prep' }" :aria-selected="deskMode === 'prep'" title="Przygotowanie" aria-label="Przygotowanie" @click="deskMode = 'prep'"><Icon name="gear" /></button>
         </div>
-        <button class="rail-btn" :class="{ on: guideOpen }" :aria-pressed="guideOpen" title="Krok po kroku — co zrobić przed nabożeństwem" aria-label="Krok po kroku" @click="guideOpen = !guideOpen"><Icon name="route" /></button>
         <button class="rail-btn" :class="{ on: chat.open }" :aria-pressed="chat.open" :title="chat.unread ? 'Czat na żywo — nieodczytane: ' + chat.unread : 'Czat na żywo'" aria-label="Czat na żywo" @click="chat.open = !chat.open"><Icon name="chat" /><em v-if="chat.unread" class="chat-badge">{{ unread() }}</em></button>
         <DeskHealth v-if="liveOn" rail />
       </nav>
@@ -151,7 +148,6 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
         <button role="tab" :aria-selected="deskMode === 'prep'" :class="{ on: deskMode === 'prep' }" @click="deskMode = 'prep'">Przygotowanie</button>
       </div>
       <span v-else class="spacer"></span>
-      <button class="head-ic" :class="{ on: guideOpen }" :aria-pressed="guideOpen" title="Krok po kroku — co zrobić przed nabożeństwem" aria-label="Krok po kroku" @click="guideOpen = !guideOpen"><Icon name="route" /></button>
       <button class="head-ic" :class="{ on: chat.open }" :aria-pressed="chat.open" :title="chat.unread ? 'Czat na żywo — nieodczytane: ' + chat.unread : 'Czat na żywo'" aria-label="Czat na żywo" @click="chat.open = !chat.open"><Icon name="chat" /><em v-if="chat.unread" class="chat-badge">{{ unread() }}</em></button>
       <button class="head-ic" title="Zwiń kolumnę — więcej miejsca na podgląd i wizję" aria-label="Zwiń kolumnę" @click="settings.railFolded = true"><Icon name="right" /></button>
       </div>
@@ -169,7 +165,6 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
     </div>
 
     <LiveChat v-if="!chatDocked" />
-    <StreamGuide v-if="guideOpen" @close="guideOpen = false" />
     <!-- laptop z rzutnikiem się zgłosił — „Połącz” (obraz i napisy naraz) -->
     <ProjectorAutoLink />
   </div>

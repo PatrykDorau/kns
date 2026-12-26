@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import InfoTip from '@/components/common/InfoTip.vue'
 import { settings } from '@/stores'
@@ -11,6 +11,7 @@ import { arrowGimbal, useGimbalKeys } from '@/composables/stream/useGimbalKeys'
 import CameraSettings from './CameraSettings.vue'
 import LensSettings from './LensSettings.vue'
 import { cameraChange, cameraSharpness, cameraSignal, cameraSnapshot } from '@/services/studio/camera'
+import { showsCamera, studio } from '@/services/studio'
 import { useAtem } from '@/composables/stream/useAtem'
 
 // Pasek „Kamery” w Studiu (pod scenami), w stylu „Nakładek”.
@@ -35,7 +36,16 @@ function focusInput(g: Gimbal, addr: number, v: number) { drag.value[motorKey(g,
 // silniki do pokazania: te, które odpowiadają; gdy żaden — jeden pusty (podpowiedź, żeby podłączyć)
 const motorsShown = (g: Gimbal) => { const l = motorsOf(g); return l.length ? l : [g.motors[FOCUS]] }
 const batt = (g: Gimbal) => g.battery && Date.now() - g.battery.at < 60000 ? g.battery : null
-const folded = computed(() => !!settings.camsFolded && gimbals.length > 0)
+// ani podgląd, ani wizja nie pokazują kamery (np. Odliczanie) — zostają same ujęcia; strzałka rozwija mimo to, do zmiany sceny
+const camScene = computed(() => showsCamera(studio.preview) || showsCamera(studio.program))
+const peek = ref(false)
+watch(camScene, () => { peek.value = false })
+const folded = computed(() => !!settings.camsFolded || (!camScene.value && !peek.value))
+function toggleFold() {
+  if (folded.value) { settings.camsFolded = false; peek.value = true }
+  else if (camScene.value) settings.camsFolded = true
+  else peek.value = false
+}
 // przechył (roll) przyciskiem — póki trzymany
 const rollHold = (g: Gimbal, dir: number) => drive(g, 0, 0, undefined, false, dir * 0.6)
 // strzałki: jeden przełącznik na kamerę — włączenie na drugiej przenosi sterowanie
@@ -119,7 +129,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
           <button v-if="g.state === 'off'" class="small" title="Połącz z tym gimbalem" @click="reconnect(g)"><Icon name="refresh" />Połącz</button>
           <button class="iconbtn" :title="'Ustawienia gimbala — pan ' + tune(g).speedX + '%, tilt ' + tune(g).speedY + '%, płynność ' + tune(g).smooth + '%, joystick: ' + (tune(g).axis ? 'jedna oś' : 'także po skosie')" aria-label="Ustawienia gimbala" @click="lensOpen = g"><Icon name="gear" /></button>
           <button v-if="g.state !== 'off' && !folded" class="iconbtn" title="Rozłącz gimbal (np. żeby połączyć go z telefonem); aplikacja nie będzie łączyć się sama" aria-label="Rozłącz gimbal" @click="disconnectGimbal(g)"><Icon name="logout" /></button>
-          <button v-if="gi === 0" class="iconbtn" :aria-expanded="!folded" :title="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie (zostają ujęcia)'" :aria-label="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie'" @click="settings.camsFolded = !folded"><Icon :name="folded ? 'down' : 'up'" /></button>
+          <button v-if="gi === 0" class="iconbtn" :aria-expanded="!folded" :title="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie (zostają ujęcia)'" :aria-label="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie'" @click="toggleFold"><Icon :name="folded ? 'down' : 'up'" /></button>
         </span>
       </div>
 
