@@ -23,7 +23,7 @@ const names = `$$('.run-chip').map(b=>b.innerText.replace(/\\s+/g,' '))`
 
 try {
   await wait(1500)
-  await a.ev(`const d=new Date().toLocaleDateString('sv'); s.applyAccess({status:'active',roles:['admin'],edit:true,manage:true}); s.settings.streamEngine='studio'; s.settings.deskLayout='cols';
+  await a.ev(`const d=new Date().toLocaleDateString('sv'); s.applyAccess({status:'active',roles:['admin'],edit:true,manage:true}); s.settings.streamEngine='studio'; s.settings.deskLayout='cols'; s.settings.quickBar=false; s.settings.runBar=true;
     const pr=[['prowadzenie',0,'Rozpoczęcie'],['ogloszenia',3,''],['uwielbienie',13,'Pieśń x3'],['kazanie',33,''],['ogloszenia',73,'Zaproszenia'],['uwielbienie',78,'Pieśń x1']];
     s.services.value=[{id:'t1',date:d,time:'23:10',speaker:'Jan Testowy',sermonTitle:'Nadzieja',passage:'Rz 8,28',songs:[],files:[],program:pr.map((p,i)=>({key:'k'+i,category:p[0],offset:p[1],title:p[2],person:''}))}];
     s.role.value='stream'; await w(2500); const l=byText('Później'); if(l) l.click(); await w(400); return 1`)

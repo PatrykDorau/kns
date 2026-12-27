@@ -23,23 +23,29 @@ const DEFAULTS: Record<string, RunLook> = {
 /* ---------- własny przebieg ---------- */
 // Zmiany („Każde nabożeństwo” albo „Tylko to”) leżą obok planu, więc poprawki w planie dalej tu docierają.
 const EVERY = '*'
+// Szybkie akcje: ten sam mechanizm, ale bez planu — same własne przyciski, jedne dla wszystkich nabożeństw.
+export const QUICK = '_quick'
+const quickStart = (): RunPlan => {
+  const list: [string, RunLook][] = [['Odliczanie', { scene: 'countdown' }], ['Uwielbienie', { scene: 'camera', lyrics: true }], ['Kazanie', { scene: 'camera', lower: true }], ['Modlitwa', { scene: 'camera', prayer: true }], ['Ogłoszenia', { scene: 'life' }], ['Koniec', { scene: 'end' }]]
+  return { own: list.map(([name], i) => ({ key: 'q' + i, name })), patch: Object.fromEntries(list.map(([, look], i) => ['q' + i, { look: { lyrics: false, ...look } }])) }
+}
 export const runOnly = (svc: string) => !!svc && !!settings.runCustom?.[svc]
-export const runPlan = (svc: string): RunPlan => settings.runCustom?.[svc] || settings.runCustom?.[EVERY] || {}
+export const runPlan = (svc: string): RunPlan => svc === QUICK ? settings.runCustom?.[QUICK] || quickStart() : settings.runCustom?.[svc] || settings.runCustom?.[EVERY] || {}
 function savePlan(svc: string, fn: (p: RunPlan) => void) {
-  const id = runOnly(svc) ? svc : EVERY, p: RunPlan = JSON.parse(JSON.stringify(settings.runCustom?.[id] || {}))
+  const id = svc === QUICK || runOnly(svc) ? svc : EVERY, p: RunPlan = JSON.parse(JSON.stringify(id === QUICK ? runPlan(id) : settings.runCustom?.[id] || {}))
   fn(p); settings.runCustom = { ...(settings.runCustom || {}), [id]: p }
 }
 export function setRunOnly(svc: string, on: boolean) {
   const all = { ...(settings.runCustom || {}) }
   if (on) {
     all[svc] = JSON.parse(JSON.stringify(all[EVERY] || {}))
-    const old = Object.keys(all).filter(k => k !== EVERY && k !== svc) // zostaje kilka ostatnich nabożeństw
+    const old = Object.keys(all).filter(k => k !== EVERY && k !== QUICK && k !== svc) // zostaje kilka ostatnich nabożeństw
     for (const k of old.slice(0, Math.max(0, old.length - 7))) delete all[k]
   } else delete all[svc]
   settings.runCustom = all
 }
 export function resetRun(svc: string) { const all = { ...(settings.runCustom || {}) }; delete all[runOnly(svc) ? svc : EVERY]; settings.runCustom = all }
-export const runTouched = (svc: string) => { const p = runPlan(svc); return !!(p.order?.length || p.hide?.length || p.own?.length || Object.keys(p.patch || {}).length) }
+export const runTouched = (svc: string) => { if (svc === QUICK) return !!settings.runCustom?.[QUICK]; const p = runPlan(svc); return !!(p.order?.length || p.hide?.length || p.own?.length || Object.keys(p.patch || {}).length) }
 const catOf = (key: string) => key.split('#')[0]
 export const runLook = (key: string, svc: string): RunLook => { const cat = catOf(key); return { ...(DEFAULTS[cat] || { scene: 'camera', lyrics: false }), ...(settings.runLooks?.[cat] || {}), ...(runPlan(svc).patch?.[key]?.look || {}) } }
 export function setRunLook(key: string, svc: string, look: Partial<RunLook>) { savePlan(svc, p => { const x = (p.patch ||= {})[key] ||= {}; x.look = { ...(x.look || {}), ...look } }) }
@@ -93,9 +99,13 @@ export function toShot(name?: string) {
 
 const prepared = ref(''), waitShot = runShot // punkt czekający na „Na wizję” i ujęcie, które pojedzie razem z nim
 
-export function useRun(service: Ref<Service | null>) {
+// szybka akcja „na wizji”: to, co ustawiła, dalej jest w obrazie (po innej scenie albo nakładce podświetlenie gaśnie)
+const seen = (l: Look) => JSON.stringify([l.scene, l.my || '', !!l.lowerThird, !!l.prayer, l.scene === 'media' ? l.media : ''])
+const quickSet = ref({ key: '', look: '' }), quickAir = ref({ key: '', look: '' })
+
+export function useRun(service: Ref<Service | null>, quick = false) {
   const planned = computed(() => !!service.value?.program?.length)
-  const svcId = computed(() => service.value?.id || '')
+  const svcId = computed(() => (quick ? QUICK : service.value?.id || ''))
   const every = computed<RunStep[]>(() => {
     const s = service.value, items = planned.value ? s!.program! : DEFAULT_TYPES[0].program.map((p, i) => ({ key: 'd' + i, person: '', note: '', ...p }))
     const count: Record<string, number> = {}, own = runPlan(svcId.value)
@@ -109,6 +119,7 @@ export function useRun(service: Ref<Service | null>) {
     })
     const edge = (key: string, name: string): RunStep => ({ key, cat: key, name, detail: '', time: '', plan: { name, detail: '', time: '' } })
     const added = (own.own || []).map(o => ({ key: o.key, cat: '_own', name: o.name || 'Bez nazwy', detail: o.detail || '', time: o.time || '', own: true }))
+    if (quick) return arrange([], added.map(x => x.key), own.order).map(k => added.find(x => x.key === k)!)
     const all = [...mid, ...added], order = arrange(mid.map(x => x.key), added.map(x => x.key), own.order)
     return [edge('_start', 'Przed nabożeństwem'), ...order.map(k => all.find(x => x.key === k)!), edge('_end', 'Zakończenie')].map((x: RunStep) => {
       const { look: _, ...text } = own.patch?.[x.key] || {}
@@ -127,11 +138,14 @@ export function useRun(service: Ref<Service | null>) {
     if (s?.date === today()) steps.value.forEach((x, k) => { if (x.time && x.time <= clock.value) c = k })
     return c
   })
-  const current = computed(() => steps.value[at.value]), next = computed(() => steps.value[at.value + 1] || null)
-  const ready = computed(() => steps.value.find(x => x.key === prepared.value) || null)
+  const current = computed<RunStep | undefined>(() => (quick ? steps.value.find(x => x.key === quickAir.value.key && seen(studio.program) === quickAir.value.look) : steps.value[at.value]))
+  const next = computed(() => (quick ? null : steps.value[at.value + 1] || null))
+  const mine = computed(() => steps.value.find(x => x.key === prepared.value) || null)
+  const ready = computed(() => (quick && mine.value && seen(studio.preview) !== quickSet.value.look ? null : mine.value))
   const late = computed(() => !!next.value?.time && service.value?.date === today() && next.value.time <= clock.value)
   function setAt(key: string) {
-    settings.runAt = { svc: service.value?.id || '', key }
+    if (quick) quickAir.value = { ...quickSet.value, key }
+    else settings.runAt = { svc: service.value?.id || '', key }
     const s = steps.value.find(x => x.key === key)
     if (s) logMark(s.cat === 'kazanie' && s.detail ? 'Kazanie: ' + s.detail : s.name)
   }
@@ -155,7 +169,7 @@ export function useRun(service: Ref<Service | null>) {
     const key = 'own-' + uid(), ks = midKeys(), i = after === '_start' ? 0 : ks.indexOf(after) + 1 || ks.length
     ks.splice(i, 0, key)
     savePlan(svcId.value, p => {
-      p.own = [...(p.own || []), { key, name: from ? from.name : 'Nowy punkt', detail: from?.detail || '', time: '' }]
+      p.own = [...(p.own || []), { key, name: from ? from.name : quick ? 'Nowa akcja' : 'Nowy punkt', detail: from?.detail || '', time: '' }]
       p.order = ks
       if (from) (p.patch ||= {})[key] = { look: { ...JSON.parse(JSON.stringify(look(from))) } }
     })
@@ -186,12 +200,13 @@ export function useRun(service: Ref<Service | null>) {
       Object.assign(p, { scene: l.scene, my: '', sc: null, lowerThird: !!l.lower, prayer: !!l.prayer, verse: null })
       if (l.scene === 'media' && l.media) p.media = l.media
     })
+    if (quick) quickSet.value = { key: step.key, look: seen(studio.preview) }
     if (shot) { if (showsCamera(studio.program) && !studio.direct) waitShot.value = shot; else toShot(shot) }
     if (studio.direct || !differs()) commit() // obraz już taki jest i żadne ujęcie nie czeka — nie ma czego wysyłać
   }
   function commit() {
     const step = ready.value
-    if (!step) return
+    if (!step) { if (mine.value) prepared.value = waitShot.value = ''; return } // na podglądzie jest już coś innego
     const l = look(step)
     if (l.lyrics !== undefined && l.lyrics !== studio.program.lyricsOn) toggleLyrics()
     toShot(waitShot.value)
@@ -199,6 +214,6 @@ export function useRun(service: Ref<Service | null>) {
     setAt(step.key)
   }
   onMounted(() => takeHooks.add(commit))
-  onBeforeUnmount(() => { takeHooks.delete(commit); prepared.value = waitShot.value = '' })
-  return { svcId, steps, every, isHidden, look, planned, current, next, ready, late, mark, prepare, waitShot, place, shift, addStep, removeStep, showStep }
+  onBeforeUnmount(() => { takeHooks.delete(commit); if (mine.value) prepared.value = waitShot.value = '' })
+  return { quick, svcId, steps, every, isHidden, look, planned, current, next, ready, late, mark, prepare, waitShot, place, shift, addStep, removeStep, showStep }
 }

@@ -14,6 +14,7 @@ import DeskMonitors from './desk/DeskMonitors.vue'
 import DeskOverlays from './desk/DeskOverlays.vue'
 import DeskScenes from './desk/DeskScenes.vue'
 import RunBar from './desk/RunBar.vue'
+import BarsMenu from './desk/BarsMenu.vue'
 import DeskTabs from './desk/DeskTabs.vue'
 import DeskPrepare from './desk/DeskPrepare.vue'
 import DeskStart from './desk/DeskStart.vue'
@@ -101,6 +102,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
           <!-- start i koniec transmisji, gdy sekcja „Transmisja” z prawej kolumny jest schowana -->
           <DeskGoLive v-if="engine === 'studio' && (settings.railFolded || drawer)" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
+          <BarsMenu v-if="engine === 'studio' && !prepFull" />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>
           <slot name="actions" />
         </div>
@@ -113,7 +115,8 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
           <DeskMonitors v-if="!prepFull" :chat="chatDocked" />
           <!-- reszta pulpitu; w układzie „kolumna” przewija się sama, podgląd i wizja stoją obok -->
           <div class="desk-stage-rest">
-            <RunBar v-if="!prepFull" />
+            <RunBar v-if="!prepFull && settings.quickBar !== false" quick />
+            <RunBar v-if="!prepFull && settings.runBar" />
             <!-- Studio: tylko wybór gotowych rzeczy; Przygotowanie: cała konfiguracja plansz i nakładek (przełącznik w prawej kolumnie) -->
             <DeskPrepare v-if="deskMode === 'prep'" />
             <template v-else>

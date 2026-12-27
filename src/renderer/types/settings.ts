@@ -130,7 +130,9 @@ export interface Settings {
   audioFolded?: boolean // panel dźwięku pod wizją zwinięty do jednego wiersza
   sceneDefaults?: Record<string, Record<string, any>> // domyślny wygląd sceny (dwuklik — na podgląd)
   runLooks?: Record<string, RunLook> // przebieg nabożeństwa: co ustawić przy rodzaju punktu programu
-  runCustom?: Record<string, RunPlan> // własny przebieg: '*' — każde nabożeństwo, id — tylko to jedno
+  runCustom?: Record<string, RunPlan> // własny przebieg: '*' — każde nabożeństwo, id — tylko to jedno, '_quick' — szybkie akcje
+  quickBar?: boolean // pasek szybkich akcji nad scenami (domyślnie widoczny)
+  runBar?: boolean // pasek przebiegu nabożeństwa nad scenami (domyślnie schowany)
   runAt?: { svc: string, key: string } // przebieg: punkt, który trwa (zostaje po ponownym uruchomieniu)
   camInput?: number // wejście ATEM z kamerą kamerzysty — sygnały i ramka na jego telefonie same
   camView?: boolean // podgląd dla kamerzysty na telefonie (WebRTC)

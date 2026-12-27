@@ -15,7 +15,7 @@ import type { RunLook } from '@/types/settings'
 // z zawartością, ujęcie i nakładki — z obrazkiem, jak to wyjdzie. Każda zmiana zapisuje się od razu i nie rusza wizji.
 const props = defineProps<{ run: ReturnType<typeof useRun>; start?: string }>()
 const emit = defineEmits<{ close: [] }>()
-const { svcId, steps, every, isHidden, look, planned, current, ready, mark, prepare, place, shift, addStep, removeStep, showStep } = props.run
+const { quick, svcId, steps, every, isHidden, look, planned, current, ready, mark, prepare, place, shift, addStep, removeStep, showStep } = props.run
 const { service, mediaList } = useDesk()
 
 const at = ref(props.start || '')
@@ -64,7 +64,7 @@ async function scope(on: boolean) {
   if (!on && !await ask('Zmiany zrobione tylko dla tego nabożeństwa znikną i wróci wspólny przebieg.', { ok: 'Wróć do wspólnego' })) return
   setRunOnly(svcId.value, on)
 }
-async function reset() { if (await ask(only.value ? 'Przywrócić przebieg z planu tylko w tym nabożeństwie?' : 'Przywrócić przebieg z planu? Twoje punkty, kolejność i sceny punktów znikną.', { ok: 'Przywróć', danger: true })) resetRun(svcId.value) }
+async function reset() { if (await ask(quick ? 'Przywrócić akcje na start? Twoje akcje znikną.' : only.value ? 'Przywrócić przebieg z planu tylko w tym nabożeństwie?' : 'Przywrócić przebieg z planu? Twoje punkty, kolejność i sceny punktów znikną.', { ok: 'Przywróć', danger: true })) resetRun(svcId.value) }
 
 /* lista */
 const listEl = ref<HTMLElement | null>(null)
@@ -88,8 +88,8 @@ function remove() {
 }
 const drag = ref(''), over = ref('')
 function drop(to: string) { if (drag.value && drag.value !== to) place(drag.value, to); drag.value = ''; over.value = '' }
-const canUp = computed(() => !ends(sel.value.key) && steps.value.findIndex(s => s.key === sel.value.key) > 1)
-const canDown = computed(() => !ends(sel.value.key) && !hid.value && steps.value.findIndex(s => s.key === sel.value.key) < steps.value.length - 2)
+const canUp = computed(() => !ends(sel.value.key) && steps.value.findIndex(s => s.key === sel.value.key) > (quick ? 0 : 1))
+const canDown = computed(() => !ends(sel.value.key) && !hid.value && steps.value.findIndex(s => s.key === sel.value.key) < steps.value.length - (quick ? 1 : 2))
 function send(s: RunStep) { prepare(s); emit('close') }
 
 const box = ref<HTMLElement | null>(null)
@@ -99,17 +99,18 @@ onMounted(() => { box.value?.focus(); open(sel.value.key) })
 <template>
   <Teleport to="body">
     <div class="overlay re-ov" @click.self="emit('close')" @keydown.esc="emit('close')">
-      <div ref="box" class="modal re" role="dialog" aria-modal="true" aria-label="Przebieg nabożeństwa" tabindex="-1">
+      <div ref="box" class="modal re" role="dialog" aria-modal="true" :aria-label="quick ? 'Szybkie akcje' : 'Przebieg nabożeństwa'" tabindex="-1">
         <div class="modal-head">
-          <h3>Przebieg nabożeństwa <InfoTip>Zmiany zapisują się od razu i nie ruszają tego, co na wizji. Nazwy i godziny biorą się z planu, dopóki ich tu nie zmienisz. Kolejne punkty tego samego rodzaju mają osobne ustawienia, np. pierwsze i drugie ogłoszenia.</InfoTip></h3>
+          <h3 v-if="quick">Szybkie akcje <InfoTip>Klik w akcję ustawia na podglądzie scenę z nakładkami i ujęciem. Widzowie zobaczą ją po „Na wizję”. Zmiany zapisują się od razu.</InfoTip></h3>
+          <h3 v-else>Przebieg nabożeństwa <InfoTip>Zmiany zapisują się od razu i nie ruszają tego, co na wizji. Nazwy i godziny biorą się z planu, dopóki ich tu nie zmienisz. Kolejne punkty tego samego rodzaju mają osobne ustawienia, np. pierwsze i drugie ogłoszenia.</InfoTip></h3>
           <span class="spacer"></span>
-          <span v-if="svcId" class="seg re-scope" role="group" aria-label="Których nabożeństw dotyczą zmiany">
+          <span v-if="svcId && !quick" class="seg re-scope" role="group" aria-label="Których nabożeństw dotyczą zmiany">
             <button :class="{ on: !only }" :aria-pressed="!only" title="Ten sam układ na każdym nabożeństwie" @click="scope(false)">Każde nabożeństwo</button>
             <button :class="{ on: only }" :aria-pressed="only" title="Zmiany tylko na to jedno nabożeństwo" @click="scope(true)">Tylko {{ day || 'to' }}</button>
           </span>
           <button class="iconbtn" aria-label="Zamknij" @click="emit('close')"><Icon name="x" /></button>
         </div>
-        <p v-if="!planned" class="note">To nabożeństwo nie ma programu w planie, więc widać typowy przebieg.</p>
+        <p v-if="!planned && !quick" class="note">To nabożeństwo nie ma programu w planie, więc widać typowy przebieg.</p>
 
         <div class="re-body">
           <div class="re-left">
@@ -118,23 +119,23 @@ onMounted(() => { box.value?.focus(); open(sel.value.key) })
                   :draggable="!ends(s.key)" @dragstart="drag = s.key" @dragover.prevent="over = s.key" @dragleave="over === s.key && (over = '')" @drop.prevent="drop(s.key)" @dragend="drag = ''; over = ''">
                 <span class="re-grip" :class="{ none: ends(s.key) }" aria-hidden="true">⠿</span>
                 <button class="re-main" :aria-pressed="s.key === sel.key" @click="open(s.key)" @dblclick="isHidden(s.key) || send(s)">
-                  <span class="re-time">{{ s.time }}</span>
+                  <span v-if="!quick" class="re-time">{{ s.time }}</span>
                   <span class="re-txt"><b>{{ s.name }}<template v-if="s.detail">: {{ s.detail }}</template></b><em>{{ lookText(look(s)) }}</em></span>
-                  <i v-if="isHidden(s.key)" class="hd">schowany</i><i v-else-if="s.key === ready?.key" class="pv">podgląd</i><i v-else-if="s.key === current.key">teraz</i>
+                  <i v-if="isHidden(s.key)" class="hd">schowany</i><i v-else-if="s.key === ready?.key" class="pv">podgląd</i><i v-else-if="s.key === current?.key">{{ quick ? 'na wizji' : 'teraz' }}</i>
                 </button>
                 <button v-if="isHidden(s.key)" class="iconbtn re-go back" :title="'Przywróć: ' + s.name" :aria-label="'Przywróć: ' + s.name" @click="showStep(s.key); open(s.key)"><Icon name="eye" /></button>
                 <button v-else class="iconbtn re-go" :title="'Na podgląd: ' + s.name" :aria-label="'Na podgląd: ' + s.name" @click="send(s)"><Icon name="play" /></button>
               </li>
             </ol>
-            <div class="re-tools"><button @click="add"><Icon name="plus" />Dodaj punkt</button><span class="spacer"></span><button v-if="runTouched(svcId)" class="small" @click="reset">Przywróć z planu</button></div>
+            <div class="re-tools"><button @click="add"><Icon name="plus" />{{ quick ? 'Dodaj akcję' : 'Dodaj punkt' }}</button><span class="spacer"></span><button v-if="runTouched(svcId)" class="small" @click="reset">{{ quick ? 'Przywróć na start' : 'Przywróć z planu' }}</button></div>
           </div>
 
           <div class="re-right" role="group" :aria-label="'Punkt: ' + sel.name">
             <img v-if="pic" class="re-pic" :src="pic" alt="Tak będzie wyglądał ten punkt">
             <div class="re-names">
               <label class="fld"><span>Nazwa</span><input ref="nameEl" :key="'n' + sel.key" :value="sel.name" maxlength="50" @change="text('name', $event)"></label>
-              <label v-if="!ends(sel.key)" class="fld re-t"><span>Godzina</span><input :key="'t' + sel.key" type="time" :value="sel.time" @change="text('time', $event)"></label>
-              <label class="fld re-wide"><span>Dopisek</span><input :key="'d' + sel.key" :value="sel.detail" maxlength="90" @change="text('detail', $event)"></label>
+              <label v-if="!ends(sel.key) && !quick" class="fld re-t"><span>Godzina</span><input :key="'t' + sel.key" type="time" :value="sel.time" @change="text('time', $event)"></label>
+              <label v-if="!quick" class="fld re-wide"><span>Dopisek</span><input :key="'d' + sel.key" :value="sel.detail" maxlength="90" @change="text('detail', $event)"></label>
             </div>
 
             <div class="re-grid">
@@ -175,10 +176,10 @@ onMounted(() => { box.value?.focus(); open(sel.value.key) })
             <div class="re-foot">
               <button class="iconbtn" :disabled="!canUp" title="Wyżej" aria-label="Przesuń wyżej" @click="shift(sel.key, -1)"><Icon name="up" /></button>
               <button class="iconbtn" :disabled="!canDown" title="Niżej" aria-label="Przesuń niżej" @click="shift(sel.key, 1)"><Icon name="down" /></button>
-              <button v-if="!ends(sel.key)" class="iconbtn" title="Powiel punkt" aria-label="Powiel punkt" @click="copy"><Icon name="copy" /></button>
-              <button v-if="!ends(sel.key) && !hid" :class="sure === sel.key ? 'del-yes re-sure' : 'iconbtn'" :title="sel.own ? 'Usuń punkt' : 'Schowaj punkt (w planie zostaje)'" :aria-label="sel.own ? 'Usuń punkt' : 'Schowaj punkt'" @click="remove"><Icon :name="sel.own ? 'trash' : 'eyeoff'" /><template v-if="sure === sel.key">{{ sel.own ? 'Na pewno usunąć?' : 'Na pewno schować?' }}</template></button>
+              <button v-if="!ends(sel.key)" class="iconbtn" title="Powiel" aria-label="Powiel" @click="copy"><Icon name="copy" /></button>
+              <button v-if="!ends(sel.key) && !hid && (!quick || every.length > 1)" :class="sure === sel.key ? 'del-yes re-sure' : 'iconbtn'" :title="sel.own ? 'Usuń' : 'Schowaj punkt (w planie zostaje)'" :aria-label="sel.own ? 'Usuń punkt' : 'Schowaj punkt'" @click="remove"><Icon :name="sel.own ? 'trash' : 'eyeoff'" /><template v-if="sure === sel.key">{{ sel.own ? 'Na pewno usunąć?' : 'Na pewno schować?' }}</template></button>
               <span class="spacer"></span>
-              <button v-if="sel.key !== current.key && !hid" title="Zaznacza, że trwa ten punkt. Obraz się nie zmienia." @click="mark(sel.key)">Trwa teraz</button>
+              <button v-if="sel.key !== current?.key && !hid && !quick" title="Zaznacza, że trwa ten punkt. Obraz się nie zmienia." @click="mark(sel.key)">Trwa teraz</button>
               <button v-if="hid" class="primary" @click="showStep(sel.key)"><Icon name="eye" />Przywróć punkt</button>
               <button v-else class="primary" @click="send(sel)"><Icon name="play" />Na podgląd</button>
             </div>
