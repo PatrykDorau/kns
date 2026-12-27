@@ -166,6 +166,10 @@ onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.valu
           <span class="st-txt"><b>Dopasuj do internetu</b><small>Gdy łącze zwalnia w trakcie, obraz robi się trochę mniej ostry, zamiast się zacinać. Nowe: wypróbuj najpierw na transmisji prywatnej.</small></span>
           <input v-model="settings.adaptKbps" class="sw" type="checkbox" aria-label="Dopasuj przepływność do internetu">
         </div>
+        <div v-if="engine === 'studio'" class="st-row">
+          <span class="st-txt"><b>Oszczędzaj laptop</b><small>Podgląd w aplikacji mniej płynny, obraz dla widzów bez zmian. Wyłączone: włącza się samo, gdy procesor jest zajęty.</small></span>
+          <input v-model="settings.eco" class="sw" type="checkbox" aria-label="Oszczędzaj laptop">
+        </div>
         <div v-if="engine === 'studio'" class="st-stack">
           <span class="st-lbl">Koder <InfoTip>{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</InfoTip></span>
           <select :value="settings.streamEncoder || 'native'" :disabled="liveOn" aria-label="Koder" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">

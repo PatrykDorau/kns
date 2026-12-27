@@ -68,6 +68,8 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
   // transmisja, którą lista YouTube już pokazała (świeżo utworzona może się jeszcze nie pojawić)
   const seenId = ref('')
   watch(() => yt.value.broadcasts, list => { const id = liveBroadcast.value?.id; if (id && list?.some(b => b.id === id)) seenId.value = id })
+  // poziom dźwięku zmienia się 12 razy na sekundę — cały stan przeliczamy dopiero, gdy przekroczy próg
+  const loud = computed(() => studio.audioDb > -1)
   const health = computed(() => {
     const L = live.value, chips: HealthChip[] = [], target = kbps.value
     const rateRatio = target ? kbpsNow.value / target : 1
@@ -119,7 +121,7 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     if (st) chips.push({ id: 'yt', label: 'YouTube odbiera', value: st.status !== 'active' ? 'brak obrazu' : (HEALTH[st.health] || st.health || '—'), cls: st.status !== 'active' ? 'bad' : st.health === 'bad' ? 'bad' : st.health === 'ok' ? 'warn' : 'ok', tip: (st.issues || []).map(i => i.text || i.reason).join(' · ') || 'Ocena YouTube (odświeżana co 15 s).' })
     if (liveBc.value?.viewers != null) chips.push({ id: 'view', label: 'Widzowie', value: String(liveBc.value.viewers), cls: '' })
     // dźwięk (studio)
-    if (engine.value === 'studio') chips.push({ id: 'audio', label: 'Dźwięk', value: !settings.studioAudio ? 'wyłączony' : studio.silentFor > 10 ? 'cisza ' + studio.silentFor + ' s' : studio.audioDb > -1 ? 'przester' : 'jest', cls: !settings.studioAudio || studio.silentFor > 10 ? 'warn' : studio.audioDb > -1 ? 'warn' : 'ok', tip: 'Poziom dźwięku z miksera (ATEM po USB). Źródło można zmienić w trakcie — bez przerwy w transmisji.' })
+    if (engine.value === 'studio') chips.push({ id: 'audio', label: 'Dźwięk', value: !settings.studioAudio ? 'wyłączony' : studio.silentFor > 10 ? 'cisza ' + studio.silentFor + ' s' : loud.value ? 'przester' : 'jest', cls: !settings.studioAudio || studio.silentFor > 10 ? 'warn' : loud.value ? 'warn' : 'ok', tip: 'Poziom dźwięku z miksera (ATEM po USB). Źródło można zmienić w trakcie — bez przerwy w transmisji.' })
     else chips.push({ id: 'audio', label: 'Dźwięk', value: settings.streamAudio ? 'z urządzenia' : 'wyłączony', cls: settings.streamAudio ? 'ok' : 'warn', tip: 'Źródło dźwięku. W trybie prostym zmiana w trakcie przerywa nadawanie na 1–2 s.' })
     if (L.restarts) chips.push({ id: 'rs', label: 'Wznowienia', value: String(L.restarts), cls: 'warn', tip: 'Ile razy połączenie z YouTube zerwało się i wróciło samo.' })
     // podpowiedź — najważniejszy problem

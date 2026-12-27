@@ -2,10 +2,10 @@
 // i udostępnia je komponentom pulpitu (provide/inject) — każdy bierze, czego potrzebuje: const desk = useDesk().
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type InjectionKey, type Ref } from 'vue'
 import type { PresetKind } from '@/types'
-import { items, loadListen, nearestService, settings, songs, today, uid } from '@/stores'
+import { api, items, loadListen, nearestService, settings, songs, today, uid } from '@/stores'
 import { lyricsFeed, lyricsKey, startLyricsFeed } from '@/services/lyricsFeed'
 import { remote as remoteScreen } from '@/services/screenShare'
-import { SCENES, initLook, pauseIdle, setFps, setPip, studio, watchLower } from '@/services/studio'
+import { SCENES, gpuName, initLook, pauseIdle, setFps, setPip, studio, watchLower } from '@/services/studio'
 import { builtInMic } from '@/services/studio/audio'
 import { sys } from '@/services/studio/sys'
 import { TEXT_SCENES } from '@/services/studio/sceneText'
@@ -104,12 +104,17 @@ function createDesk(service: Ref<Service | null>) {
   })
 
   /* ---------- gotowość przed startem: bad — pytamy przy starcie, wait — do sprawdzenia, ok — gotowe, puste — nie dotyczy ---------- */
+  const hears = computed(() => studio.audioDb > -55)
+  // laptop z dwiema kartami: Windows potrafi dać aplikacji słabszą (Intel), a NVIDIA stoi bezczynnie
+  const weakGpu = ref(''), gpuSet = ref(false)
+  api.gpuInfo?.().then((i: any) => { const s = i?.gpus?.find((x: any) => x.vendor === 'NVIDIA' || x.vendor === 'AMD'); if (s && /intel|uhd|iris/i.test(gpuName())) { weakGpu.value = s.vendor; gpuSet.value = !!i.high } }).catch(() => {})
+  async function strongGpu() { const r = await api.gpuHigh?.(); if (r?.ok) gpuSet.value = true }
   const readiness = computed(() => {
     const st = devices.engine.value === 'studio'
     const cam = st ? settings.studioCamera : (devices.devices.value.screens.find(x => x.value === settings.streamVideo)?.label || settings.streamVideo)
     const mic = st ? settings.studioAudio : settings.streamAudio
     const mode = settings.streamLyrics, svc = service.value || nearestService.value, here = mode === 'local'
-    const heard = studio.audioDb > -55, hour = (t: number) => new Date(t).toLocaleTimeString('pl', { hour: '2-digit', minute: '2-digit' })
+    const heard = hears.value, hour = (t: number) => new Date(t).toLocaleTimeString('pl', { hour: '2-digit', minute: '2-digit' })
     const lacks = svc ? [!svc.sermonTitle && 'tytuł kazania', !svc.passage && 'fragment', !svc.speaker && 'kaznodzieja'].filter(Boolean) : []
     const speaker = svc?.speaker || ''
     const noSongs = (svc?.songs || []).filter(e => !songs.value.some(x => x.id === e.songId && x.text?.trim()))
@@ -134,6 +139,7 @@ function createDesk(service: Ref<Service | null>) {
       { k: 'Transmisja', v: wrongDay ? 'zaplanowana na inny dzień: ' + day : retitle ? 'tytuł inny niż w planie — kliknij, żeby poprawić' : air ? 'zaplanowana' : 'powstanie przy starcie', cls: wrongDay || retitle ? 'wait' : 'ok', act: retitle && !wrongDay ? () => youtube.refreshFromService(b) : undefined },
       ...(thumb ? [{ k: 'Miniatura', ...thumb }] : []),
       ...(sys.at ? [{ k: 'Komputer', v: sys.obs ? 'działa OBS. Zamknij go, dwa programy naraz przeciążają laptop' : sys.ram >= 85 ? 'mało wolnej pamięci (' + sys.ram + '% zajęte). Zamknij zbędne programy' : 'ma zapas', cls: sys.obs || sys.ram >= 85 ? 'wait' : 'ok' }] : []),
+      ...(weakGpu.value ? [{ k: 'Grafika', v: gpuSet.value ? 'przełączona na ' + weakGpu.value + '. Zamknij i otwórz aplikację' : 'aplikacja działa na słabszej karcie zamiast na ' + weakGpu.value, cls: 'bad', act: gpuSet.value ? undefined : strongGpu }] : []),
       { k: 'Zasilanie', v: broadcast.battery.value ? 'na baterii — podłącz zasilacz (inaczej gubi klatki)' : 'zasilacz', cls: broadcast.battery.value ? 'bad' : 'ok' },
       ...(st ? [{ k: 'Nagrywanie', v: settings.recAuto ? 'razem z transmisją' : 'wyłączone — kliknij, żeby nagrywać razem z transmisją', cls: settings.recAuto ? 'ok' : 'wait', act: () => { settings.recAuto = true } }] : []),
       { k: 'Plan', v: !svc ? 'nie wybrano nabożeństwa' : lacks.length ? 'brakuje: ' + lacks.join(', ') : 'komplet', cls: svc && !lacks.length ? 'ok' : 'wait' },

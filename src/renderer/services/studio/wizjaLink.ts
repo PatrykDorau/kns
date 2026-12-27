@@ -8,7 +8,7 @@ import { music } from './music'
 import { videos } from './media'
 
 // pola stanu studia, które są tylko pulpitu (liczniki, miernik dźwięku, stan kodera) — nie idą do okna
-const LOCAL = new Set(['skipped', 'paintMs', 'outFps', 'encLat', 'late', 'audioDb', 'audioPeak', 'audioCh', 'monitor', 'clipAt', 'silentFor', 'cameraLabel', 'hardware', 'error', 'encoder', 'left', 'remoteScreen'])
+const LOCAL = new Set(['skipped', 'paintMs', 'outFps', 'encLat', 'late', 'audioDb', 'audioPeak', 'audioCh', 'monitor', 'clipAt', 'silentFor', 'micLost', 'cameraLabel', 'hardware', 'error', 'encoder', 'left', 'remoteScreen'])
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null))
 function pickStudio() {
   const o: any = {}
@@ -17,6 +17,20 @@ function pickStudio() {
   const m = studio.mplay
   o.mplay = { playing: m.playing, loop: m.loop, volume: m.volume, slides: m.slides, time: 0, duration: 0 }
   return o
+}
+
+// ustawienia, których obraz nie używa (gimbale z miniaturami ujęć, suwaki kamer, dźwięk, zwinięte panele…): nie jadą do okna wizji.
+// Dawniej każdy ruch suwaka przysłony wysyłał całość ustawień (~100 kB, 20 razy na sekundę) i kazał rysować zawczasu wszystkie sceny.
+const NO_LOOK = /^(gimbal|yt|monitor|audio|rec[A-Z]|alarm|check|guide$|camCtl$|cams|camInput$|camView|studioGain$|runLog$|runAt$|chatPos$|chatDock$|dockPos$|monSize$|cfgTab$|gpuBench$|eco$|libraryTrash$|deletedSongs$|serviceTrash$)|Folded$/
+const keyStops = new Map<string, WatchStopHandle>()
+function queueKey(k: string) {
+  const set = { ...(pending?.set || {}) }, gone = (pending?.gone || []).filter((x: string) => x !== k)
+  if (k in settings) set[k] = (settings as any)[k]; else { delete set[k]; gone.push(k) }
+  queue({ set, gone })
+}
+function watchKeys(send: boolean) {
+  for (const [k, stop] of keyStops) if (!(k in settings)) { stop(); keyStops.delete(k); queueKey(k) }
+  for (const k of Object.keys(settings)) if (!NO_LOOK.test(k) && !keyStops.has(k)) { keyStops.set(k, watch(() => (settings as any)[k], () => queueKey(k), { deep: true })); if (send) queueKey(k) }
 }
 
 let stops: WatchStopHandle[] = [], pending: any = null, timer = 0, times = 0, offFull: (() => void) | null = null
@@ -39,13 +53,14 @@ export function startLink() {
   queue(full())
   stops = [
     watch(pickStudio, v => queue({ studio: v }), { deep: true }),
-    watch(settings, () => queue({ settings }), { deep: true }),
+    watch(() => Object.keys(settings).join(), () => watchKeys(true)),
     watch(items, v => queue({ items: v }), { deep: true }),
     watch(services, v => queue({ services: v }), { deep: true }),
     watch(churchEvents, v => queue({ events: v }), { deep: true }),
     watch(churchAnnouncements, v => queue({ announcements: v }), { deep: true }),
     watch(music, () => queue({ music }), { deep: true }),
   ]
+  watchKeys(false)
   // przenikanie na wizji: razem z nowym wyglądem, żeby okno wzięło „poprzedni” ze swojej wizji
   setFadeHook(() => queue({ fade: performance.now(), studio: pickStudio() }))
   offFull = api.onWizjaNeedFull?.(() => queue(full())) || null
@@ -64,6 +79,8 @@ export function startLink() {
 export function stopLink() {
   for (const s of stops) s()
   stops = []
+  for (const s of keyStops.values()) s()
+  keyStops.clear()
   setFadeHook(null)
   offFull?.(); offFull = null
   clearInterval(times); times = 0

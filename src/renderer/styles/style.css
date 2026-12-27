@@ -1208,11 +1208,13 @@ main.stream > section:first-child { overflow-y: auto; }
 .dh-sum b { display: block; font-size: 14px; }
 .dh-sum small { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .dh-led { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-.dh-ok .dh-led { background: #3ccf73; box-shadow: 0 0 0 4px rgba(60, 207, 115, .16); animation: dh-pulse 2s infinite; }
+.dh-ok .dh-led { background: #3ccf73; box-shadow: 0 0 0 4px rgba(60, 207, 115, .16); }
 .dh-warn .dh-led { background: #ffb36b; box-shadow: 0 0 0 4px rgba(255, 179, 107, .18); }
 .dh-bad .dh-led { background: #e5484d; box-shadow: 0 0 0 4px rgba(229, 72, 77, .22); animation: dh-pulse 1s infinite; }
 .dh.dh-bad { border-color: rgba(229, 72, 77, .55); }
 .dh.dh-warn { border-color: rgba(255, 179, 107, .4); }
+/* laptop obciążony (services/studio/sys.ts): drobne animacje bez końca grają raz */
+html.eco .desk *, html.eco .desk *::before, html.eco .desk *::after { animation-iteration-count: 1 !important; }
 @keyframes dh-pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
 .dh-cell { position: relative; display: flex; flex: 1 1 auto; align-items: center; gap: 9px; min-width: 0; }
 .dh-ic { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

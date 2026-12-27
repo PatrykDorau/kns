@@ -22,13 +22,13 @@ function cpuNow() {
   return all > 0 ? Math.round((busy / all) * 100) : 0
 }
 
-// PowerShell: co ~2 s jedna linia JSON — najbardziej zajęty silnik 3D, koder wideo i pamięć karty (dedykowana, MB),
+// PowerShell: co ~5 s jedna linia JSON — najbardziej zajęty silnik 3D, koder wideo i pamięć karty (dedykowana, MB),
 // a do tego procesor wg programów (jak Menedżer zadań): ta aplikacja razem z FFmpeg (wysyłka) i 3 programy, które
-// zajmują najwięcej (żeby było widać, co poza nami zjada procesor). Liczniki karty co drugi obieg — ich odczyt kosztuje najwięcej.
+// zajmują najwięcej (żeby było widać, co poza nami zjada procesor). Obieg co ~5 s, liczniki karty co trzeci — sam pomiar też obciąża słabszy laptop.
 const SCRIPT = `$ErrorActionPreference='SilentlyContinue'
 $me = $env:KNS_EXE; $cores = [Environment]::ProcessorCount; $prev = @{}; $at = [DateTime]::UtcNow; $i = 0; $d3 = 0; $enc = 0; $mem = 0
 while ($true) {
-  if ($i % 2 -eq 0) {
+  if ($i % 3 -eq 0) {
     $s = (Get-Counter -Counter '\\GPU Engine(*)\\Utilization Percentage','\\GPU Adapter Memory(*)\\Dedicated Usage' -SampleInterval 1 -MaxSamples 1).CounterSamples
     $by = @{}
     foreach ($x in $s) { if ($x.Path -like '*gpu engine*') { $k = ($x.InstanceName -replace '^pid_\\d+_','') -replace '_engtype_','|'; $by[$k] = [double]$by[$k] + $x.CookedValue } }
@@ -49,7 +49,7 @@ while ($true) {
     $top = $use.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 3 | ForEach-Object { '{"n":"' + ($_.Key -replace '[^\\w .-]','') + '","v":' + [math]::Round($_.Value) + '}' }
   }
   Write-Output ('{"d3":' + [math]::Round([math]::Min(100,$d3)) + ',"enc":' + [math]::Round([math]::Min(100,$enc)) + ',"mem":' + [math]::Round($mem / 1MB) + ',"app":' + [math]::Round($app) + ',"top":[' + ($top -join ',') + '],"obs":' + $obs + '}')
-  Start-Sleep -Milliseconds 800
+  Start-Sleep -Milliseconds $(if ($i -lt 3) { 800 } else { 3500 })
 }`
 
 function startGpu() {

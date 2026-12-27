@@ -22,7 +22,7 @@ const HOW: Record<string, string> = {
   Plan: 'Uzupełnij nabożeństwo w aplikacji kościoła.',
   Zdjęcia: 'Zdjęcie na pasek dodasz w zakładce „Pasek mówcy”.',
 }
-const LABEL: Record<string, string> = { YouTube: 'Połącz z YouTube', Nagrywanie: 'Włącz nagrywanie', Miniatura: 'Ustaw miniaturę', Transmisja: 'Popraw tytuł' }
+const LABEL: Record<string, string> = { YouTube: 'Połącz z YouTube', Nagrywanie: 'Włącz nagrywanie', Grafika: 'Użyj mocniejszej karty', Miniatura: 'Ustaw miniaturę', Transmisja: 'Popraw tytuł' }
 const rank = (r: Row) => (r.cls === 'bad' ? 0 : r.cls === 'wait' ? 1 : r.cls === 'ok' ? 2 : 3)
 const rows = computed<Row[]>(() => [...(readiness.value as Row[])].sort((a, b) => rank(a) - rank(b)))
 const picked = ref<string | null>(null) // null — pierwszy brak

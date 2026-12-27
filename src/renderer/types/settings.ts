@@ -79,6 +79,7 @@ export interface Settings {
   biblePer?: number // wersetów na slajd
   audioLimit?: boolean // ogranicznik: szczyty nie przesterowują transmisji (domyślnie włączony)
   audioDelay?: number // opóźnienie dźwięku z miksera w ms (obraz z kamery dochodzi później niż dźwięk)
+  eco?: boolean // oszczędzanie laptopa zawsze (puste — samo, gdy procesor jest zajęty)
   adaptKbps?: boolean // słaby internet: przepływność sama spada i wraca w trakcie
   alarm?: boolean; alarmTopic?: string // alarm na telefon, gdy transmisja ma problem
   runLog?: { broadcast: string, marks: { t: number, name: string }[] } // kiedy zaczął się który punkt — rozdziały na YouTube

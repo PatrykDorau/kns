@@ -31,6 +31,7 @@ function apply(p: any) {
   if (!p) return
   if (p.origin) alignClock(p.origin)
   if (p.settings) replaceObject(settings, p.settings)
+  if (p.set) { Object.assign(settings, p.set); for (const k of p.gone || []) delete (settings as any)[k] }
   if (p.items) items.value = p.items
   if (p.services) services.value = p.services
   if (p.events) churchEvents.value = p.events
@@ -46,11 +47,11 @@ function apply(p: any) {
     if (program) replaceObject(studio.program, program)
     if (preview) replaceObject(studio.preview, preview)
   }
-  // rozgrzewanie (loop.ts): nowy podgląd od razu, wszystkie sceny po zmianie ustawień/biblioteki (najwyżej co 3 s)
+  // rozgrzewanie (loop.ts): nowy podgląd od razu, wszystkie sceny dopiero 1,5 s po ostatniej zmianie ustawień/biblioteki
   if (p.studio) warmLook(studio.preview)
-  if (p.settings || p.items || p.announcements || p.events || p.services) {
+  if (p.settings || p.set || p.items || p.announcements || p.events || p.services) {
     clearTimeout(warmTimer)
-    warmTimer = window.setTimeout(() => { warmAt = Date.now(); warmAll(studio.preview, true) }, Math.max(0, 3000 - (Date.now() - warmAt)))
+    warmTimer = window.setTimeout(() => { warmAt = Date.now(); warmAll(studio.preview, true) }, warmAt ? 1500 : 0)
   }
   if (p.studio && studio.camera !== lastCamera) { lastCamera = studio.camera; setCamera(studio.camera) }
   // filmy: obraz tutaj, dźwięk na pulpicie — pilnujemy, żeby szły razem. Mały rozjazd: film chwilę gra odrobinę
