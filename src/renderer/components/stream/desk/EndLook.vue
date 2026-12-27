@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import LayoutPick from './LayoutPick.vue'
 import { computed } from 'vue'
 import { label } from '@/stores'
@@ -31,7 +32,7 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
     <h4 v-if="en.layout !== 'image'" class="prep-h">Tło i kolory</h4>
     <LookBg v-if="en.layout !== 'image'" :look="en" />
     <TextColor v-if="en.layout !== 'image'" :look="en" />
-    <h4 v-if="en.layout !== 'image'" class="prep-h">Treść</h4>
+    <h4 v-if="en.layout !== 'image'" class="prep-h">Treść <InfoTip>Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo.</InfoTip></h4>
     <div v-if="en.layout !== 'image'" class="desk-opt-group desk-cd-text">
       <label class="fld"><span>Napis</span><input v-model="en.title" maxlength="60"></label>
       <label class="fld"><span>Podpis</span><input v-model="en.sub" maxlength="90"></label>
@@ -42,6 +43,5 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
       <label class="fld" v-if="['edit', 'invite', 'panel', 'thanks', 'link', 'web'].includes(en.layout)"><span>{{ en.layout === 'invite' ? 'Nad napisem' : 'Nazwa' }}</span><input v-model="en.brand" maxlength="40"></label>
       <button class="small" title="Przywróć domyślny wygląd" @click="Object.assign(en, END_DEFAULT)">Domyślny</button>
     </div>
-    <p class="desk-help">Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo.</p>
   </div>
 </template>

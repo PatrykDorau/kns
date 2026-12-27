@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
             <div class="seg" role="group" aria-label="Układ kamer">
               <button v-for="[id, icon, name] in LAYOUTS" :key="id" :class="{ on: settings.camLayout === id }" :title="name" :aria-label="name" :aria-pressed="settings.camLayout === id" @click="setLayout(id)"><Icon :name="icon" /></button>
             </div>
-            <label class="check"><input v-model="settings.camLabels" type="checkbox"> Podpisy</label>
+            <label class="check"><input class="sw" v-model="settings.camLabels" type="checkbox"> Podpisy</label>
           </template>
           <template #preview>
             <div v-if="status" class="empty desk-empty">{{ status }}</div>

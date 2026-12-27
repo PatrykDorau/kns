@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
@@ -49,7 +50,7 @@ function assign(t: Tile) {
           <div v-else class="mv-bar">
             <span v-if="gimbals.length > 1" class="mv-seg" role="group" aria-label="Kamera"><button v-for="g in gimbals" :key="g.key" class="small" :aria-pressed="cur === g" @click="picked = g.name">{{ label(g) }}</button></span>
             <span>Kliknij okienko, w którym jest <b>{{ label(cur!) }}</b>.</span>
-            <label class="mv-big"><input v-model="big" type="checkbox"> Duże okienko</label>
+            <label class="mv-big"><input class="sw" v-model="big" type="checkbox"> Duże okienko</label>
           </div>
           <div class="mv-view">
             <video ref="vid" muted autoplay playsinline></video>
@@ -59,7 +60,7 @@ function assign(t: Tile) {
             </template>
             <template v-for="g in gimbals" :key="g.key"><span v-if="tile(g.name)" class="mv-tile" :class="{ on: cur === g }" :style="place(tile(g.name)!)"><b>{{ label(g) }}</b></span></template>
           </div>
-          <p class="muted mv-p">Zamiast multiview widać program? W ATEM Software Control wybierz Output i ustaw to wyjście HDMI na Multiview.</p>
+          <p class="muted mv-p">Zamiast multiview widać program? <InfoTip>W ATEM Software Control wybierz Output i ustaw to wyjście HDMI na Multiview.</InfoTip></p>
         </template>
         <p v-else class="muted mv-p">Podłącz wolne wyjście HDMI z ATEM (w Mini Extreme HDMI 2 ma multiview od nowości) do przejściówki, a przejściówkę do USB w tym komputerze. Potem wybierz ją z listy. Transmisja dalej bierze obraz kablem USB z ATEM.</p>
       </div>

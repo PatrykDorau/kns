@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import Thumb from '@/components/common/Thumb.vue'
@@ -146,7 +147,7 @@ function dropEntry(i) {
       <template v-if="pilotOpen">
         <div class="pilot-qr" v-html="pilotQr"></div>
         <div class="pilot-url"><input :value="pilot.url" readonly aria-label="Adres pilota" @focus="($event.target as HTMLInputElement).select()"><button class="small" @click="copyPilot">{{ pilotCopied ? 'Skopiowano' : 'Kopiuj' }}</button></div>
-        <p class="note">Kaznodzieja skanuje kod telefonem i sam przełącza slajdy — także z innej sieci (wystarczy internet). Kod działa do zamknięcia aplikacji. Najpierw wyświetl prezentację na rzutniku.</p>
+        <p class="note">Zeskanuj telefonem kaznodziei. <InfoTip>Najpierw wyświetl prezentację na rzutniku. Telefon może być w innej sieci, wystarczy internet. Kod działa do zamknięcia aplikacji.</InfoTip></p>
         <p class="note" :class="{ ok: phoneOn }">{{ phoneOn ? 'Telefon połączony.' : 'Telefon jeszcze się nie połączył.' }}</p>
       </template>
     </div>
@@ -167,23 +168,21 @@ function dropEntry(i) {
       </li>
     </ol>
 
-    <label for="lSec">Czas slajdu: {{ selected.seconds }} s</label>
+    <label class="rng" for="lSec"><span>Czas slajdu <InfoTip>Inny czas dla jednego slajdu wpisz w polu przy nim na liście. Filmy grają do końca.</InfoTip></span><b>{{ selected.seconds }} s</b></label>
     <input id="lSec" v-model.number="selected.seconds" type="range" min="1" max="60" step="1">
-    <p class="note">Inny czas dla pojedynczego slajdu wpisz w polu przy nim. Filmy grają do końca.</p>
 
-    <label class="check"><input type="checkbox" :checked="selected.auto !== false" @change="selected.auto = ($event.target as HTMLInputElement).checked"> Przełączaj slajdy automatycznie</label>
-    <p class="note">Prezentacje importują się z wyłączonym automatem. Po wyłączeniu pętla czeka — slajdy zmieniasz strzałkami pod podglądem, klawiszami <kbd>↓</kbd> <kbd>↑</kbd> albo klikając slajd na liście.</p>
+    <label class="check"><input class="sw" type="checkbox" :checked="selected.auto !== false" @change="selected.auto = ($event.target as HTMLInputElement).checked"> Przełączaj slajdy automatycznie <InfoTip>Po wyłączeniu zmieniasz slajdy strzałkami <kbd>↓</kbd> <kbd>↑</kbd> albo klikając slajd. Nowe prezentacje mają to wyłączone.</InfoTip></label>
 
     <div class="fld"><label for="lTrans">Przejście między slajdami</label><select id="lTrans" v-model="selected.transition">
       <option value="fade">Przenikanie</option>
       <option value="none">Brak (ostre cięcie)</option>
     </select></div>
     <template v-if="selected.transition !== 'none'">
-      <label for="lFade">Czas przejścia: {{ secondsLabel(selected.fadeMs) }}</label>
+      <label class="rng" for="lFade"><span>Czas przejścia</span><b>{{ secondsLabel(selected.fadeMs) }}</b></label>
       <input id="lFade" v-model.number="selected.fadeMs" type="range" min="100" max="3000" step="50">
     </template>
 
-    <label for="lVol">Głośność filmów: {{ Math.round(selected.volume * 100) }}%</label>
+    <label class="rng" for="lVol"><span>Głośność filmów</span><b>{{ Math.round(selected.volume * 100) }}%</b></label>
     <input id="lVol" v-model.number="selected.volume" type="range" min="0" max="1" step="0.05">
 
     <template v-if="loopCandidates.length">
@@ -197,7 +196,7 @@ function dropEntry(i) {
   <!-- strona internetowa -->
   <template v-else-if="selected.type === 'web'">
     <div class="fld"><label for="wUrl">Adres strony</label><input id="wUrl" style="width:100%" :value="selected.url" type="text" inputmode="url" placeholder="np. https://www.biblia.info.pl" spellcheck="false" @change="setUrl($event)" @keydown.enter="setUrl($event)"></div>
-    <p class="note">Strona otwiera się w osobnym, zamkniętym oknie (bez dostępu do komputera). W podglądzie da się klikać, przewijać kółkiem i pisać jak w przeglądarce — to samo dzieje się na rzutniku (np. zgoda na pliki cookie, odtworzenie filmu, przycisk pełnego ekranu w odtwarzaczu — film wypełnia wtedy ekran rzutnika).</p>
+    <p class="note">W podglądzie klikasz i piszesz jak w przeglądarce. <InfoTip>To samo widać na rzutniku: zgodę na cookies, start filmu, pełny ekran. Strona nie ma dostępu do plików na komputerze.</InfoTip></p>
     <div class="fld"><label for="wZoom">Powiększenie</label><select id="wZoom" v-model.number="selected.zoom">
       <option v-for="z in [0.75, 1, 1.25, 1.5, 1.75, 2]" :key="z" :value="z">{{ Math.round(z * 100) }}%</option>
     </select></div>
@@ -210,9 +209,9 @@ function dropEntry(i) {
       <option value="cover">Wypełnij ekran (przycina)</option>
     </select></div>
     <ColorAlpha v-if="selected.fit !== 'cover'" :model="selected" label="Tło obok obrazu (pasy)" empty="#000000ff" />
-    <p v-if="selected.fit !== 'cover'" class="note">Czarny = rzutnik w tym miejscu nie świeci — na ścianie widać tylko obraz. Przezroczyste (0%) pokaże pulpit Windows z ekranu rzutnika.</p>
+    <p v-if="selected.fit !== 'cover'" class="note">Czarne tło jest na ścianie niewidoczne. <InfoTip>Przy 0% krycia widać pulpit Windows z ekranu rzutnika.</InfoTip></p>
     <label v-if="selected.type === 'video'" class="check">
-      <input v-model="selected.loop" type="checkbox"> Odtwarzaj w kółko
+      <input class="sw" v-model="selected.loop" type="checkbox"> Odtwarzaj w kółko
     </label>
   </template>
 </template>

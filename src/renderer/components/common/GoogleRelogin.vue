@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { access, api, busy, googleExpired, loginGoogle, role } from '@/stores'
@@ -21,7 +22,7 @@ const later = () => { snoozeUntil.value = Date.now() + 30 * 60000; now.value = D
   <div v-if="show" :class="corner ? 'gr-corner' : 'gr-overlay'" @keydown.esc.stop="later">
     <div class="gr-panel" role="alertdialog" :aria-modal="!corner" aria-labelledby="gr-t">
       <b id="gr-t" class="gr-title"><Icon name="info" />Logowanie do Google wygasło</b>
-      <p class="gr-text">Google co 7 dni prosi o ponowne zalogowanie. Do tego czasu nie działa Dysk Google: przesyłanie materiałów między Rzutnikiem a Streamem przez Dysk (bezpośrednie działa dalej) i pliki we wspólnym folderze. Rzutnik i transmisja działają normalnie.</p>
+      <p class="gr-text">Zaloguj się ponownie, żeby działały pliki z Dysku. Rzutnik i transmisja działają normalnie. <InfoTip>Google prosi o to co 7 dni. Bez logowania stoją pliki ze wspólnego folderu i przesyłanie do Streamu przez Dysk, a przesyłanie bezpośrednie działa dalej.</InfoTip></p>
       <div class="gr-btns">
         <button @click="later">Później</button>
         <button class="primary" @click="loginGoogle"><Icon name="check" />Zaloguj ponownie</button>

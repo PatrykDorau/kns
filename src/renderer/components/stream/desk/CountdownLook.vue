@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { label } from '@/stores'
 import { CD_DEFAULT } from '@/services/studio/cards'
@@ -52,7 +53,7 @@ const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.
       <button v-for="c in ACCENTS" :key="c" class="desk-swatch" :class="{ on: (cd.accent || '').toLowerCase() === c }" :style="{ background: c }" :title="c === '#f6a836' ? 'Pomarańczowy kościoła' : c === '#1a2a9a' ? 'Niebieski kościoła' : c" :aria-label="'Kolor zegara ' + c" @click="cd.accent = c"></button>
     </div>
     <TextColor :look="cd" />
-    <h4 class="prep-h">Treść</h4>
+    <h4 class="prep-h">Treść <InfoTip>Puste pole nic nie pokazuje.<template v-if="fields.foot"> {nabożeństwo} wstawia najbliższe nabożeństwo.</template></InfoTip></h4>
     <div v-if="cd.layout === 'arch'" class="desk-opt-group">
       <label class="fld"><span>W łuku</span><select v-model="cd.photo" aria-label="Co w łuku">
         <optgroup label="Gotowe">
@@ -93,6 +94,5 @@ const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.
       <label class="fld" v-if="fields.foot"><span>Stopka</span><input v-model="cd.foot" maxlength="90"></label>
       <button class="small" title="Przywróć domyślny wygląd" @click="Object.assign(cd, CD_DEFAULT)">Domyślny</button>
     </div>
-    <p class="desk-help">Puste pole nic nie pokazuje.<template v-if="fields.foot"> {nabożeństwo} wstawia najbliższe nabożeństwo.</template></p>
   </div>
 </template>

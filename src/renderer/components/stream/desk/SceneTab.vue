@@ -49,7 +49,7 @@ const projectorNote = computed(() => remoteScreen.state === 'on' ? '● obraz z 
     <button v-for="m in [5, 10, 15]" :key="m" @click="setCountdown(m)">{{ m }} min</button>
     <button title="Dodaj minutę" @click="addCountdown(1)">+1</button>
     <small class="desk-left-time">{{ countdownInfo }}</small>
-    <label class="check" title="Po zerze 3 s „Zaraz zaczynamy”, potem sama przełącza na Kamerę"><input v-model="settings.studioAutoCamera" type="checkbox"> po zerze Kamera</label>
+    <label class="check" title="Po zerze 3 s „Zaraz zaczynamy”, potem sama przełącza na Kamerę"><input class="sw" v-model="settings.studioAutoCamera" type="checkbox"> po zerze Kamera</label>
   </div>
   <SceneText v-if="TEXT_SCENES.includes(studio.preview.scene)" :key="studio.preview.scene" />
   <!-- plansze: wybór gotowego presetu; wygląd ustawia się w „Przygotowaniu” -->

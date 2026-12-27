@@ -88,7 +88,7 @@ async function fromService() {
         <button :class="{ on: pvOver?.id === it.id || !!pipOf(it.id) }" :title="it.type === 'text' ? 'Napis na całym kadrze — na podgląd' : 'PIP: w okienku w rogu — najpierw na podglądzie (kilka naraz — w „Nakładkach”)'" @click="it.type === 'text' ? (pvOver?.id === it.id ? setOverlayMode('off') : overlayItem(it)) : togglePip(it.id)"><Icon name="layers" />Nakładka</button>
       </span>
       <label v-if="it.type === 'scene'" class="desk-media-auto" title="Slajdy zmieniają się same, gdy prezentacja jest na wizji">
-        <input type="checkbox" :checked="!!it.mAuto" @change="it.mAuto = ($event.target as HTMLInputElement).checked"> same co
+        <input class="sw" type="checkbox" :checked="!!it.mAuto" @change="it.mAuto = ($event.target as HTMLInputElement).checked"> same co
         <select :value="it.mSec || 8" @change="it.mSec = +($event.target as HTMLSelectElement).value"><option v-for="v in [4, 6, 8, 10, 15, 20, 30]" :key="v" :value="v">{{ v }} s</option></select>
       </label>
       <em v-if="onAirIds.includes(it.id)">NA WIZJI</em><em v-else-if="pvFull?.id === it.id || pvOver?.id === it.id || pipOf(it.id)" class="pv">PODGLĄD</em>

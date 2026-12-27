@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { api, settings } from '@/stores'
@@ -36,7 +37,7 @@ const yes = (b?: boolean) => (b ? 'tak' : 'nie')
 
 <template>
   <h4>Połączenie z rzutnikiem</h4>
-  <p class="st-help">Gdy iProjection nie znajduje rzutnika, połącz się ręcznie po adresie IP — omija to wyszukiwanie, które najczęściej zawodzi. Adres widać na ekranie rzutnika, gdy nie ma obrazu (ekran sieci), albo w menu rzutnika: Sieć.</p>
+  <p class="st-help">Gdy iProjection nie znajduje rzutnika, wpisz jego adres IP. <InfoTip>Adres widać na ekranie rzutnika, gdy nie ma obrazu, albo w jego menu: Sieć.</InfoTip></p>
   <div class="st-card">
     <div class="st-stack">
       <label class="st-lbl" for="proj-ip">Adres IP rzutnika</label>

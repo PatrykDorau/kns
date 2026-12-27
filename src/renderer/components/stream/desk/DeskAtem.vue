@@ -19,7 +19,7 @@ const { atem, address, atemError, connecting, cameras, others, connect, disconne
     <small class="muted desk-atem-state">{{ atem.connected ? (atem.model || 'połączono') + ' · ' + (atem.via === 'usb' ? 'po USB' : atem.address) : connecting ? 'łączę z ' + atem.address + '… (sprawdź kabel sieciowy i adres)' : 'przełączanie kamer z aplikacji — niepołączony' }}</small>
     <div class="desk-atem-row">
       <template v-if="atem.connected || connecting">
-        <label class="check" title="Kliknięcie kamery od razu wysyła ją na wizję (bez podglądu)"><input v-model="settings.atemDirect" type="checkbox"> Od razu na wizję</label>
+        <label class="check" title="Kliknięcie kamery od razu wysyła ją na wizję (bez podglądu)"><input class="sw" v-model="settings.atemDirect" type="checkbox"> Od razu na wizję</label>
         <button v-if="atem.via !== 'usb'" class="small" @click="disconnect">Rozłącz</button>
       </template>
       <template v-else>

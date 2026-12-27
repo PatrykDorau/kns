@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed } from 'vue'
 import { qrText } from '@/services/studio/cards'
 import LayoutPick from './LayoutPick.vue'
@@ -13,7 +14,7 @@ const SIZES = [['s', 'Mały'], ['m', 'Średni'], ['l', 'Duży']] as const
 
 <template>
   <div class="desk-cd desk-banner" role="group" aria-label="Kod QR">
-    <h4 class="prep-h">Treść</h4>
+    <h4 class="prep-h">Treść <InfoTip>Krótki link daje większe kratki i łatwiej go zeskanować. Skrócisz go w aplikacji KNS: Więcej → Kody QR.</InfoTip></h4>
     <div class="desk-opt-group desk-cd-text">
       <label class="fld"><span>Link</span><input v-model="look.link" type="url" maxlength="500" placeholder="https://…"></label>
       <label class="fld"><span>Napis</span><input v-model="look.title" maxlength="60"></label>
@@ -33,6 +34,5 @@ const SIZES = [['s', 'Mały'], ['m', 'Średni'], ['l', 'Duży']] as const
       </div>
     </template>
     <TextColor :look="look" />
-    <p class="desk-help">Im krótszy link, tym większe kratki i łatwiejsze skanowanie z ekranu. Krótki link i kod z terminem ważności zrobisz w aplikacji KNS: Więcej → Kody QR.</p>
   </div>
 </template>

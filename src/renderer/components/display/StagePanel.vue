@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 // Rzutnik → „Ekran sceny”: ekran dla kaznodziei i zespołu (telewizor przy scenie, tablet, drugi monitor). Adres z kodem QR,
 // okno na monitorze tego komputera, czas kazania i wiadomości od technika (np. „Zostało 5 minut”).
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -50,7 +51,7 @@ const drop = (t: string) => { settings.stageMsgs = own.value.filter(x => x !== t
     <div class="np-head"><b>Ekran sceny</b><button class="iconbtn" aria-label="Zamknij" @click="emit('close')"><Icon name="x" /></button></div>
 
     <section v-if="!settings.stageOn">
-      <p class="sp-intro">Dla kaznodziei i zespołu: telewizor przy scenie, tablet albo drugi monitor. Widać na nim, co jest teraz na rzutniku i co będzie dalej (tekst pieśni, slajd), kolejne pieśni z planu, zegar, czas kazania i Twoje wiadomości („Zostało 5 minut”).</p>
+      <p class="sp-intro">Telewizor, tablet albo monitor dla kaznodziei i zespołu. <InfoTip>Pokazuje, co jest na rzutniku i co będzie dalej, pieśni z planu, zegar, czas kazania i Twoje wiadomości.</InfoTip></p>
       <button class="primary" @click="enableStage(true)"><Icon name="stage" />Włącz ekran sceny</button>
     </section>
 
@@ -63,7 +64,7 @@ const drop = (t: string) => { settings.stageMsgs = own.value.filter(x => x !== t
           <button v-else @click="closeStageWindow()"><Icon name="x" />Zamknij okno</button>
         </div>
         <p v-if="winErr" class="np-muted">{{ winErr }}</p>
-        <p class="np-muted">Telewizor ze Smart TV, tablet albo telefon — otwórz w przeglądarce ten adres (działa przez internet, także z innej sieci):</p>
+        <p class="np-muted">Na telewizorze, tablecie albo telefonie otwórz ten adres:</p>
         <div class="sp-row">
           <label class="fld st-grow"><span>Adres</span><input :value="stageUrl" readonly @focus="($event.target as HTMLInputElement).select()"></label>
           <button class="small" @click="copy"><Icon :name="copied ? 'check' : 'copy'" />{{ copied ? 'Skopiowano' : 'Kopiuj' }}</button>

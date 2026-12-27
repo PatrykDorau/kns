@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { api, settings } from '@/stores'
@@ -68,7 +69,7 @@ async function findLinks() {
 <template>
   <section class="desk-music" aria-label="Podkład muzyczny">
     <div class="desk-music-h">
-      <b><MusicEq v-if="music.playing" /><Icon v-else name="music" />Podkład muzyczny</b>
+      <b><MusicEq v-if="music.playing" /><Icon v-else name="music" />Podkład muzyczny <InfoTip>Słychać go tylko na transmisji, nie w sali. Gra na każdej scenie, np. przy odliczaniu.</InfoTip></b>
       <button class="small" title="MP3, M4A, WAV albo MP4 (sam dźwięk) — pliki kopiują się do aplikacji" @click="addMusic"><Icon name="plus" />Dodaj muzykę</button>
       <button class="small" :class="{ on: ytOpen }" :aria-expanded="ytOpen" title="Playlista z naszego kanału YouTube (albo z linku) — utwory grają wprost z YouTube, potrzebny dobry internet" @click="openYt"><Icon name="video" />Playlista z YouTube</button>
     </div>
@@ -83,8 +84,7 @@ async function findLinks() {
       <button class="small primary" :disabled="ytBusy || !ytPick" @click="addYt">{{ ytBusy ? 'Dodaję…' : 'Dodaj' }}</button>
       <p v-if="ytNote" class="desk-help">{{ ytNote }}</p>
     </div>
-    <p class="desk-help">Gra na każdej scenie, tylko na transmisji (nie w nagłośnieniu sali) — np. przy odliczaniu albo na planszy końcowej.</p>
-    <p v-if="!settings.musicList.length" class="desk-help">Utwory z naszego kanału: „Playlista z YouTube” — wybierz playlistę kanału (albo wklej link). Pliki z dysku: „Dodaj muzykę”.</p>
+    <p v-if="!settings.musicList.length" class="desk-help">Dodaj pliki z dysku albo wybierz playlistę z YouTube.</p>
     <template v-else>
       <!-- karta odtwarzacza: co gra, postęp, sterowanie i głośność -->
       <div class="mp-card">
@@ -93,7 +93,7 @@ async function findLinks() {
           <button class="mp-play" :class="{ on: playingNow }" :title="playingNow ? 'Pauza' : 'Odtwórz'" :aria-label="playingNow ? 'Pauza' : 'Odtwórz'" @click="toggleMusic"><Icon :name="playingNow ? 'pause' : 'play'" /></button>
           <button class="mp-btn" title="Następny utwór" aria-label="Następny utwór" @click="nextMusic"><Icon name="skip" /></button>
           <button class="mp-fade" :disabled="!playingNow" title="Płynne wyciszenie (3 s) i zatrzymanie" @click="stopMusic(3)">Wycisz</button>
-          <label class="mp-vol" :title="'Głośność podkładu na transmisji: ' + Math.round(settings.musicVolume * 100) + '%'"><Icon name="volume" /><input type="range" min="0" max="1" step="0.01" :value="settings.musicVolume" :style="{ '--v': settings.musicVolume * 100 + '%' }" aria-label="Głośność podkładu" @input="setMusicVolume(+($event.target as HTMLInputElement).value)"><small>{{ Math.round(settings.musicVolume * 100) }}%</small></label>
+          <label class="mp-vol" :title="'Głośność podkładu na transmisji: ' + Math.round(settings.musicVolume * 100) + '%'"><Icon name="volume" /><input type="range" min="0" max="1" step="0.01" :value="settings.musicVolume" aria-label="Głośność podkładu" @input="setMusicVolume(+($event.target as HTMLInputElement).value)"><small>{{ Math.round(settings.musicVolume * 100) }}%</small></label>
         </div>
         <div class="mp-opts">
           <button class="mp-all" :class="{ on: music.all && music.playing }" title="Gra całą listę po kolei (albo losowo) — na końcu cisza, chyba że „W kółko”" @click="playAllMusic"><Icon name="play" />Odtwórz wszystkie <em>{{ settings.musicList.length }}</em></button>
@@ -179,8 +179,7 @@ async function findLinks() {
 .mp-vol { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 120px; margin-left: 6px; color: var(--muted); }
 .mp-vol .icon { width: 16px; height: 16px; flex: none; }
 .mp-vol small { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-.mp-vol input { flex: 1; min-width: 0; height: 4px; -webkit-appearance: none; appearance: none; border-radius: 99px; background: linear-gradient(90deg, var(--accent) var(--v), color-mix(in srgb, var(--text) 14%, transparent) var(--v)); }
-.mp-vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.mp-vol input { flex: 1; min-width: 0; }
 .mp-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 .mp-all { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
 .mp-all em { font-style: normal; padding: 0 6px; border-radius: 99px; font-size: 11px; background: color-mix(in srgb, var(--text) 10%, transparent); }

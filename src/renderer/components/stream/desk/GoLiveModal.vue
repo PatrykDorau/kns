@@ -129,7 +129,7 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
                 <span class="gl-muted">Widoczność: {{ PRIVACY[chosen.privacy] || chosen.privacy }}</span>
                 <span class="gl-row"><button type="button" class="small" :disabled="editBusy" @click="openEdit"><Icon name="pencil" />{{ editBusy ? 'Wczytuję…' : 'Zmień tytuł, opis i ustawienia' }}</button><button v-if="!['live', 'liveStarting', 'testing'].includes(chosen.status)" type="button" class="linkbtn gl-del" @click="remove">Usuń</button></span>
               </template>
-              <label class="gl-check"><input type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> Ustaw tę miniaturę na YouTube</label>
+              <label class="gl-check"><input class="sw" type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> Ustaw tę miniaturę na YouTube</label>
             </div>
           </div>
           <BroadcastForm v-if="chosenId === 'new'" />
@@ -164,7 +164,7 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
 
         <section v-if="mode !== 'plan'" class="gl-sec">
           <h4>Przy starcie</h4>
-          <label class="gl-check"><input v-model="settings.recAuto" type="checkbox"> Nagrywaj razem z transmisją <span class="gl-muted">{{ rec.on ? 'nagrywanie już trwa' : recTo }}</span></label>
+          <label class="gl-check"><input class="sw" v-model="settings.recAuto" type="checkbox"> Nagrywaj razem z transmisją <span class="gl-muted">{{ rec.on ? 'nagrywanie już trwa' : recTo }}</span></label>
           <div class="gl-row gl-q">
             <label class="fld"><span>Rozdzielczość</span><select v-model="settings.streamQuality"><option value="1080">1080p</option><option value="720">720p</option></select></label>
             <label class="fld"><span>Klatki</span><select v-model.number="settings.streamFps"><option :value="25">25</option><option :value="30">30</option><option :value="50">50</option><option :value="60">60</option></select></label>

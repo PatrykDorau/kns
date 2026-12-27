@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
@@ -22,13 +23,12 @@ const driveName = (d: { root: string, label: string }) => d.root.replace(/\\$/, 
   <section class="desk-ctrl desk-rec" :class="{ folded: settings.recFolded && !rec.on, on: rec.on }">
     <div class="desk-head">
       <button class="desk-fold" :aria-expanded="!settings.recFolded" :title="settings.recFolded ? 'Rozwiń' : 'Zwiń'" @click="settings.recFolded = !settings.recFolded"><Icon :name="settings.recFolded ? 'right' : 'down'" /></button>
-      <h2 class="desk-fold-title" @click="settings.recFolded = !settings.recFolded">Nagrywanie</h2>
+      <h2 class="desk-fold-title" @click="settings.recFolded = !settings.recFolded">Nagrywanie</h2> <InfoTip>Nagrywa samą kamerę i dźwięk z miksera, bez napisów, plansz i muzyki. Plik zapisuje się od razu na pendrivie.</InfoTip>
       <b v-if="rec.on" class="rec-live" role="status"><i></i>NAGRYWA {{ time }}</b>
       <span v-else class="desk-dot" :class="target ? 'ok' : 'off'" :title="target ? 'Pendrive podłączony' : 'Brak pendrive’a'"></span>
       <span class="spacer"></span>
     </div>
     <template v-if="!settings.recFolded || rec.on">
-      <small class="muted">Sama kamera i dźwięk z miksera — bez napisów, plansz, muzyki i filmów. Plik od razu na pendrive.</small>
 
       <!-- pendrive: podłączony (z wolnym miejscem) albo prośba o podłączenie -->
       <div v-if="!rec.on" class="rec-drive" :class="{ none: !target }">
@@ -39,7 +39,7 @@ const driveName = (d: { root: string, label: string }) => d.root.replace(/\\$/, 
         </div>
         <div v-else>
           <b>Podłącz pendrive</b>
-          <small>Nagranie zapisze się prosto na nim, w folderze „Nagrania KNS”. Bez pendrive’a — na tym komputerze (folder Wideo).</small>
+          <small>Bez niego nagranie zapisze się na komputerze, w folderze Wideo.</small>
         </div>
       </div>
       <label v-if="!rec.on && rec.drives.length > 1" class="fld rec-pick"><span>Zapisuj na</span><select v-model="settings.recDrive" aria-label="Pendrive do nagrań">
@@ -50,7 +50,7 @@ const driveName = (d: { root: string, label: string }) => d.root.replace(/\\$/, 
       <div class="rec-row">
         <button v-if="!rec.on" class="primary rec-btn" :disabled="rec.busy" @click="startRec"><i class="rec-o"></i>{{ rec.busy ? 'Uruchamiam…' : target ? 'Nagrywaj na pendrive' : 'Nagrywaj na komputer' }}</button>
         <button v-else class="rec-btn stop" :disabled="rec.busy" @click="stopRec"><i class="rec-sq"></i>Zakończ nagrywanie</button>
-        <label class="check" title="Nagrywanie rusza po „Rozpocznij transmisję” i kończy się razem z nią"><input v-model="settings.recAuto" type="checkbox"> Razem z transmisją</label>
+        <label class="check" title="Nagrywanie rusza po „Rozpocznij transmisję” i kończy się razem z nią"><input class="sw" v-model="settings.recAuto" type="checkbox"> Razem z transmisją</label>
       </div>
       <p v-if="rec.on" class="rec-state"><span>{{ rec.onPc ? 'Na komputer' : 'Na pendrive' }} · {{ gb(rec.bytes) }} GB{{ rec.part > 1 ? ' · część ' + rec.part : '' }}</span></p>
       <p v-if="!rec.on && rec.files.length" class="rec-state">Zapisano: {{ rec.files.length > 1 ? rec.files.length + ' części' : rec.file.split('\\').pop() }} <button class="linkbtn" @click="showRecFile">Pokaż plik</button>

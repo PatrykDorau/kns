@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import LayoutPick from './LayoutPick.vue'
 import { computed, ref, watch } from 'vue'
 import { label, uid } from '@/stores'
@@ -55,14 +56,13 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
         <PhotoPicker v-model="b.pic" text="Z Materiałów lub dysku…" />
       </div>
       <div class="desk-opt-group">
-        <small class="muted">Miejsce</small>
+        <small class="muted">Miejsce <InfoTip>Grafika jest widoczna w całości. Długi pas najlepiej wygląda na dole, a przez przezroczyste miejsca w PNG widać kamerę.</InfoTip></small>
         <button v-for="[id, name, tip] in PLACES" :key="id" :class="{ on: b.place === id }" :aria-pressed="b.place === id" :title="tip" @click="b.place = id">{{ name }}</button>
       </div>
-      <p class="desk-help">Grafika jest widoczna w całości. Długi poziomy pas najlepiej wygląda na dole, a PNG z przezroczystością zostawia obraz pod spodem.</p>
     </template>
     <template v-else>
     <TextColor :look="b" />
-    <h4 class="prep-h">Treść</h4>
+    <h4 class="prep-h">Treść <InfoTip>Puste pole nic nie pokazuje. <b v-pre>{nabożeństwo}</b> wstawia najbliższe nabożeństwo, a <b v-pre>{opis kodu}</b> podpis do kodu QR.</InfoTip></h4>
     <div class="desk-opt-group desk-cd-text">
       <label class="fld"><span>Napis</span><input v-model="b.title" maxlength="60"></label>
       <label class="fld"><span>Podpis</span><input v-model="b.sub" maxlength="80"></label>
@@ -75,7 +75,6 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
       <label class="fld" v-if="b.qr === 'link'"><span>Link do kodu QR</span><input v-model="b.link" type="url" placeholder="https://…" maxlength="500" style="min-width: 260px"></label>
       <button class="small" title="Przywróć domyślny baner" @click="Object.assign(b, BANNER_DEFAULT)">Domyślny</button>
     </div>
-    <p class="desk-help">Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo, {opis kodu} — podpis do kodu QR.</p>
     </template>
     <h4 class="prep-h">Kolejka banerów</h4>
     <div class="desk-opt-group desk-bn-queue">
@@ -89,7 +88,7 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
         <button class="small" title="Edytuj osobny baner (spoza kolejki)" @click="editing = ''">Gotowe</button>
       </template>
       <button v-else class="small" title="Zapisz ten baner w kolejce — kilka banerów może się zmieniać w kółko" @click="addToQueue">+ Do kolejki</button>
-      <label v-if="set.queue.length > 1" class="check bn-cycle"><input v-model="set.cycle" type="checkbox">W kółko co
+      <label v-if="set.queue.length > 1" class="check bn-cycle"><input class="sw" v-model="set.cycle" type="checkbox">W kółko co
         <input v-model.number="set.sec" type="number" min="4" max="120" step="1" aria-label="Sekund na baner" style="width: 60px"> s</label>
     </div>
   </div>

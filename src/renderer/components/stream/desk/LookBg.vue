@@ -37,7 +37,7 @@ const swatch = (id: string) => id === 'dark' ? { background: 'radial-gradient(ci
     <button v-for="(p, i) in palettes" :key="i" class="desk-pal" :class="{ on: isOn(p) }" :aria-label="'Zestaw kolorów ' + (i + 1)" :title="'Zestaw kolorów ' + (i + 1)" @click="usePalette(p)"><i :style="{ background: p[0] }"></i><i :style="{ background: p[1] }"></i></button>
   </div>
   <div v-if="moods.includes(look.bg)" class="desk-opt-group">
-    <label class="check" title="Linia gór rysuje się kreską"><input :checked="look.draw !== false" type="checkbox" @change="look.draw = ($event.target as HTMLInputElement).checked"> Animacja rysowania</label>
+    <label class="check" title="Linia gór rysuje się kreską"><input class="sw" :checked="look.draw !== false" type="checkbox" @change="look.draw = ($event.target as HTMLInputElement).checked"> Animacja rysowania</label>
   </div>
   <div v-if="look.bg === 'colors' || look.bg === 'image' || look.bg === 'camera'" class="desk-opt-group">
     <template v-if="look.bg === 'colors'">

@@ -379,7 +379,7 @@ else load(nearestService.value)
           </div>
 
           <h2 class="sub">Załączniki dla rzutnika</h2>
-          <p class="note">Np. prezentacja kaznodziei (PowerPoint lub PDF), zdjęcia, filmy. Służba rzutnika dostanie je razem z pieśniami.</p>
+          <p class="note">Np. prezentacja kaznodziei, zdjęcia, filmy. Rzutnik dostanie je razem z pieśniami.</p>
           <ol v-if="current.files.length" class="members wide-rows">
             <li v-for="(f, i) in current.files" :key="f.key">
               <span class="num">{{ KIND[f.type] || 'Plik' }}</span>

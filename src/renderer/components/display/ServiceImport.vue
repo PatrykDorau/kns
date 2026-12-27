@@ -39,7 +39,7 @@ async function fromFolder() {
         <SyncButton />
         <button class="iconbtn" aria-label="Zamknij" @click="serviceModal = false"><Icon name="x" /></button>
       </div>
-      <p class="note">Pieśni z nabożeństwa zastąpią obecną listę pieśni, a załączniki (np. prezentacja kaznodziei) trafią do Biblioteki. Można też wczytać tylko jedno z nich.</p>
+      <p class="note">Pieśni zastąpią obecną listę, a załączniki trafią do Biblioteki.</p>
 
       <div v-if="!list.length" class="empty">
         {{ past.length ? 'Nie ma nadchodzących nabożeństw.' : 'Nie ma zaplanowanych nabożeństw. Tworzy je służba „Organizacja nabożeństw”.' }}

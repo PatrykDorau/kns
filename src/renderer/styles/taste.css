@@ -90,3 +90,36 @@ div.fld, .modal .fld:not(.fit), .props .fld { display: flex !important; }
 
 .fld.st-grow, .sp-row > .fld.st-grow, .tx-row > .fld, .am-src > .fld { flex: 1 1 auto; min-width: 0; }
 .am-fold .am-mon .fld { display: none !important; }
+
+/* ---------- suwak: gruba ścieżka wypełniona do wartości (--od, --do z utils/suwaki.ts), duży uchwyt ---------- */
+input[type=range] { --tor: color-mix(in srgb, var(--text) 17%, transparent); -webkit-appearance: none; appearance: none; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--tor) var(--od, 0%), var(--wyp, var(--accent)) var(--od, 0%) var(--do, 0%), var(--tor) var(--do, 0%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); transition: box-shadow .15s; }
+input[type=range]:hover:not(:disabled)::-webkit-slider-thumb { box-shadow: 0 1px 4px rgba(0, 0, 0, .5), 0 0 0 5px color-mix(in srgb, var(--accent) 24%, transparent); }
+input[type=range]:active:not(:disabled)::-webkit-slider-thumb { box-shadow: 0 1px 4px rgba(0, 0, 0, .5), 0 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent); }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+input[type=range]:disabled { opacity: .4; cursor: default; }
+/* nazwa suwaka z lewej, wartość z prawej */
+label.rng, .props label.rng, .modal label.rng, .st-stack > label.rng { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 0; }
+.rng > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.rng > b { flex: none; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- pole wyboru (listy, formularze) i przełącznik (ustawienie działa od razu) ---------- */
+input[type=checkbox]:not(.sw) { -webkit-appearance: none; appearance: none; flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 2px solid color-mix(in srgb, var(--text) 38%, transparent); border-radius: 6px; background: transparent; cursor: pointer; transition: background .15s, border-color .15s; }
+input[type=checkbox]:not(.sw)::after { content: ''; width: 10px; height: 5px; margin-top: -3px; border: solid #1f1608; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg) scale(0); transition: transform .15s cubic-bezier(.2, .8, .2, 1); }
+input[type=checkbox]:not(.sw):hover:not(:disabled) { border-color: var(--text); }
+input[type=checkbox]:not(.sw):checked { border-color: var(--accent); background: var(--accent); }
+input[type=checkbox]:not(.sw):checked::after { transform: rotate(-45deg) scale(1); }
+input[type=checkbox]:not(.sw):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=checkbox]:not(.sw):disabled { opacity: .4; cursor: default; }
+label:has(> input[type=checkbox]) { cursor: pointer; }
+.sw { background: color-mix(in srgb, var(--text) 20%, transparent); border-color: transparent; }
+.sw:hover:not(:disabled):not(:checked) { background: color-mix(in srgb, var(--text) 30%, transparent); }
+.sw::after { background: #fff; }
+label > .sw { width: 36px; height: 21px; } label > .sw::after { width: 15px; height: 15px; } label > .sw:checked::after { transform: translateX(15px); }
+/* w panelu ustawień: nazwa z lewej, przełącznik z prawej — cały wiersz do kliknięcia */
+.props label.check { min-height: 36px; margin: 6px 0; }
+.props label.check:has(> .sw) { justify-content: flex-start; }
+.props label.check > .sw { order: 2; margin-left: auto; }
+:where(input[type=checkbox]:not(.pickbox)) { margin: 0; }

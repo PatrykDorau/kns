@@ -104,7 +104,7 @@ async function check() {
             </button>
           </div>
           <label class="ls-switch">
-            <span><b>Sam po każdym ujęciu</b><small>Po dojechaniu do ujęcia. Bez kamery jest pomijany. Ujęcie może mieć własne ustawienie.</small></span>
+            <span><b>Sam po każdym ujęciu <InfoTip>Rusza po dojechaniu do ujęcia, gdy kamera jest podłączona. Każde ujęcie może mieć własne ustawienie.</InfoTip></b></span>
             <input type="checkbox" class="sw" :checked="autoFocusOn(g)" :disabled="!afMethod(g)" @change="setAutoFocus(g, ($event.target as HTMLInputElement).checked)">
           </label>
           <p v-if="afMethod(g) && block" class="ls-note warn">Autofocus teraz nie zadziała: {{ block.charAt(0).toLowerCase() + block.slice(1) }}.</p>

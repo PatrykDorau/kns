@@ -48,7 +48,7 @@ async function add(m: Mat) {
     <label class="searchbox"><Icon name="search" /><input v-model="query" type="search" placeholder="Szukaj w materiałach z aplikacji" aria-label="Szukaj w materiałach z aplikacji"></label>
     <button class="small" :disabled="loading" title="Wczytaj listę od nowa" @click="load"><Icon name="refresh" /></button>
   </div>
-  <p class="note">Pliki z „Materiałów” w aplikacji (zdjęcia, PDF, PowerPoint, filmy). Kliknięcie dodaje plik do Biblioteki.</p>
+  <p class="note">Kliknij plik, żeby dodać go do Biblioteki.</p>
   <p v-if="error" class="note bad">{{ error }}</p>
   <p v-else-if="loading && !list.length" class="note">Wczytuję…</p>
   <p v-else-if="!shown.length" class="note">{{ query ? 'Nic nie znaleziono.' : 'Brak plików do pokazania.' }}</p>

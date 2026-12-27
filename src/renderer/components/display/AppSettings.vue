@@ -87,9 +87,9 @@ async function importBackup() {
                 <input v-model="settings.mirrorDirect" class="sw" type="checkbox" aria-label="Przesyłanie bezpośrednio do Streamu">
               </div>
               <div v-if="settings.mirrorStream && settings.mirrorDirect" class="st-peers">
-                <span v-if="!mirrorOut.peers.length" class="st-hint">Żaden komputer ze Streamem jeszcze się nie zgłosił. Pliki idą tylko do komputera, który w Stream ma wybrany ten rzutnik (Ustawienia nadawania → Rzutnik jest: Inny laptop).</span>
+                <span v-if="!mirrorOut.peers.length" class="st-hint">Żaden Stream jeszcze się nie zgłosił. <InfoTip>Na laptopie ze Streamem wybierz ten rzutnik: Ustawienia nadawania → Rzutnik jest: Inny laptop.</InfoTip></span>
                 <label v-for="pe in mirrorOut.peers" :key="pe.id" class="st-peer" :title="pe.blocked ? 'Ten komputer nie dostaje plików bezpośrednio' : 'Ten komputer dostaje pliki bezpośrednio'">
-                  <input type="checkbox" :checked="!pe.blocked" :aria-label="'Wysyłaj bezpośrednio do: ' + pe.name" @change="togglePeer(pe.id, ($event.target as HTMLInputElement).checked)">
+                  <input class="sw" type="checkbox" :checked="!pe.blocked" :aria-label="'Wysyłaj bezpośrednio do: ' + pe.name" @change="togglePeer(pe.id, ($event.target as HTMLInputElement).checked)">
                   <span><b>{{ pe.name }}</b><small>{{ pe.blocked ? 'wyłączony — nie wysyłam' : pe.file ? 'wysyłam: ' + pe.file + ' — ' + pe.pct + '%' : pe.state }}</small></span>
                 </label>
               </div>
@@ -98,15 +98,14 @@ async function importBackup() {
                 <input v-model="settings.mirrorDrive" class="sw" type="checkbox" aria-label="Przesyłanie przez Dysk Google">
               </div>
               <div v-if="settings.lyricsOnline || settings.screenShare || settings.mirrorStream" class="st-stack">
-                <span class="st-lbl">Adres tego rzutnika (do wklejenia ręcznie w Stream)</span>
+                <span class="st-lbl">Adres tego rzutnika <InfoTip>Do wklejenia ręcznie w Stream. Kto go zna, widzi napisy i udostępniany obraz, więc go nie publikuj.</InfoTip></span>
                 <div class="st-copy"><input :value="onlineLink" readonly aria-label="Adres napisów" @focus="($event.target as HTMLInputElement).select()"><button class="small" @click="copyLyrics(onlineLink)"><Icon :name="copied === onlineLink ? 'check' : 'copy'" />{{ copied === onlineLink ? 'Skopiowano' : 'Kopiuj' }}</button><button class="small" title="Nowy adres — stary przestanie działać (Stream przejdzie na nowy sam)" @click="newLyricsKey">Nowy klucz</button></div>
-                <span class="st-hint">Kto zna adres, widzi napisy (a z udostępnianiem — także obraz rzutnika). Nie publikuj go.</span>
               </div>
             </details>
 
             <!-- napisy w częściach: rzutnik — cała zwrotka, stream — po kilka linijek -->
             <div class="st-card">
-              <div class="st-card-h"><span class="ic"><Icon name="text" /></span><span><b>Napisy na streamie w częściach</b><small>Rzutnik pokazuje całą zwrotkę, a na streamie napisy idą po kilka linijek — np. 5 linijek jako 3 + 2.</small></span></div>
+              <div class="st-card-h"><span class="ic"><Icon name="text" /></span><span><b>Napisy na streamie w częściach <InfoTip>Na rzutniku jest cała zwrotka, a na streamie po kilka linijek. Np. 5 linijek jako 3 i 2.</InfoTip></b><small>Po kilka linijek zamiast całej zwrotki.</small></span></div>
               <div class="st-grid2">
                 <label class="fld"><span>Najwyżej linijek naraz</span><select v-model.number="settings.streamLines"><option :value="0">cała zwrotka</option><option :value="2">2</option><option :value="3">3</option><option :value="4">4</option></select></label>
                 <label class="fld"><span>Następna część</span><select v-model="settings.streamPartMode" :disabled="!settings.streamLines"><option value="keys">strzałką (rzutnik stoi)</option><option value="auto">sama, po czasie</option></select></label>
@@ -114,7 +113,7 @@ async function importBackup() {
               <div v-if="settings.streamLines && settings.streamPartMode === 'auto'" class="st-stack">
                 <label class="fld"><span>Czas na linijkę</span><select v-model.number="settings.streamLineSec"><option v-for="s in [3, 4, 5, 6, 8]" :key="s" :value="s">{{ s }} s</option></select></label>
               </div>
-              <p v-if="settings.streamLines" class="st-hint" style="padding:0 14px 12px">{{ settings.streamPartMode === 'auto' ? 'Druga część pojawia się sama po czasie zależnym od liczby linijek pierwszej; strzałka jak zwykle przechodzi do następnej zwrotki.' : 'Strzałka w dół najpierw zmienia tylko napisy na streamie (rzutnik zostaje na całej zwrotce), kolejna — przechodzi do następnej zwrotki.' }}</p>
+              <p v-if="settings.streamLines" class="st-hint" style="padding:0 14px 12px">{{ settings.streamPartMode === 'auto' ? 'Kolejna część pojawi się sama. Strzałka zmienia zwrotkę.' : 'Strzałka w dół zmienia najpierw część na streamie, potem zwrotkę.' }}</p>
             </div>
           </template>
 
@@ -128,11 +127,11 @@ async function importBackup() {
                 <input class="sw" type="checkbox" :checked="settings.fadeMs > 0" aria-label="Płynne przenikanie" @change="settings.fadeMs = ($event.target as HTMLInputElement).checked ? 350 : 0">
               </div>
               <div v-if="settings.fadeMs > 0" class="st-stack">
-                <label for="gFade">Czas przejścia: {{ (settings.fadeMs / 1000).toLocaleString('pl') }} s</label>
+                <label class="rng" for="gFade"><span>Czas przejścia</span><b>{{ (settings.fadeMs / 1000).toLocaleString('pl') }} s</b></label>
                 <input id="gFade" v-model.number="settings.fadeMs" type="range" min="100" max="3000" step="50">
               </div>
               <div class="st-row">
-                <span class="st-txt"><b>Kopiuj pliki do aplikacji</b><small>Pliki w Bibliotece nie znikną po wyjęciu pendrive’a. Dotyczy plików dodawanych od teraz.</small></span>
+                <span class="st-txt"><b>Kopiuj pliki do aplikacji</b><small>Nowe pliki zostaną po wyjęciu pendrive’a.</small></span>
                 <input v-model="settings.copyFiles" class="sw" type="checkbox" aria-label="Kopiuj dodawane pliki">
               </div>
               <div class="st-row">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import PhotoPicker from './PhotoPicker.vue'
@@ -69,7 +70,7 @@ const sent = computed(() => !!(chosen.value && svc.value && thumbOf(chosen.value
             <div class="th-side">
               <template v-if="useOwn">
                 <div class="th-row"><button class="small" @click="upload"><Icon name="import" />Wgraj inny…</button><PhotoPicker text="Z biblioteki…" @update:model-value="mine({ pic: $event, on: true })" /></div>
-                <p class="th-muted">Najlepiej 1280×720. Inne proporcje zostaną przycięte do 16:9. Obraz jest tylko dla tego nabożeństwa.</p>
+                <p class="th-muted">Tylko dla tego nabożeństwa. <InfoTip>Najlepiej 1280×720. Inne proporcje zostaną przycięte do 16:9.</InfoTip></p>
               </template>
               <template v-else>
                 <label class="fld th-field"><span>Napis na miniaturze</span><input :value="own?.text || ''" maxlength="90" :placeholder="svc.sermonTitle || svc.passage || svc.speaker || 'Nabożeństwo'" @change="mine({ text: ($event.target as HTMLInputElement).value })">
@@ -78,7 +79,7 @@ const sent = computed(() => !!(chosen.value && svc.value && thumbOf(chosen.value
                   <button v-for="[id, name, bg] in THUMB_COLORS" :key="id" class="desk-swatch" :class="{ on: look.color === id }" :style="{ background: bg }" :title="name" :aria-label="'Kolor: ' + name" :aria-pressed="look.color === id" @click="set({ color: id })"></button>
                 </div>
                 <div class="th-row" role="group" aria-label="Co pokazać">
-                  <label v-for="[k, name] in showNow" :key="k" class="check"><input type="checkbox" :checked="look[k]" @change="set({ [k]: ($event.target as HTMLInputElement).checked })"> {{ name }}</label>
+                  <label v-for="[k, name] in showNow" :key="k" class="check"><input class="sw" type="checkbox" :checked="look[k]" @change="set({ [k]: ($event.target as HTMLInputElement).checked })"> {{ name }}</label>
                 </div>
                 <div v-if="!ownSrc" class="th-row"><PhotoPicker text="Własny obraz z biblioteki…" @update:model-value="mine({ pic: $event, on: true })" /></div>
               </template>

@@ -74,7 +74,7 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
       <label class="am-delay"><span>Dźwięk względem obrazu <em>{{ delay > 0 ? '+' : '' }}{{ delay }} ms</em> <InfoTip>W prawo: głos później (gdy usta spóźniają się za głosem). W lewo: głos wcześniej (gdy głos spóźnia się za ustami). „Zmierz” ustawi to samo, z pomocą telefonu. Nagranie samej kamery umie tylko opóźnić głos.</InfoTip></span>
         <input type="range" :min="-DELAY_MAX" :max="DELAY_MAX" step="10" :value="delay" aria-label="Dźwięk względem obrazu w milisekundach" title="Dwuklik — zero" @input="setDelay(+($event.target as HTMLInputElement).value)" @dblclick="setDelay(0)"></label>
       <button type="button" class="small am-sync" title="Telefon błyska i pika przed kamerą, aplikacja mierzy różnicę i sama ustawia suwak" @click="syncOpen = true">Zmierz</button>
-      <label class="am-lim" title="Nagły krzyk albo oklaski nie trzeszczą u widzów. Cichszych miejsc nie zmienia."><input type="checkbox" :checked="settings.audioLimit !== false" @change="setLimit(($event.target as HTMLInputElement).checked)"> Ogranicznik</label>
+      <label class="am-lim" title="Nagły krzyk albo oklaski nie trzeszczą u widzów. Cichszych miejsc nie zmienia."><input class="sw" type="checkbox" :checked="settings.audioLimit !== false" @change="setLimit(($event.target as HTMLInputElement).checked)"> Ogranicznik</label>
     </div>
     <div class="am-mon" :class="{ on: studio.monitor }" role="group" aria-label="Odsłuch">
       <button type="button" class="am-mon-btn" :aria-pressed="studio.monitor" title="Odsłuch — słyszysz w słuchawkach dokładnie to, co idzie na stream (mikser, muzyka, filmy). Nie zmienia dźwięku transmisji." @click="setMonitor(!studio.monitor)"><Icon name="headphones" /><span class="am-mon-t">{{ studio.monitor ? 'Odsłuch włączony' : 'Odsłuch' }}</span></button>
@@ -129,7 +129,7 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
 /* listy wyboru widać jak listy: własne tło i ramka, szerokość na nazwę (na całą szerokość wyglądały jak zwykły napis) */
 .am-src select, .am-mon select { flex: 0 1 300px; height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent) !important; border-radius: 9px; background-color: var(--panel3) !important; text-overflow: ellipsis; cursor: pointer; }
 .am-src select:hover, .am-mon select:hover { border-color: color-mix(in srgb, var(--text) 45%, transparent) !important; }
-.am-mon input { margin-left: auto; width: 90px; flex: none; accent-color: #2f9e6b; }
+.am-mon input { margin-left: auto; width: 90px; flex: none; --wyp: #2f9e6b; }
 .am-tog { grid-area: tog; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--muted); cursor: pointer; }
 .am-tog :deep(svg) { width: 15px; height: 15px; }
 .am-tog:hover { color: var(--text); }

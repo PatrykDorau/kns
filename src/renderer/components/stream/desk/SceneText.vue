@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import { computed, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { bibleNow, loadBible, settings } from '@/stores'
@@ -60,7 +61,7 @@ async function fromBible(e: Event) {
     <template v-else-if="sc === 'break'">
       <label class="fld"><span>Napis</span><input :value="brk.title" @input="setText('break', { title: val($event) })"></label>
       <label class="fld"><span>Podpis</span><input :value="brk.sub" @input="setText('break', { sub: val($event) })"></label>
-      <p class="note">Na tej scenie widzowie nie słyszą dźwięku. Przycisk „Przerwa” obok „Na wizję” włącza ją od razu.</p>
+      <p class="note">Widzowie nie słyszą dźwięku. <InfoTip>Przycisk „Przerwa” obok „Na wizję” włącza tę scenę od razu.</InfoTip></p>
     </template>
   </div>
   <LookBg v-if="sc === 'supper' || sc === 'title'" :look="boardLook" />

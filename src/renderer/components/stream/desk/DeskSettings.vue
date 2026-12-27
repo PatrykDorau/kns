@@ -161,11 +161,11 @@ const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncod
           <label class="fld"><span>Przepływność</span><select v-model.number="settings.streamKbps" :disabled="liveOn"><option :value="0">automatycznie ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select></label>
         </div>
         <div v-if="engine === 'studio'" class="st-row">
-          <span class="st-txt"><b>Dopasuj do internetu</b><small>Gdy łącze zwalnia w trakcie, obraz robi się trochę mniej ostry, zamiast się zacinać. Nowe: wypróbuj najpierw na transmisji prywatnej.</small></span>
+          <span class="st-txt"><b>Dopasuj do internetu <InfoTip>Gdy łącze zwolni, obraz będzie mniej ostry, zamiast się zacinać. Wypróbuj najpierw na transmisji prywatnej.</InfoTip></b><small>Mniej ostro zamiast zacięć.</small></span>
           <input v-model="settings.adaptKbps" class="sw" type="checkbox" aria-label="Dopasuj przepływność do internetu">
         </div>
         <div v-if="engine === 'studio'" class="st-row">
-          <span class="st-txt"><b>Oszczędzaj laptop</b><small>Podgląd w aplikacji mniej płynny, obraz dla widzów bez zmian. Wyłączone: włącza się samo, gdy procesor jest zajęty.</small></span>
+          <span class="st-txt"><b>Oszczędzaj laptop <InfoTip>Widzowie nie zobaczą różnicy, mniej płynny jest tylko podgląd tutaj. Bez tego włączy się samo, gdy procesor będzie zajęty.</InfoTip></b><small>Mniej płynny podgląd w aplikacji.</small></span>
           <input v-model="settings.eco" class="sw" type="checkbox" aria-label="Oszczędzaj laptop">
         </div>
         <div v-if="engine === 'studio'" class="st-stack">
@@ -173,7 +173,7 @@ const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncod
           <label class="fld"><span>Koder</span><select :value="settings.streamEncoder || 'native'" :disabled="liveOn" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">
             <option v-for="[id, name] in ENCODERS" :key="id" :value="id">{{ name }}</option>
           </select></label>
-          <span v-if="!['gpu', 'native'].includes(settings.streamEncoder || 'native') && (+settings.streamFps || 30) > 30" class="st-hint st-warn">Koder FFmpeg przy {{ settings.streamFps }} kl./s: każda klatka 1080p jest kopiowana z karty do FFmpeg — laptop nie nadąża, klatki giną, a dźwięk (np. muzyka) potrafi zniknąć. Z FFmpeg ustaw 30 kl./s albo wybierz „Natywny, jak OBS”.</span>
+          <span v-if="!['gpu', 'native'].includes(settings.streamEncoder || 'native') && (+settings.streamFps || 30) > 30" class="st-hint st-warn">Koder FFmpeg przy {{ settings.streamFps }} kl./s: laptop może nie nadążyć i gubić klatki albo dźwięk. Ustaw 30 kl./s albo koder „Natywny, jak OBS”.</span>
         </div>
         <!-- czy karta graficzna nadąży z kodowaniem -->
         <div v-if="engine === 'studio'" class="st-gpu" :class="gpu && !gpuStale && !bench.running ? (gpu.lost > 3 ? 'bad' : gpu.lost > 1 ? 'warn' : 'ok') : ''">

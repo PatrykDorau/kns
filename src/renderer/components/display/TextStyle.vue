@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InfoTip from '@/components/common/InfoTip.vue'
 import Icon from '@/components/common/Icon.vue'
 import Thumb from '@/components/common/Thumb.vue'
 import ColorAlpha from '@/components/common/ColorAlpha.vue'
@@ -9,9 +10,8 @@ defineProps({ model: Object })
 </script>
 
 <template>
-  <label>Największy rozmiar tekstu</label>
+  <label class="rng"><span>Rozmiar tekstu <InfoTip>To największy rozmiar. Dłuższy tekst sam się zmniejszy, żeby zmieścić się na ekranie.</InfoTip></span><b>{{ model.fs }}</b></label>
   <input v-model.number="model.fs" type="range" min="3" max="40" step="0.5" aria-label="Rozmiar tekstu">
-  <p class="note">Dłuższy tekst zmniejszy się sam, żeby zmieścić się na ekranie.</p>
 
   <label>Kolor tekstu</label>
   <input v-model="model.color" type="color" aria-label="Kolor tekstu">
@@ -25,7 +25,7 @@ defineProps({ model: Object })
   </div>
   <button v-else class="wide" @click="pickBackground(model)"><Icon name="image" />Wybierz zdjęcie tła</button>
   <template v-if="model.bgImage">
-    <label>Przyciemnienie zdjęcia: {{ Math.round((model.dim ?? 0.45) * 100) }}%</label>
+    <label class="rng"><span>Przyciemnienie zdjęcia</span><b>{{ Math.round((model.dim ?? 0.45) * 100) }}%</b></label>
     <input :value="model.dim ?? 0.45" type="range" min="0" max="0.9" step="0.05" aria-label="Przyciemnienie zdjęcia"
            @input="model.dim = +($event.target as HTMLInputElement).value">
   </template>
@@ -46,9 +46,9 @@ defineProps({ model: Object })
       </select></label>
     </div>
   </div>
-  <label class="check"><input v-model="model.shadow" type="checkbox"> Cień pod literami (czytelniej na zdjęciu)</label>
+  <label class="check"><input class="sw" v-model="model.shadow" type="checkbox"> Cień pod literami</label>
   <template v-if="model.shadow">
-    <label>Wyrazistość cienia: {{ Math.round((model.shadowLevel ?? 0.6) * 100) }}%</label>
+    <label class="rng"><span>Wyrazistość cienia</span><b>{{ Math.round((model.shadowLevel ?? 0.6) * 100) }}%</b></label>
     <input :value="model.shadowLevel ?? 0.6" type="range" min="0.05" max="1" step="0.05" aria-label="Wyrazistość cienia"
            @input="model.shadowLevel = +($event.target as HTMLInputElement).value">
   </template>

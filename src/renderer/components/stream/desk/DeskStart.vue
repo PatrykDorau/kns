@@ -42,7 +42,7 @@ watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.valu
         <div class="thumb-txt">
           <b>Miniatura</b>
           <small :class="thumbState.cls">{{ thumbState.v }}</small>
-          <label class="check" title="Miniatura ustawia się sama przy tworzeniu i starcie transmisji"><input type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> Sama przy starcie</label>
+          <label class="check" title="Miniatura ustawia się sama przy tworzeniu i starcie transmisji"><input class="sw" type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> Sama przy starcie</label>
         </div>
         <button class="small thumb-set" @click="picking = true">Zmień wygląd…</button>
         <button v-if="chosen" class="small thumb-set" :disabled="thumbBusy" title="Wyślij miniaturę na YouTube od razu" @click="askThumb(chosen, svc)">{{ thumbBusy ? 'Wysyłam…' : 'Ustaw teraz' }}</button>
