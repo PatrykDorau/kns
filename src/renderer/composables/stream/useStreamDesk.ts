@@ -146,7 +146,7 @@ function createDesk(service: Ref<Service | null>) {
       { k: 'Zdjęcia', v: !speaker ? 'brak kaznodziei w planie' : [!cardPic(speaker) && 'brak na karcie ogłoszeń', !speakerPic(speaker) && 'brak na pasku'].filter(Boolean).join(', ') || 'karta i pasek', cls: speaker && cardPic(speaker) && speakerPic(speaker) ? 'ok' : 'wait' },
       // pieśni i pliki są potrzebne tam, gdzie działa rzutnik
       ...(here && svc ? [
-        { k: 'Pieśni', v: noSongs.length ? 'bez tekstu: ' + noSongs.map(e => e.title).join(', ') : (svc.songs.length || 'brak') + ' w planie', cls: noSongs.length ? 'bad' : svc.songs.length ? 'ok' : 'wait' },
+        { k: 'Pieśni', v: noSongs.length ? 'bez tekstu: ' + noSongs.map(e => e.title).join(', ') : (svc.songs?.length || 'brak') + ' w planie', cls: noSongs.length ? 'bad' : svc.songs?.length ? 'ok' : 'wait' },
         { k: 'Materiały', v: noFiles.length || bible ? 'niewczytane: ' + [noFiles.length && 'pliki ' + noFiles.length, bible && 'fragment Biblii'].filter(Boolean).join(', ') : 'wczytane', cls: noFiles.length ? 'bad' : bible ? 'wait' : 'ok' },
       ] : []),
     ]

@@ -109,7 +109,7 @@ const answerYes = () => ev(`await w(250); const b=$$('.ask-panel button').find(x
 
 try {
   await wait(1500)
-  await ev(`s.applyAccess({status:'active',roles:['admin'],edit:true,manage:true}); s.settings.streamEngine='studio'; s.settings.railFolded=false; s.settings.deskLayout='cols'; s.settings.cdLook={...(s.settings.cdLook||{}),title:'STARY NAPIS'}; s.settings.streamFps=30; s.settings.streamQuality='720'; s.settings.streamEncoder=${JSON.stringify(process.env.KNS_E2E_ENCODER || 'gpu')}; s.role.value='stream'; await w(3000); return 1`)
+  await ev(`s.applyAccess({status:'active',roles:['admin'],edit:true,manage:true}); s.settings.streamEngine='studio'; s.settings.ovlMore=true; s.settings.railFolded=false; s.settings.deskLayout='cols'; s.settings.cdLook={...(s.settings.cdLook||{}),title:'STARY NAPIS'}; s.settings.streamFps=30; s.settings.streamQuality='720'; s.settings.streamEncoder=${JSON.stringify(process.env.KNS_E2E_ENCODER || 'gpu')}; s.role.value='stream'; await w(3000); return 1`)
 
   /* ---------- Studio bez konfiguracji ---------- */
   await ev(`await clk('Odliczanie','.desk-scenes button'); await w(400); return 1`)
@@ -132,12 +132,12 @@ try {
   ok('obwódka: działa w każdym rodzaju, napisy w dymku jej nie mają', await ev(`const T=window.rzutnikStream.presetThumb, at=st.countdownTo; st.countdownTo=0; const O='#ff00ff', look={bg:'noc',title:'A',done:'B',brand:'C',foot:'',sub:'',layout:'rock',timer:'plain',accent:'#f6a836',show:'ann',draw:false,dim:0,c1:'#000',c2:'#000',image:'',photo:'',ink:'#ffffff'}, ban={style:'rock',title:'A',sub:'B',note:'',qr:'none',link:'',color:'#f6a836'}, kinds=[['cd',o=>({...look,outline:o})],['end',o=>({...look,outline:o})],['life',o=>({...look,layout:'side',banner:true,ann:false,events:false,qr:'none',outline:o})],['banner',o=>({banner:{...ban,outline:o},queue:[],cycle:false,sec:10})],['prayer',o=>({style:'rock',head:'A',text:'B',sub:'',link:'',label:'',outline:o})],['lower',o=>({style:'rock',name:'A',sub:'B',color:'#f6a836',logo:true,outline:o})]]; const same=(k,d)=>T({id:'x',name:'',desc:'',kind:k,data:d(O)})===T({id:'x',name:'',desc:'',kind:k,data:d('')}); const off=kinds.filter(([k,d])=>same(k,d)).map(([k])=>k); const bubble=same('cd',o=>({...look,layout:'chat',brand:'',outline:o})); st.countdownTo=at; return !off.length&&bubble||JSON.stringify({off,bubble})`)===true)
 
   /* ---------- Przygotowanie: po jednym nowym presecie każdego rodzaju ---------- */
-  await ev(`await clk('Przygotowanie','.desk-mode button'); await w(500); return 1`)
+  await ev(`s.settings.railFolded=false; await w(300); await clk('Przygotowanie','.desk-mode button'); await w(500); return 1`)
   ok('Przygotowanie otwarte, sceny schowane', await ev(`return !!document.querySelector('.prep')&&!document.querySelector('.desk-scenes')`))
   const makers = [
     ['Odliczanie', 'Duży zegar test', 'Przed nabożeństwem', `await setv($$('.desk-cd-text input')[0],'TEST ZEGAR'); document.querySelector('[aria-label="Kolor obwódki #000000"]').click(); await clk('Duży zegar','.desk-layout'); await clk('Piasek','.desk-bg');`],
-    ['Koniec', 'Koniec kamera', 'Z kamerą w tle', `await clk('Duży napis','.desk-opt-group button'); await clk('Kamera','.desk-bg'); await setv($$('.desk-cd-text input')[0],'TEST KONIEC');`],
-    ['Baner', 'Zbiórka test', 'Po kazaniu', `await setv($$('.desk-cd-text input')[0],'TEST BANER'); await clk('Pasek','.desk-opt-group button');`],
+    ['Koniec', 'Koniec kamera', 'Z kamerą w tle', `await clk('Bez kodów','.desk-layout'); await clk('Kamera','.desk-bg'); await setv($$('.desk-cd-text input')[0],'TEST KONIEC');`],
+    ['Baner', 'Zbiórka test', 'Po kazaniu', `await setv($$('.desk-cd-text input')[0],'TEST BANER'); await clk('Pasek','.desk-layout');`],
     ['Modlitwa', 'Modlitwa test', 'Czas modlitwy', `await setv($$('.desk-cd-text input')[1],'TEST MODLITWA');`],
     ['Pasek mówcy', 'Gość test', 'Gość z daleka', `await setv($$('.desk-cd-text input')[0],'TEST MÓWCA'); await setv($$('.desk-cd-text input')[1],'Gość specjalny');`],
   ]
@@ -166,9 +166,9 @@ try {
   await ev(`s.items.value.push({id:'e2e-pic',lib:'stream',type:'image',path:${JSON.stringify(picFile)},title:'Baner e2e'}); await clk('Baner','.prep-kinds button'); await clk('Nowy preset','.prep-add'); await w(300); await setv($$('.prep-head input')[0],'Grafika test'); await clk('Grafika','.desk-banner button'); await w(300); return 1`)
   ok('baner z grafiki: bez pól napisów, z wyborem grafiki', await ev(`return !!document.querySelector('[aria-label="Grafika banera"]')&&!$$('.desk-banner .desk-cd-text').length&&!document.querySelector('[aria-label="Kolor banera"]')`))
   const count = `const c=document.querySelector('.prep-canvas'); const d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data; let red=0,box=[1e9,0,1e9,0]; for(let i=0;i<d.length;i+=4) if(d[i]>220&&d[i+1]<40&&d[i+2]<40){red++; const x=(i/4)%c.width,y=Math.floor(i/4/c.width); box=[Math.min(box[0],x),Math.max(box[1],x),Math.min(box[2],y),Math.max(box[3],y)]}`
-  const place = async id => ev(`const sel=document.querySelector('[aria-label="Grafika banera"]'); sel.value='e2e-pic'; sel.dispatchEvent(new Event('change')); await clk(${JSON.stringify(id)},'.desk-banner button'); await w(500); ${count} return {red,box}`)
+  const place = async id => ev(`const sel=document.querySelector('[aria-label="Grafika banera"]'); sel.value='e2e-pic'; sel.dispatchEvent(new Event('change')); await clk(${JSON.stringify(id)},'.desk-banner button'); await w(500); ${count} return {red,box,w:c.width,h:c.height}`)
   const pBottom = await place('Na dole'), pCorner = await place('W rogu'), pFull = await place('Cały kadr')
-  ok('baner z grafiki: trzy miejsca rysują się w swoich polach', pBottom.red > 0 && pBottom.box[3] > 480 && pCorner.box[0] > 480 && pFull.red > pBottom.red, JSON.stringify([pBottom, pCorner, pFull]))
+  ok('baner z grafiki: trzy miejsca rysują się w swoich polach', pBottom.red > 0 && pBottom.box[3] > pBottom.h * 0.88 && pCorner.box[0] > pCorner.w / 2 && pFull.red > pBottom.red, JSON.stringify([pBottom, pCorner, pFull]))
   await shot('2-baner-grafika.png')
   ok('baner z grafiki: zapisany w presecie', await ev(`const d=s.settings.studioPresets.find(x=>x.name==='Grafika test').data.banner; return d.pic==='e2e-pic'&&d.place==='full'&&d.style==='image'`))
   await ev(`const p=s.settings.studioPresets.find(x=>x.name==='Grafika test'); s.settings.studioPresets=s.settings.studioPresets.filter(x=>x!==p); s.items.value=s.items.value.filter(x=>x.id!=='e2e-pic'); return 1`)
@@ -176,7 +176,7 @@ try {
   ok('Duplikuj', await ev(`return s.settings.studioPresets.some(p=>/\\(kopia\\)/.test(p.name))`))
   await ev(`await clk('Usuń','.prep-head button'); return 1`); await answerYes()
   ok('Usuń (z pytaniem)', await ev(`await w(200); return !s.settings.studioPresets.some(p=>/\\(kopia\\)/.test(p.name))`))
-  await ev(`await clk('Studio','.desk-mode button'); await w(500); return 1`)
+  await ev(`s.settings.railFolded=false; await w(300); await clk('Studio','.desk-mode button'); await w(500); return 1`)
 
   ok('karta kazania: kliknięcie pokazuje ją od razu', await ev(`const saved=s.services.value, pg=st.program.scene, hid=st.hidden, d=new Date(), day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); s.services.value=[...saved,{id:'e2e-kaz2',date:day,time:'23:59',speaker:'Piotr',sermonTitle:'Test',passage:''}]; st.hidden=hid.filter(x=>x!=='sermon'); st.program.scene='countdown'; await w(200); window.rzutnikStream.showSlide('sermon'); await w(900); const seen=st.slideId; st.program.scene=pg; s.services.value=saved; st.hidden=hid; return seen==='sermon'||seen`)===true)
   ok('Teraz gra: plakietka tylko gdy muzyka gra i jest włączona', await ev(`const u=window.rzutnikStream, keep=[u.music.current,u.music.playing,s.settings.musicList]; s.settings.musicList=[{id:'e2e-m',name:'Utwór testowy.mp3',path:'x'}]; u.music.current='e2e-m'; const pixels=(tag,playing)=>{const c=document.createElement('canvas'); c.width=1920; c.height=1080; const x=c.getContext('2d',{willReadFrequently:true}); u.music.playing=playing; const prev=u.paintOn(x,{...st.program,musicTag:tag}); const t=performance.now(); u.musicTag(t); u.musicTag(t+500); u.paintOn(prev.ctx,prev.look); const d=x.getImageData(1000,0,920,200).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>230&&d[i+1]>150&&d[i+1]<190&&d[i+2]<80) n++; return n}; const on=pixels(true,true), notPlaying=pixels(true,false), notOn=pixels(false,true); u.music.current=keep[0]; u.music.playing=keep[1]; s.settings.musicList=keep[2]; return on>100&&notPlaying===0&&notOn===0||JSON.stringify({on,notPlaying,notOn})`)===true)
@@ -185,7 +185,7 @@ try {
   await ev(`await clk('Połącz z YouTube','button'); await w(1500); return 1`)
   ok('YouTube połączony', await until(`return !!byText('Rozpocznij','.desk-golive')`, 10000))
   // (bez sprawdzania testowej kamery Chromium — jej „Requested device not found” przy starcie jest losowe i nie mówi nic o aplikacji)
-  await ev(`await clk('Rozpocznij','.desk-golive'); return 1`)
+  await ev(`await clk('Rozpocznij','.desk-golive'); await w(500); await clk('Rozpocznij teraz','.gl-go'); await w(600); const okb=document.querySelector('.ask-btns button.primary,.ask-btns button:last-child'); if(okb) okb.click(); return 1`)
   ok('transmisja ruszyła', await until(`return /NA ŻYWO/.test(document.querySelector('.desk-onair')?.innerText||'')`, 30000), await ev(`return (document.querySelector('.note.bad')?.innerText||'')+' '+(st.error||'')+' sprzęt:'+st.hardware`))
   ok('nowa transmisja bez auto-końca', broadcasts[0]?.contentDetails?.enableAutoStop === false)
   ok('YouTube przeszedł na żywo', await (async () => { for (let i = 0; i < 30; i++) { if (broadcasts[0]?.status.lifeCycleStatus === 'live') return true; await wait(1000) } return false })(), broadcasts[0]?.status.lifeCycleStatus)
@@ -206,25 +206,25 @@ try {
   await wait(3000)
   await ev(`await clk('Kamera','.desk-scenes button'); await clk('Na wizję','.desk-take button'); await w(700); await clk('Baner','.ovl-btn'); await w(400); await clk('Zbiórka test','.pz-main'); await w(300); return 1`)
   ok('baner na podglądzie, nie na wizji', await ev(`return st.preview.endOvl&&!st.program.endOvl`))
-  ok('„Na wizję” przy banerze gotowe', await ev(`const b=document.querySelector('.pz-acts .desk-send'); return !!b`))
-  await ev(`document.querySelector('.pz-acts .desk-send').click(); await w(900); return 1`)
+  ok('„Na wizję” przy banerze (jeden przycisk Na wizję)', await ev(`return !!byText('Na wizję','.desk-take button')`))
+  await ev(`byText('Na wizję','.desk-take button').click(); await w(900); return 1`)
   ok('baner na wizji', await ev(`return st.program.endOvl&&st.program.banner.list[0].title==='TEST BANER'&&!!document.querySelector('.pz-card.live')`))
   await wait(4000)
   await ev(`const c=$$('.pz-card').find(x=>!x.classList.contains('live')); c.querySelector('.pz-main').click(); await w(400); return 1`)
-  ok('inny baner: wizja stoi, przycisk gotowy', await ev(`return st.program.banner.list[0].title==='TEST BANER'&&!!document.querySelector('.pz-acts .desk-send')&&!$$('.ovl-ask').length`))
+  ok('inny baner: wizja stoi, przycisk gotowy', await ev(`return st.program.banner.list[0].title==='TEST BANER'&&!$$('.ovl-ask').length`))
   await ev(`await clk('Baner','.ovl-btn'); await w(400); return 1`)
   ok('wyłączenie banera od razu', await ev(`return !st.program.endOvl&&!st.preview.endOvl`))
   await ev(`await clk('Pasek mówcy','.ovl-btn'); await w(400); await clk('Gość test','.pz-main'); await w(400); return 1`)
   ok('pasek mówcy na podglądzie, nie na wizji', await ev(`return st.preview.lowerThird&&!st.program.lowerThird`))
-  await ev(`document.querySelector('.pz-acts .desk-send').click(); await w(900); return 1`)
+  await ev(`byText('Na wizję','.desk-take button').click(); await w(900); return 1`)
   ok('pasek mówcy na wizji z kopią', await ev(`return st.program.lowerThird&&st.program.lowerLook.name==='TEST MÓWCA'&&!!document.querySelector('.pz-card.live')`))
   await wait(3000)
   await ev(`await clk('Pasek mówcy','.ovl-btn'); await w(400); return 1`)
   ok('wyłączenie paska od razu', await ev(`return !st.program.lowerThird&&!st.preview.lowerThird`))
-  await ev(`await clk('Modlitwa','.ovl-btn'); await w(400); await clk('Modlitwa test','.pz-main'); await w(300); document.querySelector('.pz-acts .desk-send').click(); await w(900); return 1`)
+  await ev(`await clk('Modlitwa','.ovl-btn'); await w(400); await clk('Modlitwa test','.pz-main'); await w(300); byText('Na wizję','.desk-take button').click(); await w(900); return 1`)
   ok('modlitwa na wizji z kopią', await ev(`return st.program.prayer&&st.program.prayerLook.text==='TEST MODLITWA'`))
   await wait(4000); await shot('4-modlitwa-na-wizji.png')
-  await ev(`const p=s.settings.studioPresets.find(x=>x.name==='Modlitwa test'); await clk('Przygotowanie','.desk-mode button'); await w(400); await clk('Modlitwa','.prep-kinds button'); await clk('Modlitwa test','.prep-list button'); await w(300); await setv($$('.desk-cd-text input')[1],'ZMIENIONA'); await w(300); await clk('Studio','.desk-mode button'); await w(400); return 1`)
+  await ev(`const p=s.settings.studioPresets.find(x=>x.name==='Modlitwa test'); s.settings.railFolded=false; await w(300); await clk('Przygotowanie','.desk-mode button'); await w(400); await clk('Modlitwa','.prep-kinds button'); await clk('Modlitwa test','.prep-list button'); await w(300); await setv($$('.desk-cd-text input')[1],'ZMIENIONA'); await w(300); await clk('Studio','.desk-mode button'); await w(400); return 1`)
   ok('edycja presetu na wizji nie rusza obrazu', await ev(`return st.program.prayerLook.text==='TEST MODLITWA'&&s.settings.prayerText==='ZMIENIONA'`))
   await ev(`await clk('Modlitwa','.ovl-btn'); await w(400); return 1`)
 

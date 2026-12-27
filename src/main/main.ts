@@ -690,9 +690,11 @@ function cueHandler(req, res) {
   }
   res.writeHead(404).end()
 }
-function sendCue(state) {
+// way: 'all' — klawisz operatora; samoczynne z ATEM osobno: 'local' (telefony w tej sieci) i 'net' (ntfy, ma dzienny limit)
+function sendCue(state, way = 'all') {
   if (!['live', 'ready', 'off'].includes(state)) return 0
-  relayCue(state)
+  if (way !== 'local') relayCue(state)
+  if (way === 'net') return 0
   if (!cue) return 0
   cue.state = state
   for (const res of cue.clients) res.write('data: ' + JSON.stringify({ state }) + '\n\n')
@@ -1546,7 +1548,7 @@ app.whenReady().then(() => {
   setupUpdates()
   ipcMain.handle('app:user', () => { try { return os.userInfo().username + ' (' + os.hostname() + ')' } catch { return os.hostname() } })
   ipcMain.handle('cue:set', (e, on, token, announce) => setCue(on, token, announce !== false))
-  ipcMain.handle('cue:send', (e, state) => sendCue(state))
+  ipcMain.handle('cue:send', (e, state, way) => sendCue(state, way))
 
   ipcMain.on('remote:state', (e, state) => { remoteState = state })
   ipcMain.on('output:show', (e, payload) => { live = payload; toOutput('show', live); lyricsPush() })

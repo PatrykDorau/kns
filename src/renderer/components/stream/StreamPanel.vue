@@ -64,10 +64,28 @@ async function applyCue(announce = true) {
   cueState.value = 'off'
   cueRemote.value = { phones: 0, got: 0, error: '' }
 }
-async function sendCue(state, fromAtem = false) {
+// Samoczynny sygnał z ATEM przychodzi przy każdym cięciu, a ntfy ma dzienny limit (250 na łącze, liczą się też potwierdzenia).
+// Ekran kamerzysty i telefony w tej samej sieci dostają go od razu. Przez internet idzie tylko stan, który utrzymał się 2 s,
+// tylko gdy słucha tam jakiś telefon i zostaje zapas na sygnały ręczne. Powiadomień push nie wysyła wcale.
+const AUTO_KEEP = 80
+let autoTimer = 0, netState = 'off'
+const autoSaving = computed(() => quota.value?.left != null && quota.value.left <= AUTO_KEEP)
+function autoCue(state) {
   if (!settings.cue) return
   cueState.value = state
-  if (!fromAtem) setTally(state)
+  api.sendCue(state, 'local')
+  clearTimeout(autoTimer)
+  autoTimer = window.setTimeout(() => {
+    const next = autoSaving.value ? 'off' : state // po limicie telefon nie może zostać na „NA WIZJI”
+    if (!settings.cue || next === netState || !cueRemote.value.phones) return
+    netState = next; api.sendCue(next, 'net')
+  }, 2000)
+}
+async function sendCue(state) {
+  if (!settings.cue) return
+  clearTimeout(autoTimer); netState = state
+  cueState.value = state
+  setTally(state)
   // równolegle: ntfy (proces główny) i powiadomienie na telefony zapisane na sygnały (baza → /api/push)
   cloud?.cuePush?.(state).then(r => { cuePushed.value = r?.error ? { error: r.error } : { sent: r?.sent || 0 } })
   await api.sendCue(state)
@@ -169,7 +187,7 @@ const camMissing = computed(() => !!settings.camInput && !atemInputs.value.some(
 const camQr = computed(() => { if (!camView.url) return ''; const q = qrcode(0, 'M'); q.addData(camView.url); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) })
 
 onMounted(() => {
-  startCamView(s => { if (settings.cue) sendCue(s, true) })
+  startCamView(autoCue)
   const offClients = api.onCueClients(n => { cueClients.value = n })
   const offRemote = api.onCueRemote(r => { cueRemote.value = r })
   const offQuota = api.onCueQuota(q => { quota.value = q })
@@ -182,6 +200,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   offCue?.()
   window.removeEventListener('keydown', onCueKey)
+  clearTimeout(autoTimer)
   api.setCue(false, '')
   navigator.mediaDevices.removeEventListener('devicechange', refresh)
   clearTimeout(retryTimer)
@@ -251,6 +270,7 @@ onBeforeUnmount(() => {
                 </select>
               </label>
               <p v-if="settings.camInput" class="cue-state" :class="{ none: !camView.auto }" role="status">{{ camView.auto ? 'Sygnały idą same z ATEM · teraz: ' + ({ live: 'na wizji', ready: 'przygotuj się', off: 'poza wizją' })[camView.tally] : 'ATEM nie jest połączony — na razie działają przyciski' }}</p>
+              <p v-if="settings.camInput && settings.cue && autoSaving" class="note">Kończy się dzienny limit sygnałów. Samoczynne idą już tylko na ekran kamerzysty i telefony w tej sieci, a klawisze 1, 2, 3 działają dalej.</p>
               <label class="cue-on">
                 <span><b>Podgląd na telefonie</b> <InfoTip>Kamerzysta widzi na telefonie obraz z wizji ATEM i wielką ramkę: czerwoną, gdy jego kamera jest na wizji. Kod niczym nie steruje.</InfoTip></span>
                 <input v-model="settings.camView" class="sw" type="checkbox" role="switch" aria-label="Podgląd dla kamerzysty na telefonie">
