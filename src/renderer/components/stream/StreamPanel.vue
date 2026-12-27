@@ -117,7 +117,7 @@ async function refresh() {
     // Bez jednorazowej zgody na kamerę system nie podaje nazw urządzeń.
     if (!cams.value.some(c => c.stream)) (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach(t => t.stop())
   } catch { /* brak kamer albo brak zgody — lista poniżej to pokaże */ }
-  const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput')
+  const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && (!d.label || d.label !== settings.multiviewDevice))
   for (const cam of cams.value) if (!devices.some(d => d.deviceId === cam.id)) stop(cam)
   const next = []
   for (const [i, d] of devices.entries()) {

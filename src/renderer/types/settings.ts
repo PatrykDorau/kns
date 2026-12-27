@@ -111,6 +111,8 @@ export interface Settings {
   gimbalAutoFocus?: Record<string, boolean> // autofocus przez ATEM po dojechaniu do ujęcia
   camsFolded?: boolean // pasek „Kamery” zwinięty do samych ujęć
   gimbalRemoteKey?: string // klucz pilota kamer — stały, „Nowy kod” zmienia
+  multiviewDevice?: string // przejściówka HDMI–USB z multiview ATEM (nazwa urządzenia); pusta — nie używam
+  multiviewTiles?: Record<string, { x: number, y: number, s: number }> // okienko kamery na multiview (0–1), według nazwy Bluetooth gimbala
   cfgFolded: boolean
   monSize?: string // rozmiar podglądu i wizji w lewej kolumnie: s | m | l
   audioFolded?: boolean // panel dźwięku pod wizją zwinięty do jednego wiersza

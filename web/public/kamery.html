@@ -11,7 +11,8 @@
      komputer → Stream → przy gimbalu „Telefon”, kod QR). Adres: /kamery?k=KLUCZ. Połączenie zestawia kanał na żywo bazy
      „kamery-KLUCZ” (bez zapisu, bez logowania); potem obraz i ruch idą prosto do komputera (WebRTC). Gdy sieć na to nie
      pozwala, sterowanie idzie kanałem bazy, a podgląd to zdjęcie co kilka sekund.
-     Podgląd: „Wizja” — to, co widzą widzowie; „Kamera” — sam obraz z ATEM, do kadrowania. Dotknięcie — na cały ekran.
+     Podgląd: „Wizja” — to, co widzą widzowie; „Kamera” — sam obraz z ATEM, do kadrowania. Gdy komputer ma multiview
+     (przejściówka HDMI–USB): „Moja” — moja kamera także poza wizją, „Multi” — wszystkie kamery naraz. Dotknięcie — na cały ekran.
      Joystick wysyła kierunek, póki palec na nim leży; komputer sam zatrzymuje ruch, gdy polecenia przestaną przychodzić
      (zerwane połączenie nie zostawi kręcącej się kamery). -->
 <style>
@@ -28,7 +29,7 @@
   #st i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--air); }
   #st.ok i { background: #5fd38d; } #st.slow i { background: var(--accent); }
   .seg { flex: none; display: flex; padding: 3px; border-radius: 12px; background: var(--panel); }
-  .seg button { min-height: 36px; padding: 0 13px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .seg button { min-height: 36px; padding: 0 11px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
   .seg button[aria-pressed=true] { background: var(--panel3); color: var(--text); }
 
   #view { position: relative; flex: none; width: 100%; max-height: 38dvh; aspect-ratio: 16 / 9; align-self: center; border-radius: 12px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 3px transparent; }
@@ -65,7 +66,7 @@
   #side { display: grid; gap: 8px; }
   #side > button, #side .row button { min-height: 46px; border: 0; border-radius: 12px; background: var(--panel2); font-size: 15px; font-weight: 700; }
   #side > button[aria-pressed=true] { background: var(--accent); color: #221500; }
-  .row { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; } .row span { text-align: center; color: var(--muted); font-size: 13px; } .row button { font-size: 24px !important; touch-action: none; }
+  .row { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; } .row span { text-align: center; color: var(--muted); font-size: 13px; } .row small { display: block; font-size: 11px; line-height: 1.15; color: #ff9c9f; } .row small:empty { display: none; } .row button { font-size: 24px !important; touch-action: none; }
   button:active:not(:disabled) { filter: brightness(1.25); }
 
   #empty, #help { margin: auto; max-width: 360px; padding: 20px; text-align: center; color: var(--muted); }
@@ -101,7 +102,7 @@
 <body>
 <header>
   <span id="st" role="status"><i></i><span id="stt">Łączę…</span></span>
-  <div class="seg" id="src" role="group" aria-label="Podgląd"><button data-v="program">Wizja</button><button data-v="camera">Kamera</button><button data-v="off">Bez</button></div>
+  <div class="seg" id="src" role="group" aria-label="Podgląd"><button data-v="program">Wizja</button><button data-v="mine" class="hide">Moja</button><button data-v="multi" class="hide">Multi</button><button data-v="camera">Kamera</button><button data-v="off">Bez</button></div>
 </header>
 <div id="view" role="button" aria-label="Podgląd — dotknij, żeby powiększyć"><video id="vid" muted playsinline autoplay></video><img id="still" class="hide" alt=""><div id="vmsg">Łączę podgląd…</div><span id="badge" class="hide"></span><div id="pip" class="hide"><img id="pipimg" alt=""><span id="piptxt"></span></div></div>
 <div id="tabs" class="hide"></div>
@@ -113,8 +114,8 @@
     <button id="slow" aria-pressed="false">Wolno</button>
     <button id="center">Środek</button>
     <button id="af">Autofocus</button>
-    <div class="row" id="frow"><button id="fout" aria-label="Ostrość bliżej">−</button><span>Ostrość</span><button id="fin" aria-label="Ostrość dalej">+</button></div>
-    <div class="row" id="zrow"><button id="zout" aria-label="Oddal">−</button><span>Zoom</span><button id="zin" aria-label="Przybliż">+</button></div>
+    <div class="row" id="frow"><button id="fout" aria-label="Ostrość bliżej">−</button><span>Ostrość<small id="fwhy"></small></span><button id="fin" aria-label="Ostrość dalej">+</button></div>
+    <div class="row" id="zrow"><button id="zout" aria-label="Oddal">−</button><span>Zoom<small id="zwhy"></small></span><button id="zin" aria-label="Przybliż">+</button></div>
   </div>
 </div>
 <div id="empty">Szukam komputera ze Streamem…</div>
@@ -127,7 +128,7 @@
   const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) { /* tryb prywatny */ } } }
   const sb = supabase.createClient('https://igkjlgdpvgdeqfqctnnf.supabase.co', 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI', { auth: { persistSession: false, autoRefreshToken: false } })
   const me = Math.random().toString(36).slice(2, 12)
-  let ch = null, ok = false, last = 0, retry = 0, cams = [], sel = 0, prog = '', scene = null, seq = 0
+  let ch = null, ok = false, last = 0, retry = 0, cams = [], sel = 0, prog = '', scene = null, multi = false, seq = 0
   let pc = null, dc = null
   let myName = store.get('kamery-cam') || '' // moja kamera — po nazwie gimbala (numery zmieniają się po restarcie komputera)
   const snaps = {}, thumbs = {} // k → { img, at }; „k:i” → { th, img }
@@ -159,18 +160,23 @@
     $('tabs').classList.toggle('hide', cams.length < 2)
     $('view').classList.toggle('hide', src === 'off')
     $('src').querySelector('[data-v=program]').classList.toggle('hide', last > 0 && scene === null) // starsza aplikacja ma tylko obraz kamery
+    const mine = multi && !!c && c.mine
+    const has = { mine, multi, camera: !mine }
+    for (const v in has) $('src').querySelector('[data-v=' + v + ']').classList.toggle('hide', !has[v])
     // ramka i napis: moja kamera na wizji — czerwone; nie — co jest na wizji i w rogu moja ostatnia klatka
     const what = [scene, prog].filter(Boolean).join(' · ')
     $('view').classList.toggle('air', !!(c && c.air))
-    $('badge').textContent = c && c.air ? 'TWOJA KAMERA NA WIZJI' : what ? 'Na wizji: ' + what : ''
+    $('badge').textContent = c && c.air ? 'TWOJA KAMERA NA WIZJI' : src === 'mine' && c ? c.name + ', poza wizją' : src === 'multi' ? '' : what ? 'Na wizji: ' + what : ''
     $('badge').classList.toggle('hide', !$('badge').textContent)
-    const sn = c && !c.air && snaps[c.k]
+    const sn = c && !c.air && src !== 'mine' && src !== 'multi' && snaps[c.k]
     $('pip').classList.toggle('hide', !sn)
     if (sn) { if ($('pipimg').src !== sn.img) $('pipimg').src = sn.img; $('piptxt').textContent = 'twoja kamera, ' + ago(sn.at) }
     if (!c) { $('note').classList.add('hide'); return }
     sel = c.k
     const mot = c.motors || ['f'], focus = c.focus === undefined ? mot.includes('f') : c.focus
-    $('frow').classList.toggle('hide', !focus); $('zrow').classList.toggle('hide', !mot.includes('z'))
+    // oba silniki zawsze na ekranie; gdy któryś nie działa — powód zamiast martwego przycisku
+    const why = c.why || { f: focus ? '' : 'brak silnika', z: mot.includes('z') ? '' : 'brak silnika' }
+    $('fwhy').textContent = why.f; $('zwhy').textContent = why.z
     put($('tabs'), cams.map(x => `<button data-k="${x.k}" class="${x.k === sel ? 'on' : ''}">${esc(x.name)}<small class="${x.air ? 'air' : ''}">${x.air ? 'na wizji' : x.state !== 'on' ? 'rozłączona' : x.asleep ? 'śpi' : 'gotowa'}</small></button>`).join(''))
     const live = c.state === 'on' && !c.asleep, low = c.batt != null && c.batt <= 15
     const msg = c.state !== 'on' ? 'Gimbal „' + c.name + '” jest rozłączony z komputerem.' : c.asleep ? 'Gimbal śpi. Wybudź go przyciskiem zasilania.' : low ? 'Bateria gimbala: ' + c.batt + '%. Podłącz zasilanie.' : ''
@@ -182,12 +188,14 @@
       return `<button data-i="${i}" class="${i === c.last ? 'last' : ''} ${i === c.at ? 'at' : ''}" style="--c:${/^#\w{3,8}$/.test(l.c) ? l.c : '#ccc'}" ${live ? '' : 'disabled'}>${l.th && th ? `<img alt="" src="${esc(th.img)}">` : ''}<span class="no">${i + 1}</span><span class="nm">${esc(n)}</span></button>`
     }).join('') + `<button class="add" data-add="1" ${c.state === 'on' && c.pose ? '' : 'disabled'}>+ Ujęcie</button>`)
     if (need.length && Date.now() - askedThumbs > 3000) { askedThumbs = Date.now(); send({ t: 'thumbs', k: c.k, i: need }) }
-    for (const id of ['center', 'zin', 'zout', 'fin', 'fout']) $(id).disabled = !live
+    $('center').disabled = !live
+    for (const id of ['zin', 'zout']) $(id).disabled = !live || !!why.z
+    for (const id of ['fin', 'fout']) $(id).disabled = !live || !!why.f
     $('af').classList.toggle('hide', !c.af); $('af').disabled = !live || c.af === 'off'; $('af').textContent = c.af === 'busy' ? 'Szukam… stop' : 'Autofocus'
     $('stick').classList.toggle('dead', !live)
   }
   let askedThumbs = 0
-  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.k; myName = (cams.find(c => c.k === sel) || {}).name || ''; store.set('kamery-cam', myName); render() })
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.k; myName = (cams.find(c => c.k === sel) || {}).name || ''; store.set('kamery-cam', myName); followSrc(); render() })
   $('shots').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; buzz()
     if (!b.dataset.add) { send({ t: 'shot', k: sel, i: +b.dataset.i }); return }
@@ -241,8 +249,19 @@
   let src = store.get('kamery-src') || (store.get('kamery-video') === '0' ? 'off' : 'program'), askedAt = 0, frameAt = 0, stillAt = 0
   const seeing = () => Date.now() - frameAt < 4000
   const vmsg = t => { $('vmsg').textContent = t; $('vmsg').classList.toggle('hide', !t) }
+  // co dokładnie wysłać: „moja” zależy od wybranej kamery
+  let sent = ''
+  const wire = () => src === 'mine' ? 'mine:' + ((cam() || {}).k ?? sel) : src
+  // kamera zmieniona albo komputer nie ma już multiview — widok nadąża
+  function followSrc() {
+    const c = cam()
+    if (c && ((src === 'mine' && !(multi && c.mine)) || (src === 'multi' && !multi))) { src = 'camera'; showSrc() }
+    else if (c && src === 'camera' && multi && c.mine) { src = 'mine'; showSrc() }
+    if (pc && sent && wire() !== sent) changeSrc()
+  }
+  function changeSrc() { frameAt = 0; stillAt = 0; $('still').classList.add('hide'); if (src !== 'off') vmsg('Łączę podgląd…'); if (pc && scene !== null) { sent = wire(); viaCloud({ t: 'src', id: me, v: sent }) } else want() }
   function closePc(tell) { const p = pc; pc = null; dc = null; if (p) p.close(); if (tell) viaCloud({ t: 'bye', id: me }); $('vid').srcObject = null; frameAt = 0 }
-  function want() { if (!ok) return; closePc(false); askedAt = Date.now(); if (!stillAt) vmsg('Łączę podgląd…'); viaCloud({ t: 'want', id: me, v: src }) }
+  function want() { if (!ok) return; closePc(false); askedAt = Date.now(); if (!stillAt) vmsg('Łączę podgląd…'); sent = wire(); viaCloud({ t: 'want', id: me, v: sent }) }
   async function onOffer(sdp) {
     closePc(false)
     const p = pc = new RTCPeerConnection({ iceServers: ICE })
@@ -266,14 +285,13 @@
   function showSrc() { for (const b of $('src').children) b.setAttribute('aria-pressed', b.dataset.v === src) }
   $('src').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.dataset.v === src) return
-    src = b.dataset.v; store.set('kamery-src', src); showSrc(); frameAt = 0; stillAt = 0; $('still').classList.add('hide'); if (src !== 'off') vmsg('Łączę podgląd…')
-    if (pc && scene !== null) viaCloud({ t: 'src', id: me, v: src }); else want()
+    src = b.dataset.v; store.set('kamery-src', src); showSrc(); changeSrc()
     render()
   }); showSrc()
   $('view').onclick = () => { document.body.classList.toggle('full'); release() }
 
   function onMsg(p) {
-    if (p.t === 'state') { last = Date.now(); cams = p.cams || []; prog = p.prog || ''; scene = p.scene === undefined ? null : p.scene; if (scene === null && src === 'program') { src = 'camera'; showSrc() } render(); if (!pc && Date.now() - askedAt > 8000) want() }
+    if (p.t === 'state') { last = Date.now(); cams = p.cams || []; prog = p.prog || ''; scene = p.scene === undefined ? null : p.scene; if (scene === null && src === 'program') { src = 'camera'; showSrc() } multi = !!p.mv; followSrc(); render(); if (!pc && Date.now() - askedAt > 8000) want() }
     else if (p.t === 'snap') { snaps[p.k] = { img: p.img, at: p.at }; render() }
     else if (p.t === 'thumb') { if (/^data:image\//.test(p.img)) thumbs[p.k + ':' + p.i] = { th: p.th, img: p.img }; render() }
     else if (p.t === 'still' && p.to === me) { if (seeing() || src === 'off' || !/^data:image\//.test(p.img)) return; stillAt = Date.now(); $('still').src = p.img; $('still').classList.remove('hide'); vmsg('') }
@@ -306,9 +324,9 @@
       if (!up && Date.now() - askedAt > 15000) want() // np. komputer uruchomiony ponownie
       if (src === 'off' || seeing()) return
       // brak obrazu na żywo: zdjęcie co kilka sekund, żeby operator nie jechał w ciemno
-      if (Date.now() - askedAt > 5000) send({ t: 'still', v: src })
+      if (Date.now() - askedAt > 5000) send({ t: 'still', v: wire() })
       if (stillAt && Date.now() - stillAt > 12000) { stillAt = 0; $('still').classList.add('hide') }
-      if (!stillAt && Date.now() - askedAt > 7000) vmsg(src === 'camera' ? 'Brak obrazu z kamery. Sprawdź w Streamie, czy ATEM jest podłączony po USB.' : 'Podgląd się łączy. Najlepiej działa w tym samym Wi-Fi co komputer.')
+      if (!stillAt && Date.now() - askedAt > 7000) vmsg(src === 'mine' || src === 'multi' ? 'Brak obrazu z multiview. Sprawdź przejściówkę HDMI–USB przy komputerze.' : src === 'camera' ? 'Brak obrazu z kamery. Sprawdź w Streamie, czy ATEM jest podłączony po USB.' : 'Podgląd się łączy. Najlepiej działa w tym samym Wi-Fi co komputer.')
     }, 2500)
     const wake = () => navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {})
     wake()

@@ -30,8 +30,9 @@ export async function listCameras() {
 }
 // Która kamera gra sama: zawsze ATEM/Blackmagic, gdy jest podłączony; potem zapamiętana (byle nie wirtualna OBS —
 // bez działającego OBS nie daje obrazu i pokazuje „kamera zajęta przez inny program”); na końcu pierwsza prawdziwa.
-const isBm = (l: string) => /blackmagic|atem/i.test(l), isVirtual = (l: string) => /obs|virtual/i.test(l)
-export function pickCamera<T extends { label: string }>(list: T[], saved = ''): T | null {
+export const isBm = (l: string) => /blackmagic|atem/i.test(l), isVirtual = (l: string) => /obs|virtual/i.test(l)
+export function pickCamera<T extends { label: string }>(all: T[], saved = ''): T | null {
+  const list = all.filter(d => !settings.multiviewDevice || d.label !== settings.multiviewDevice) // przejściówka z multiview to nie kamera transmisji
   return list.find(d => isBm(d.label)) || list.find(d => d.label === saved && !isVirtual(d.label)) || list.find(d => !isVirtual(d.label)) || null
 }
 function release() {

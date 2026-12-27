@@ -8,10 +8,10 @@ import { cameraTrack } from '@/services/studio/camera'
 
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
 
-async function tune(sender: RTCRtpSender, track: MediaStreamTrack) {
+async function tune(sender: RTCRtpSender, track: MediaStreamTrack, big = false) { // big — multiview: małe okienka muszą być czytelne
   const w = track.getSettings().width || 1920
   const p = sender.getParameters()
-  p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: 800_000, maxFramerate: 20, scaleResolutionDownBy: Math.max(1, w / 640) }]
+  p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: big ? 1_500_000 : 800_000, maxFramerate: 20, scaleResolutionDownBy: Math.max(1, w / (big ? 1280 : 640)) }]
   await sender.setParameters(p).catch(() => {})
 }
 
@@ -24,7 +24,7 @@ export function videoHost(send: (m: unknown) => void, onCount: (n: number) => vo
   function drop(id: string) { const p = peers.get(id); if (p) { peers.delete(id); p.pc.close(); count() } }
   function show(p: Peer) {
     const tr = track(p.v)
-    if (p.sender && p.sender.track !== tr) p.sender.replaceTrack(tr).then(() => tr && tune(p.sender!, tr)).catch(() => {})
+    if (p.sender && p.sender.track !== tr) p.sender.replaceTrack(tr).then(() => tr && tune(p.sender!, tr, p.v === 'multi')).catch(() => {})
   }
   async function onMsg(m: any) {
     const id = String(m.id || m.from || '').slice(0, 40)
@@ -45,7 +45,7 @@ export function videoHost(send: (m: unknown) => void, onCount: (n: number) => vo
       dc.onmessage = e => { try { onData({ ...JSON.parse(e.data), id }) } catch { /* nie nasze */ } }
     }
     const tr = track(entry.v)
-    if (tr) { entry.sender = pc.addTrack(tr); await tune(entry.sender, tr) }
+    if (tr) { entry.sender = pc.addTrack(tr); await tune(entry.sender, tr, entry.v === 'multi') }
     else entry.sender = pc.addTransceiver('video', { direction: 'sendonly' }).sender // obraz dojdzie, gdy kamera ruszy (sync)
     pc.onicecandidate = e => { if (e.candidate) send({ t: 'ice', to: id, c: e.candidate.toJSON() }) }
     pc.onconnectionstatechange = () => { count(); if (['failed', 'closed'].includes(pc.connectionState) && peers.get(id)?.pc === pc) drop(id) }
@@ -56,6 +56,8 @@ export function videoHost(send: (m: unknown) => void, onCount: (n: number) => vo
     onMsg,
     // do jednego telefonu kanałem danych; false — nie ma go (wtedy zostaje kanał bazy)
     data(id: string, m: unknown) { const dc = peers.get(id)?.dc; if (dc?.readyState !== 'open') return false; try { dc.send(JSON.stringify(m)); return true } catch { return false } },
+    // telefon zamilkł: porzucamy, chyba że obraz do niego nadal idzie
+    idle(id: string) { if (peers.get(id)?.pc.connectionState !== 'connected') drop(id) },
     close: () => { for (const id of [...peers.keys()]) drop(id) },
     // kamera otwarta od nowa (np. po odłączeniu kabla) — nowy obraz podmieniany w trwających połączeniach
     sync() { for (const p of peers.values()) show(p) },

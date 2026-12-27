@@ -6,7 +6,9 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { WebSocketServer } from 'ws'
+const { startFakeAtem } = createRequire(import.meta.url)('./fake-atem.cjs')
 
 const project = process.cwd(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kns-pilot-'))
 const APP = 9374, TEL = 9375, WEB = 19474
@@ -74,10 +76,11 @@ try {
   await A.size(1366, 768)
   await A.ev(`const s=window.rzutnik;
     const crc=(b,n,c,p)=>{for(let i=0;i<n;i++){c^=b[i];for(let k=0;k<8;k++)c=c&1?(c>>>1)^p:c>>>1}return c};
-    const build=(set,id,data,seq=0,attr=0)=>{const len=13+data.length,f=new Uint8Array(len);f[0]=0x55;f[1]=len;f[2]=4;f[3]=crc(f,3,0x77,0x8c);f[4]=4;f[5]=2;f[6]=seq&255;f[7]=seq>>8;f[8]=attr;f[9]=set;f[10]=id;f.set(data,11);const c=crc(f,len-2,0x3692,0x8408);f[len-2]=c&255;f[len-1]=c>>8;return f};
+    const build=(set,id,data,seq=0,attr=0,src=4)=>{const len=13+data.length,f=new Uint8Array(len);f[0]=0x55;f[1]=len;f[2]=4;f[3]=crc(f,3,0x77,0x8c);f[4]=src;f[5]=2;f[6]=seq&255;f[7]=seq>>8;f[8]=attr;f[9]=set;f[10]=id;f.set(data,11);const c=crc(f,len-2,0x3692,0x8408);f[len-2]=c&255;f[len-1]=c>>8;return f};
     const le=v=>[v&255,(v>>8)&255]; window.__got=[]; let heard=null;
     const say=f=>setTimeout(()=>heard&&heard({target:{value:new DataView(f.buffer)}}),2);
-    const wr={async writeValueWithoutResponse(b){ const d=new DataView(b.buffer,b.byteOffset+11); if(b[9]===4&&b[10]===0x14){window.__got.push({t:'goto',at:Date.now(),y:d.getInt16(0,true)/10}); say(build(4,0x14,[0],b[6]|b[7]<<8,0x80))} if(b[9]===4&&b[10]===0x0c) window.__got.push({t:'speed',at:Date.now(),y:d.getInt16(0,true),p:d.getInt16(4,true)}) }};
+    const wr={async writeValueWithoutResponse(b){ const d=new DataView(b.buffer,b.byteOffset+11); if(b[9]===4&&b[10]===0x14){window.__got.push({t:'goto',at:Date.now(),y:d.getInt16(0,true)/10}); say(build(4,0x14,[0],b[6]|b[7]<<8,0x80))} if(b[9]===4&&b[10]===0x0c) window.__got.push({t:'speed',at:Date.now(),y:d.getInt16(0,true),p:d.getInt16(4,true)}); if(b[9]===4&&b[10]===0x2f) window.__got.push({t:b[5]===0xdf?'zoom':'focus',at:Date.now()}) }};
+    window.__motor=(src,st=3)=>say(build(4,0x2f,[9,src===0xdf?2:0,st,0,8,0,0],0,0,src)); // silnik F (0xbf) albo Z (0xdf) zgłasza stan i pozycję 2048
     setInterval(()=>say(build(4,5,[...le(1800),...le(0),...le(100)])),300);
     const no={addEventListener(_,f){heard=f},removeEventListener(){},async startNotifications(){}};
     const dev={name:'DJI RS4-TEST',addEventListener(){},gatt:{disconnect(){},async connect(){return{async getPrimaryService(){return{async getCharacteristic(i){return i===0xfff5?wr:no}}}}}}};
@@ -88,7 +91,7 @@ try {
   await wait(3000)
   await A.ev(`$$('button').find(b=>b.innerText.trim()==='Później')?.click(); $$('.gchip')[0].click(); return 1`)
   ok('gimbal połączony', await A.until(`return !!document.querySelector('.cams-phone')`))
-  await A.ev(`const u=window.rzutnikStream; const d=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='videoinput'); await u.setCamera(d.deviceId); u.setScene('camera'); u.take(); return 1`)
+  await A.ev(`const u=window.rzutnikStream; let d; for(let i=0;i<40&&!d;i++){d=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='videoinput'); if(!d) await w(250)} await u.setCamera(d.deviceId); u.setScene('camera'); u.take(); return 1`)
 
   /* ---------- kod QR przy gimbalu ---------- */
   await A.ev(`$$('button').find(b=>b.innerText.trim()==='Później')?.click(); document.querySelector('.cams-phone').click(); await w(400); return 1`)
@@ -147,20 +150,81 @@ try {
   /* ---------- układ ---------- */
   const fits = () => T.ev(`const out=[]; for(const id of ['view','shots','stick','side','src']){const r=document.getElementById(id).getBoundingClientRect(); if(r.width<20||r.height<20||r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1) out.push(id+' '+[r.left,r.top,r.right,r.bottom].map(Math.round))} const a=document.getElementById('stick').getBoundingClientRect(), b=document.getElementById('view').getBoundingClientRect(); if(a.right>b.left+1&&a.left<b.right-1&&a.bottom>b.top+1&&a.top<b.bottom-1) out.push('joystick na podglądzie'); return out.join('; ')`)
   for (const [n, wd, h] of [['pion', 390, 844], ['maly', 360, 640], ['poziom', 844, 390], ['poziom-maly', 667, 375]]) { await T.size(wd, h, true); await wait(500); const bad = await fits(); ok(`układ ${n} ${wd}×${h}: wszystko na ekranie`, !bad, bad); await T.shot('uklad-' + n + '.png') }
+  // dwa silniki: oba wiersze zawsze widać, a zamiast martwych przycisków jest powód
+  const rows = () => T.ev(`return ['f','z'].map(k=>[!document.getElementById(k+'row').classList.contains('hide'),document.getElementById(k+'why').innerText,document.getElementById(k+'in').disabled].join()).join(' | ')`)
+  const rowsAre = async want => { const end = Date.now() + 4000; let v; do { v = await rows(); if (v === want) break; await wait(150) } while (Date.now() < end); return v }
+  let want = 'true,brak silnika,true | true,brak silnika,true', now = await rowsAre(want)
+  ok('bez silników: Ostrość i Zoom widać, z powodem', now === want, now)
+  await A.ev(`window.__motor(0xbf); window.__motor(0xdf); return 1`); want = 'true,ustaw w Streamie,true | true,,false'; now = await rowsAre(want)
+  ok('silnik F bez ustawienia w Streamie: telefon mówi dlaczego', now === want, now)
+  await A.ev(`window.rzutnik.settings.gimbalFocusCal={'DJI RS4-TEST':{rate:800,L:1500,o:1000,at:Date.now()}}; return 1`); want = 'true,,false | true,,false'; now = await rowsAre(want)
+  ok('oba silniki gotowe', now === want, now); await T.shot('silniki.png')
+  for (const [id, m] of [['fin', 'focus'], ['zin', 'zoom']]) {
+    await clear(); const [x, y] = await box('#' + id); await touch('mousePressed', x, y); await wait(500); const t1 = Date.now(); await touch('mouseReleased', x, y); await wait(300)
+    const g = (await got()).filter(q => ['focus', 'zoom'].includes(q.t)); ok(`przytrzymanie „+” rusza tylko silnik: ${m}`, g.length > 5 && g.every(q => q.t === m), g.length + ' poleceń')
+  }
+  // dwa palce naraz: joystick i zoom
+  await clear(); { const [x, y, w] = await box('#stick'), [zx, zy] = await box('#zout'), a = { x: x + w * 0.4, y, id: 1 }, b = { x: zx, y: zy, id: 2 }, t = (type, touchPoints) => T.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await T.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    await t('touchStart', [a]); await t('touchStart', [a, b]); await wait(700); const both = await got(); await t('touchEnd', []); await wait(900); await clear(); await wait(300); const after = await got()
+    ok('dwa palce: joystick i zoom naraz, po puszczeniu oba stają', both.filter(q => q.t === 'speed' && q.y).length > 3 && both.filter(q => q.t === 'zoom').length > 5 && !after.some(q => q.t === 'speed' && q.y), both.length + ' / ' + after.length)
+    await T.send('Emulation.setTouchEmulationEnabled', { enabled: false }) }
   // najciaśniej: dwie kamery, wszystkie przyciski i komunikat o baterii
   for (const [n, wd, h] of [['pelny-maly', 360, 640], ['pelny-poziom', 667, 375]]) {
     await T.size(wd, h, true); await wait(200)
-    await T.ev(`const c={...cams[0],motors:['f','z'],focus:true,af:'on',batt:12}; onMsg({t:'state',prog:'Cam 1',scene:'Kamera',cams:[c,{...c,k:99,name:'Kamera 2',air:true,batt:null}]}); await w(100); return 1`)
+    await T.ev(`const c={...cams[0],motors:['f','z'],focus:false,why:{f:'ustaw w Streamie',z:'skalibruj silnik'},af:'on',batt:12}; onMsg({t:'state',prog:'Cam 1',scene:'Kamera',cams:[c,{...c,k:99,name:'Kamera 2',air:true,batt:null}]}); await w(100); return 1`)
     const bad = await fits(); await T.shot('uklad-' + n + '.png'); ok(`układ ${n} ${wd}×${h}: wszystkie przyciski na ekranie`, !bad && await T.ev(`return $$('#side button').every(b=>{const r=b.getBoundingClientRect(); return r.height>=40&&r.bottom<=innerHeight&&r.right<=innerWidth})`), bad)
   }
   await T.size(844, 390, true); await tap('#view'); await wait(300)
   ok('dotknięcie podglądu — cały ekran', await T.ev(`const r=document.getElementById('view').getBoundingClientRect(); return r.width===innerWidth&&r.height===innerHeight`)); await T.shot('pelny.png')
   await tap('#view'); await T.size(390, 844, true)
 
+  /* ---------- multiview z ATEM przez przejściówkę HDMI–USB ---------- */
+  // atrapa przejściówki: siatka 4×4, każde okienko w innym kolorze; okienko 6 (drugi rząd, druga kolumna) — niebieskie
+  const fake = await startFakeAtem(9910)
+  await A.ev(`const md=navigator.mediaDevices,en=md.enumerateDevices.bind(md),gu=md.getUserMedia.bind(md);window.__mv={open:0,all:0};
+    md.enumerateDevices=async()=>[...await en(),{kind:'videoinput',deviceId:'mv1',groupId:'',label:'USB Video'}];
+    md.getUserMedia=async c=>{ if(c?.video?.deviceId?.exact!=='mv1') return gu(c); const k=document.createElement('canvas');k.width=1280;k.height=720;const x=k.getContext('2d');let n=0;
+      const d=()=>{n++;for(let i=0;i<16;i++){x.fillStyle=i===5?'#1020f0':i%2?'#f02010':'#f0e010';x.fillRect(i%4*320,(i>>2)*180,320,180)}x.fillStyle='#fff';x.fillRect(n*7%300+330,190,10,10)};d();const t=setInterval(d,50),st=k.captureStream(30),tr=st.getVideoTracks()[0],stop=tr.stop.bind(tr);
+      window.__mv.open++;window.__mv.all++;tr.stop=()=>{if(tr.readyState==='live'){window.__mv.open--;clearInterval(t)}stop()};return st};
+    window.rzutnik.settings.gimbalAtem={'DJI RS4-TEST':1}; await window.rzutnik.api.atemConnect('127.0.0.1');
+    document.querySelector('.cams-phone').click(); await w(200); $$('.pp-mv button').at(-1).click(); return 1`)
+  ok('przed ustawieniem multiview telefon nie ma „Moja” i „Multi”', await T.ev(`return $$('#src [data-v=mine].hide,#src [data-v=multi].hide').length===2`))
+  ok('lista przejściówek: jest przejściówka', await A.until(`return $$('.mv-dev option').some(o=>o.value==='USB Video')`))
+  await A.ev(`const s=$$('.mv-dev select').at(-1); s.value='USB Video'; s.dispatchEvent(new Event('change')); return 1`)
+  ok('okno pokazuje multiview na żywo', await A.until(`return $$('.mv-view video').at(-1)?.videoWidth===1280`)); await wait(300)
+  await A.ev(`$$('.mv-cell')[5].click(); await w(300); return 1`); await A.shot('multiview-okno.png')
+  const saved = await A.ev(`return JSON.parse(JSON.stringify(window.rzutnik.settings.multiviewTiles))`), box6 = saved?.['DJI RS4-TEST']
+  ok('kliknięcie zapisuje okienko kamery', box6?.x === 0.25 && box6?.y === 0.25 && box6?.s === 0.25, JSON.stringify(saved))
+  await A.ev(`$$('.mv .modal-head .iconbtn').at(-1).click(); await w(100); document.querySelector('.cams-phone-box .iconbtn').click(); return 1`)
+  ok('bez oglądających przejściówka się wyłącza', await A.until(`return window.__mv.open===0`, 6000))
+  ok('telefon dostaje „Moja” i „Multi”', await T.until(`return $$('#src button:not(.hide)').map(b=>b.dataset.v).join()==='program,mine,multi,off'`), await T.ev(`return $$('#src button:not(.hide)').map(b=>b.innerText).join()`))
+  fake.setProgram(2); await wait(400)
+  const blue = c => c[2] > 150 && c[0] < 80 && c[1] < 90
+  const color = async (test, ms = 8000) => { const end = Date.now() + ms; let c; do { c = await T.ev(COLOR); if (test(c)) break; await wait(200) } while (Date.now() < end); return c }
+  await T.ev(`document.querySelector('#src [data-v=mine]').click(); return 1`)
+  const mine = await color(blue)
+  ok('„Moja”: kamera na żywo, choć na wizji jest inna', blue(mine) && await T.until(`return /poza wizją/.test(document.getElementById('badge').innerText)`), String(mine)); await T.shot('moja.png')
+  await A.ev(`const u=window.rzutnikStream; u.setScene('countdown'); u.take(); return 1`); await wait(900)
+  ok('„Moja” nie zmienia się po zmianie sceny', blue(await T.ev(COLOR)))
+  await A.ev(`const u=window.rzutnikStream; u.setScene('camera'); u.take(); return 1`)
+  fake.setProgram(1)
+  const green = c => c[1] > 100 && c[0] < 90 && c[2] < 90
+  ok('„Moja” na wizji: pełny obraz z ATEM', green(await color(green))); fake.setProgram(2)
+  await T.ev(`document.querySelector('#src [data-v=multi]').click(); return 1`)
+  const multi = await color(c => c[0] > 150 && c[1] > 60 && c[2] < 90)
+  ok('„Multi”: wszystkie okienka, w większej rozdzielczości', multi[0] > 150 && await T.until(`return document.getElementById('vid').videoWidth>700`), multi + ', ' + await T.ev(`return document.getElementById('vid').videoWidth`)); await T.shot('multi.png')
+  for (const [wd, h] of [[360, 640], [667, 375]]) { await T.size(wd, h, true); await wait(400); const bad = await fits(); ok(`układ z multiview ${wd}×${h}`, !bad && await T.ev(`return document.querySelector('header').scrollWidth<=document.querySelector('header').clientWidth`), bad); await T.shot('multi-' + wd + '.png') }
+  await T.size(390, 844, true)
+  ok('kamera transmisji to nadal nie przejściówka', !/USB Video/.test(await A.ev(`return window.rzutnikStream.studio.cameraLabel+window.rzutnik.settings.studioCamera`)))
+  await T.ev(`document.querySelector('#src [data-v=program]').click(); return 1`)
+  ok('telefon wraca na „Wizja” — przejściówka się wyłącza', await A.until(`return window.__mv.open===0`, 7000))
+  await T.ev(`document.querySelector('#src [data-v=mine]').click(); return 1`)
+
   /* ---------- drugi telefon i brak bezpośredniego połączenia ---------- */
   await T.send('Page.navigate', { url: page + '&nortc' })
   ok('bez WebRTC: połączenie przez internet', await T.until(`return document.getElementById('st').className==='slow'`), await T.ev(`return document.getElementById('stt').innerText`))
-  ok('bez WebRTC: podgląd zdjęciami', await T.until(`const i=document.getElementById('still'); return !i.classList.contains('hide')&&i.naturalWidth>100`, 14000)); await T.shot('bez-webrtc.png')
+  ok('bez WebRTC: podgląd zdjęciami', await T.until(`const i=document.getElementById('still'); return !i.classList.contains('hide')&&i.naturalWidth>100`, 14000), 'widok: ' + await T.ev(`return src`)); await T.shot('bez-webrtc.png')
   const cloud = await drag(0.9, 700)
   ok('bez WebRTC: joystick działa kanałem zapasowym i staje', cloud.late !== null && cloud.cloud > 2 && cloud.stop < 700, JSON.stringify(cloud))
 
