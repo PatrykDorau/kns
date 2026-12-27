@@ -11,7 +11,7 @@ import fs from 'fs'
 import os from 'os'
 
 type Opts = { fps: number, kbps: number, w: number, h: number }
-type Hooks = { load: (win: BrowserWindow, hash: string) => void, webPreferences: any, video: (b: Buffer) => void, toControl: (ch: string, d?: any) => void }
+type Hooks = { load: (win: BrowserWindow, hash: string) => void, webPreferences: any, video: (b: Buffer) => void, toControl: (ch: string, d?: any) => void, gap?: () => void }
 
 let native: any = null, nativeErr = ''
 function loadNative() {
@@ -85,7 +85,7 @@ function onPaint(e: any) {
     let at = now
     if (Number.isFinite(ts) && ts > 0) { const d = now - ts; if (!(d >= tsOff) || d - tsOff > 1000) tsOff = d; /* nowe okno (znaczniki od zera) albo długie zawieszenie — nowe przesunięcie */ at = Math.min(now, ts + tsOff) }
     const exact = (at - t0) / per // ile terminów minęło (ułamkowo)
-    if (exact - n > opts.fps * 10) { stats.gap += Math.floor(exact - n) - 1; n = Math.floor(exact) } // zawieszenie > 10 s — bez nadrabiania
+    if (exact - n > opts.fps * 10) { stats.gap += Math.floor(exact - n) - 1; n = Math.floor(exact); hooks?.gap?.() } // zawieszenie > 10 s — bez nadrabiania; wysyłka rusza od nowa (inaczej dźwięk zostałby spóźniony o tę przerwę)
     // Każda klatka okna to jeden termin. Klatki okna przychodzą równo (co 1/kl./s), ale w dowolnej fazie względem terminów —
     // przy twardym przypisaniu drgania co kilka ms dawały na przemian 2 i 0 terminów (powtórzenie + zgubiony obraz).
     // Nadrabiamy (powtórzeniem) albo pomijamy obraz dopiero przy rozjeździe o ponad klatkę.

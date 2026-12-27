@@ -115,6 +115,25 @@ export async function musicStreamNode(stream: MediaStream) {
   ac.createMediaStreamSource(stream).connect(gain); gain.connect(mix)
   return { gain, ctx: ac }
 }
+// Mikrofon zniknął w trakcie (kabel USB, reset ATEM po zawieszeniu): co 3 s szukamy tego samego urządzenia i podłączamy je
+// z powrotem. Nigdy innego — sam z siebie nie wejdzie mikrofon laptopa.
+let opening = 0, micTimer = 0
+const isAtem = (l: string) => /blackmagic|atem/i.test(l)
+const micLive = () => !!micStream?.getAudioTracks().some(t => t.readyState === 'live')
+async function findMic() {
+  const want = settings.studioAudio
+  if (opening) return
+  if (!want || micLive() || settings.streamEngine === 'simple' || studio.hardware === false) { studio.micLost = false; return }
+  studio.micLost = true
+  try {
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    const d = list.find(x => x.label === want) || (isAtem(want) ? list.find(x => isAtem(x.label)) : null)
+    if (d && !opening && !micLive() && settings.studioAudio === want) await setAudio(d.deviceId)
+  } catch { /* następna próba za 3 s */ }
+}
+export function startMicHold() { if (!micTimer) micTimer = window.setInterval(findMic, 3000) }
+// mikrofon wbudowany w laptop — w transmisji prawie zawsze pomyłka (zbiera pogłos sali zamiast konsolety)
+export const builtInMic = (label: string) => /microphone array|mic(rophone)? array|zestaw mikrofon|macierz mikrofon|wbudowan|built-?in|internal mic/i.test(label || '')
 export async function setAudio(deviceId) {
   studio.audio = deviceId || ''
   await audioGraph()
@@ -124,15 +143,16 @@ export async function setAudio(deviceId) {
   const drop = () => { oldSource?.disconnect(); oldStream?.getTracks().forEach(tr => tr.stop()) }
   micSource = null; micStream = null
   if (!deviceId) { drop(); return }
+  opening++
   try {
     // dźwięk z miksera bez „poprawiania” (bez tłumienia echa i szumów)
     const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000 }, video: false })
     if (studio.audio !== deviceId) { st.getTracks().forEach(tr => tr.stop()); return } // w międzyczasie wybrano inne
-    micStream = st
+    micStream = st; studio.micLost = false
     micSource = ac.createMediaStreamSource(st)
     micSource.connect(micGain)
     if (studio.error.startsWith('Nie mogę otworzyć dźwięku')) studio.error = ''
-  } catch (e) { studio.error = 'Nie mogę otworzyć dźwięku: ' + (e?.message || e) }
+  } catch (e) { studio.error = 'Nie mogę otworzyć dźwięku: ' + (e?.message || e) } finally { opening-- }
   drop()
 }
 const dbToGain = (db: number) => Math.pow(10, (Math.max(-24, Math.min(24, +db || 0))) / 20)

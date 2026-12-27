@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, settings } from '@/stores'
 import { checkHardware, listCameras, pickCamera, setAudio, setCamera, studio } from '@/services/studio'
+import { startMicHold } from '@/services/studio/audio'
 
 interface MediaDevice { deviceId: string; label: string }
 
@@ -20,6 +21,7 @@ export function useStreamDevices() {
     if (cam) { if (!settings.studioCamera || cam.label === settings.studioCamera || /blackmagic|atem/i.test(cam.label)) settings.studioCamera = cam.label; if (engine.value === 'studio') setCamera(cam.deviceId) }
     const mic = pick(studioDevices.value.audio, settings.studioAudio)
     if (mic) { settings.studioAudio = mic.label; setAudio(mic.deviceId) }
+    startMicHold()
   }
   function chooseCamera(label: string) { settings.studioCamera = label; const d = studioDevices.value.video.find(x => x.label === label); setCamera(d?.deviceId || '') }
   function chooseAudio(label: string) { settings.studioAudio = label; const d = studioDevices.value.audio.find(x => x.label === label); setAudio(d?.deviceId || '') }

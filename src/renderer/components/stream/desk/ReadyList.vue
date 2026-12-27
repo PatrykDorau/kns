@@ -14,6 +14,7 @@ const HOW: Record<string, string> = {
   YouTube: 'W przeglądarce wybierz konto (albo konto marki) kanału kościoła.',
   Kamera: 'Włącz kamery i ATEM, podłącz ATEM kablem USB. Nadal czarno? Wyłącz i włącz ATEM.',
   Dźwięk: 'Poproś kogoś, żeby powiedział coś do mikrofonu. Pasek dźwięku ma się ruszać, ale nie dochodzić do czerwonego.',
+  Komputer: 'Zostaw włączoną tylko tę aplikację. Przeglądarkę i OBS zamknij.',
   Napisy: 'Poproś osobę przy rzutniku, żeby pokazała jeden slajd pieśni. Gdy tekst tu dotrze, napisy działają.',
   Transmisja: 'Wybierz dzisiejszą transmisję w panelu YouTube. Gdy jej nie ma, powstanie przy starcie.',
   Zasilanie: 'Podłącz zasilacz. Na baterii laptop zwalnia i gubi klatki.',

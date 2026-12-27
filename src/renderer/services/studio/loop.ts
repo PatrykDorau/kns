@@ -95,7 +95,7 @@ function tick() {
   // za wcześnie (zaokrąglenie zegara) — czekamy na nowy termin; okno „wizja” rysuje przy każdej swojej klatce (terminy liczy proces główny)
   if (due <= lastDue && !wizjaMode) { schedule(); return }
   // bardzo długa przerwa (uśpienie, zawieszenie > 10 s): nie nadrabiamy, liczymy jako zgubione
-  if (due - n > studio.fps * 10) { if (studio.live) frames.gap += due - n - 1; n = due - 1; carry = 0 }
+  if (due - n > studio.fps * 10) { if (studio.live) { frames.gap += due - n - 1; api.studioGap?.() } n = due - 1; carry = 0 }
   lastDue = due; lastFrameAt = now
   if (!guard) guard = window.setInterval(watchdog, 1000)
   try { frame(now, due) } catch (e) { drawError(e, 'klatka') } finally { schedule() }

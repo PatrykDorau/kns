@@ -126,7 +126,7 @@ export interface StudioState {
   audioCh: number[]
   monitor: boolean
   clipAt: number
-  silentFor: number
+  silentFor: number; micLost: boolean
   camera: string
   cameraLabel: string
   audio: string

@@ -6,6 +6,8 @@ import { items, loadListen, nearestService, settings, songs, today, uid } from '
 import { lyricsFeed, lyricsKey, startLyricsFeed } from '@/services/lyricsFeed'
 import { remote as remoteScreen } from '@/services/screenShare'
 import { SCENES, initLook, pauseIdle, setFps, setPip, studio, watchLower } from '@/services/studio'
+import { builtInMic } from '@/services/studio/audio'
+import { sys } from '@/services/studio/sys'
 import { TEXT_SCENES } from '@/services/studio/sceneText'
 import { cardPic, speakerPic } from '@/services/studio/cards'
 import type { Pip, Service } from '@/types'
@@ -126,11 +128,12 @@ function createDesk(service: Ref<Service | null>) {
     return [
       { k: 'YouTube', v: youtube.yt.value.loggedIn ? youtube.yt.value.channel || 'połączony' : 'niepołączony — połącz konto kanału', cls: youtube.yt.value.loggedIn ? 'ok' : 'bad', act: youtube.yt.value.loggedIn ? undefined : () => youtube.ytLogin() },
       { k: 'Kamera', v: !cam ? 'brak — wybierz' : !st || health.camState.value === 'ok' ? cam : health.camState.value === 'black' ? 'czarny obraz — włącz kamerę' : 'brak obrazu: ' + cam, cls: !cam ? 'bad' : !st || health.camState.value === 'ok' ? 'ok' : 'bad', cfg: true },
-      { k: 'Dźwięk', v: !mic ? 'bez dźwięku' : heard ? mic : 'cisza: ' + mic, cls: mic && heard ? 'ok' : 'wait', cfg: true },
+      { k: 'Dźwięk', v: !mic ? 'bez dźwięku' : st && builtInMic(mic) ? 'mikrofon laptopa, nie konsoleta' : heard ? mic : 'cisza: ' + mic, cls: mic && heard && !(st && builtInMic(mic)) ? 'ok' : 'wait', cfg: true },
       { k: 'Rzutnik', ...proj, cfg: true },
       { k: 'Napisy', v: mode === 'off' ? 'wyłączone' : lyricsFeed.tested ? 'test udany o ' + hour(lyricsFeed.tested) : 'bez testu — pokaż na rzutniku slajd pieśni', cls: mode === 'off' ? '' : lyricsFeed.tested ? 'ok' : 'wait', cfg: true },
       { k: 'Transmisja', v: wrongDay ? 'zaplanowana na inny dzień: ' + day : retitle ? 'tytuł inny niż w planie — kliknij, żeby poprawić' : air ? 'zaplanowana' : 'powstanie przy starcie', cls: wrongDay || retitle ? 'wait' : 'ok', act: retitle && !wrongDay ? () => youtube.refreshFromService(b) : undefined },
       ...(thumb ? [{ k: 'Miniatura', ...thumb }] : []),
+      ...(sys.at ? [{ k: 'Komputer', v: sys.obs ? 'działa OBS. Zamknij go, dwa programy naraz przeciążają laptop' : sys.ram >= 85 ? 'mało wolnej pamięci (' + sys.ram + '% zajęte). Zamknij zbędne programy' : 'ma zapas', cls: sys.obs || sys.ram >= 85 ? 'wait' : 'ok' }] : []),
       { k: 'Zasilanie', v: broadcast.battery.value ? 'na baterii — podłącz zasilacz (inaczej gubi klatki)' : 'zasilacz', cls: broadcast.battery.value ? 'bad' : 'ok' },
       ...(st ? [{ k: 'Nagrywanie', v: settings.recAuto ? 'razem z transmisją' : 'wyłączone — kliknij, żeby nagrywać razem z transmisją', cls: settings.recAuto ? 'ok' : 'wait', act: () => { settings.recAuto = true } }] : []),
       { k: 'Plan', v: !svc ? 'nie wybrano nabożeństwa' : lacks.length ? 'brakuje: ' + lacks.join(', ') : 'komplet', cls: svc && !lacks.length ? 'ok' : 'wait' },

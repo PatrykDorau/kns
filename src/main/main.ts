@@ -1477,6 +1477,7 @@ app.whenReady().then(() => {
   ipcMain.on('studio:video', (e, buf) => streamer.writeVideo(buf))
   // surowe klatki z Workera okna (poza wątkiem rysowania) — kanał MessagePort
   ipcMain.on('studio:videoPort', e => { const port = e.ports[0]; if (!port) return; port.on('message', m => streamer.writeVideo(m.data)); port.start() })
+  ipcMain.on('studio:gap', () => streamer.resync()) // pętla obrazu stała ponad 10 s
   ipcMain.on('studio:audio', (e, buf) => streamer.writeAudio(buf))
   streamer.on('needKey', () => (wizjaLive() ? wizjaKey() : toControl('studio:needKey')))
   streamer.on('owe', n => (wizjaLive() ? wizjaOwe(+n || 0) : toControl('studio:owe', n)))
@@ -1499,7 +1500,7 @@ app.whenReady().then(() => {
   }
   ipcMain.on('web:input', (_e, id, ev) => { if (ev && typeof ev.type === 'string') for (const w of pageGuests(id)) { try { w.sendInputEvent(ev) } catch { /* zamknięte */ } } })
   ipcMain.handle('wizja:available', () => nativeAvailable())
-  ipcMain.handle('wizja:start', (e, o) => startWizja({ fps: +o.fps || 30, kbps: +o.kbps || 6000, w: o.quality === '720' ? 1280 : 1920, h: o.quality === '720' ? 720 : 1080 }, { load, webPreferences, toControl, video: b => { if (!o.dry) streamer.writeVideo(b) } }) || '')
+  ipcMain.handle('wizja:start', (e, o) => startWizja({ fps: +o.fps || 30, kbps: +o.kbps || 6000, w: o.quality === '720' ? 1280 : 1920, h: o.quality === '720' ? 720 : 1080 }, { load, webPreferences, toControl, video: b => { if (!o.dry) streamer.writeVideo(b) }, gap: () => streamer.resync() }) || '')
   ipcMain.on('wizja:stop', () => stopWizja())
   ipcMain.on('wizja:state', (e, patch) => wizjaState(patch))
   ipcMain.on('wizja:ready', () => wizjaReady())

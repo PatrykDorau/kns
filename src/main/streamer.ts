@@ -134,9 +134,9 @@ class Streamer extends EventEmitter {
   // postęp to dopiero zmiana czasu — FFmpeg wypisuje statystyki także wtedy, gdy wysyłanie stoi
   progress(time) { if (time !== this.lastTime) { this.lastTime = time; this.lastStats = Date.now() } }
   // Strażnik ubił zawieszony FFmpeg — ponawiamy, dopóki transmisja ma trwać.
-  lostLink(again) {
-    this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1, error: 'Nie ma połączenia z YouTube. Ponawiam, aż wróci internet.' })
-    setTimeout(() => { if (this.want && !this.proc) again() }, 3000)
+  lostLink(again, frozen = false) {
+    this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1, error: frozen ? 'Komputer stanął na kilkanaście sekund. Łączę z YouTube od nowa, żeby dźwięk zgadzał się z obrazem.' : 'Nie ma połączenia z YouTube. Ponawiam, aż wróci internet.' })
+    setTimeout(() => { if (this.want && !this.proc) again() }, frozen ? 500 : 3000)
   }
 
   args(o, encoder) {
@@ -321,7 +321,7 @@ class Streamer extends EventEmitter {
       // koder nie ruszył (sterownik, brak karty) — wznawianie nic nie da
       const trouble = o.raw && !encoded ? encoderTrouble(log, o.encoder) : ''
       if (o.dry || trouble) { this.want = null; clearInterval(this.statsTimer); this.emitState({ running: false, starting: false, error: trouble || (code ? 'Koder zakończył pracę: ' + ((log.match(/\n([^\n]*(Error|error|Invalid|failed)[^\n]*)/) || [])[1] || 'kod ' + code).trim() : '') }); return }
-      if ((proc as any).cut) { this.lostLink(() => this.launchStudio()); return }
+      if ((proc as any).cut) { this.lostLink(() => this.launchStudio(), (proc as any).frozen); return }
       const reason = (log.match(/(I\/O error|Connection|Error opening|Invalid data|Broken pipe)[^\n]*/i) || [])[0] || 'FFmpeg zakończył pracę (kod ' + code + ').'
       this.emitState({ running: false, starting: true, restarts: this.state.restarts + 1, error: 'Przerwa w nadawaniu: ' + reason.trim() + '. Wznawiam za 3 s.' })
       setTimeout(() => { if (this.want && !this.proc) this.launchStudio() }, 3000)
@@ -349,11 +349,20 @@ class Streamer extends EventEmitter {
     }
     stdin.write(b); this.payBack()
   }
+  // Komputer stał ponad 10 s: tych klatek obrazu nie nadrabiamy, a dźwięk idzie według zegara — bez nowego początku byłby
+  // spóźniony o całą przerwę do końca transmisji. Nowy FFmpeg liczy obraz i dźwięk od zera; YouTube łączy dalszy ciąg sam.
+  resync() {
+    const proc = this.proc as any
+    if (!this.want?.studio || this.want.dry || !proc || proc.cut) return
+    proc.cut = true; proc.frozen = true
+    proc.kill()
+  }
   payBack() { if (this.owe) { this.emit('owe', this.owe); this.owe = 0 } }
   writeAudio(buf) {
     if (!this.want?.studio || !this.audio) return
     const b = Buffer.from(buf)
-    if (this.audio.socket) this.audio.socket.write(b)
+    // FFmpeg nie odbiera (komputer albo internet stoi): ponad ~2 s zaległości pomijamy — stary dźwięk poszedłby spóźniony
+    if (this.audio.socket) { if (this.audio.socket.writableLength < 400000) this.audio.socket.write(b) }
     else if (this.audio.queue.length < 400) this.audio.queue.push(b) // do ~2 s czekania na połączenie
   }
 

@@ -65,6 +65,7 @@ export const studio = reactive<StudioState>({
   monitor: false, // odsłuch transmisji w słuchawkach (audio.ts setMonitor) — po uruchomieniu zawsze wyłączony
   audioCh: [-100, -100, -100, -100], // miernik stereo: szczyt L, szczyt P, zapamiętany szczyt L, P (dBFS)
   clipAt: 0, // kiedy ostatnio był przester (ms)
+  micLost: false, // wybrany mikrofon zniknął (kabel USB, reset ATEM) — audio.ts szuka go dalej
   silentFor: 0, // ile sekund cisza (np. odpięty kabel z miksera)
   cameraLabel: '', // nazwa urządzenia, które naprawdę gra (pusta — kamera nie gra)
   camera: '', audio: '', fps: 30, bitrate: 6800000, live: false, error: '', encoder: '',

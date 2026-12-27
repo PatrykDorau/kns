@@ -145,7 +145,7 @@ export async function addGimbal() {
     try { await attachRetry(g, link) } catch (e: any) { if (link.manual || links.get(g.key) !== link) return; link.stale = true; g.state = 'off'; g.error = 'Nie udało się połączyć: ' + why(e) + '.'; note(g, 'błąd połączenia: ' + (e?.message || e)) }
   } catch (e: any) {
     scan.error = e?.name === 'NotFoundError'
-      ? (gimbals.some(g => g.state === 'on') ? 'Nie widzę kolejnego gimbala. Włącz go i zamknij aplikację Ronin na telefonie.' : 'Nie widzę gimbala. Włącz go, zamknij aplikację Ronin na telefonie i spróbuj ponownie.')
+      ? (gimbals.some(g => g.state === 'on') ? 'Nie widzę kolejnego gimbala. Włącz go i zamknij aplikację Ronin na telefonie.' : 'Nie widzę gimbala. Włącz go, zamknij aplikację Ronin na telefonie i spróbuj ponownie. Był włączony, a nikt go nie widzi? Wyłącz go i włącz: po zawieszeniu komputera trzyma stare połączenie.')
       : 'Nie udało się połączyć: ' + why(e) + '.'
   } finally { scan.busy = false }
 }

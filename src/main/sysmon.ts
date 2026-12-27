@@ -6,7 +6,7 @@ import path from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { app } from 'electron'
 
-type Gpu = { d3: number, enc: number, mem: number, app?: number, top?: { n: string, v: number }[] }
+type Gpu = { d3: number, enc: number, mem: number, app?: number, top?: { n: string, v: number }[], obs?: number }
 let prev = os.cpus().map(c => c.times), ps: ChildProcess | null = null, gpu: Gpu | null = null, askedAt = 0, idle: NodeJS.Timeout | null = null
 let cumPrev: { v: number, t: number } | null = null
 
@@ -41,14 +41,14 @@ while ($true) {
   $cur = @{}; foreach ($p in Get-Process) { if ($p.Id -ne 0 -and $p.Id -ne 4) { $cur[$p.Id] = @($p.ProcessName, [double]$p.CPU) } }
   $use = @{}
   foreach ($id in $cur.Keys) { $o = $prev[$id]; if ($o -and $o[0] -eq $cur[$id][0]) { $d = $cur[$id][1] - $o[1]; if ($d -gt 0) { $n = $cur[$id][0]; $use[$n] = [double]$use[$n] + $d } } }
-  $first = $prev.Count -eq 0; $prev = $cur
+  $first = $prev.Count -eq 0; $prev = $cur; $obs = @($cur.Values | Where-Object { $_[0] -like 'obs64*' -or $_[0] -like 'obs32*' }).Count
   $app = -1; $top = @()
   if (-not $first -and $sec -gt 0) {
     $app = 0
     foreach ($n in @($use.Keys)) { $use[$n] = 100 * $use[$n] / $sec / $cores; if ($n -eq $me -or $n -eq 'ffmpeg') { $app += $use[$n]; $use.Remove($n) } }
     $top = $use.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 3 | ForEach-Object { '{"n":"' + ($_.Key -replace '[^\\w .-]','') + '","v":' + [math]::Round($_.Value) + '}' }
   }
-  Write-Output ('{"d3":' + [math]::Round([math]::Min(100,$d3)) + ',"enc":' + [math]::Round([math]::Min(100,$enc)) + ',"mem":' + [math]::Round($mem / 1MB) + ',"app":' + [math]::Round($app) + ',"top":[' + ($top -join ',') + ']}')
+  Write-Output ('{"d3":' + [math]::Round([math]::Min(100,$d3)) + ',"enc":' + [math]::Round([math]::Min(100,$enc)) + ',"mem":' + [math]::Round($mem / 1MB) + ',"app":' + [math]::Round($app) + ',"top":[' + ($top -join ',') + '],"obs":' + $obs + '}')
   Start-Sleep -Milliseconds 800
 }`
 
@@ -83,5 +83,5 @@ export function sysUsage() {
   const appCpu = Math.min(100, gpu?.app != null && gpu.app >= 0 ? Math.max(gpu.app, own) : own)
   const appMem = Math.round(metrics.reduce((a, m) => a + (m.memory?.workingSetSize || 0), 0) / 1024) // MB
   const total = os.totalmem(), free = os.freemem()
-  return { cpu: cpuNow(), appCpu, ram: Math.round(((total - free) / total) * 100), ramUsed: Math.round((total - free) / 2 ** 20), ramTotal: Math.round(total / 2 ** 20), appMem, gpu: gpu?.d3 ?? null, gpuEnc: gpu?.enc ?? null, gpuMem: gpu?.mem ?? null, top: gpu?.top || [] }
+  return { cpu: cpuNow(), appCpu, ram: Math.round(((total - free) / total) * 100), ramUsed: Math.round((total - free) / 2 ** 20), ramTotal: Math.round(total / 2 ** 20), appMem, gpu: gpu?.d3 ?? null, gpuEnc: gpu?.enc ?? null, gpuMem: gpu?.mem ?? null, top: gpu?.top || [], obs: !!gpu?.obs }
 }

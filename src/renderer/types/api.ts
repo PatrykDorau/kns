@@ -161,6 +161,7 @@ export interface KnsApi {
   streamBenchStudio?: Invoke
   studioVideo: (buf: ArrayBuffer | Uint8Array) => void
   studioVideoPort?: () => void
+  studioGap?(): void
   studioAudio: (buf: ArrayBuffer | Uint8Array) => void
   onStudioNeedKey: Listen
   onStudioOwe?: Listen<number>

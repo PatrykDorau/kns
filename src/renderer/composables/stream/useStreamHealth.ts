@@ -4,6 +4,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { settings } from '@/stores'
 import { frames, gpuName, inFlight, showsCamera, studio } from '@/services/studio'
 import { cameraSignal } from '@/services/studio/camera'
+import { builtInMic } from '@/services/studio/audio'
+import { sys } from '@/services/studio/sys'
 import { liveLog, logTrouble } from '@/services/studio/liveLog'
 
 // karta, na której naprawdę działa aplikacja (raz — WebGL) — w podpowiedziach przy zgubionych klatkach
@@ -128,11 +130,14 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     else if (!online.value) alert = { id: 'net', cls: 'bad', text: 'Brak internetu w komputerze. Transmisja wznowi się sama, gdy wróci połączenie, nawet po dłuższej przerwie (obraz z tego czasu przepadnie).' }
     else if (L.error) alert = { id: 'error', cls: 'bad', text: L.error }
     else if (camBad.value) alert = { id: 'camera', cls: 'bad', text: camBad.value === 'black' ? 'Kamera pokazuje czarny obraz. Widzowie nic nie widzą. Sprawdź kamerę, kabel HDMI i czy ATEM nie jest wyciemniony.' : 'Obraz z kamery stanął. Sprawdź kabel USB z ATEM. Aplikacja łączy się ponownie sama.' }
+    else if (engine.value === 'studio' && studio.micLost) alert = { id: 'mic', cls: 'bad', text: 'Zniknęło źródło dźwięku (' + (settings.studioAudio || 'mikrofon') + '). Sprawdź kabel USB. Podłączę je z powrotem samo.' }
     else if (L.stalled) alert = { id: 'stalled', cls: 'bad', text: 'Od kilku sekund nic nie wychodzi do YouTube. Sprawdź internet. Aplikacja próbuje dalej.' }
     else if ((L.backlog || 0) > 5) alert = { id: 'backlog', cls: 'bad', text: 'Internet nie nadąża (opóźnienie ' + L.backlog.toLocaleString('pl') + ' s). Zmniejsz przepływność albo jakość w „Ustawieniach nadawania” przy następnym starcie; przy dużym zatkaniu aplikacja pomija klatki, żeby wrócić na bieżąco.' }
     else if (slow) alert = { id: 'slow', cls: 'warn', text: 'Wysyłanie zwalnia. Internet albo komputer są na granicy możliwości.' }
     else if (st && st.status === 'active' && st.health === 'bad') alert = { id: 'yt', cls: 'warn', text: 'YouTube ocenia sygnał jako słaby' + ((st.issues || []).length ? ': ' + st.issues.map(i => i.text || i.reason).join(' · ') : '.') }
     else if (engine.value === 'studio' && settings.studioAudio && studio.silentFor > 10) alert = { id: 'silence', cls: 'warn', text: 'Od ' + studio.silentFor + ' s nie ma dźwięku. Sprawdź mikser (ATEM) i kabel USB.' }
+    else if (sys.at && sys.ram >= 92) alert = { id: 'ram', cls: 'bad', text: 'Kończy się pamięć komputera (' + sys.ram + '%). Grozi zawieszeniem. Zamknij przeglądarkę, OBS i inne programy.' }
+    else if (engine.value === 'studio' && builtInMic(settings.studioAudio)) alert = { id: 'builtin', cls: 'warn', text: 'Dźwięk idzie z mikrofonu laptopa, nie z konsolety. Zmień źródło przy mierniku dźwięku.' }
     else if (engine.value === 'studio' && live.value.running && studio.paintMs > 800 / (+settings.streamFps || 30)) alert = { id: 'paint', cls: 'warn', text: 'Komputer ledwo nadąża z rysowaniem obrazu (' + studio.paintMs.toLocaleString('pl') + ' ms na klatkę, limit ' + Math.round(1000 / (+settings.streamFps || 30)) + ' ms). Zamknij inne programy. Pomaga też scena bez ruchomego tła.' }
     else if (engine.value === 'studio' && studio.skipped > 50 && live.value.running) alert = { id: 'gpu', cls: 'warn', text: 'Karta graficzna nie nadąża z kodowaniem' + (settings.streamQuality !== '720' ? ', po tej transmisji ustaw 720p' : +settings.streamFps > 30 ? ', po tej transmisji ustaw 30 kl./s' : ', zamknij inne programy') + ' (Ustawienia nadawania → Jakość → „Sprawdź”).' }
     const level = chips.some(c => c.cls === 'bad') || alert?.cls === 'bad' ? 'bad' : chips.some(c => c.cls === 'warn') || alert ? 'warn' : L.running ? 'ok' : 'wait'
