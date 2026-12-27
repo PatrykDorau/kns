@@ -74,9 +74,9 @@ function paint(svc: Service, L: ThumbLook) {
     rows.forEach((r, i) => small(r, M, H - 110 - (rows.length - 1 - i) * 78))
     return
   }
-  if (L.brand) brand(W / 2, 84, ink, true)
+  if (L.brand) brand(W / 2, 138, ink, true)
   const main = what || passage || speaker || 'Nabożeństwo', foot = join([L.passage && passage, L.speaker && speaker, L.date && date], main)
-  const t = title(main, W - 280, 190, 90, 'display', 3), lh = t.size * 1.1, h = t.lines.length * lh + (foot ? 110 : 0), up = L.brand ? 240 : 70, top = up + (H - up - 90 - h) / 2
+  const t = title(main, W - 280, 190, 90, 'display', 3), lh = t.size * 1.1, h = t.lines.length * lh + (foot ? 110 : 0), up = L.brand ? 275 : 70, top = up + (H - up - 90 - h) / 2
   t.lines.forEach((l, i) => text(l, W / 2, top + (i + 0.8) * lh, { size: t.size, weight: 400, font: 'display', color: ink, align: 'center' }))
   if (foot) small(foot, W / 2, top + t.lines.length * lh + 84, 'center')
 }
