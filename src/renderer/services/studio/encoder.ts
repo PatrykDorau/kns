@@ -222,7 +222,17 @@ export function inFlight() { return native ? (nativeStats?.q || 0) : raw ? (yuv?
 
 // Test karty graficznej przed transmisją: przez kilka sekund koduje prawdziwy obraz studia (bez wysyłania)
 // w danej rozdzielczości i tempie, tak samo jak w trakcie transmisji. Wynik: procent klatek, które trzeba by pominąć.
-export const bench = { running: false }
+export const bench = { running: false, stop: false, hold: false }
+// Start transmisji przerywa test kodera i czeka, aż test po sobie posprząta. Dawniej test (~10 s)
+// kończył się już w trakcie transmisji i wyłączał jej koder: obraz u widzów stawał, a pulpit pokazywał 30 kl./s.
+// hold — do końca startu żaden test nie ruszy (releaseBench).
+export async function stopBench() {
+  bench.hold = true; bench.stop = true
+  const until = performance.now() + 8000
+  while (bench.running && performance.now() < until) await new Promise(r => setTimeout(r, 50))
+  bench.stop = false
+}
+export function releaseBench() { bench.hold = false }
 // Nazwa karty graficznej (do wyniku testu) — z WebGL, bez uprawnień.
 export function gpuName() {
   try {
@@ -251,7 +261,12 @@ function paced(fps: number, ms: number, step: (idx: number) => boolean, stop: ()
     tick()
   })
 }
-export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, fps: number, ms = 4000, mode = 'gpu'): Promise<{ lost: number, error?: string, lat?: number }> {
+export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, fps: number, ms = 4000, mode = 'gpu'): Promise<{ lost: number, error?: string, lat?: number, stopped?: boolean }> {
+  if (bench.hold) return { lost: 0, stopped: true }
+  const r = await runBench(canvas, quality, fps, ms, mode)
+  return bench.stop ? { lost: 0, stopped: true } : r
+}
+async function runBench(canvas: HTMLCanvasElement, quality: string, fps: number, ms: number, mode: string): Promise<{ lost: number, error?: string, lat?: number }> {
   if (mode === 'native') return benchNative(quality, fps, ms)
   if (mode !== 'gpu') return benchFfmpeg(canvas, quality, fps, ms + 1000, mode)
   if (typeof VideoEncoder === 'undefined') return { lost: 100, error: 'Brak kodowania na karcie graficznej.' }
@@ -274,7 +289,7 @@ export async function benchEncoder(canvas: HTMLCanvasElement, quality: string, f
       at.set(vf.timestamp, performance.now()); posted++
       enc.encode(vf, { keyFrame: idx % (fps * 2) === 0 }); vf.close()
       return true
-    }, () => !!err)
+    }, () => !!err || bench.stop)
     await enc.flush().catch(() => {})
     const lost = r.dup + r.owed + Math.max(0, r.due - r.made) // powtórzone (takt / koder) + terminy bez klatki
     return { lost: err ? 100 : Math.round((Math.min(lost, r.due) / Math.max(1, r.due)) * 1000) / 10, error: err || undefined, lat: out ? Math.round(latSum / out) : 0 }
@@ -299,7 +314,7 @@ async function benchFfmpeg(canvas: HTMLCanvasElement, quality: string, fps: numb
     let skipped = 0
     await new Promise(r => setTimeout(r, 600)) // FFmpeg startuje
     const send = (b: Uint8Array) => sendVideo(b, true)
-    const p = await paced(fps, ms, idx => { const ok = sendRaw(canvas, idx * 1000 / fps, busy, () => { skipped++ }, send); drainSoon(send); return ok })
+    const p = await paced(fps, ms, idx => { const ok = sendRaw(canvas, idx * 1000 / fps, busy, () => { skipped++ }, send); drainSoon(send); return ok }, () => bench.stop)
     const lost = p.dup + p.owed + Math.max(0, p.due - p.made) // powtórzone (takt / kopiowanie) + terminy bez klatki
     await new Promise(r => setTimeout(r, 500))
     const st: any = (await api.streamState?.()) || {}
@@ -327,7 +342,7 @@ async function benchNative(quality: string, fps: number, ms: number): Promise<{ 
     if (e) return { lost: 100, error: e }
     const need = 2 + Math.max(3, Math.round(ms / 1000)) // 2 s rozgrzewki (wczytanie okna, start kodera)
     const until = performance.now() + need * 1000 + 6000
-    while (rows.length < need && !err && performance.now() < until) await new Promise(r => setTimeout(r, 200))
+    while (rows.length < need && !err && !bench.stop && performance.now() < until) await new Promise(r => setTimeout(r, 200))
     const use = rows.slice(2)
     if (err) return { lost: 100, error: err }
     if (!use.length) return { lost: 100, error: 'Okno wizji nie dało obrazu.' }

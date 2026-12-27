@@ -3,7 +3,7 @@ import { ask } from '@/utils/ask'
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { api, prettyDate, servicePlace, serviceTime, settings } from '@/stores'
 import type { Service, YtBroadcast, YtForm, YtOverview } from '@/types'
-import { sermonThumb } from '@/services/studio/cards'
+import { sermonThumb, thumbTag } from '@/services/studio/thumbs'
 
 export const B_STATUS = { created: 'Zaplanowana', ready: 'Zaplanowana', testStarting: 'Test…', testing: 'Test', liveStarting: 'Startuje…', live: 'NA ŻYWO' }
 export const PRIVACY = { public: 'publiczna', unlisted: 'niepubliczna', private: 'prywatna' }
@@ -119,7 +119,7 @@ export function useYouTube(service: Ref<Service | null>) {
   // Miniatura z planu (karta kazania: kaznodzieja, tytuł, fragment, data). Zapamiętujemy, której transmisji ją ustawiliśmy
   // i z jakiego planu — zmiana tytułu/kaznodziei w planie = miniatura do odświeżenia.
   const thumbBusy = ref(false), thumbError = ref('')
-  const thumbKey = (svc: Service) => [svc.id, svc.sermonTitle, svc.passage, svc.speaker, svc.date].join('|')
+  const thumbKey = (svc: Service) => [svc.id, svc.sermonTitle, svc.passage, svc.speaker, svc.date].join('|') + thumbTag(svc)
   const thumbOf = (id: string) => settings.ytThumbs?.[id] || ''
   async function setThumb(b: { id: string } | null, svc = service.value) {
     if (!b?.id || !svc || thumbBusy.value) return
@@ -133,7 +133,7 @@ export function useYouTube(service: Ref<Service | null>) {
   }
   // ręcznie: najpierw potwierdzenie (miniatura na YouTube zmienia się od razu i nie da się jej cofnąć z aplikacji)
   async function askThumb(b: YtBroadcast | null, svc = service.value) {
-    if (b?.id && svc && await ask('Transmisja: „' + b.title + '”\n\nObecna miniatura na YouTube zostanie zastąpiona.', { title: 'Ustawić miniaturę z planu?', ok: 'Ustaw na YouTube' })) await setThumb(b, svc)
+    if (b?.id && svc && await ask('Transmisja: „' + b.title + '”\n\nObecna miniatura na YouTube zostanie zastąpiona.', { title: 'Ustawić miniaturę?', ok: 'Ustaw na YouTube' })) await setThumb(b, svc)
   }
   async function refreshFromService(b: YtBroadcast) {
     const svc = service.value

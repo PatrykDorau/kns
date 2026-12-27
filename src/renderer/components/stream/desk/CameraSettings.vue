@@ -84,7 +84,7 @@ const pct = (v: number | undefined) => v == null ? '—' : Math.round(v * 100) +
 </template>
 
 <style scoped>
-.cs-overlay { z-index: 40; }
+.cs-overlay { z-index: 70; }
 .cs { width: min(480px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .cs :deep(.icon) { width: 16px; height: 16px; }
 .cs-hint { margin: 0; font-size: 12px; color: var(--muted); }

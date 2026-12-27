@@ -69,7 +69,7 @@ function assign(t: Tile) {
 </template>
 
 <style scoped>
-.mv-ov { z-index: 45; }
+.mv-ov { z-index: 75; }
 .mv { width: min(860px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .mv-dev { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 600; } .mv-dev select { flex: 1 1 240px; min-width: 0; }
 .mv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; }

@@ -125,11 +125,11 @@ function createDesk(service: Ref<Service | null>) {
       : mode === 'local' ? { v: settings.studioLocalProjector ? 'w tej aplikacji' : 'w tej aplikacji — bez obrazu', cls: settings.studioLocalProjector ? 'ok' : '' } : { v: 'bez rzutnika', cls: '' }
     const b = youtube.chosen.value, auto = settings.ytAutoThumb !== false
     const retitle = !!(b && svc && b.title !== ytTitle(svc) && !settings.ytOwnTitle?.includes(b.id))
-    const thumb = !svc ? null : b && youtube.thumbOf(b.id) === youtube.thumbKey(svc) ? { v: 'z planu nabożeństwa', cls: 'ok' }
+    const thumb = !svc ? null : b && youtube.thumbOf(b.id) === youtube.thumbKey(svc) ? { v: 'ustawiona', cls: 'ok' }
       : youtube.thumbBusy.value ? { v: 'wysyłam…', cls: 'wait' }
       : youtube.thumbError.value ? { v: youtube.thumbError.value.replace(/^Miniatura: /, ''), cls: 'wait', act: () => youtube.askThumb(b, svc) }
-      : b ? { v: (youtube.thumbOf(b.id) ? 'plan się zmienił' : 'nieustawiona') + ' — kliknij, żeby ustawić z planu', cls: 'wait', act: () => youtube.askThumb(b, svc) }
-      : { v: auto ? 'ustawi się przy starcie (z planu)' : 'wyłączona', cls: auto ? 'ok' : '' }
+      : b ? { v: (youtube.thumbOf(b.id) ? 'zmieniona' : 'nieustawiona') + ' — kliknij, żeby wysłać na YouTube', cls: 'wait', act: () => youtube.askThumb(b, svc) }
+      : { v: auto ? 'ustawi się przy starcie' : 'wyłączona', cls: auto ? 'ok' : '' }
     return [
       { k: 'YouTube', v: youtube.yt.value.loggedIn ? youtube.yt.value.channel || 'połączony' : 'niepołączony — połącz konto kanału', cls: youtube.yt.value.loggedIn ? 'ok' : 'bad', act: youtube.yt.value.loggedIn ? undefined : () => youtube.ytLogin() },
       { k: 'Kamera', v: !cam ? 'brak — wybierz' : !st || health.camState.value === 'ok' ? cam : health.camState.value === 'black' ? 'czarny obraz — włącz kamerę' : 'brak obrazu: ' + cam, cls: !cam ? 'bad' : !st || health.camState.value === 'ok' ? 'ok' : 'bad', cfg: true },

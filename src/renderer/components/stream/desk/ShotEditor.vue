@@ -194,7 +194,7 @@ function del() {
 </template>
 
 <style scoped>
-.sed-overlay { background: rgba(0, 0, 0, .45); z-index: 40; }
+.sed-overlay { background: rgba(0, 0, 0, .45); z-index: 70; }
 .sed { width: min(760px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px; }
 .sed label { margin: 0; }
 .sed-live { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; }

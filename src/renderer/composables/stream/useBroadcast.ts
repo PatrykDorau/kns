@@ -4,7 +4,7 @@ import { ask } from '@/utils/ask'
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { api, cameraLock, nearestService, settings } from '@/stores'
 import { refeedLyrics } from '@/services/lyricsFeed'
-import { oweFrames, rawInfo, requestKeyFrame, setFps, startEncoding, stopEncoding, studio, studioCanvas } from '@/services/studio'
+import { oweFrames, rawInfo, requestKeyFrame, setFps, releaseBench, startEncoding, stopBench, stopEncoding, studio, studioCanvas } from '@/services/studio'
 import { logStart, logTime, liveLog } from '@/services/studio/liveLog'
 import { adapt } from '@/services/studio/adapt'
 import type { StreamState, YtBroadcast, Service } from '@/types'
@@ -83,10 +83,13 @@ export function useBroadcast(service: Ref<Service | null>, youtube: YouTube, dev
       // koder: karta przez przeglądarkę (gotowe H.264) albo FFmpeg (surowe klatki — format i rozmiar dla FFmpeg)
       const enc = settings.streamEncoder || 'native'
       const raw = enc !== 'gpu' && enc !== 'native' ? rawInfo(studioCanvas()) : null
-      const res = await api.streamStartStudio({ url: yt.value.stream.url, key: yt.value.stream.key, fps: settings.streamFps, kbps: kbps.value, broadcast: b.id, title: b.title, encoder: enc, raw })
-      if (res?.error) { liveError.value = res.error; return }
-      logStart(b.id, b.title, sent); adapt.reset(kbps.value)
-      await startEncoding(enc)
+      await stopBench() // test kodera nie może wejść w transmisję
+      try {
+        const res = await api.streamStartStudio({ url: yt.value.stream.url, key: yt.value.stream.key, fps: settings.streamFps, kbps: kbps.value, broadcast: b.id, title: b.title, encoder: enc, raw })
+        if (res?.error) { liveError.value = res.error; return }
+        logStart(b.id, b.title, sent); adapt.reset(kbps.value)
+        await startEncoding(enc)
+      } finally { releaseBench() }
       watchGoLive()
       return
     }

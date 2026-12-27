@@ -28,7 +28,7 @@ async function copy() { await navigator.clipboard.writeText(text.value); state.v
 </script>
 
 <template>
-  <div class="overlay" @click.self="ended = false" @keydown.esc.stop="ended = false">
+  <div class="overlay al-ov" @click.self="ended = false" @keydown.esc.stop="ended = false">
     <div class="modal al" role="dialog" aria-modal="true" aria-label="Po transmisji">
       <div class="modal-head"><h3>Transmisja zakończona</h3><span class="spacer"></span><button class="iconbtn" aria-label="Zamknij" @click="ended = false"><Icon name="x" /></button></div>
       <div class="al-nums">
@@ -56,6 +56,7 @@ async function copy() { await navigator.clipboard.writeText(text.value); state.v
 </template>
 
 <style scoped>
+.al-ov { z-index: 70; } /* nad wysuwaną prawą kolumną (60) */
 .al { width: min(560px, 94vw); }
 .al-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .al-nums span { display: grid; padding: 12px; border-radius: 12px; background: var(--panel2); }

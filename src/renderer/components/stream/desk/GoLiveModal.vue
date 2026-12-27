@@ -2,12 +2,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { api, nearestService, serviceTime, settings } from '@/stores'
-import { sermonThumb } from '@/services/studio/cards'
+import { sermonThumb, thumbTag } from '@/services/studio/thumbs'
 import { ask } from '@/utils/ask'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 import { PRIVACY, tagList, when } from '@/composables/stream/useYouTube'
 import { rec, recTarget } from '@/services/studio/record'
 import ReadyList from './ReadyList.vue'
+import ThumbPicker from './ThumbPicker.vue'
 import BroadcastForm, { type Draft } from './BroadcastForm.vue'
 import { cancelStart, dayTime, hhmm, planStart, planned, ymd } from './plannedStart'
 
@@ -63,10 +64,12 @@ async function saveEdit() {
 }
 async function remove() { const b = chosen.value; if (b && await removeBroadcast(b)) { if (planned.id === b.id) cancelStart(); emit('close') } }
 
-// miniatura z planu
-const thumb = ref('')
-watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.value?.speaker, settings.cardPhotos], async () => {
-  thumb.value = svc.value && yt.value.loggedIn ? await sermonThumb(svc.value) : ''
+// miniatura
+const thumb = ref(''), picking = ref(false)
+let thumbTurn = 0
+watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.value?.speaker, svc.value?.date, svc.value && thumbTag(svc.value)], async () => {
+  const n = ++thumbTurn, im = svc.value && yt.value.loggedIn ? await sermonThumb(svc.value).catch(() => '') : ''
+  if (n === thumbTurn) thumb.value = im
 }, { immediate: true, deep: true })
 
 const showReady = ref(false)
@@ -116,7 +119,7 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
         <section class="gl-sec">
           <h4>Co nadajemy</h4>
           <div class="gl-what">
-            <div class="gl-thumb"><img v-if="thumb" :src="thumb" alt="Miniatura transmisji z planu nabożeństwa"></div>
+            <button type="button" class="gl-thumb" title="Wybierz wygląd miniatury" aria-label="Wybierz wygląd miniatury" @click="picking = true"><img v-if="thumb" :src="thumb" alt="Miniatura transmisji"><span>Zmień</span></button>
             <div class="gl-fields">
               <select v-model="chosenId" aria-label="Transmisja na YouTube">
                 <option v-for="b in upcoming" :key="b.id" :value="b.id">{{ b.title }}{{ when(b) ? ', ' + when(b) : '' }} · {{ PRIVACY[b.privacy] || b.privacy }}</option>
@@ -126,7 +129,7 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
                 <span class="gl-muted">Widoczność: {{ PRIVACY[chosen.privacy] || chosen.privacy }}</span>
                 <span class="gl-row"><button type="button" class="small" :disabled="editBusy" @click="openEdit"><Icon name="pencil" />{{ editBusy ? 'Wczytuję…' : 'Zmień tytuł, opis i ustawienia' }}</button><button v-if="!['live', 'liveStarting', 'testing'].includes(chosen.status)" type="button" class="linkbtn gl-del" @click="remove">Usuń</button></span>
               </template>
-              <label class="gl-check"><input type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> Miniatura z planu nabożeństwa</label>
+              <label class="gl-check"><input type="checkbox" :checked="settings.ytAutoThumb !== false" @change="settings.ytAutoThumb = ($event.target as HTMLInputElement).checked"> Ustaw tę miniaturę na YouTube</label>
             </div>
           </div>
           <BroadcastForm v-if="chosenId === 'new'" />
@@ -189,17 +192,19 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
       </div>
     </div>
   </Teleport>
+  <ThumbPicker v-if="picking" @close="picking = false" />
 </template>
 
 <style scoped>
-.gl-overlay { z-index: 40; }
+.gl-overlay { z-index: 70; }
 .gl { width: min(640px, 100%); display: flex; flex-direction: column; }
 .gl :deep(.icon) { width: 16px; height: 16px; }
 .gl-sec { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .gl-sec + .gl-sec { border-top: 1px solid var(--line); }
 .gl .gl-sec h4 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
 .gl-what { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: start; }
-.gl-thumb { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.gl-thumb { position: relative; display: block; width: 100%; min-height: 0; padding: 0; border: 0; cursor: pointer; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.gl-thumb span { position: absolute; left: 6px; bottom: 6px; padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 12px; font-weight: 600; }
 .gl-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gl-fields { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .gl-fields select { width: 100%; }

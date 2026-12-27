@@ -1,6 +1,6 @@
 // Ustawienia aplikacji na komputer (zapisywane na dysku razem z biblioteką).
 import type { ServiceSongRef, TextStyle } from './library'
-import type { YtForm } from './stream'
+import type { ThumbLook, YtForm } from './stream'
 import type { MyScene, Preset, PresetKind, SceneText } from './studio'
 
 // Widok aplikacji: służba albo ekran organizacji (kalendarz, osoby).
@@ -64,6 +64,8 @@ export interface Settings {
   ytForm?: Partial<YtForm> // tytuł, opis i ustawienia nowych transmisji — zostają na następny raz
   ytOwnTitle?: string[] // transmisje z własnym tytułem (nie przypominamy, że różni się od planu)
   ytPlan?: { id: string, at: number } | null // samoczynny start zaplanowanej transmisji
+  ytThumbLook?: Partial<ThumbLook> // miniatura transmisji: układ, kolor, co na niej jest — zostaje na następny raz
+  ytThumbOwn?: { svc: string, text?: string, pic?: string, on?: boolean } // własny napis i własny obraz — tylko dla jednego nabożeństwa
   ytAutoThumb?: boolean // miniatura z planu sama przy tworzeniu/starcie transmisji (domyślnie tak)
   streamVideo: string
   streamAudio: string

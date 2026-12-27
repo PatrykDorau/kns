@@ -49,7 +49,7 @@ const env = { ...process.env, RZUTNIK_HIDDEN: '1', KNS_CUE_BASE: 'http://127.0.0
 delete env.ELECTRON_RUN_AS_NODE
 fs.writeFileSync(path.join(dir, 'telefon.cjs'), `const {app,BrowserWindow}=require('electron');app.setPath('userData',__dirname+'/tel');app.whenReady().then(()=>{const w=new BrowserWindow({show:false,width:390,height:844,webPreferences:{offscreen:true,backgroundThrottling:false}});w.loadURL('about:blank')})`)
 const flags = ['--disable-features=WebRtcHideLocalIpsWithMdns']
-const app = spawn(electron, ['.', '--user-data-dir=' + path.join(dir, 'profil'), '--remote-debugging-port=' + APP, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...flags], { cwd: project, env, stdio: 'ignore' })
+const app = spawn(electron, ['.', '--user-data-dir=' + path.join(dir, 'profil'), '--remote-debugging-port=' + APP, '--use-fake-device-for-media-stream', '--disable-features=MediaFoundationD3D11VideoCapture', '--use-fake-ui-for-media-stream', ...flags], { cwd: project, env, stdio: 'ignore' })
 const tel = spawn(electron, [path.join(dir, 'telefon.cjs'), '--remote-debugging-port=' + TEL, ...flags], { env, stdio: 'ignore' })
 const errors = []
 async function attach(port, first) {

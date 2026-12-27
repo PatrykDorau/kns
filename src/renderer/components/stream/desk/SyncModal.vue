@@ -50,7 +50,7 @@ const result = computed(() => avSync.ms == null ? '' : Math.abs(avSync.ms) <= 20
 </template>
 
 <style scoped>
-.sy-overlay { z-index: 40; }
+.sy-overlay { z-index: 70; }
 .sy { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
 .sy-body { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; }
 .sy-qr { padding: 6px; border-radius: 10px; background: #fff; }

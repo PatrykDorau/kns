@@ -231,7 +231,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 .cams-tools.solo { margin-left: auto; }
 .cams-tools .small { display: inline-flex; align-items: center; gap: 6px; }
 .cams-phone.on { color: #2fbf71; }
-.cams-phone-ov { z-index: 40; }
+.cams-phone-ov { z-index: 70; }
 .cams-phone-box { width: min(500px, 100%); display: flex; flex-direction: column; gap: 14px; }
 .cams-tools .iconbtn { width: 32px; height: 32px; }
 

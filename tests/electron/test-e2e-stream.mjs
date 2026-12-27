@@ -79,7 +79,7 @@ await wait(800)
 /* ---------- aplikacja ---------- */
 const env = { ...process.env, RZUTNIK_HIDDEN: '1', KNS_CUE_BASE: 'http://127.0.0.1:9', KNS_YT_BASE: `http://127.0.0.1:${YT}` }
 delete env.ELECTRON_RUN_AS_NODE
-const proc = spawn(path.join(project, 'node_modules/electron/dist/electron.exe'), ['.', '--user-data-dir=' + profile, '--remote-debugging-port=9334', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], { cwd: project, env, stdio: 'ignore' })
+const proc = spawn(path.join(project, 'node_modules/electron/dist/electron.exe'), ['.', '--user-data-dir=' + profile, '--remote-debugging-port=9334', '--use-fake-device-for-media-stream', '--disable-features=MediaFoundationD3D11VideoCapture', '--use-fake-ui-for-media-stream'], { cwd: project, env, stdio: 'ignore' })
 let target
 for (let i = 0; i < 40 && !target; i++) { await wait(500); try { target = (await (await fetch('http://127.0.0.1:9334/json')).json()).find(t => t.type === 'page' && !/output|stage/i.test(t.url)) } catch { /* startuje */ } }
 if (!target) { proc.kill(); throw new Error('Brak okna') }

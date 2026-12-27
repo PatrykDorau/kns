@@ -204,7 +204,7 @@ async function check() {
 </template>
 
 <style scoped>
-.ls-overlay { z-index: 40; }
+.ls-overlay { z-index: 70; }
 .ls { width: min(620px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
 .ls :deep(.icon) { width: 16px; height: 16px; flex: none; }
 .ls-name { color: var(--muted); font-weight: 500; margin-left: 4px; }

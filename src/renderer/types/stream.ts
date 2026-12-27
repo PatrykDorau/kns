@@ -52,6 +52,8 @@ export interface YtBroadcast {
   viewers?: number
 }
 
+// Miniatura transmisji: układ, kolor i co na niej pokazać
+export interface ThumbLook { layout: 'fragment' | 'srodek', color: string, passage: boolean, speaker: boolean, date: boolean, brand: boolean }
 // Ustawienia nowej transmisji: z czego składa się tytuł i opis, reszta jak w YouTube Studio
 export interface YtForm {
   parts: { title: boolean, passage: boolean, speaker: boolean, date: boolean }

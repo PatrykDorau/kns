@@ -10,7 +10,6 @@ import { useDesk } from '@/composables/stream/useStreamDesk'
 import { ago } from '@/composables/stream/useProjectorList'
 
 // Ustawienia nadawania: obraz i dźwięk, rzutnik i napisy, jakość — dostępne też przed połączeniem z YouTube.
-const gpuAuto = (globalThis as any).__gpuAuto ||= { done: false } // raz na uruchomienie aplikacji
 const {
   liveOn, engine, studioDevices, devices, loadDevices, chooseCamera, chooseAudio, autoKbps, lyricsInfo,
   otherProjectors, pickedProjector, pickProjector, refreshProjectors, manualKey,
@@ -23,16 +22,17 @@ const TABS = [['src', 'Kamera i dźwięk', 'camera'], ['proj', 'Rzutnik', 'monit
 const tab = computed({ get: () => settings.cfgTab || 'src', set: v => { settings.cfgTab = v } })
 
 // Test karty graficznej: koduje prawdziwy obraz studia przez 4 s (bez wysyłania) — czy nadąży z tą jakością.
-// Raz na uruchomienie sam (przed transmisją), potem przyciskiem. Gdy 1080p nie daje rady — od razu sprawdza 720p.
+// Tylko przyciskiem — nic nie rusza samo przed transmisją. Gdy 1080p nie daje rady — od razu sprawdza 720p.
 // v: 3 — test liczy też klatki „w drodze” przez koder, jak transmisja (wcześniejsze wyniki mówiły „nadąża”, gdy koder NVIDIA
-// z opóźnieniem ~0,3 s w transmisji gubił klatki) — starsze wyniki pomijamy, test powtarza się sam
+// z opóźnieniem ~0,3 s w transmisji gubił klatki) — starsze wyniki pomijamy, trzeba sprawdzić ponownie
 const gpu = ref<{ q: string, fps: number, lost: number, lost720?: number, error?: string, name?: string, enc?: string, v?: number, lat?: number } | null>(settings.gpuBench?.v === 3 ? settings.gpuBench : null)
 async function testGpu() {
   if (bench.running || liveOn.value || engine.value !== 'studio') return
   const q = settings.streamQuality, fps = +settings.streamFps || 30, enc = settings.streamEncoder || 'native'
   const r = await benchEncoder(studioCanvas(), q, fps, 8000, enc)
+  if (r.stopped) return // ruszyła transmisja — test bez wyniku
   const out = { v: 3, q, fps, enc, lost: r.lost, error: r.error, lost720: undefined as number | undefined, name: gpuName(), lat: (r as any).lat || 0 }
-  if (q !== '720' && r.lost > 1 && !r.error) out.lost720 = (await benchEncoder(studioCanvas(), '720', fps, 8000, enc)).lost
+  if (q !== '720' && r.lost > 1 && !r.error) { const low = await benchEncoder(studioCanvas(), '720', fps, 8000, enc); if (low.stopped) return; out.lost720 = low.lost }
   gpu.value = out; settings.gpuBench = out
 }
 // Dwie karty (Intel + NVIDIA/AMD), a aplikacja działa na zintegrowanej — przycisk przełącza ją na mocniejszą.
@@ -50,7 +50,6 @@ async function useStrong() {
 onMounted(async () => { gpuInfo.value = (await api.gpuInfo?.().catch(() => null)) || null })
 const gpuStale = computed(() => !!gpu.value && (gpu.value.q !== settings.streamQuality || gpu.value.fps !== (+settings.streamFps || 30) || (gpu.value.enc || 'gpu') !== (settings.streamEncoder || 'native')))
 const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncoder || 'native'))?.[2] || '')
-onMounted(() => { if (!gpuAuto.done && engine.value === 'studio' && !liveOn.value) { gpuAuto.done = true; setTimeout(testGpu, 2500) } })
 </script>
 
 <template>
