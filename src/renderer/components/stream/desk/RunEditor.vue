@@ -15,11 +15,12 @@ import type { RunLook } from '@/types/settings'
 // z zawartością, ujęcie i nakładki — z obrazkiem, jak to wyjdzie. Każda zmiana zapisuje się od razu i nie rusza wizji.
 const props = defineProps<{ run: ReturnType<typeof useRun>; start?: string }>()
 const emit = defineEmits<{ close: [] }>()
-const { svcId, steps, hiddenSteps, look, planned, current, ready, mark, prepare, place, shift, addStep, removeStep, showStep } = props.run
+const { svcId, steps, every, isHidden, look, planned, current, ready, mark, prepare, place, shift, addStep, removeStep, showStep } = props.run
 const { service, mediaList } = useDesk()
 
 const at = ref(props.start || '')
-const sel = computed(() => steps.value.find(s => s.key === at.value) || steps.value[0])
+const sel = computed(() => every.value.find(s => s.key === at.value) || every.value[0])
+const hid = computed(() => isHidden(sel.value.key))
 const l = computed<RunLook>(() => look(sel.value))
 const val = (e: Event) => (e.target as HTMLInputElement).value
 function set(patch: Partial<RunLook>) {
@@ -72,11 +73,23 @@ function add() { open(addStep(sel.value.key === '_end' ? steps.value.at(-2)!.key
 function copy() { open(addStep(sel.value.key === '_end' ? steps.value.at(-2)!.key : sel.value.key, sel.value)); focusName() }
 const nameEl = ref<HTMLInputElement | null>(null)
 const focusName = () => nextTick(() => { nameEl.value?.focus(); nameEl.value?.select() })
-function remove() { const i = steps.value.findIndex(s => s.key === sel.value.key), s = sel.value; at.value = (steps.value[i + 1] || steps.value[i - 1]).key; removeStep(s) }
+// chowanie i usuwanie na dwa kliknięcia; schowany punkt zostaje na liście (wyszarzony), więc zawsze widać, skąd go przywrócić
+const sure = ref('')
+let sureT = 0
+watch(at, () => { sure.value = '' })
+onBeforeUnmount(() => clearTimeout(sureT))
+function remove() {
+  const s = sel.value
+  clearTimeout(sureT)
+  if (sure.value !== s.key) { sure.value = s.key; sureT = window.setTimeout(() => { sure.value = '' }, 4000); return }
+  sure.value = ''
+  if (s.own) { const i = every.value.findIndex(x => x.key === s.key); at.value = (every.value[i + 1] || every.value[i - 1]).key }
+  removeStep(s)
+}
 const drag = ref(''), over = ref('')
 function drop(to: string) { if (drag.value && drag.value !== to) place(drag.value, to); drag.value = ''; over.value = '' }
 const canUp = computed(() => !ends(sel.value.key) && steps.value.findIndex(s => s.key === sel.value.key) > 1)
-const canDown = computed(() => !ends(sel.value.key) && steps.value.findIndex(s => s.key === sel.value.key) < steps.value.length - 2)
+const canDown = computed(() => !ends(sel.value.key) && !hid.value && steps.value.findIndex(s => s.key === sel.value.key) < steps.value.length - 2)
 function send(s: RunStep) { prepare(s); emit('close') }
 
 const box = ref<HTMLElement | null>(null)
@@ -101,18 +114,18 @@ onMounted(() => { box.value?.focus(); open(sel.value.key) })
         <div class="re-body">
           <div class="re-left">
             <ol ref="listEl" class="re-list">
-              <li v-for="s in steps" :key="s.key" class="re-row" :class="{ on: s.key === sel.key, over: over === s.key && drag !== s.key && s.key !== '_start' }"
+              <li v-for="s in every" :key="s.key" class="re-row" :class="{ hid: isHidden(s.key), on: s.key === sel.key, over: over === s.key && drag !== s.key && s.key !== '_start' }"
                   :draggable="!ends(s.key)" @dragstart="drag = s.key" @dragover.prevent="over = s.key" @dragleave="over === s.key && (over = '')" @drop.prevent="drop(s.key)" @dragend="drag = ''; over = ''">
                 <span class="re-grip" :class="{ none: ends(s.key) }" aria-hidden="true">⠿</span>
-                <button class="re-main" :aria-pressed="s.key === sel.key" @click="open(s.key)" @dblclick="send(s)">
+                <button class="re-main" :aria-pressed="s.key === sel.key" @click="open(s.key)" @dblclick="isHidden(s.key) || send(s)">
                   <span class="re-time">{{ s.time }}</span>
                   <span class="re-txt"><b>{{ s.name }}<template v-if="s.detail">: {{ s.detail }}</template></b><em>{{ lookText(look(s)) }}</em></span>
-                  <i v-if="s.key === ready?.key" class="pv">podgląd</i><i v-else-if="s.key === current.key">teraz</i>
+                  <i v-if="isHidden(s.key)" class="hd">schowany</i><i v-else-if="s.key === ready?.key" class="pv">podgląd</i><i v-else-if="s.key === current.key">teraz</i>
                 </button>
-                <button class="iconbtn re-go" :title="'Na podgląd: ' + s.name" :aria-label="'Na podgląd: ' + s.name" @click="send(s)"><Icon name="play" /></button>
+                <button v-if="isHidden(s.key)" class="iconbtn re-go back" :title="'Przywróć: ' + s.name" :aria-label="'Przywróć: ' + s.name" @click="showStep(s.key); open(s.key)"><Icon name="eye" /></button>
+                <button v-else class="iconbtn re-go" :title="'Na podgląd: ' + s.name" :aria-label="'Na podgląd: ' + s.name" @click="send(s)"><Icon name="play" /></button>
               </li>
             </ol>
-            <p v-if="hiddenSteps.length" class="re-hidden">Schowane: <button v-for="s in hiddenSteps" :key="s.key" class="small" :title="'Przywróć: ' + s.name" @click="showStep(s.key); open(s.key)"><Icon name="undo" />{{ s.name }}</button></p>
             <div class="re-tools"><button @click="add"><Icon name="plus" />Dodaj punkt</button><span class="spacer"></span><button v-if="runTouched(svcId)" class="small" @click="reset">Przywróć z planu</button></div>
           </div>
 
@@ -163,10 +176,11 @@ onMounted(() => { box.value?.focus(); open(sel.value.key) })
               <button class="iconbtn" :disabled="!canUp" title="Wyżej" aria-label="Przesuń wyżej" @click="shift(sel.key, -1)"><Icon name="up" /></button>
               <button class="iconbtn" :disabled="!canDown" title="Niżej" aria-label="Przesuń niżej" @click="shift(sel.key, 1)"><Icon name="down" /></button>
               <button v-if="!ends(sel.key)" class="iconbtn" title="Powiel punkt" aria-label="Powiel punkt" @click="copy"><Icon name="copy" /></button>
-              <button v-if="!ends(sel.key)" class="iconbtn" :title="sel.own ? 'Usuń punkt' : 'Schowaj punkt (w planie zostaje)'" :aria-label="sel.own ? 'Usuń punkt' : 'Schowaj punkt'" @click="remove"><Icon :name="sel.own ? 'trash' : 'eyeoff'" /></button>
+              <button v-if="!ends(sel.key) && !hid" :class="sure === sel.key ? 'del-yes re-sure' : 'iconbtn'" :title="sel.own ? 'Usuń punkt' : 'Schowaj punkt (w planie zostaje)'" :aria-label="sel.own ? 'Usuń punkt' : 'Schowaj punkt'" @click="remove"><Icon :name="sel.own ? 'trash' : 'eyeoff'" /><template v-if="sure === sel.key">{{ sel.own ? 'Na pewno usunąć?' : 'Na pewno schować?' }}</template></button>
               <span class="spacer"></span>
-              <button v-if="sel.key !== current.key" title="Zaznacza, że trwa ten punkt. Obraz się nie zmienia." @click="mark(sel.key)">Trwa teraz</button>
-              <button class="primary" @click="send(sel)"><Icon name="play" />Na podgląd</button>
+              <button v-if="sel.key !== current.key && !hid" title="Zaznacza, że trwa ten punkt. Obraz się nie zmienia." @click="mark(sel.key)">Trwa teraz</button>
+              <button v-if="hid" class="primary" @click="showStep(sel.key)"><Icon name="eye" />Przywróć punkt</button>
+              <button v-else class="primary" @click="send(sel)"><Icon name="play" />Na podgląd</button>
             </div>
           </div>
         </div>
@@ -197,9 +211,11 @@ onMounted(() => { box.value?.focus(); open(sel.value.key) })
 .re-main i { flex: none; color: #ff7b7f; font-size: 11.5px; font-style: normal; font-weight: 700; } .re-main i.pv { color: #3fbf6a; }
 .re-go { flex: none; width: 32px; height: 32px; margin-right: 5px; color: var(--muted); }
 .re-row:hover .re-go, .re-row.on .re-go { color: #3fbf6a; }
-.re-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12.5px; }
+.re-row.hid { background: transparent; border: 1px dashed var(--line); } .re-row.hid .re-txt, .re-row.hid .re-time, .re-row.hid .re-grip { opacity: .5; }
+.re-main i.hd { color: var(--muted); font-weight: 500; } .re-row .re-go.back { color: var(--text) !important; }
+.re-sure { white-space: nowrap; }
 .re-tools { display: flex; align-items: center; gap: 8px; }
-.re-tools button, .re-foot button, .re-hidden button { display: inline-flex; align-items: center; gap: 6px; }
+.re-tools button, .re-foot button, .re-sure { display: inline-flex; align-items: center; gap: 6px; }
 .re-right { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
 .re-pic { align-self: center; width: min(100%, 38vh * 16 / 9); aspect-ratio: 16 / 9; border-radius: 10px; background: #000; }
 .re-names { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 4px 10px; }

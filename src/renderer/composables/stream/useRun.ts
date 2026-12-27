@@ -116,7 +116,7 @@ export function useRun(service: Ref<Service | null>) {
     })
   })
   const steps = computed(() => { const hide = runPlan(svcId.value).hide || []; return every.value.filter(x => !hide.includes(x.key)) })
-  const hiddenSteps = computed(() => { const hide = runPlan(svcId.value).hide || []; return every.value.filter(x => hide.includes(x.key)) })
+  const isHidden = (key: string) => (runPlan(svcId.value).hide || []).includes(key)
   const look = (x: RunStep) => runLook(x.key, svcId.value)
   const clock = computed(() => new Date(now.value).toTimeString().slice(0, 5))
   const at = computed(() => {
@@ -165,7 +165,7 @@ export function useRun(service: Ref<Service | null>) {
     if (prepared.value === s.key) prepared.value = waitShot.value = ''
     savePlan(svcId.value, p => {
       if (s.own) { p.own = (p.own || []).filter(o => o.key !== s.key); p.order = (p.order || []).filter(k => k !== s.key); if (p.patch) delete p.patch[s.key] }
-      else p.hide = [...(p.hide || []), s.key]
+      else p.hide = [...(p.hide || []).filter(k => k !== s.key), s.key]
     })
   }
   function showStep(key: string) { savePlan(svcId.value, p => { p.hide = (p.hide || []).filter(k => k !== key) }) }
@@ -200,5 +200,5 @@ export function useRun(service: Ref<Service | null>) {
   }
   onMounted(() => takeHooks.add(commit))
   onBeforeUnmount(() => { takeHooks.delete(commit); prepared.value = waitShot.value = '' })
-  return { svcId, steps, hiddenSteps, look, planned, current, next, ready, late, mark, prepare, waitShot, place, shift, addStep, removeStep, showStep }
+  return { svcId, steps, every, isHidden, look, planned, current, next, ready, late, mark, prepare, waitShot, place, shift, addStep, removeStep, showStep }
 }

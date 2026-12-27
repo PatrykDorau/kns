@@ -16,7 +16,7 @@ import { cancelStart, dayTime, hhmm, planStart, planned, ymd } from './plannedSt
 // zaplanuj na godzinę — wtedy widzowie widzą zapowiedź), jakość, nagrywanie i gotowość. Start i odliczanie robi to okno.
 const props = defineProps<{ plan?: boolean, editId?: string }>()
 const emit = defineEmits<{ close: [] }>()
-const { yt, ytBusy, ytError, ytWarn, upcoming, chosenId, chosen, newTitle, createNew, saveBroadcast, removeBroadcast, goLive, liveOn, liveError, engine, readiness, readyCount, readyTotal, lyricsInfo, service, autoKbps, openCfg } = useDesk()
+const { yt, ytBusy, ytError, ytWarn, upcoming, chosenId, chosen, newTitle, createNew, saveBroadcast, removeBroadcast, goLive, liveOn, liveError, engine, readiness, todo, lyricsInfo, service, autoKbps, openCfg } = useDesk()
 
 const svc = computed(() => service.value || nearestService.value)
 const svcAt = computed(() => (svc.value ? new Date(`${svc.value.date}T${serviceTime(svc.value)}`).getTime() : 0))
@@ -174,8 +174,8 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
         </section>
 
         <section v-if="mode !== 'plan'" class="gl-sec">
-          <button class="gl-ready" :class="{ full: readyCount === readyTotal }" :aria-expanded="showReady" @click="showReady = !showReady">
-            <b>Gotowość {{ readyCount }} z {{ readyTotal }}</b><span>{{ showReady ? 'Zwiń' : 'Pokaż listę' }}</span><Icon :name="showReady ? 'up' : 'down'" />
+          <button class="gl-ready" :class="{ full: !todo }" :aria-expanded="showReady" @click="showReady = !showReady">
+            <b>{{ todo ? 'Do sprawdzenia: ' + todo : 'Wszystko gotowe' }}</b><span>{{ showReady ? 'Zwiń' : 'Pokaż listę' }}</span><Icon :name="showReady ? 'up' : 'down'" />
           </button>
           <ReadyList v-if="showReady" all />
         </section>

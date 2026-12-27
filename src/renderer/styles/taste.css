@@ -132,3 +132,7 @@ input[type=checkbox]:not(.sw):indeterminate { border-color: var(--accent); backg
 input[type=checkbox]:not(.sw):indeterminate::after { height: 0; margin: 0; border-width: 0 0 2.5px; transform: none; }
 /* same ikony obok „Szukaj”: pełna wysokość, nie zgniecione */
 .searchrow > button.small { flex: none; min-width: 36px; height: 36px; padding: 0 9px; border-radius: 10px; }
+/* Studio: przebieg, sceny, nakładki i zakładki z treścią stoją na jednej lewej krawędzi */
+.desk-stage-rest > .desk-sources { padding: 0; }
+.desk-sources > .desk-panel { padding-left: 0; padding-right: 0; }
+.desk-sources > .desk-panel > :is(section, div) { padding-left: 0; padding-right: 0; }

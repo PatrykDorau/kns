@@ -7,13 +7,13 @@ import TestRun from './TestRun.vue'
 
 // Nagłówek pulpitu (przed transmisją): ikonka listy gotowości z liczbą braków — klik otwiera całą listę bez szukania
 // jej w prawej kolumnie. Lista sama prowadzi: najpierw braki, z instrukcją i przyciskiem.
-const { readiness, readyCount, readyTotal } = useDesk()
+const { readiness, todo } = useDesk()
 const open = ref(false), root = ref<HTMLElement | null>(null), panel = ref<HTMLElement | null>(null), at = ref({ top: 0, right: 0 })
 // okienko nad wszystkim (prawa kolumna przykrywała je w nagłówku) — pod ikonką, przy prawej krawędzi ikonki
 function toggle() { const r = root.value?.getBoundingClientRect(); if (r) at.value = { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) }; open.value = !open.value }
 const missing = computed(() => readiness.value.filter(r => r.cls === 'bad' || r.cls === 'wait'))
-const level = computed(() => (missing.value.some(r => r.cls === 'bad') ? 'bad' : missing.value.length ? 'wait' : 'ok'))
-const title = computed(() => 'Gotowość ' + readyCount.value + ' z ' + readyTotal.value + (missing.value.length ? ' — do sprawdzenia: ' + missing.value.map(r => r.k).join(', ') : ' — wszystko gotowe'))
+const level = computed(() => (missing.value.some(r => r.cls === 'bad') ? 'bad' : todo.value ? 'wait' : 'ok'))
+const title = computed(() => (todo.value ? 'Przed startem — do sprawdzenia: ' + ([...missing.value.map(r => r.k), ...(todo.value > missing.value.length ? ['własne punkty'] : [])].join(', ')) : 'Wszystko gotowe do transmisji'))
 const away = (e: MouseEvent) => { const t = e.target as Node; if (open.value && !root.value?.contains(t) && !panel.value?.contains(t)) open.value = false }
 const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') open.value = false }
 onMounted(() => { document.addEventListener('mousedown', away); document.addEventListener('keydown', esc) })
@@ -23,10 +23,10 @@ onBeforeUnmount(() => { document.removeEventListener('mousedown', away); documen
 <template>
   <span ref="root" class="rpop">
     <button class="rpop-btn" :class="[level, { on: open }]" :title="title" :aria-label="title" :aria-expanded="open" @click="toggle">
-      <Icon :name="level === 'ok' ? 'check' : 'checklist'" /><b>{{ readyCount }}/{{ readyTotal }}</b>
+      <Icon :name="level === 'ok' ? 'check' : 'checklist'" /><b>{{ todo || 'Gotowe' }}</b>
     </button>
     <Teleport to="body"><div v-if="open" ref="panel" class="rpop-panel" :style="{ top: at.top + 'px', right: at.right + 'px' }" role="dialog" aria-label="Przed startem transmisji">
-      <header><b :class="level">Przed startem · {{ readyCount }} z {{ readyTotal }}</b><button class="iconbtn" aria-label="Zamknij" @click="open = false"><Icon name="x" /></button></header>
+      <header><b :class="level">{{ todo ? 'Do sprawdzenia: ' + todo : 'Wszystko gotowe' }}</b><button class="iconbtn" aria-label="Zamknij" @click="open = false"><Icon name="x" /></button></header>
       <TestRun />
       <ReadyList />
       <p class="rpop-tip">Zacznij transmisję 10–15 minut wcześniej i sprawdź na telefonie obraz i dźwięk.</p>

@@ -9,7 +9,6 @@ import { SCENES, gpuName, initLook, pauseIdle, setFps, setPip, studio, watchLowe
 import { builtInMic } from '@/services/studio/audio'
 import { sys } from '@/services/studio/sys'
 import { TEXT_SCENES } from '@/services/studio/sceneText'
-import { cardPic, speakerPic } from '@/services/studio/cards'
 import type { Pip, Service } from '@/types'
 import { useAtem } from './useAtem'
 import { useBroadcast } from './useBroadcast'
@@ -103,6 +102,8 @@ function createDesk(service: Ref<Service | null>) {
     return (t ? 'teraz: „' + t + (lyricsFeed.text.includes('\n') ? '…' : '') + '”' : 'teraz bez tekstu (brak pieśni albo „Ukryj”)') + link
   })
 
+  // Na stałe tylko to, bez czego nie ma transmisji: YouTube, kamera, dźwięk i rzutnik (jeśli jest na innym laptopie).
+  // Reszta (tytuł, miniatura, komputer, zasilanie, plan, pieśni…) pojawia się tylko wtedy, gdy coś jest nie tak.
   /* ---------- gotowość przed startem: bad — pytamy przy starcie, wait — do sprawdzenia, ok — gotowe, puste — nie dotyczy ---------- */
   const hears = computed(() => studio.audioDb > -55)
   // laptop z dwiema kartami: Windows potrafi dać aplikacji słabszą (Intel), a NVIDIA stoi bezczynnie
@@ -114,41 +115,40 @@ function createDesk(service: Ref<Service | null>) {
     const cam = st ? settings.studioCamera : (devices.devices.value.screens.find(x => x.value === settings.streamVideo)?.label || settings.streamVideo)
     const mic = st ? settings.studioAudio : settings.streamAudio
     const mode = settings.streamLyrics, svc = service.value || nearestService.value, here = mode === 'local'
-    const heard = hears.value, hour = (t: number) => new Date(t).toLocaleTimeString('pl', { hour: '2-digit', minute: '2-digit' })
+    const heard = hears.value
     const lacks = svc ? [!svc.sermonTitle && 'tytuł kazania', !svc.passage && 'fragment', !svc.speaker && 'kaznodzieja'].filter(Boolean) : []
-    const speaker = svc?.speaker || ''
     const noSongs = (svc?.songs || []).filter(e => !songs.value.some(x => x.id === e.songId && x.text?.trim()))
     const noFiles = (svc?.files || []).filter(f => !items.value.some(i => i.source === svc.id + ':' + f.key))
     const bible = !!svc?.passage?.trim() && !items.value.some(i => i.source === svc.id + ':bible')
     const air = youtube.chosen.value, day = air?.start?.slice(0, 10), wrongDay = !!(svc && day && day !== svc.date)
-    const proj = mode === 'remote' ? (!settings.screenRemote ? { v: 'na innym laptopie — bez obrazu', cls: '' } : remoteScreen.state === 'on' ? { v: 'obraz z laptopa dociera', cls: 'ok' } : { v: remoteScreen.step || 'czekam na laptop przy rzutniku', cls: 'wait' })
-      : mode === 'local' ? { v: settings.studioLocalProjector ? 'w tej aplikacji' : 'w tej aplikacji — bez obrazu', cls: settings.studioLocalProjector ? 'ok' : '' } : { v: 'bez rzutnika', cls: '' }
-    const b = youtube.chosen.value, auto = settings.ytAutoThumb !== false
+    // obraz i napisy przychodzą z tego samego laptopa — jeden punkt; z rzutnikiem na tym komputerze nie ma czego sprawdzać
+    const text = !!lyricsFeed.at || !!lyricsFeed.tested, pic = remoteScreen.state === 'on'
+    const proj = mode !== 'remote' ? null : !lyricsKey.value ? { v: 'nie wybrano laptopa z rzutnikiem', cls: 'wait' }
+      : lyricsFeed.at && lyricsFeed.link === 'connecting' ? { v: 'zerwane połączenie, łączę ponownie…', cls: 'wait' }
+      : settings.screenRemote && !pic ? { v: text ? 'są napisy, nie ma jeszcze obrazu' : 'laptop z rzutnikiem się nie zgłosił', cls: 'wait' }
+      : { v: text || pic ? 'połączony' : 'laptop z rzutnikiem się nie zgłosił', cls: text || pic ? 'ok' : 'wait' }
+    const b = youtube.chosen.value
     const retitle = !!(b && svc && b.title !== ytTitle(svc) && !settings.ytOwnTitle?.includes(b.id))
-    const thumb = !svc ? null : b && youtube.thumbOf(b.id) === youtube.thumbKey(svc) ? { v: 'ustawiona', cls: 'ok' }
-      : youtube.thumbBusy.value ? { v: 'wysyłam…', cls: 'wait' }
-      : youtube.thumbError.value ? { v: youtube.thumbError.value.replace(/^Miniatura: /, ''), cls: 'wait', act: () => youtube.askThumb(b, svc) }
-      : b ? { v: (youtube.thumbOf(b.id) ? 'zmieniona' : 'nieustawiona') + ' — kliknij, żeby wysłać na YouTube', cls: 'wait', act: () => youtube.askThumb(b, svc) }
-      : { v: auto ? 'ustawi się przy starcie' : 'wyłączona', cls: auto ? 'ok' : '' }
+    // miniatura ustawia się sama przy starcie, więc mówimy o niej tylko po błędzie
+    const thumb = svc && b && youtube.thumbError.value && !youtube.thumbBusy.value ? { v: youtube.thumbError.value.replace(/^Miniatura: /, ''), cls: 'wait', act: () => youtube.askThumb(b, svc) } : null
     return [
-      { k: 'YouTube', v: youtube.yt.value.loggedIn ? youtube.yt.value.channel || 'połączony' : 'niepołączony — połącz konto kanału', cls: youtube.yt.value.loggedIn ? 'ok' : 'bad', act: youtube.yt.value.loggedIn ? undefined : () => youtube.ytLogin() },
+      { k: 'YouTube', v: youtube.yt.value.loggedIn ? youtube.yt.value.channel || 'połączony' : 'niepołączony', cls: youtube.yt.value.loggedIn ? 'ok' : 'bad', act: youtube.yt.value.loggedIn ? undefined : () => youtube.ytLogin() },
       { k: 'Kamera', v: !cam ? 'brak — wybierz' : !st || health.camState.value === 'ok' ? cam : health.camState.value === 'black' ? 'czarny obraz — włącz kamerę' : 'brak obrazu: ' + cam, cls: !cam ? 'bad' : !st || health.camState.value === 'ok' ? 'ok' : 'bad', cfg: true },
-      { k: 'Dźwięk', v: !mic ? 'bez dźwięku' : st && builtInMic(mic) ? 'mikrofon laptopa, nie konsoleta' : heard ? mic : 'cisza: ' + mic, cls: mic && heard && !(st && builtInMic(mic)) ? 'ok' : 'wait', cfg: true },
-      { k: 'Rzutnik', ...proj, cfg: true },
-      { k: 'Napisy', v: mode === 'off' ? 'wyłączone' : lyricsFeed.tested ? 'test udany o ' + hour(lyricsFeed.tested) : 'bez testu — pokaż na rzutniku slajd pieśni', cls: mode === 'off' ? '' : lyricsFeed.tested ? 'ok' : 'wait', cfg: true },
+      { k: 'Dźwięk', v: !mic ? 'bez dźwięku' : st && builtInMic(mic) ? 'mikrofon laptopa, nie konsoleta' : heard ? mic : 'cisza, nic nie słychać', cls: mic && heard && !(st && builtInMic(mic)) ? 'ok' : 'wait', cfg: true },
+      ...(proj ? [{ k: 'Rzutnik', ...proj, cfg: true }] : []),
+      ...[
       { k: 'Transmisja', v: wrongDay ? 'zaplanowana na inny dzień: ' + day : retitle ? 'tytuł inny niż w planie — kliknij, żeby poprawić' : air ? 'zaplanowana' : 'powstanie przy starcie', cls: wrongDay || retitle ? 'wait' : 'ok', act: retitle && !wrongDay ? () => youtube.refreshFromService(b) : undefined },
       ...(thumb ? [{ k: 'Miniatura', ...thumb }] : []),
       ...(sys.at ? [{ k: 'Komputer', v: sys.obs ? 'działa OBS. Zamknij go, dwa programy naraz przeciążają laptop' : sys.ram >= 85 ? 'mało wolnej pamięci (' + sys.ram + '% zajęte). Zamknij zbędne programy' : 'ma zapas', cls: sys.obs || sys.ram >= 85 ? 'wait' : 'ok' }] : []),
       ...(weakGpu.value ? [{ k: 'Grafika', v: gpuSet.value ? 'przełączona na ' + weakGpu.value + '. Zamknij i otwórz aplikację' : 'aplikacja działa na słabszej karcie zamiast na ' + weakGpu.value, cls: 'bad', act: gpuSet.value ? undefined : strongGpu }] : []),
       { k: 'Zasilanie', v: broadcast.battery.value ? 'na baterii — podłącz zasilacz (inaczej gubi klatki)' : 'zasilacz', cls: broadcast.battery.value ? 'bad' : 'ok' },
-      ...(st ? [{ k: 'Nagrywanie', v: settings.recAuto ? 'razem z transmisją' : 'wyłączone — kliknij, żeby nagrywać razem z transmisją', cls: settings.recAuto ? 'ok' : 'wait', act: () => { settings.recAuto = true } }] : []),
-      { k: 'Plan', v: !svc ? 'nie wybrano nabożeństwa' : lacks.length ? 'brakuje: ' + lacks.join(', ') : 'komplet', cls: svc && !lacks.length ? 'ok' : 'wait' },
-      { k: 'Zdjęcia', v: !speaker ? 'brak kaznodziei w planie' : [!cardPic(speaker) && 'brak na karcie ogłoszeń', !speakerPic(speaker) && 'brak na pasku'].filter(Boolean).join(', ') || 'karta i pasek', cls: speaker && cardPic(speaker) && speakerPic(speaker) ? 'ok' : 'wait' },
+      { k: 'Plan', v: !svc ? 'brak nabożeństwa w planie' : lacks.length ? 'brakuje: ' + lacks.join(', ') : 'komplet', cls: svc && !lacks.length ? 'ok' : 'wait' },
       // pieśni i pliki są potrzebne tam, gdzie działa rzutnik
       ...(here && svc ? [
         { k: 'Pieśni', v: noSongs.length ? 'bez tekstu: ' + noSongs.map(e => e.title).join(', ') : (svc.songs?.length || 'brak') + ' w planie', cls: noSongs.length ? 'bad' : svc.songs?.length ? 'ok' : 'wait' },
         { k: 'Materiały', v: noFiles.length || bible ? 'niewczytane: ' + [noFiles.length && 'pliki ' + noFiles.length, bible && 'fragment Biblii'].filter(Boolean).join(', ') : 'wczytane', cls: noFiles.length ? 'bad' : bible ? 'wait' : 'ok' },
       ] : []),
+      ].filter(r => r.cls === 'bad' || r.cls === 'wait'),
     ]
   })
 
@@ -158,13 +158,12 @@ function createDesk(service: Ref<Service | null>) {
   function tickOwn(id: string) { settings.checkDone = { day: today(), ids: ownDone.value.includes(id) ? ownDone.value.filter(x => x !== id) : [...ownDone.value, id] } }
   function addOwn(text: string) { if (text.trim()) settings.checkItems = [...ownChecks.value, { id: uid(), text: text.trim() }] }
   function dropOwn(id: string) { settings.checkItems = ownChecks.value.filter(x => x.id !== id) }
-  const checks = computed(() => readiness.value.filter(r => r.cls))
-  const readyCount = computed(() => checks.value.filter(r => r.cls === 'ok').length + ownChecks.value.filter(x => ownDone.value.includes(x.id)).length)
-  const readyTotal = computed(() => checks.value.length + ownChecks.value.length)
+  // ile rzeczy zostało do zrobienia (0 — można zaczynać)
+  const todo = computed(() => readiness.value.filter(r => r.cls === 'bad' || r.cls === 'wait').length + ownChecks.value.filter(x => !ownDone.value.includes(x.id)).length)
   // klik w punkt: jego poprawka (miniatura, tytuł, nagrywanie) albo ustawienia nadawania
   function fixReady(r: { act?: () => void, cfg?: boolean }) { if (r.act) r.act(); else if (r.cfg) openCfg() }
 
-  return { service, ...atem, ...youtube, ...devices, ...broadcast, ...liveChat, ...health, ...projectors, ...media, pip, verseOpen, infoTabs, deskTab, deskMode, prepKind, prepId, unrail, openCfg, lyricsInfo, readiness, ownChecks, ownDone, tickOwn, addOwn, dropOwn, readyCount, readyTotal, fixReady }
+  return { service, ...atem, ...youtube, ...devices, ...broadcast, ...liveChat, ...health, ...projectors, ...media, pip, verseOpen, infoTabs, deskTab, deskMode, prepKind, prepId, unrail, openCfg, lyricsInfo, readiness, ownChecks, ownDone, tickOwn, addOwn, dropOwn, todo, fixReady }
 }
 
 export type Desk = ReturnType<typeof createDesk>
