@@ -115,6 +115,7 @@ export async function reconnectCamera(): Promise<'none' | 'retry'> {
   return 'retry'
 }
 export const cameraNote = () => note
+export const cameraVideo = () => (camVideo && camVideo.readyState >= 2 && camVideo.videoWidth ? camVideo : null) // pomiar synchronizacji (avSync.ts)
 
 // Strażnik: co sekundę sprawdza, czy obraz płynie; jeśli nie — otwiera kamerę ponownie (coraz rzadziej, najwyżej co 10 s).
 setInterval(() => {
@@ -161,6 +162,8 @@ export async function cameraSharpness(): Promise<number | null> {
   return s / ((W2 - 2) * (H2 - 2))
 }
 
+// jasna, jednolita plansza (np. białe tło z ATEM) to nie awaria — alarm tylko przy ciemnym kadrze
+export const isBlack = (mean: number, sd: number) => (mean < 12 && sd < 4) || (mean < 40 && sd < 1.5)
 // Czy z ATEM płynie prawdziwy obraz kamery: 'none' — obraz nie płynie, 'black' — czarny / jednolity (kamera wyłączona,
 // brak sygnału HDMI), 'ok' — jest obraz. Szybko: cały kadr 64×36, średnia i rozrzut jasności.
 let sigC: HTMLCanvasElement | null = null, sigX: CanvasRenderingContext2D | null = null
@@ -177,7 +180,7 @@ export function cameraSignal(): 'none' | 'black' | 'ok' {
   for (let p = 0; p < d.length; p += 4) { const l = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114; s += l; s2 += l * l }
   const mean = s / n, sd = Math.sqrt(Math.max(0, s2 / n - mean * mean))
   Object.assign(signalStats, { mean: Math.round(mean * 10) / 10, sd: Math.round(sd * 10) / 10, w: v.videoWidth, h: v.videoHeight, age: Math.round(performance.now() - lastFrame) })
-  return mean < 12 && sd < 4 ? 'black' : sd < 1.5 ? 'black' : 'ok'
+  return isBlack(mean, sd) ? 'black' : 'ok'
 }
 
 // Zmiana obrazu (kalibracja silnika F): średnia różnica jasności między tą a poprzednią próbką, cały kadr 160×90.

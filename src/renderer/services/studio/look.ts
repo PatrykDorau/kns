@@ -1,6 +1,6 @@
 // Podgląd → wizja: zmiany (scena, pasek mówcy, okienko, materiały) najpierw na podglądzie, na wizję po „Na wizję”
 // (z przenikaniem) — chyba że włączone „Od razu na wizję”.
-import { effectScope, watch } from 'vue'
+import { effectScope, ref, watch } from 'vue'
 import { itemById, settings } from '@/stores'
 import type { Look, MyScene, SceneText, TextScene } from '@/types'
 import { hasText, sameText, sceneText, textCopy } from './sceneText'
@@ -32,7 +32,9 @@ const same = (a, b) => a.scene === b.scene && a.lowerThird === b.lowerThird && a
 export const versePending = () => !!studio.preview.verse && JSON.stringify(studio.preview.verse) !== JSON.stringify(studio.program.verse || null)
 // własna scena różniąca się od wizji tylko ujęciem gimbala też czeka na „Na wizję” (kamera pojedzie razem z nim)
 const shotPending = () => !!myScene(studio.preview.my)?.shot && sceneKey(studio.preview) !== sceneKey(studio.program)
-export const differs = () => shotPending() || !same({ ...studio.preview, qr: studio.preview.qr && qrReady() }, studio.program) || bannerPending() || prayerPending() || lowerPending() || qrPending() || versePending()
+// przebieg nabożeństwa: ujęcie, na które kamera pojedzie dopiero z „Na wizję” (useRun.ts) — czeka, nawet gdy obraz się nie zmienia
+export const runShot = ref('')
+export const differs = () => shotPending() || !!runShot.value || !same({ ...studio.preview, qr: studio.preview.qr && qrReady() }, studio.program) || bannerPending() || prayerPending() || lowerPending() || qrPending() || versePending()
 // co zmieni „Na wizję” — do napisu na przycisku, żeby było wiadomo, co się wyśle
 export function pendingWhat(): string[] {
   const p = studio.preview, g = studio.program, out: string[] = []
@@ -46,6 +48,7 @@ export function pendingWhat(): string[] {
   flag(!!p.prayer, !!g.prayer, prayerPending(), 'modlitwa')
   flag(!!p.endOvl, !!g.endOvl, bannerPending(), 'baner')
   flag(!!p.qr && qrReady(), !!g.qr, qrPending(), 'kod QR')
+  if (runShot.value) out.push('ujęcie ' + runShot.value)
   if (pick('pips') || !!p.pip.on !== !!g.pip.on || (p.pip.on && pick('pip'))) out.push('okienka PIP')
   if (p.ovl !== g.ovl || (p.ovl !== 'off' && p.omedia !== g.omedia)) out.push(p.ovl === 'off' ? 'bez: napis na kadrze' : 'napis na kadrze')
   return out

@@ -11,7 +11,7 @@ s.want = { studio: true, kbps: 6000 }
 s.proc = { kill() { kills++ }, stdin: { writable: true, writableLength: 0, write() {} } }
 s.resync(); s.resync()
 assert.equal(kills, 1); assert.equal(s.proc.cut, true)
-s.audio = { queue: [], socket: { writableLength: 0, write() { writes++ } } }
+s.audio = { queue: [], socket: { writableLength: 0, write() { writes++ } }, sync: { audio() { writes++ } } }
 s.writeAudio(new Uint8Array(8192)); assert.equal(writes, 1)
 s.audio.socket.writableLength = 5e5
 s.writeAudio(new Uint8Array(8192)); assert.equal(writes, 1, 'zaległy dźwięk pominięty')

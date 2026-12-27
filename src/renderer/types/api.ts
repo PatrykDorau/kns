@@ -143,6 +143,7 @@ export interface KnsApi {
   streamSession?: Invoke
   streamForget?: Invoke
   streamKbps?: (kbps: number) => void
+  streamAhead?: (ms: number) => void
   netUpload?: Invoke
   alarmSend?: Invoke
   streamAudio: Invoke

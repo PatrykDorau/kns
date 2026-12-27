@@ -171,6 +171,12 @@
   to = "/kamerzysta.html"
   status = 200
 
+# telefon jako klaps: błysk i pik do zgrania dźwięku z obrazem (Stream → dźwięk → „Zmierz”)
+[[redirects]]
+  from = "/synchro"
+  to = "/synchro.html"
+  status = 200
+
 # ekran sceny (kaznodzieja, zespół) — telewizor, tablet; to, co na rzutniku, czas kazania, wiadomości od technika
 [[redirects]]
   from = "/scena"

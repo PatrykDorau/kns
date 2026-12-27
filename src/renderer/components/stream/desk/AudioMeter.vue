@@ -4,8 +4,10 @@ import Icon from '@/components/common/Icon.vue'
 import { settings } from '@/stores'
 import InfoTip from '@/components/common/InfoTip.vue'
 import { DELAY_MAX, setDelay, setGain, setLimit, setMonitor, setMonitorOut, setMonitorVol, studio } from '@/services/studio'
+import SyncModal from './SyncModal.vue'
 import { useDesk } from '@/composables/stream/useStreamDesk'
 
+defineOptions({ inheritAttrs: false })
 // Dźwięk transmisji pod wizją: duży miernik jak w mikserze (zielony do −18 dB, żółty do −6, czerwony do 0),
 // kreska szczytu z ostatnich 1,5 s, napis PRZESTER (świeci 3 s po każdym przesterowaniu), źródło dźwięku
 // i suwak wzmocnienia wejścia — działa także w trakcie transmisji.
@@ -28,6 +30,7 @@ const hold = (i: number) => (studio.audioCh?.[2 + i] ?? studio.audioPeak)
 const zone = (db: number) => (db >= -6 ? 'red' : db >= -18 ? 'yellow' : '')
 
 const gain = computed(() => settings.studioGain || 0)
+const delay = computed(() => settings.audioDelay || 0), syncOpen = ref(false)
 // odsłuch w słuchawkach: lista wyjść dźwięku (odświeżana po podłączeniu/odłączeniu)
 const outs = ref<MediaDeviceInfo[]>([])
 const loadOuts = async () => { try { outs.value = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications') } catch { outs.value = [] } }
@@ -40,7 +43,8 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
 </script>
 
 <template>
-  <div class="am" :class="['am-' + level, { 'am-fold': folded }]" role="group" aria-label="Dźwięk transmisji">
+  <SyncModal v-if="syncOpen" @close="syncOpen = false" />
+  <div class="am" v-bind="$attrs" :class="['am-' + level, { 'am-fold': folded }]" role="group" aria-label="Dźwięk transmisji">
     <!-- zwinięty: sam wskaźnik, stan i odsłuch w jednym wierszu — więcej miejsca na podgląd i wizję -->
     <button type="button" class="am-tog" :aria-expanded="!folded" :title="folded ? 'Rozwiń dźwięk (mikrofon, wzmocnienie, słuchawki)' : 'Zwiń dźwięk do jednego wiersza — więcej miejsca na podgląd i wizję'" @click="settings.audioFolded = !folded"><Icon :name="folded ? 'down' : 'up'" /></button>
     <label class="am-src" title="Źródło dźwięku — zmiana także w trakcie transmisji, bez przerwy"><Icon name="volume" />
@@ -67,8 +71,9 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
       <input type="range" min="-24" max="24" step="1" :value="gain" aria-label="Wzmocnienie dźwięku w dB" @input="setGain(+($event.target as HTMLInputElement).value)" @dblclick="setGain(0)">
     </label>
     <div class="am-extra">
-      <label class="am-delay"><span>Opóźnienie głosu <em>{{ settings.audioDelay || 0 }} ms</em> <InfoTip>Gdy usta mówcy spóźniają się za głosem, przesuń w prawo. Zwykle pomaga 60–150 ms. Sprawdź na nagraniu: klaśnij przed kamerą.</InfoTip></span>
-        <input type="range" min="0" :max="DELAY_MAX" step="10" :value="settings.audioDelay || 0" aria-label="Opóźnienie głosu w milisekundach" @input="setDelay(+($event.target as HTMLInputElement).value)" @dblclick="setDelay(0)"></label>
+      <label class="am-delay"><span>Dźwięk względem obrazu <em>{{ delay > 0 ? '+' : '' }}{{ delay }} ms</em> <InfoTip>W prawo: głos później (gdy usta spóźniają się za głosem). W lewo: głos wcześniej (gdy głos spóźnia się za ustami). „Zmierz” ustawi to samo, z pomocą telefonu. Nagranie samej kamery umie tylko opóźnić głos.</InfoTip></span>
+        <input type="range" :min="-DELAY_MAX" :max="DELAY_MAX" step="10" :value="delay" aria-label="Dźwięk względem obrazu w milisekundach" title="Dwuklik — zero" @input="setDelay(+($event.target as HTMLInputElement).value)" @dblclick="setDelay(0)"></label>
+      <button type="button" class="small am-sync" title="Telefon błyska i pika przed kamerą, aplikacja mierzy różnicę i sama ustawia suwak" @click="syncOpen = true">Zmierz</button>
       <label class="am-lim" title="Nagły krzyk albo oklaski nie trzeszczą u widzów. Cichszych miejsc nie zmienia."><input type="checkbox" :checked="settings.audioLimit !== false" @change="setLimit(($event.target as HTMLInputElement).checked)"> Ogranicznik</label>
     </div>
     <div class="am-mon" :class="{ on: studio.monitor }" role="group" aria-label="Odsłuch">
@@ -137,8 +142,9 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
 .am-fold .am-state { min-width: 0; padding: 3px 8px; }
 .am-fold .am-mon { padding: 0; margin: 0; border: 0; }
 .am-fold .am-mon-btn { padding: 4px 7px; }
-.am-extra { grid-area: ext; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); }
-.am-delay { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.am-sync { flex: none; }
+.am-extra { grid-area: ext; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); }
+.am-delay { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .am-delay em { color: var(--text); font-style: normal; font-variant-numeric: tabular-nums; }
 .am-delay input { flex: 1; min-width: 60px; accent-color: var(--accent); }
 .am-lim { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--text); }

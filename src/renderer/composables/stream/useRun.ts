@@ -5,7 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { DEFAULT_TIME, now, settings, today } from '@/stores'
 import { CATEGORIES, DEFAULT_TYPES, addMinutes, categoryName } from '@web/services/church'
-import { change, differs, goScene, myScene, sceneDefault, sceneName, setText, showsCamera, studio, takeHooks, toggleLyrics } from '@/services/studio'
+import { change, differs, goScene, myScene, runShot, sceneDefault, sceneName, setText, showsCamera, studio, takeHooks, toggleLyrics } from '@/services/studio'
 import { gimbals, goShot, shotsOf } from '@/services/gimbal'
 import { logMark } from '@/services/studio/liveLog'
 import type { Service } from '@/types'
@@ -29,7 +29,7 @@ export function toShot(name?: string) {
   for (const g of gimbals) { const i = shotsOf(g).findIndex(s => s.name === name); if (i >= 0 && g.state === 'on') { goShot(g, i); return } }
 }
 
-const prepared = ref(''), waitShot = ref('') // punkt czekający na „Na wizję” i ujęcie, które pojedzie razem z nim
+const prepared = ref(''), waitShot = runShot // punkt czekający na „Na wizję” i ujęcie, które pojedzie razem z nim
 
 export function useRun(service: Ref<Service | null>) {
   const planned = computed(() => !!service.value?.program?.length)
@@ -75,8 +75,8 @@ export function useRun(service: Ref<Service | null>) {
       if (l.lower && !p.lowerThird) p.lowerAt = performance.now()
       Object.assign(p, { scene: l.scene, my: '', sc: null, lowerThird: !!l.lower, prayer: !!l.prayer, verse: null })
     })
-    if (shot) { if (showsCamera(studio.program)) waitShot.value = shot; else toShot(shot) }
-    if (studio.direct || !differs()) commit() // obraz już taki jest — nie ma czego wysyłać
+    if (shot) { if (showsCamera(studio.program) && !studio.direct) waitShot.value = shot; else toShot(shot) }
+    if (studio.direct || !differs()) commit() // obraz już taki jest i żadne ujęcie nie czeka — nie ma czego wysyłać
   }
   function commit() {
     const step = ready.value
@@ -88,6 +88,6 @@ export function useRun(service: Ref<Service | null>) {
     setAt(step.key)
   }
   onMounted(() => takeHooks.add(commit))
-  onBeforeUnmount(() => { takeHooks.delete(commit) })
+  onBeforeUnmount(() => { takeHooks.delete(commit); prepared.value = waitShot.value = '' })
   return { steps, planned, current, next, ready, late, move, prepare, waitShot }
 }

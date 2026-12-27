@@ -128,6 +128,7 @@ contextBridge.exposeInMainWorld('api', {
   streamSession: invoke('stream:session'),
   streamForget: invoke('stream:forget'),
   streamKbps: k => ipcRenderer.send('stream:kbps', k),
+  streamAhead: ms => ipcRenderer.send('stream:ahead', ms),
   netUpload: invoke('net:upload'),
   alarmSend: invoke('alarm:send'),
   streamAudio: invoke('stream:audio'),

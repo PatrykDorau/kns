@@ -78,7 +78,7 @@ export interface Settings {
   bibleName?: string // ostatnio używany przekład
   biblePer?: number // wersetów na slajd
   audioLimit?: boolean // ogranicznik: szczyty nie przesterowują transmisji (domyślnie włączony)
-  audioDelay?: number // opóźnienie dźwięku z miksera w ms (obraz z kamery dochodzi później niż dźwięk)
+  audioDelay?: number // dźwięk z miksera względem obrazu w ms: plus — później, minus — wcześniej
   eco?: boolean // oszczędzanie laptopa zawsze (puste — samo, gdy procesor jest zajęty)
   adaptKbps?: boolean // słaby internet: przepływność sama spada i wraca w trakcie
   alarm?: boolean; alarmTopic?: string // alarm na telefon, gdy transmisja ma problem

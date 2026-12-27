@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000">
+<title>Synchronizacja — Kościół Na Skale</title>
+<!-- Telefon jako klaps: biały błysk i pik 2 kHz w tej samej chwili, w nierównych odstępach (żeby aplikacja nie pomyliła par).
+     Otwierany kodem QR z aplikacji: Stream → dźwięk → „Zmierz”. Niczego nie wysyła. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 18px/1.45 Inter, system-ui, "Segoe UI", sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  #app { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; }
+  #app.on { background: #fff; }
+  #app.run > * { visibility: hidden; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.15; }
+  p { margin: 0; max-width: 32ch; color: #cfcfcf; }
+  button { min-height: 64px; padding: 0 44px; border: 0; border-radius: 999px; background: #fff; color: #000; font-family: inherit; font-size: 22px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Dźwięk razem z obrazem</h1>
+  <p>Daj głośność na pełną i jasność ekranu na maksimum. Trzymaj telefon tuż przy mikrofonie z konsolety, ekranem do kamery.</p>
+  <button id="go">Start</button>
+  <p>Dotknij ekranu, żeby zatrzymać.</p>
+</div>
+<script>
+  const app = document.getElementById('app'), GAPS = [900, 1300, 1050, 1550, 1150, 1400, 950, 1650], LEN = 160
+  let ac = null, run = 0, lock = null
+  // chwila (zegar strony), w której z głośnika wyjdzie dźwięk zaplanowany na czas t kontekstu
+  function heardAt(t) {
+    const s = ac.getOutputTimestamp ? ac.getOutputTimestamp() : null
+    if (s && s.performanceTime > 0 && s.contextTime > 0) return s.performanceTime + (t - s.contextTime) * 1000
+    return performance.now() + (t - ac.currentTime + (ac.outputLatency || ac.baseLatency || 0)) * 1000
+  }
+  async function start() {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)()
+    await ac.resume()
+    try { lock = await navigator.wakeLock.request('screen') } catch (e) { /* bez blokady wygaszania */ }
+    const me = ++run
+    app.className = 'run'
+    let at = ac.currentTime + 1, k = 0, marks = []
+    const plan = () => {
+      while (at < ac.currentTime + 1.2) {
+        const o = ac.createOscillator(), g = ac.createGain()
+        o.frequency.value = 2000; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.9, at + .002); g.gain.setValueAtTime(.9, at + LEN / 1000 - .005); g.gain.linearRampToValueAtTime(0, at + LEN / 1000)
+        o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + LEN / 1000 + .01)
+        marks.push(at); at += GAPS[k++ % GAPS.length] / 1000
+      }
+    }
+    const tick = () => {
+      if (me !== run) return
+      plan()
+      const now = performance.now() + 16 // to, co narysujemy teraz, ekran pokaże przy następnym odświeżeniu
+      marks = marks.filter(m => heardAt(m) + 1000 > now)
+      app.classList.toggle('on', marks.some(m => { const d = now - heardAt(m); return d >= 0 && d < LEN }))
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
+  function end() { run++; app.className = ''; if (ac) ac.suspend(); if (lock) { lock.release().catch(() => {}); lock = null } }
+  document.getElementById('go').onclick = e => { e.stopPropagation(); start() }
+  app.onclick = () => { if (app.classList.contains('run')) end() }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && app.classList.contains('run')) end() })
+</script>
+</body>
+</html>

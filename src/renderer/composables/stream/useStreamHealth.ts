@@ -132,7 +132,7 @@ export function useStreamHealth(youtube: YouTube, bc: Broadcast, dev: StreamDevi
     else if (!online.value) alert = { id: 'net', cls: 'bad', text: 'Brak internetu w komputerze. Transmisja wznowi się sama, gdy wróci połączenie, nawet po dłuższej przerwie (obraz z tego czasu przepadnie).' }
     else if (L.error) alert = { id: 'error', cls: 'bad', text: L.error }
     else if (camBad.value) alert = { id: 'camera', cls: 'bad', text: camBad.value === 'black' ? 'Kamera pokazuje czarny obraz. Widzowie nic nie widzą. Sprawdź kamerę, kabel HDMI i czy ATEM nie jest wyciemniony.' : 'Obraz z kamery stanął. Sprawdź kabel USB z ATEM. Aplikacja łączy się ponownie sama.' }
-    else if (engine.value === 'studio' && studio.micLost) alert = { id: 'mic', cls: 'bad', text: 'Zniknęło źródło dźwięku (' + (settings.studioAudio || 'mikrofon') + '). Sprawdź kabel USB. Podłączę je z powrotem samo.' }
+    else if (engine.value === 'studio' && studio.micLost) alert = { id: 'mic', cls: liveOn.value ? 'bad' : 'warn', text: 'Zniknęło źródło dźwięku (' + (settings.studioAudio || 'mikrofon') + '). Sprawdź kabel USB. Podłączę je z powrotem samo.' }
     else if (L.stalled) alert = { id: 'stalled', cls: 'bad', text: 'Od kilku sekund nic nie wychodzi do YouTube. Sprawdź internet. Aplikacja próbuje dalej.' }
     else if ((L.backlog || 0) > 5) alert = { id: 'backlog', cls: 'bad', text: 'Internet nie nadąża (opóźnienie ' + L.backlog.toLocaleString('pl') + ' s). Zmniejsz przepływność albo jakość w „Ustawieniach nadawania” przy następnym starcie; przy dużym zatkaniu aplikacja pomija klatki, żeby wrócić na bieżąco.' }
     else if (slow) alert = { id: 'slow', cls: 'warn', text: 'Wysyłanie zwalnia. Internet albo komputer są na granicy możliwości.' }

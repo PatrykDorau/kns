@@ -117,7 +117,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
       <!-- 1. która kamera i jej stan; z prawej rzeczy ustawiane raz -->
       <div class="cams-head">
         <Icon name="gimbal" /><b class="cams-tag" :title="g.name">{{ label(g) }}</b>
-        <span v-if="g.state !== 'on' || g.asleep" class="cams-state">{{ g.state === 'connecting' ? (g.reconnects !== undefined || g.log[0]?.includes('ponownie') ? 'łączę ponownie…' : 'łączę…') : g.state === 'off' ? 'rozłączony' : 'śpi' }}</span>
+        <span v-if="g.state !== 'on' || g.asleep" class="cams-state">{{ g.state === 'connecting' ? (g.reconnects !== undefined || g.log[0]?.includes('ponownie') ? 'łączę ponownie…' : 'łączę…') : g.state === 'off' ? (g.retrying ? 'rozłączony, próbuję dalej' : 'rozłączony') : 'śpi' }}</span>
         <span v-if="onAir(g)" class="cams-air" title="Kamera z tego gimbala jest teraz na wizji ATEM">NA WIZJI</span>
         <span v-if="batt(g)" class="cams-batt" :class="{ low: batt(g)!.pct <= 20 && !batt(g)!.charging }" :title="'Bateria gimbala: ' + batt(g)!.volt.toFixed(2).replace('.', ',') + ' V, ' + batt(g)!.temp.toFixed(0) + ' °C' + (batt(g)!.charging ? ', ładuje się' : '')"><i :style="{ width: batt(g)!.pct + '%' }"></i><b>{{ batt(g)!.pct }}%</b><template v-if="batt(g)!.charging"> ⚡</template></span>
         <label v-if="!folded" class="cams-rate" title="Szybkość przejazdu do ujęcia i do miejsca klikniętego na mapie — daleki ruch trwa dłużej, krótki krócej. Ujęcie może mieć własny, stały czas.">
@@ -197,6 +197,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
     </section>
     <LensSettings v-if="lensOpen" :g="lensOpen" @close="lensOpen = null" @camera="camOpen = { input: atemInput(lensOpen!), title: label(lensOpen!) }; lensOpen = null" />
     <CameraSettings v-if="camOpen" :input="camOpen.input" :title="camOpen.title" @close="camOpen = null" />
+    <p v-for="g in gimbals.filter(x => x.shaky)" :key="'s' + g.key" class="cams-note cams-err">{{ gimbals.length > 1 ? label(g) + ': ' : '' }}Połączenie często się zrywa. Zamknij aplikację Ronin na telefonach, podejdź bliżej z komputerem i przełącz go z Wi-Fi 2,4 GHz na 5 GHz albo kabel.</p>
     <p v-for="g in gimbals.filter(x => x.error)" :key="'e' + g.key" class="cams-note bad cams-err">{{ gimbals.length > 1 ? label(g) + ': ' : '' }}{{ g.error }}</p>
   </div>
 </template>
@@ -224,7 +225,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 .cams-go img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cams-go .cams-noimg { opacity: .28; width: 24px !important; height: 24px !important; margin-bottom: 12px; }
 .cams-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 8px 4px; background: linear-gradient(transparent, rgba(0, 0, 0, .8)); color: #fff; font-size: 12.5px; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cams-dot { position: absolute; left: 6px; top: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #14161a; font: 800 11px/1 inherit; font-style: normal; box-shadow: 0 0 0 2px rgba(0, 0, 0, .45); }
+.cams-dot { position: absolute; left: 6px; top: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #14161a; font-family: inherit; font-size: 12px; font-weight: 800; font-style: normal; line-height: 1; font-variant-numeric: lining-nums tabular-nums; text-align: center; box-shadow: 0 0 0 2px rgba(0, 0, 0, .45); }
 .cams-shot.on .cams-go { border-color: var(--c) !important; box-shadow: 0 0 0 1px var(--c); }
 .cams-shot.sel .cams-go { border-style: dashed !important; border-color: var(--c) !important; }
 .cams-shot.edit .cams-go { border-color: var(--accent) !important; }

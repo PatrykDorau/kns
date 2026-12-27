@@ -1472,6 +1472,7 @@ app.whenReady().then(() => {
   // studio: obraz i dźwięk składa aplikacja (okno), tutaj tylko wysyłka
   ipcMain.handle('stream:startStudio', yt(async o => started(o, await streamer.startStudio(o))))
   ipcMain.on('stream:kbps', (e, k) => { const v = Math.max(1000, Math.min(20000, +k || 0)); if (!streamer.want) return; streamer.want.kbps = v; if (wizjaLive()) wizjaKbps(v) })
+  ipcMain.on('stream:ahead', (e, ms) => streamer.setAhead(ms)) // dźwięk wcześniej względem obrazu (avsync.ts)
   ipcMain.handle('net:upload', () => uploadSpeed())
   ipcMain.handle('alarm:send', (e, topic, title, text, urgent) => sendAlarm(topic, title, text, urgent))
   // próba kodera FFmpeg (test w „Jakości”): klatki jak w transmisji, ale bez wysyłania; zatrzymanie — stream:stop

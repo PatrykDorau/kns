@@ -172,7 +172,7 @@ const GRID_X = computed(() => gridOf(view.value.x0, view.value.x1)), GRID_Y = co
 .gmap-hover { stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .45; pointer-events: none; }
 .gmap-shot, .gmap-now, .gmap-aim, .gmap-draft { position: absolute; transform: translate(-50%, -50%); }
 .gmap-shot { cursor: pointer; z-index: 1; border-radius: 50%; }
-.gmap-shot i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c, #ccc); color: #14161a; font: 800 11px/1 inherit; font-style: normal; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55); transition: transform .12s; }
+.gmap-shot i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c, #ccc); color: #14161a; font-family: inherit; font-size: 12px; font-weight: 800; font-style: normal; line-height: 1; font-variant-numeric: lining-nums tabular-nums; text-align: center; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55); transition: transform .12s; }
 .gmap-shot:hover { z-index: 5; }
 .gmap-shot:hover i, .gmap-shot:focus-visible i { transform: scale(1.2); }
 .gmap-shot:hover :deep(.peek), .gmap-shot:focus-visible :deep(.peek) { display: block; }

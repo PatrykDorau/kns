@@ -41,12 +41,27 @@ function limiter(from: AudioNode) {
 export function setLimit(on: boolean) { settings.audioLimit = on; limiters.forEach(tuneLimiter) }
 // ile dB ogranicznik teraz ścisza (0 — nic)
 export const limitNow = () => (limiters[0] ? -limiters[0].node.reduction : 0)
-// Opóźnienie dźwięku z miksera: kamera i ATEM oddają obraz później, więc usta spóźniają się za głosem. Filmy i muzyka — bez zmian.
+// Dźwięk z miksera względem obrazu, w ms. Na plus: później (kamera i ATEM oddają obraz z opóźnieniem — usta spóźniają się za głosem).
+// Na minus: wcześniej (dźwięk przychodzi spóźniony) — przesuwa go dopiero wysyłka (avsync.ts), razem z całym miksem, dlatego filmy
+// i muzyka dostają tu takie samo opóźnienie i zostają na swoim miejscu.
 export const DELAY_MAX = 500
 export function setDelay(ms: number) {
-  settings.audioDelay = Math.max(0, Math.min(DELAY_MAX, Math.round(+ms || 0)))
-  if (micDelay && ac) micDelay.delayTime.setTargetAtTime(settings.audioDelay / 1000, ac.currentTime, 0.03)
+  settings.audioDelay = Math.max(-DELAY_MAX, Math.min(DELAY_MAX, Math.round(+ms || 0)))
+  if (micDelay && ac) micDelay.delayTime.setTargetAtTime(micLate(), ac.currentTime, 0.03)
+  clearTimeout(aheadTimer); aheadTimer = window.setTimeout(sendAhead, 300) // w czasie przesuwania suwaka — dopiero na końcu
 }
+let mediaDelay: DelayNode = null, media: GainNode = null, aheadTimer = 0
+const micLate = () => Math.max(0, settings.audioDelay || 0) / 1000, ahead = () => Math.max(0, -(settings.audioDelay || 0))
+export function sendAhead() { api.streamAhead?.(ahead()); if (mediaDelay && ac) mediaDelay.delayTime.setTargetAtTime(ahead() / 1000, ac.currentTime, 0.03) }
+// podsłuch mikrofonu przed opóźnieniem — pomiar synchronizacji (avSync.ts)
+export async function micTap(code: string, name: string, got: (m: any) => void) {
+  await audioGraph(); await ac.resume().catch(() => {})
+  if (!tapped) { await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'application/javascript' }))); tapped = true }
+  const n = new AudioWorkletNode(ac, name, { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' })
+  n.port.onmessage = e => got(e.data); micGain.connect(n)
+  return () => { micGain.disconnect(n); n.port.onmessage = null }
+}
+let tapped = false
 export async function audioGraph() {
   if (ac) return
   ac = new AudioContext({ sampleRate: 48000 })
@@ -68,7 +83,8 @@ export async function audioGraph() {
   voice = ac.createAnalyser(); voice.fftSize = 2048
   // wzmocnienie wejścia (suwak przy mierniku): mikser → wzmocnienie → miks
   micGain = ac.createGain(); micGain.gain.value = dbToGain(settings.studioGain || 0); micGain.connect(voice)
-  micDelay = ac.createDelay(1); micDelay.delayTime.value = (settings.audioDelay || 0) / 1000; micGain.connect(micDelay); micDelay.connect(mix)
+  micDelay = ac.createDelay(1); micDelay.delayTime.value = micLate(); micGain.connect(micDelay); micDelay.connect(mix)
+  media = ac.createGain(); mediaDelay = ac.createDelay(1); mediaDelay.delayTime.value = ahead() / 1000; media.connect(mediaDelay); mediaDelay.connect(mix); sendAhead()
   const buf = new Float32Array(meter.fftSize)
   let quietSince = performance.now(), holdAt = 0
   // co 80 ms: szczyt (miernik), szczyt zapamiętany na 1,5 s, przester (≥ −1 dBFS — zostaje zapalony 3 s)
@@ -99,20 +115,20 @@ let silent = false
 export const setSilent = (v: boolean) => { silent = v }
 export function connectMedia(el) {
   if (silent) { el.muted = true; return }
-  audioGraph().then(() => { if (mediaSources.has(el)) return; mediaSources.add(el); ac.createMediaElementSource(el).connect(mix) })
+  audioGraph().then(() => { if (mediaSources.has(el)) return; mediaSources.add(el); ac.createMediaElementSource(el).connect(media) })
 }
 // podkład muzyczny (music.ts): element <audio> → własna głośność → miks transmisji
 export async function musicNode(el: HTMLMediaElement) {
   await audioGraph()
   const gain = ac.createGain(); gain.gain.value = 0
-  ac.createMediaElementSource(el).connect(gain); gain.connect(mix)
+  ac.createMediaElementSource(el).connect(gain); gain.connect(media)
   return { gain, ctx: ac }
 }
 // podkład z YouTube: przechwycony dźwięk odtwarzacza → własna głośność → miks transmisji
 export async function musicStreamNode(stream: MediaStream) {
   await audioGraph()
   const gain = ac.createGain(); gain.gain.value = 0
-  ac.createMediaStreamSource(stream).connect(gain); gain.connect(mix)
+  ac.createMediaStreamSource(stream).connect(gain); gain.connect(media)
   return { gain, ctx: ac }
 }
 // Mikrofon zniknął w trakcie (kabel USB, reset ATEM po zawieszeniu): co 3 s szukamy tego samego urządzenia i podłączamy je

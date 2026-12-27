@@ -31,6 +31,8 @@ export interface Gimbal {
   ping: number // ms ostatniej odpowiedzi na „Sprawdź”
   moving: string // kierunek ruchu przytrzymaniem ('' — stoi)
   reconnects?: number // ile razy połączenie wróciło samo
+  retrying?: boolean // rozłączony, ale aplikacja próbuje dalej w tle
+  shaky?: boolean // zrywa się co chwilę — podpowiedź o przyczynie
   lock?: boolean // tryb Lock (jak przycisk na gimbalu): kamera trzyma kierunek, gdy rusza się rączką
   log: string[]
 }
@@ -96,7 +98,7 @@ async function attach(g: Gimbal, link: Link) {
   if (link.manual || links.get(g.key) !== link) { if (mine(g, link)) release(link); return } // w międzyczasie rozłączony ręcznie albo usunięty
   // połączenie jest, ale gimbal milczy (ani odpowiedzi, ani położenia) — to nie jest połączony gimbal
   if (!(await check(g)) && !link.heard) { link.attaching = true; release(link); link.attaching = false; throw new Error('timeout: gimbal milczy') }
-  g.state = 'on'; g.error = ''
+  g.state = 'on'; g.error = ''; g.retrying = false
   note(g, 'połączono')
   const p = pendingGo.get(g.key) // ujęcie kliknięte w czasie łączenia
   if (p) { pendingGo.delete(g.key); if (Date.now() - p.at < 10000) goTo(g, p.shot) }
@@ -138,7 +140,7 @@ export async function addGimbal() {
     const g = old || fresh(device.name || 'DJI RS')
     if (!old) gimbals.push(g)
     const link: Link = { device, writer: null, seq: 1, manual: false, chain: Promise.resolve(), waiting: new Map(), timer: null, zoomTimer: null }
-    links.set(g.key, link)
+    links.set(g.key, link); g.retrying = false
     device.addEventListener('gattserverdisconnected', () => drop(g, link))
     g.state = 'connecting'
     scan.busy = false // znaleziony — dalej łączenie; w tym czasie można szukać kolejnego albo przerwać
@@ -157,11 +159,14 @@ function drop(g: Gimbal, link: Link) {
   link.waiting.clear()
   if (link.manual || link.attaching || links.get(g.key) !== link) return // w trakcie łączenia próbę ponawia ten, kto łączy
   note(g, 'rozłączono — łączę ponownie')
+  const now = Date.now(), list = [...(drops.get(g.key) || []), now].filter(t => now - t < 600000)
+  drops.set(g.key, list); g.shaky = list.length >= 3
+  if (g.shaky) setTimeout(() => { if (Date.now() - (drops.get(g.key) || []).slice(-1)[0] >= 600000) g.shaky = false }, 600000)
   autoReconnect(g, link)
 }
 
 // RS 4 zrywa połączenie Bluetooth z komputerem mniej więcej co minutę — aplikacja łączy się od razu sama,
-// do skutku przez ok. 30 s; dopiero potem pokazuje „rozłączony” z przyciskiem „Połącz”.
+// przez ok. 30 s; potem pokazuje „rozłączony” z przyciskiem „Połącz”, a w tle próbuje dalej.
 async function autoReconnect(g: Gimbal, link: Link) {
   g.state = 'connecting'
   for (let i = 0; i < 12; i++) {
@@ -174,6 +179,22 @@ async function autoReconnect(g: Gimbal, link: Link) {
   g.state = 'off'; g.pose = null
   g.error = 'Gimbal się rozłączył (wyłączony, za daleko albo połączył się z telefonem).'
   note(g, 'nie udało się połączyć ponownie')
+  keepTrying(g, link)
+}
+// Gimbal wyłączony na chwilę, padł akumulator, ktoś odszedł z komputerem: co 20 s jeszcze jedna próba, najwyżej przez 15 minut.
+// Kończy się, gdy operator sam kliknie „Połącz”, „Rozłącz” albo usunie gimbal.
+const drops = new Map<number, number[]>()
+export const RETRY = { ms: 20000, times: 45 }
+async function keepTrying(g: Gimbal, link: Link) {
+  const ours = () => !link.manual && links.get(g.key) === link && g.state === 'off'
+  g.retrying = true
+  for (let i = 0; i < RETRY.times; i++) {
+    await new Promise(r => setTimeout(r, RETRY.ms))
+    if (!ours()) break
+    if (scan.busy) continue // operator właśnie szuka — próba w tle zajęłaby gimbal
+    try { await attach(g, link); if (g.state === 'on') { link.stale = false; g.reconnects = (g.reconnects || 0) + 1; return } } catch { /* następna za 20 s */ }
+  }
+  if (links.get(g.key) === link) g.retrying = false
 }
 
 // Ponowne połączenie z tym samym gimbalem (bez szukania).
@@ -192,7 +213,7 @@ export function disconnectGimbal(g: Gimbal) {
   link.manual = true; halt(g); pendingGo.delete(g.key)
   try { link.device.gatt.disconnect() } catch {}
   drop(g, link)
-  g.state = 'off'; g.pose = null; g.error = ''
+  g.state = 'off'; g.pose = null; g.error = ''; g.retrying = g.shaky = false; drops.delete(g.key)
   note(g, 'rozłączono ręcznie')
 }
 export function removeGimbal(g: Gimbal) {
@@ -397,7 +418,8 @@ export async function goTo(g: Gimbal, shot: Target) {
   if (link.timer) { halt(g); await sleep(150) }
   const seconds = shotTime(g, shot)
   let f: Frame | null = null
-  for (let i = 0; i < 3 && !f; i++) { f = await send(g, 0x04, CMD.goto, gotoData(shot.yaw, 0, shot.pitch, seconds)).catch(() => null); if (!f) await sleep(200) }
+  // bez potwierdzenia ponawiamy, ale tylko dopóki nie wybrano czegoś nowszego — inaczej kamera wróciłaby do starego ujęcia
+  for (let i = 0; i < 3 && !f; i++) { f = await send(g, 0x04, CMD.goto, gotoData(shot.yaw, 0, shot.pitch, seconds)).catch(() => null); if (fixSeq.get(g.key) !== run) return; if (!f) await sleep(200); if (fixSeq.get(g.key) !== run) return }
   refused(g, f, 'ujęcie')
   if (!f || f.data[0] !== 0) return
   const fMode: FocusMode = shot.focusMode ?? (autoFocusOn(g) && !afBlock(g) ? 'af' : 'go'), zMode: ZoomMode = shot.zoomMode ?? 'go'

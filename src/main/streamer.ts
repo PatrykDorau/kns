@@ -8,6 +8,7 @@ import http from 'node:http'
 import net from 'node:net'
 import fs from 'node:fs'
 import path from 'node:path'
+import { AvSync } from './avsync'
 
 // FFmpeg z paczki ffmpeg-static (w instalatorze rozpakowany obok app.asar).
 function ffmpegPath() {
@@ -79,7 +80,7 @@ const STALL_MS = 12000, START_MS = 25000
 class Streamer extends EventEmitter {
   // proces FFmpeg, podgląd, napisy i stan nadawania
   dir: () => string; proc: any; want: any; state: any; preview: any; audio: any
-  lastText: string; lastStats: number; lastTime: string; statsTimer: any; skipped: number; choked: boolean; owe = 0; switching: any; frameBytes = 0
+  lastText: string; lastStats: number; lastTime: string; statsTimer: any; skipped: number; choked: boolean; owe = 0; switching: any; frameBytes = 0; ahead = 0
   constructor({ dir }) {
     super()
     this.dir = dir
@@ -249,7 +250,7 @@ class Streamer extends EventEmitter {
 
   /* ---------- tryb studia: obraz składa i koduje aplikacja (karta graficzna), dźwięk miksuje aplikacja ---------- */
   // Wejścia FFmpeg: H.264 (gotowe klatki) przez stdin i PCM 48 kHz przez lokalne gniazdo TCP; obraz bez przerabiania,
-  // dźwięk → AAC; oba ze znacznikami czasu „zegara ściennego”, więc zostają zgrane.
+  // dźwięk → AAC. Wspólny początek i zgodność obu osi czasu pilnuje avsync.ts.
   // o.raw — { w, h, format } klatki od aplikacji (koder FFmpeg o.encoder); bez — gotowe H.264 z karty (WebCodecs).
   // o.dry — próba kodera bez wysyłania (test w „Jakości”): bez dźwięku, wynik do nikąd, bez wznawiania.
   async startStudio(o) {
@@ -271,21 +272,21 @@ class Streamer extends EventEmitter {
     const kbps = +o.kbps || 6800
     // czas klatki obrazu = jej numer / kl./s (nie chwila przyjścia przez rurę — ta drga razem z IPC i zegarem Windows).
     // Aplikacja pilnuje, żeby klatek było dokładnie tyle, ile upłynęło czasu (spóźnienie → powtórzona klatka,
-    // pominięcie tutaj → oddane do nadrobienia, „owe”), więc obraz nie rozjeżdża się z dźwiękiem (ten z zegara ściennego).
+    // pominięcie tutaj → oddane do nadrobienia, „owe”), a dźwięk jest dokładany do tej samej osi (avsync.ts).
     const video = o.raw
       ? ['-thread_queue_size', '64', '-f', 'rawvideo', '-pix_fmt', RAW_FMT[o.raw.format], '-s', o.raw.w + 'x' + o.raw.h, '-framerate', String(fps), '-i', 'pipe:0']
       : ['-thread_queue_size', '512', '-fflags', '+genpts', '-probesize', '500000', '-analyzeduration', '0', '-framerate', String(fps), '-f', 'h264', '-i', 'pipe:0']
     const venc = o.raw ? [...studioEncoder(o.encoder, kbps, fps).args, ...(o.raw.format === 'I420' ? BT709 : [])] : ['-c:v', 'copy']
-    const audio = o.dry ? [] : ['-thread_queue_size', '512', '-use_wallclock_as_timestamps', '1', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${port}?listen=1`]
-    // dźwięk: znaczniki z zegara ściennego drgają (paczki PCM przychodzą nierówno) — bez rozciągania próbek (to dawało
-    // „wibracje” wysokości dźwięku); dopasowanie tylko przy rozjeździe > 100 ms (cisza / pominięcie)
-    const aenc = o.dry ? ['-an'] : ['-map', '1:a', '-af', 'aresample=async=1:min_hard_comp=0.100000', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2']
+    const audio = o.dry ? [] : ['-thread_queue_size', '512', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${port}?listen=1`]
+    const aenc = o.dry ? ['-an'] : ['-map', '1:a', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2']
     const out = o.dry ? ['-f', 'null', '-'] : ['-f', 'flv', o.url.replace(/\/$/, '') + '/' + o.key]
     const proc = spawn(ffmpegPath(), ['-hide_banner', '-loglevel', 'info', '-stats', '-stats_period', '1', ...video, ...audio, '-map', '0:v', ...venc, ...aenc, ...out], { windowsHide: true })
     this.owe = 0 // nowy FFmpeg — nowa oś czasu, nic do nadrabiania
     if (o.raw) this.frameBytes = o.raw.format === 'I420' ? o.raw.w * o.raw.h * 3 / 2 : o.raw.w * o.raw.h * 4
     this.proc = proc
-    this.audio = { socket: null, queue: [] }
+    // FFmpeg nie odbiera (komputer albo internet stoi): ponad ~2 s zaległości pomijamy — avsync uzupełni dziurę ciszą
+    const link = this.audio = { socket: null, queue: [], sync: null }
+    link.sync = new AvSync(fps, b => { if (link.socket) link.socket.write(b); else if (link.queue.length < 1000) link.queue.push(b) }, this.ahead)
     proc.stdin.on('error', () => {})
     // dźwięk: łączymy się z FFmpeg, gdy otworzy gniazdo (po wczytaniu początku obrazu)
     const connect = (tries = 0) => {
@@ -339,7 +340,7 @@ class Streamer extends EventEmitter {
     if (this.want.raw) {
       if (b.length !== this.frameBytes) return
       if (stdin.writableLength > this.frameBytes * Math.max(4, (+this.want.fps || 30) / 2)) { this.skipped = (this.skipped || 0) + 1; this.owe++; return }
-      stdin.write(b); this.payBack(); return
+      stdin.write(b); this.audio?.sync?.video(performance.now()); this.payBack(); return
     }
     const bps = (+this.want.kbps || 6800) * 125 // bajty na sekundę obrazu
     if (stdin.writableLength > Math.max(2e6, bps * 4)) { if (!this.choked) { this.choked = true; this.emit('needKey') } }
@@ -347,7 +348,7 @@ class Streamer extends EventEmitter {
       if (stdin.writableLength > Math.max(5e5, bps) || !isKeyFrame(b)) { this.skipped = (this.skipped || 0) + 1; this.owe++; if (this.skipped % 30 === 1) this.emit('needKey'); return }
       this.choked = false
     }
-    stdin.write(b); this.payBack()
+    stdin.write(b); this.audio?.sync?.video(performance.now()); this.payBack()
   }
   // Komputer stał ponad 10 s: tych klatek obrazu nie nadrabiamy, a dźwięk idzie według zegara — bez nowego początku byłby
   // spóźniony o całą przerwę do końca transmisji. Nowy FFmpeg liczy obraz i dźwięk od zera; YouTube łączy dalszy ciąg sam.
@@ -360,11 +361,11 @@ class Streamer extends EventEmitter {
   payBack() { if (this.owe) { this.emit('owe', this.owe); this.owe = 0 } }
   writeAudio(buf) {
     if (!this.want?.studio || !this.audio) return
-    const b = Buffer.from(buf)
-    // FFmpeg nie odbiera (komputer albo internet stoi): ponad ~2 s zaległości pomijamy — stary dźwięk poszedłby spóźniony
-    if (this.audio.socket) { if (this.audio.socket.writableLength < 400000) this.audio.socket.write(b) }
-    else if (this.audio.queue.length < 400) this.audio.queue.push(b) // do ~2 s czekania na połączenie
+    if (this.audio.socket?.writableLength >= 400000) return
+    this.audio.sync.audio(Buffer.from(buf), performance.now())
   }
+  // Dźwięk przychodzi spóźniony za obrazem: o tyle ms go przyspieszyć (także w trakcie — bez przerwy w obrazie).
+  setAhead(ms) { this.ahead = Math.max(0, Math.min(1000, +ms || 0)); this.audio?.sync?.setAhead(this.ahead) }
 
   stop() {
     this.want = null
