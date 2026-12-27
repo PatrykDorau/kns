@@ -23,9 +23,7 @@ const src = computed({
 </script>
 
 <template>
-  <label class="desk-ann-src" :title="look ? 'Tylko w tym presecie. Ustawienie dla wszystkich — zakładka „Ogłoszenia” pod pulpitem.' : 'Zdjęcie, film (gra z dźwiękiem, gdy scena jest na wizji), prezentacja (slajdy zmieniają się same, jeśli ma „automatycznie”) albo napis z Biblioteki Streamu'">
-    <span>{{ text || (look ? 'Zamiast ogłoszeń (ten preset):' : 'Zamiast ogłoszeń:') }}</span>
-    <select v-model="src" aria-label="Co pokazać w miejscu ogłoszeń">
+  <label class="fld desk-ann-src" :title="look ? 'Tylko w tym presecie. Ustawienie dla wszystkich — zakładka „Ogłoszenia” pod pulpitem.' : 'Zdjęcie, film (gra z dźwiękiem, gdy scena jest na wizji), prezentacja (slajdy zmieniają się same, jeśli ma „automatycznie”) albo napis z Biblioteki Streamu'"><span>{{ text || 'Zamiast ogłoszeń' }}</span><select v-model="src" aria-label="Co pokazać w miejscu ogłoszeń">
       <option v-if="look || scene === 'loop'" value="">jak ogólne ({{ general }})</option>
       <option :value="look || scene === 'loop' ? 'app' : ''">ogłoszenia z aplikacji</option>
       <option v-for="it in list" :key="it.id" :value="it.id">{{ label(it) }} ({{ mediaKind(it) }})</option>

@@ -22,11 +22,10 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
     <h4 class="prep-h">Układ</h4>
     <LayoutPick kind="end" :look="en" field="layout" :options="END_LAYOUTS" />
     <div v-if="en.layout === 'image'" class="desk-opt-group">
-      <small class="muted">Grafika</small>
-      <select v-model="en.pic" aria-label="Grafika na Koniec">
+      <label class="fld"><span>Grafika</span><select v-model="en.pic" aria-label="Grafika na Koniec">
         <option value="">— wybierz grafikę —</option>
         <option v-for="it in images" :key="it.id" :value="it.id">{{ label(it) }}</option>
-      </select>
+      </select></label>
       <button class="small" title="Grafika z dysku — trafi też do Biblioteki" @click="addPic">Z dysku…</button>
     </div>
     <h4 v-if="en.layout !== 'image'" class="prep-h">Tło i kolory</h4>
@@ -34,13 +33,13 @@ async function addPic() { const before = new Set(mediaList.value.map(x => x.id))
     <TextColor v-if="en.layout !== 'image'" :look="en" />
     <h4 v-if="en.layout !== 'image'" class="prep-h">Treść</h4>
     <div v-if="en.layout !== 'image'" class="desk-opt-group desk-cd-text">
-      <label>Napis <input v-model="en.title" maxlength="60"></label>
-      <label>Podpis <input v-model="en.sub" maxlength="90"></label>
+      <label class="fld"><span>Napis</span><input v-model="en.title" maxlength="60"></label>
+      <label class="fld"><span>Podpis</span><input v-model="en.sub" maxlength="90"></label>
       <template v-if="en.layout === 'link' || en.layout === 'web'">
-        <label>{{ en.layout === 'web' ? 'Adres strony' : 'Link w kodzie' }} <input v-model="en.link" type="url" maxlength="300" :placeholder="en.layout === 'web' ? 'np. naszastrona.pl' : 'np. linktr.ee/…'"></label>
-        <label>{{ en.layout === 'web' ? 'Nad adresem' : 'Pod kodem' }} <input v-model="en.linkLabel" maxlength="40"></label>
+        <label class="fld"><span>{{ en.layout === 'web' ? 'Adres strony' : 'Link w kodzie' }}</span><input v-model="en.link" type="url" maxlength="300" :placeholder="en.layout === 'web' ? 'np. naszastrona.pl' : 'np. linktr.ee/…'"></label>
+        <label class="fld"><span>{{ en.layout === 'web' ? 'Nad adresem' : 'Pod kodem' }}</span><input v-model="en.linkLabel" maxlength="40"></label>
       </template>
-      <label v-if="['edit', 'invite', 'panel', 'thanks', 'link', 'web'].includes(en.layout)">{{ en.layout === 'invite' ? 'Nad napisem' : 'Nazwa' }} <input v-model="en.brand" maxlength="40"></label>
+      <label class="fld" v-if="['edit', 'invite', 'panel', 'thanks', 'link', 'web'].includes(en.layout)"><span>{{ en.layout === 'invite' ? 'Nad napisem' : 'Nazwa' }}</span><input v-model="en.brand" maxlength="40"></label>
       <button class="small" title="Przywróć domyślny wygląd" @click="Object.assign(en, END_DEFAULT)">Domyślny</button>
     </div>
     <p class="desk-help">Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo.</p>

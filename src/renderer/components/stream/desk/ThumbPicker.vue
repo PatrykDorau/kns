@@ -72,8 +72,7 @@ const sent = computed(() => !!(chosen.value && svc.value && thumbOf(chosen.value
                 <p class="th-muted">Najlepiej 1280×720. Inne proporcje zostaną przycięte do 16:9. Obraz jest tylko dla tego nabożeństwa.</p>
               </template>
               <template v-else>
-                <label class="th-field">Napis na miniaturze
-                  <input :value="own?.text || ''" maxlength="90" :placeholder="svc.sermonTitle || svc.passage || svc.speaker || 'Nabożeństwo'" @change="mine({ text: ($event.target as HTMLInputElement).value })">
+                <label class="fld th-field"><span>Napis na miniaturze</span><input :value="own?.text || ''" maxlength="90" :placeholder="svc.sermonTitle || svc.passage || svc.speaker || 'Nabożeństwo'" @change="mine({ text: ($event.target as HTMLInputElement).value })">
                 </label>
                 <div class="th-row" role="group" aria-label="Kolor miniatury">
                   <button v-for="[id, name, bg] in THUMB_COLORS" :key="id" class="desk-swatch" :class="{ on: look.color === id }" :style="{ background: bg }" :title="name" :aria-label="'Kolor: ' + name" :aria-pressed="look.color === id" @click="set({ color: id })"></button>

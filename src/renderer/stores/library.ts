@@ -126,6 +126,8 @@ export const bibleOpen = ref(false)
 export const bibleBuiltin = shallowRef(null)
 export const bibleOwn = shallowRef([null, null]) // wczytane z plików na tym komputerze
 export const bibles = computed(() => [bibleOwn.value[0], bibleOwn.value[1], bibleBuiltin.value].filter(Boolean))
+// wybrany przekład — jeden dla Rzutnika i Streamu
+export const bibleNow = computed(() => bibles.value.find(b => b.name === settings.bibleName) || bibles.value[0] || null)
 export let bibleLoaded = false
 // główny: własny, a gdy go nie ma — dołączony; drugi: drugi własny albo dołączony
 function pickBibles() { const [a, b] = bibleOwn.value, all = [a, b, bibleBuiltin.value].filter(Boolean); bible.value = all[0] || null; bible2.value = all[1] || null }
@@ -138,14 +140,16 @@ export async function loadBible() {
   }
   return bible.value
 }
-// slot: 0 — główny przekład, 1 — drugi
-export async function importBible(slot: 0 | 1 = 0) {
+// Wczytuje przekład z pliku: ten sam (nowsza wersja) zastępuje, inny zajmuje wolne miejsce.
+export async function importBible() {
   const file = await api.biblePick()
   if (!file) return null
-  const data = parseBibleXml(file.text, file.name)
+  if (file.error) throw new Error(file.error)
+  const data = file.data || parseBibleXml(file.text, file.name)
   const known = data.books.filter(b => b.index >= 0).length
   if (known < 20) throw new Error(`Rozpoznano tylko ${known} ksiąg z ${data.books.length} — ten plik nie wygląda na pełną Biblię.`)
   await loadBible()
+  const same = bibleOwn.value.findIndex(b => b?.name === data.name), slot = same >= 0 ? same : bibleOwn.value[0] ? 1 : 0
   bibleOwn.value = slot ? [bibleOwn.value[0], data] : [data, bibleOwn.value[1]]
   pickBibles()
   await api.saveStore(slot ? 'bible2' : 'bible', data)
@@ -157,7 +161,7 @@ export async function dropBible(slot: 0 | 1) {
   pickBibles()
   await api.saveStore('bible', bibleOwn.value[0] || {}); await api.saveStore('bible2', bibleOwn.value[1] || {})
 }
-export function addPassage(ref, perSlide = 2, source = null, which = bible.value) {
+export function addPassage(ref, perSlide = 2, source = null, which = bibleNow.value) {
   const r = parseRef(ref)
   if (!r) return { error: 'Nie rozpoznaję odnośnika — wpisz np. J 3,16–21.' }
   const verses = passage(which, r)

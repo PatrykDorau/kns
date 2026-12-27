@@ -4,6 +4,7 @@ import Icon from '@/components/common/Icon.vue'
 import Brand from '@/components/common/Brand.vue'
 import AskDialog from '@/components/common/AskDialog.vue'
 import GoogleRelogin from '@/components/common/GoogleRelogin.vue'
+import LoginWait from '@/components/common/LoginWait.vue'
 import Control from '@/components/display/Control.vue'
 import KidsCallBanner from '@/components/display/KidsCallBanner.vue'
 import QaScreenBanner from '@/components/display/QaScreenBanner.vue'
@@ -195,6 +196,7 @@ const TILES = [
   <QaScreenBanner />
   <AskDialog />
   <GoogleRelogin />
+  <LoginWait />
 </template>
 
 <style scoped>

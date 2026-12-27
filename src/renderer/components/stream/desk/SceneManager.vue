@@ -23,7 +23,7 @@ function add() {
   error.value = was ? 'Zapisana. Pasek jest pełny, więc ukryj inną scenę, żeby ją na nim pokazać.' : ''
 }
 async function drop(id: string) { if (await ask('Usunąć scenę „' + sceneName(id) + '”?', { ok: 'Usuń', danger: true })) dropMyScene(id) }
-function go(id: string) { pickScene(id); emit('close') }
+function go(id: string) { if (!bar.value.includes(id) && !full.value) barToggle(id); pickScene(id); emit('close') } // używana scena wchodzi na pasek na stałe
 const val = (e: Event) => (e.target as HTMLInputElement).value
 </script>
 
@@ -35,8 +35,8 @@ const val = (e: Event) => (e.target as HTMLInputElement).value
         <form class="scm-new" @submit.prevent="add">
           <p><b>Nowa scena z podglądu</b><small>Zapisze to, co teraz na podglądzie ({{ now }}): nakładki, okienka, materiał i treść.</small></p>
           <div class="scm-row">
-            <input v-model="name" maxlength="30" placeholder="Nazwa, np. Kamera, uwielbienie" aria-label="Nazwa nowej sceny" aria-describedby="scm-err" @input="error = ''">
-            <select v-if="shots.length" v-model="shot" aria-label="Ujęcie gimbala"><option value="">ujęcie bez zmian</option><option v-for="s in shots" :key="s" :value="s">{{ s }}</option></select>
+            <label class="fld"><span>Nazwa nowej sceny</span><input v-model="name" maxlength="30" placeholder="np. Kamera, uwielbienie" aria-describedby="scm-err" @input="error = ''"></label>
+            <label v-if="shots.length" class="fld"><span>Ujęcie kamery</span><select v-model="shot"><option value="">bez zmian</option><option v-for="s in shots" :key="s" :value="s">{{ s }}</option></select></label>
             <button class="primary" type="submit"><Icon name="plus" />Dodaj</button>
           </div>
           <p id="scm-err" class="scm-err" aria-live="polite">{{ error }}</p>
@@ -53,8 +53,8 @@ const val = (e: Event) => (e.target as HTMLInputElement).value
             <button v-if="myScene(id)" class="iconbtn" :aria-expanded="open === id" title="Zmień" :aria-label="'Zmień: ' + sceneName(id)" @click="open = open === id ? '' : id"><Icon name="gear" /></button>
             <button class="small" @click="go(id)">Na podgląd</button>
             <div v-if="open === id && myScene(id)" class="scm-edit">
-              <input :value="myScene(id)!.name" maxlength="30" aria-label="Nazwa sceny" @change="val($event).trim() && editMyScene(id, { name: val($event).trim() })">
-              <select :value="myScene(id)!.shot || ''" aria-label="Ujęcie gimbala" @change="editMyScene(id, { shot: val($event) })"><option value="">ujęcie bez zmian</option><option v-if="myScene(id)!.shot && !shots.includes(myScene(id)!.shot!)" :value="myScene(id)!.shot">{{ myScene(id)!.shot }} (brak)</option><option v-for="s in shots" :key="s" :value="s">{{ s }}</option></select>
+              <label class="fld"><span>Nazwa sceny</span><input :value="myScene(id)!.name" maxlength="30" @change="val($event).trim() && editMyScene(id, { name: val($event).trim() })"></label>
+              <label class="fld"><span>Ujęcie kamery</span><select :value="myScene(id)!.shot || ''" @change="editMyScene(id, { shot: val($event) })"><option value="">bez zmian</option><option v-if="myScene(id)!.shot && !shots.includes(myScene(id)!.shot!)" :value="myScene(id)!.shot">{{ myScene(id)!.shot }} (brak)</option><option v-for="s in shots" :key="s" :value="s">{{ s }}</option></select></label>
               <button class="small" title="Zastąp wygląd tej sceny tym, co teraz na podglądzie" @click="updateMyScene(id)"><Icon name="check" />Zapisz obecny podgląd</button>
               <button class="small" @click="copyMyScene(id)"><Icon name="copy" />Kopia</button>
               <button class="small danger" @click="drop(id)"><Icon name="x" />Usuń</button>
@@ -73,7 +73,7 @@ const val = (e: Event) => (e.target as HTMLInputElement).value
 .scm small { display: block; color: var(--muted); font-size: 12.5px; }
 .scm-new { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--panel2); }
 .scm-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.scm-row input { flex: 1 1 220px; }
+.scm-row .fld:first-child { flex: 1 1 220px; }
 .scm-row button { display: inline-flex; align-items: center; gap: 6px; }
 .scm-err { font-size: 13px; color: var(--accent); }
 .scm-err:empty { display: none; }
@@ -84,5 +84,5 @@ const val = (e: Event) => (e.target as HTMLInputElement).value
 .scm-name { flex: 1; min-width: 0; }
 .scm-list .iconbtn { width: 30px; height: 30px; }
 .scm-edit { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; padding: 4px 0 8px 48px; }
-.scm-edit input { flex: 1 1 180px; }
+.scm-edit .fld:first-child { flex: 1 1 180px; }
 </style>

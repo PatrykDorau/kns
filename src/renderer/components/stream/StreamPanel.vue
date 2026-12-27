@@ -262,8 +262,7 @@ onBeforeUnmount(() => {
                 <p v-if="cuePushed" class="cue-state" :class="{ none: cuePushed.error || !cuePushed.sent }" :title="cuePushed.error || 'Telefony, które na ekranie Kamera włączyły „Sygnały jako powiadomienie” (także zegarki)'">{{ cuePushed.error ? 'Powiadomienie: ' + cuePushed.error : 'Powiadomienia: ' + cuePushed.sent + (cuePushed.sent === 1 ? ' telefon' : ' telefony') }}</p>
                 <p v-if="quota?.limit" class="cue-quota" :class="{ low: quota.left < 30 }" title="Darmowa usługa przesyłania sygnałów (ntfy) ma dzienny limit wiadomości na jedno łącze internetowe. Liczą się sygnały i potwierdzenia z telefonów w tej samej sieci.">Wysłane dziś: {{ quota.used }} z {{ quota.limit }}</p>
               </template>
-              <label class="desk-field">Kamera kamerzysty
-                <select v-model.number="settings.camInput" aria-label="Wejście ATEM z kamerą kamerzysty">
+              <label class="fld desk-field"><span>Kamera kamerzysty</span><select v-model.number="settings.camInput" aria-label="Wejście ATEM z kamerą kamerzysty">
                   <option :value="0">sygnały tylko ręcznie</option>
                   <option v-if="camMissing" :value="settings.camInput">wejście {{ settings.camInput }}</option>
                   <option v-for="i in atemInputs" :key="i.id" :value="i.id">{{ i.name }}</option>
@@ -299,9 +298,9 @@ onBeforeUnmount(() => {
             <Countdown compact />
             <div v-if="!services.length" class="empty">Nie ma zaplanowanego nabożeństwa. Tworzy je służba „Organizacja nabożeństw”.</div>
             <template v-else>
-              <select v-model="serviceId" aria-label="Nabożeństwo">
+              <label class="fld"><span>Nabożeństwo</span><select v-model="serviceId">
                 <option v-for="s in sortedServices" :key="s.id" :value="s.id">{{ prettyDate(s.date) }}{{ s.sermonTitle ? ' · ' + s.sermonTitle : '' }}</option>
-              </select>
+              </select></label>
               <div v-if="!fields.length && !program.length" class="empty">To nabożeństwo nie ma jeszcze wpisanych informacji.</div>
               <div v-if="program.length" class="info">
                 <div class="labelrow">

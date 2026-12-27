@@ -216,14 +216,14 @@ onMounted(() => {
           <p v-if="!canEdit" class="note">Tylko podgląd — wydarzenia zmieniają osoby z prawem edycji.</p>
           <fieldset class="plainset" :disabled="!canEdit">
             <div class="grid2">
-              <div><label for="evType">Rodzaj</label>
+              <div class="fld"><label for="evType">Rodzaj</label>
                 <select id="evType" v-model="draft.type" @focus="lastType = draft.type" @change="typeChanged"><option v-for="t in eventTypes" :key="t.id" :value="t.id">{{ t.name }}</option></select></div>
-              <div><label for="evTitle">Nazwa *</label><input id="evTitle" v-model="draft.title" type="text" :class="{ invalid: !draft.title.trim() }"></div>
-              <div><label for="evDate">Data *</label><input id="evDate" v-model="draft.date" type="date"></div>
-              <div><label for="evTime">Godzina</label><input id="evTime" v-model="draft.time" type="time"></div>
+              <div class="fld"><label for="evTitle">Nazwa *</label><input id="evTitle" v-model="draft.title" type="text" :class="{ invalid: !draft.title.trim() }"></div>
+              <div class="fld"><label for="evDate">Data *</label><input id="evDate" v-model="draft.date" type="date"></div>
+              <div class="fld"><label for="evTime">Godzina</label><input id="evTime" v-model="draft.time" type="time"></div>
             </div>
-            <label for="evPlace">Miejsce</label><input id="evPlace" v-model="draft.place" type="text">
-            <label for="evDesc">Opis</label><textarea id="evDesc" v-model="draft.description" class="short" placeholder="Co, dla kogo, co przygotować…"></textarea>
+            <div class="fld"><label for="evPlace">Miejsce</label><input id="evPlace" v-model="draft.place" type="text"></div>
+            <div class="fld"><label for="evDesc">Opis</label><textarea id="evDesc" v-model="draft.description" class="short" placeholder="Co, dla kogo, co przygotować…"></textarea></div>
             <label class="checkrow"><input v-model="isPublic" type="checkbox">Widoczne dla gości (bez konta)</label>
             <h2 class="sub">Program</h2>
             <ProgramEditor :items="draft.program" :start="draft.time || '00:00'" :template="typeOf(draft.type).program || []" @fill="fillProgram" />

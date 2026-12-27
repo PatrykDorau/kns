@@ -47,12 +47,12 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
   <div class="am" v-bind="$attrs" :class="['am-' + level, { 'am-fold': folded }]" role="group" aria-label="Dźwięk transmisji">
     <!-- zwinięty: sam wskaźnik, stan i odsłuch w jednym wierszu — więcej miejsca na podgląd i wizję -->
     <button type="button" class="am-tog" :aria-expanded="!folded" :title="folded ? 'Rozwiń dźwięk (mikrofon, wzmocnienie, słuchawki)' : 'Zwiń dźwięk do jednego wiersza — więcej miejsca na podgląd i wizję'" @click="settings.audioFolded = !folded"><Icon :name="folded ? 'down' : 'up'" /></button>
-    <label class="am-src" title="Źródło dźwięku — zmiana także w trakcie transmisji, bez przerwy"><Icon name="volume" />
-      <select :value="settings.studioAudio" aria-label="Źródło dźwięku (mikrofon)" @change="chooseAudio(($event.target as HTMLSelectElement).value)">
+    <div class="am-src" title="Źródło dźwięku — zmiana także w trakcie transmisji, bez przerwy"><Icon name="volume" />
+      <label class="fld"><span>Źródło dźwięku</span><select :value="settings.studioAudio" @change="chooseAudio(($event.target as HTMLSelectElement).value)">
         <option value="">bez mikrofonu (tylko muzyka)</option>
         <option v-if="missing" :value="settings.studioAudio">{{ settings.studioAudio }} (niepodłączony)</option>
         <option v-for="d in studioDevices.audio" :key="d.deviceId" :value="d.label">{{ d.label || 'Mikrofon' }}</option>
-      </select></label>
+      </select></label></div>
     <div class="am-bar" role="meter" :aria-valuenow="Math.round(studio.audioDb)" aria-valuemin="-60" aria-valuemax="0" aria-label="Poziom dźwięku w dB" title="Cały dźwięk transmisji: mikrofon i muzyka razem — lewy i prawy kanał">
       <div v-for="(c, i) in chans" :key="c" class="am-ch">
         <span class="am-l">{{ c }}</span>
@@ -78,12 +78,11 @@ const folded = computed(() => settings.audioFolded ?? settings.deskLayout === 'c
     </div>
     <div class="am-mon" :class="{ on: studio.monitor }" role="group" aria-label="Odsłuch">
       <button type="button" class="am-mon-btn" :aria-pressed="studio.monitor" title="Odsłuch — słyszysz w słuchawkach dokładnie to, co idzie na stream (mikser, muzyka, filmy). Nie zmienia dźwięku transmisji." @click="setMonitor(!studio.monitor)"><Icon name="headphones" /><span class="am-mon-t">{{ studio.monitor ? 'Odsłuch włączony' : 'Odsłuch' }}</span></button>
-      <span class="am-mon-l">Wyjście</span>
-      <select :value="settings.monitorOut || ''" aria-label="Wyjście odsłuchu (słuchawki)" title="Gdzie grać odsłuch — wybierz słuchawki" @change="setMonitorOut(($event.target as HTMLSelectElement).value)">
+      <label class="fld"><span>Wyjście odsłuchu</span><select :value="settings.monitorOut || ''" title="Gdzie grać odsłuch — wybierz słuchawki" @change="setMonitorOut(($event.target as HTMLSelectElement).value)">
         <option value="">domyślne wyjście</option>
         <option v-if="outMissing" :value="settings.monitorOut">{{ settings.monitorOut }} (niepodłączone)</option>
         <option v-for="d in outs" :key="d.deviceId" :value="d.label">{{ d.label || 'Wyjście dźwięku' }}</option>
-      </select>
+      </select></label>
       <input type="range" min="0" max="100" step="1" :value="monVol" :aria-label="'Głośność odsłuchu ' + monVol + '%'" :title="'Głośność odsłuchu: ' + monVol + '%'" @input="setMonitorVol(+($event.target as HTMLInputElement).value / 100)">
     </div>
   </div>

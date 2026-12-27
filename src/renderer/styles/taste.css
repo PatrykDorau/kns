@@ -74,3 +74,19 @@ main.stream .desk { margin: 0; }
 main.stream .desk-stage { border: 0; border-radius: 0; }
 main.stream > section:first-child:has(.desk.cols) { padding: 10px 4px 0 14px; }
 @media (max-width: 1100px) { .desk:not(.cols) .desk-main > .desk-right:not(.rail) { padding: 14px; } }
+
+/* ---------- pole z etykietą na górnej krawędzi: <label class="fld"><span>Nazwa</span><input></label> (albo div z label for) ---------- */
+.fld, .modal .fld, .props .fld, .desk .fld { position: relative !important; display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin: 7px 0 0 !important; padding: 0; }
+.fld > input, .fld > select, .fld > textarea { flex: 1 1 auto; min-width: 0; width: 100%; margin: 0 !important; }
+.fld > span:first-child, .fld > label:first-child, .modal .fld > label:first-child, .props .fld > label:first-child {
+  position: absolute; z-index: 1; top: -7px; left: 9px; display: block; width: auto; min-width: 0; max-width: calc(100% - 18px); margin: 0 !important; padding: 0 5px; overflow: hidden;
+  border-radius: 4px; background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 600; line-height: 14px; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap;
+}
+.fld > span:first-child small { font-size: 10.5px; font-weight: 400; opacity: .85; }
+.fld:focus-within > span:first-child, .fld:focus-within > label:first-child { color: var(--accent) !important; }
+div.fld, .modal .fld:not(.fit), .props .fld { display: flex !important; }
+.modal .fld, .props .fld { margin-top: 13px !important; }
+.row2 > .fld, .st-grid2 > .fld, .desk-grid > .fld { margin-top: 8px !important; }
+
+.fld.st-grow, .sp-row > .fld.st-grow, .tx-row > .fld, .am-src > .fld { flex: 1 1 auto; min-width: 0; }
+.am-fold .am-mon .fld { display: none !important; }

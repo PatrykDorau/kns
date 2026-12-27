@@ -204,6 +204,18 @@ export function pickPreset(p: Preset) {
   if (p.kind === 'qr') studio.preview.qr = true
   if (studio.direct) { sendOverlay(p.kind); onAirPreset(p.kind) }
 }
+// Punkt przebiegu: plansza z wybranym presetem i własną zawartością w miejscu ogłoszeń. Preset zostaje bez zmian —
+// różnica siedzi tylko w bieżącym wyglądzie (runStep), a zwykły wybór sceny albo presetu ją zdejmuje.
+export const BOARD: Record<string, 'cd' | 'end' | 'life'> = { countdown: 'cd', end: 'end', life: 'life' }
+const LOOK_KEY = { cd: 'cdLook', end: 'endLook', life: 'lifeLook' } as const
+export function boardForStep(scene: string, id = '', own?: { annSrc?: string, annOnly?: string[] }) {
+  const kind = BOARD[scene]
+  if (!kind) return
+  const p = (settings.studioPresets || []).find(x => x.kind === kind && x.id === (id || settings.presetOn?.[kind]))
+  if (p) { writeLook(kind, p.data); settings.presetOn = { ...settings.presetOn, [kind]: p.id } }
+  if (own) settings[LOOK_KEY[kind]] = { ...settings[LOOK_KEY[kind]], ...own, runStep: true }
+}
+export function dropStepBoard(scene: string) { const kind = BOARD[scene]; if (kind && settings[LOOK_KEY[kind]]?.runStep) { const { annOnly, annSrc, runStep, ...rest } = settings[LOOK_KEY[kind]]; settings[LOOK_KEY[kind]] = rest; boardForStep(scene) } }
 export function stepBanner(d: number) { studio.bannerPv += d }
 // nakładka na wizję — sama, reszta wizji bez zmian
 export function sendOverlay(kind: PresetKind) {

@@ -43,7 +43,8 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
 </script>
 
 <template>
-  <div v-if="anyOverlay" class="desk-ovl">
+  <div v-if="anyOverlay" class="desk-ovl ovl-frame">
+  <div class="ovl-items">
     <small class="desk-lbl">Nakładki</small>
     <button v-if="on('musicTag')" class="ovl-btn" :class="{ live: studio.program.musicTag, on: studio.program.musicTag }" :aria-pressed="!!studio.program.musicTag"
             title="Plakietka z tytułem i wykonawcą (i kodem QR, gdy utwór ma link) — od razu na wizji, widać ją tylko, gdy gra podkład" @click="toggleMusicTag"><Icon name="music" />Teraz gra</button>
@@ -84,11 +85,15 @@ function addPick(e: Event) { const el = e.target as HTMLSelectElement, v = el.va
     </span>
     <button v-if="on('end') && showBn" class="ovl-btn" :class="{ on: studio.preview.endOvl, live: studio.program.endOvl && air('end') }" :aria-pressed="!!studio.preview.endOvl" title="Baner na obrazie z kamery: napis i kod QR — na podgląd; drugi klik zdejmuje od razu" @click="toggleOverlay(bnOn, setEndOverlay, 'endOvl')"><Icon name="image" />Baner</button>
     <button v-if="on('qr') && showQr" class="ovl-btn" :class="{ on: studio.preview.qr, live: studio.program.qr && air('qr') }" :aria-pressed="!!studio.preview.qr" title="Kod QR z własnym linkiem — na podgląd; drugi klik zdejmuje od razu" @click="qrOn ? setQr(false) : studio.preview.qr = true"><Icon name="qr" />Kod QR</button>
+  </div>
     <button v-if="hidden || more" class="ovl-more" :aria-expanded="more" :title="more ? 'Schowaj rzadziej używane nakładki' : 'Modlitwa, PIP, Baner, Kod QR'" @click="settings.ovlMore = !more">{{ more ? 'Mniej' : 'Więcej' }}<Icon :name="more ? 'up' : 'down'" /></button>
   </div>
 </template>
 
 <style scoped>
+.ovl-frame { flex-wrap: nowrap !important; align-items: flex-start !important; }
+.ovl-items { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ovl-frame > .ovl-more { flex: none; min-height: 34px; min-width: 84px; justify-content: center; }
 .ovl-more { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px dashed var(--line) !important; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; }
 .ovl-more:hover { color: var(--text); }
 .ovl-more :deep(svg) { width: 13px; height: 13px; }

@@ -54,8 +54,7 @@ const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.
     <TextColor :look="cd" />
     <h4 class="prep-h">Treść</h4>
     <div v-if="cd.layout === 'arch'" class="desk-opt-group">
-      <small class="muted">W łuku</small>
-      <select v-model="cd.photo" aria-label="Co w łuku">
+      <label class="fld"><span>W łuku</span><select v-model="cd.photo" aria-label="Co w łuku">
         <optgroup label="Gotowe">
           <option value="">Góry</option>
           <option value="@camera">Kamera</option>
@@ -63,7 +62,7 @@ const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.
         <optgroup v-if="images.length" label="Grafiki z Biblioteki">
           <option v-for="it in images" :key="it.id" :value="it.id">{{ label(it) }}</option>
         </optgroup>
-      </select>
+      </select></label>
       <PhotoPicker :model-value="cd.photo?.startsWith('@') ? '' : cd.photo" text="Zdjęcie z Materiałów…" @update:model-value="cd.photo = $event" />
     </div>
     <div v-if="content" class="desk-opt-group">
@@ -72,8 +71,7 @@ const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.
       <button :class="{ on: cd.show === 'text' }" title="Własny duży napis zamiast ogłoszeń" @click="cd.show = 'text'">Napis</button>
       <AnnSource v-if="cd.show !== 'text'" scene="all" :look="cd" />
       <template v-if="cd.layout === 'split'">
-        <small class="muted">Z lewej</small>
-        <select v-model="cd.photo" aria-label="Co z lewej">
+        <label class="fld"><span>Z lewej</span><select v-model="cd.photo" aria-label="Co z lewej">
           <optgroup label="Gotowe">
             <option value="">Szczyt</option>
             <option value="@sketch">Szkic</option>
@@ -83,16 +81,16 @@ const subLabel = computed(() => cd.layout === 'line' ? 'Napis na osi' : content.
           <optgroup v-if="images.length" label="Grafiki z Biblioteki">
             <option v-for="it in images" :key="it.id" :value="it.id">{{ label(it) }}</option>
           </optgroup>
-        </select>
+        </select></label>
         <PhotoPicker :model-value="cd.photo?.startsWith('@') ? '' : cd.photo" text="Zdjęcie z Materiałów…" @update:model-value="cd.photo = $event" />
       </template>
     </div>
     <div class="desk-opt-group desk-cd-text">
-      <label>Napis przy zegarze <input v-model="cd.title" maxlength="40"></label>
-      <label>Po zerze <input v-model="cd.done" maxlength="40"></label>
-      <label v-if="showSub">{{ subLabel }} <input v-model="cd.sub" maxlength="90"></label>
-      <label v-if="fields.brand">Nazwa <input v-model="cd.brand" maxlength="40"></label>
-      <label v-if="fields.foot">Stopka <input v-model="cd.foot" maxlength="90"></label>
+      <label class="fld"><span>Napis przy zegarze</span><input v-model="cd.title" maxlength="40"></label>
+      <label class="fld"><span>Po zerze</span><input v-model="cd.done" maxlength="40"></label>
+      <label class="fld" v-if="showSub"><span>{{ subLabel }}</span><input v-model="cd.sub" maxlength="90"></label>
+      <label class="fld" v-if="fields.brand"><span>Nazwa</span><input v-model="cd.brand" maxlength="40"></label>
+      <label class="fld" v-if="fields.foot"><span>Stopka</span><input v-model="cd.foot" maxlength="90"></label>
       <button class="small" title="Przywróć domyślny wygląd" @click="Object.assign(cd, CD_DEFAULT)">Domyślny</button>
     </div>
     <p class="desk-help">Puste pole nic nie pokazuje.<template v-if="fields.foot"> {nabożeństwo} wstawia najbliższe nabożeństwo.</template></p>

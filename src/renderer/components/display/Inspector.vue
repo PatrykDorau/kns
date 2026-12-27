@@ -82,18 +82,16 @@ function dropEntry(i) {
     </div>
     <textarea id="tText" v-model="selected.text" placeholder="Wpisz tekst…"></textarea>
     <div v-if="selected.text.includes(COUNTDOWN)" class="cd-box">
-      <label for="cdMode">Odliczanie do</label>
-      <select id="cdMode" v-model="selected.countMode">
+      <div class="fld"><label for="cdMode">Odliczanie do</label><select id="cdMode" v-model="selected.countMode">
         <option value="service">najbliższego nabożeństwa{{ nextServiceStart ? ' (' + startLabel + ')' : '' }}</option>
         <option value="minutes">za podaną liczbę minut</option>
-      </select>
+      </select></div>
       <div v-if="selected.countMode === 'minutes'" class="row2">
-        <div><label for="cdMin">Minut</label><input id="cdMin" v-model.number="selected.minutes" type="number" min="1" max="600"></div>
+        <div class="fld"><label for="cdMin">Minut</label><input id="cdMin" v-model.number="selected.minutes" type="number" min="1" max="600"></div>
         <div><label>&nbsp;</label><button class="wide" @click="startCountdown"><Icon name="play" />{{ selected.target ? 'Od nowa' : 'Start' }}</button></div>
       </div>
       <p v-if="selected.countMode === 'service' && !nextServiceStart" class="note bad">Nie ma zaplanowanego nabożeństwa — odliczanie pokaże kreski.</p>
-      <label for="cdEnd">Tekst po zakończeniu</label>
-      <input id="cdEnd" v-model="selected.endText" type="text" placeholder="np. Zaraz zaczynamy!">
+      <div class="fld"><label for="cdEnd">Tekst po zakończeniu</label><input id="cdEnd" v-model="selected.endText" type="text" placeholder="np. Zaraz zaczynamy!"></div>
     </div>
     <p v-else class="note">Wpisz <b>{{ COUNTDOWN }}</b> w treść, żeby pokazać odliczanie czasu.</p>
     <TextStyle :model="selected" />
@@ -106,8 +104,8 @@ function dropEntry(i) {
       <p>{{ nextIdx >= 0 ? verses(selected)[nextIdx] : 'To ostatni slajd tej pieśni.' }}</p>
     </div>
     <div class="row-num">
-      <div><label for="sNum">Numer</label><input id="sNum" v-model="selected.number" type="text" inputmode="numeric"></div>
-      <div><label for="sTitle">Tytuł</label><input id="sTitle" v-model="selected.title" type="text"></div>
+      <div class="fld"><label for="sNum">Numer</label><input id="sNum" v-model="selected.number" type="text" inputmode="numeric"></div>
+      <div class="fld"><label for="sTitle">Tytuł</label><input id="sTitle" v-model="selected.title" type="text"></div>
     </div>
     <div v-if="inService" class="sorder" :class="{ on: orderOn }">
       <div class="sorder-h"><label>Kolejność na to nabożeństwo</label></div>
@@ -176,11 +174,10 @@ function dropEntry(i) {
     <label class="check"><input type="checkbox" :checked="selected.auto !== false" @change="selected.auto = ($event.target as HTMLInputElement).checked"> Przełączaj slajdy automatycznie</label>
     <p class="note">Prezentacje importują się z wyłączonym automatem. Po wyłączeniu pętla czeka — slajdy zmieniasz strzałkami pod podglądem, klawiszami <kbd>↓</kbd> <kbd>↑</kbd> albo klikając slajd na liście.</p>
 
-    <label for="lTrans">Przejście między slajdami</label>
-    <select id="lTrans" v-model="selected.transition">
+    <div class="fld"><label for="lTrans">Przejście między slajdami</label><select id="lTrans" v-model="selected.transition">
       <option value="fade">Przenikanie</option>
       <option value="none">Brak (ostre cięcie)</option>
-    </select>
+    </select></div>
     <template v-if="selected.transition !== 'none'">
       <label for="lFade">Czas przejścia: {{ secondsLabel(selected.fadeMs) }}</label>
       <input id="lFade" v-model.number="selected.fadeMs" type="range" min="100" max="3000" step="50">
@@ -190,32 +187,28 @@ function dropEntry(i) {
     <input id="lVol" v-model.number="selected.volume" type="range" min="0" max="1" step="0.05">
 
     <template v-if="loopCandidates.length">
-      <label for="lAdd">Dodaj z Biblioteki</label>
-      <select id="lAdd" @change="addToLoop">
+      <div class="fld"><label for="lAdd">Dodaj z Biblioteki</label><select id="lAdd" @change="addToLoop">
         <option value="">Wybierz…</option>
         <option v-for="c in loopCandidates" :key="c.id" :value="c.id" :disabled="c.missing">{{ KIND[c.type] }}: {{ label(c) }}</option>
-      </select>
+      </select></div>
     </template>
   </template>
 
   <!-- strona internetowa -->
   <template v-else-if="selected.type === 'web'">
-    <label for="wUrl">Adres strony</label>
-    <input id="wUrl" style="width:100%" :value="selected.url" type="text" inputmode="url" placeholder="np. https://www.biblia.info.pl" spellcheck="false" @change="setUrl($event)" @keydown.enter="setUrl($event)">
+    <div class="fld"><label for="wUrl">Adres strony</label><input id="wUrl" style="width:100%" :value="selected.url" type="text" inputmode="url" placeholder="np. https://www.biblia.info.pl" spellcheck="false" @change="setUrl($event)" @keydown.enter="setUrl($event)"></div>
     <p class="note">Strona otwiera się w osobnym, zamkniętym oknie (bez dostępu do komputera). W podglądzie da się klikać, przewijać kółkiem i pisać jak w przeglądarce — to samo dzieje się na rzutniku (np. zgoda na pliki cookie, odtworzenie filmu, przycisk pełnego ekranu w odtwarzaczu — film wypełnia wtedy ekran rzutnika).</p>
-    <label for="wZoom">Powiększenie</label>
-    <select id="wZoom" v-model.number="selected.zoom">
+    <div class="fld"><label for="wZoom">Powiększenie</label><select id="wZoom" v-model.number="selected.zoom">
       <option v-for="z in [0.75, 1, 1.25, 1.5, 1.75, 2]" :key="z" :value="z">{{ Math.round(z * 100) }}%</option>
-    </select>
+    </select></div>
   </template>
 
   <!-- zdjęcie / film -->
   <template v-else>
-    <label for="mFit">Dopasowanie</label>
-    <select id="mFit" v-model="selected.fit">
+    <div class="fld"><label for="mFit">Dopasowanie</label><select id="mFit" v-model="selected.fit">
       <option value="contain">Cały obraz (z pasami)</option>
       <option value="cover">Wypełnij ekran (przycina)</option>
-    </select>
+    </select></div>
     <ColorAlpha v-if="selected.fit !== 'cover'" :model="selected" label="Tło obok obrazu (pasy)" empty="#000000ff" />
     <p v-if="selected.fit !== 'cover'" class="note">Czarny = rzutnik w tym miejscu nie świeci — na ścianie widać tylko obraz. Przezroczyste (0%) pokaże pulpit Windows z ekranu rzutnika.</p>
     <label v-if="selected.type === 'video'" class="check">

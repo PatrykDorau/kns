@@ -1066,7 +1066,7 @@ main.stream > section:first-child { overflow-y: auto; }
 .desk-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; padding: 2px; }
 /* nakładki, zakładki, panel */
 .desk-ovl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); }
-.desk-ovl > button { display: inline-flex; align-items: center; gap: 6px; }
+.desk-ovl > button, .ovl-items > button { display: inline-flex; align-items: center; gap: 6px; }
 .desk-ovl .i { width: 16px; height: 16px; }
 .desk-lbl { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-right: 2px; }
 .desk-ovl-media { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 4px 3px 3px; border: 1px dashed var(--line); border-radius: 12px; }
@@ -1592,7 +1592,7 @@ select { padding-right: 36px !important; }
 .desk-stage-rest button:not(.desk-media-pic):not([role=tab]):not(.linkbtn):not(.desk-take-btn):not(.primary):hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
 .desk-stage-rest button.on:not([role=tab]) { border-color: var(--accent) !important; }
 .desk-stage-rest button.live:not([role=tab]) { border-color: #e5484d !important; }
-.desk-stage-rest input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .desk-stage-rest select, .desk-stage-rest textarea { border: 1px solid var(--line) !important; border-radius: 8px; background: var(--bg) !important; padding: 6px 10px; }
+.desk-stage-rest input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .desk-stage-rest select, .desk-stage-rest textarea { border: 1px solid var(--line) !important; border-radius: 8px; background-color: var(--bg) !important; padding: 6px 10px; }
 .desk-stage-rest input:focus, .desk-stage-rest select:focus, .desk-stage-rest textarea:focus { outline: none; border-color: var(--accent) !important; }
 /* podgląd i wizja w kolumnie: L — cała szerokość kolumny, M — wszystko mieści się bez przewijania, S — mniejsze */
 @media (min-width: 1000px) {
@@ -1656,6 +1656,7 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .prep-main .desk-cd .desk-opt-group { display: flex; position: relative; padding: 6px 0 6px 108px; min-height: 42px; gap: 6px 8px; }
 .prep-main .desk-cd .desk-opt-group > small.muted:first-child { position: absolute; left: 0; top: 18px; width: 100px; margin: 0; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); }
 .prep-main .desk-cd .desk-bgs { padding-top: 8px; }
+.prep-main .desk-cd .desk-opt-group:has(> .fld:first-child) { padding-left: 0; }
 .prep-main .desk-cd .desk-layouts { margin: 6px 0 4px; }
 .prep-main .desk-cd .desk-cd-text { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 14px; padding-left: 0; align-items: end; }
 .prep-main .desk-cd .desk-cd-text label { flex-direction: column; align-items: stretch; gap: 4px; font-size: 12px; }
@@ -1722,7 +1723,7 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 .desk-stage-rest .desk-scene-panel, .desk-stage-rest .desk-ovl { padding: 8px 10px !important; }
 .desk-stage-rest { gap: 10px; }
 .desk-stage-rest .desk-ovl { gap: 6px 8px; }
-.desk-ovl > button, .desk-ovl .desk-pip-add { min-height: 0; padding: 6px 11px; font-size: 13px; }
+.desk-ovl > button, .ovl-items > button, .desk-ovl .desk-pip-add { min-height: 0; padding: 6px 11px; font-size: 13px; }
 .desk-ovl .desk-ovl-media { padding: 2px 4px 2px 6px; }
 .desk-tabs { margin-top: 4px; }
 .desk-tabs button { padding: 7px 12px; }
@@ -1874,8 +1875,8 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 /* „Na wizję” mówi, co wyśle */
 .desk-take-btn small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 600; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 1000px) {
-  /* niskie okno: ekrany oddają trochę miejsca paskowi przebiegu, żeby kolumna się nie przewijała */
-  .desk.cols .mon-scr { max-width: calc((100vh - 325px) / 2 * 16 / 9); }
+  /* niskie okno: pod ekranami mieści się „Na wizję” i dźwięk, kolumna się nie przewija */
+  .desk.cols .mon-scr { max-width: calc((100vh - 235px) / 2 * 16 / 9); }
 }
 
 /* Rzutnik pod prowadzenie: nazwy zakładek, stan sali zawsze widoczny, prawy panel do zwinięcia, czytelne slajdy pieśni */

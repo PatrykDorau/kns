@@ -4,13 +4,12 @@
 //   <folder aplikacji>/piesni/baza-piesni.json
 // Funkcje zwracają to samo co ich odpowiedniki dla folderu na dysku, więc reszta aplikacji się nie zmienia.
 import { app, shell, safeStorage } from 'electron'
-import http from 'node:http'
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import CONFIG from './google-config'
+import { browserLogin, type LoginState } from './oauth'
 
 // KNS_DRIVE_BASE: tylko do testów automatycznych (podstawiony serwer zamiast Google).
 const TEST_BASE = process.env.KNS_DRIVE_BASE || ''
@@ -20,7 +19,7 @@ const TOKEN = TEST_BASE ? TEST_BASE + '/token' : 'https://oauth2.googleapis.com/
 const FOLDER = 'application/vnd.google-apps.folder'
 const SIMPLE_LIMIT = 5 * 1024 * 1024 // większe pliki idą „wznawialnym” wysyłaniem
 
-export default function createGoogleDrive({ serviceFolderName, safeId, onExpired = () => {} }: { serviceFolderName: any, safeId: any, onExpired?: () => void }) {
+export default function createGoogleDrive({ serviceFolderName, safeId, onExpired = () => {}, onState, onDone }: { serviceFolderName: any, safeId: any, onExpired?: () => void, onState?: (s: LoginState) => void, onDone?: () => void }) {
   const authFile = () => path.join(app.getPath('userData'), 'google-auth.bin')
   const cacheDir = () => path.join(app.getPath('userData'), 'dysk-google')
   const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
@@ -88,53 +87,27 @@ export default function createGoogleDrive({ serviceFolderName, safeId, onExpired
     return res
   }
 
-  // Logowanie w zwykłej przeglądarce (Google nie pozwala logować się w oknie aplikacji):
-  // przeglądarka po zgodzie wraca na chwilowy adres 127.0.0.1 na tym komputerze.
-  async function login() {
-    if (!CONFIG.clientId && !TEST_BASE) throw new Error('Brak identyfikatora klienta Google w electron/google-config.cjs.')
-    let code, redirect, verifier
-    if (TEST_BASE) {
-      code = 'test'; redirect = 'http://127.0.0.1'; verifier = 'test'
-    } else {
-      const b64 = buf => buf.toString('base64url')
-      verifier = b64(crypto.randomBytes(32))
-      const challenge = b64(crypto.createHash('sha256').update(verifier).digest())
-      const state = b64(crypto.randomBytes(16))
-      ;({ code, redirect } = await new Promise<any>((resolve, reject) => {
-        let port = 0
-        let done = false
-        const server = http.createServer((req, res) => {
-          const url = new URL(req.url, 'http://127.0.0.1')
-          if (url.pathname !== '/' || done) { res.writeHead(404).end(); return }
-          done = true
-          const ok = url.searchParams.get('state') === state && url.searchParams.get('code')
-          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html><meta charset="utf-8"><title>Kościół Na Skale</title>
-<body style="font:18px system-ui;background:#1a1a1a;color:#f4f4f2;display:grid;place-items:center;height:90vh;text-align:center">
-<div>${ok ? '<h2>Zalogowano ✓</h2><p>Możesz zamknąć tę kartę i wrócić do aplikacji.</p>' : '<h2>Logowanie przerwane</h2><p>Wróć do aplikacji i spróbuj ponownie.</p>'}</div>`)
-          clearTimeout(timer)
-          server.close()
-          // Odpowiedź Google bez kodu (np. „Anuluj”) ma pole error.
-          ok ? resolve({ code: url.searchParams.get('code'), redirect: `http://127.0.0.1:${port}` })
-            : reject(new Error(url.searchParams.get('error') === 'access_denied' ? 'Logowanie anulowane.' : 'Logowanie przerwane.'))
-        })
-        const timer = setTimeout(() => { server.close(); reject(new Error('Logowanie nie zostało dokończone w ciągu 5 minut.')) }, 5 * 60000)
-        server.listen(0, '127.0.0.1', () => {
-          port = (server.address() as any).port
-          const params = new URLSearchParams({
-            client_id: CONFIG.clientId, redirect_uri: `http://127.0.0.1:${port}`, response_type: 'code',
-            scope: 'openid email profile https://www.googleapis.com/auth/drive', code_challenge: challenge, code_challenge_method: 'S256',
-            access_type: 'offline', prompt: 'consent', state, ...(auth?.email ? { login_hint: auth.email } : {}),
-          })
-          shell.openExternal('https://accounts.google.com/o/oauth2/v2/auth?' + params)
-        })
-      }))
-    }
+  // Logowanie w przeglądarce (oauth.ts): po zgodzie wymiana kodu na dostęp i adres konta.
+  async function exchange({ code, redirect, verifier }) {
     const data = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirect })
     auth = { refresh: data.refresh_token, access: data.access_token, expires: Date.now() + (Number(data.expires_in) || 3600) * 1000, email: auth?.email || '',
       id: data.id_token || '', idExpires: Date.now() + (Number(data.expires_in) || 3600) * 1000 }
     try { auth.email = (await (await call(`${API}/about?fields=user(emailAddress)`)).json()).user.emailAddress } catch { /* tylko informacja */ }
     saveAuth()
     ids = null
+  }
+  async function login() {
+    if (!CONFIG.clientId && !TEST_BASE) throw new Error('Brak identyfikatora klienta Google w electron/google-config.cjs.')
+    if (TEST_BASE) await exchange({ code: 'test', redirect: 'http://127.0.0.1', verifier: 'test' })
+    else await browserLogin({
+      kind: 'google', open: url => shell.openExternal(url), onState, onDone,
+      url: ({ redirect, challenge, state }) => 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: CONFIG.clientId, redirect_uri: redirect, response_type: 'code',
+        scope: 'openid email profile https://www.googleapis.com/auth/drive', code_challenge: challenge, code_challenge_method: 'S256',
+        access_type: 'offline', prompt: 'consent', state, ...(auth?.email ? { login_hint: auth.email } : {}),
+      }),
+      finish: async p => { await exchange(p); return { title: 'Zalogowano', text: (auth.email ? 'Konto: ' + auth.email + '. ' : '') + 'Możesz zamknąć tę kartę i wrócić do aplikacji.' } },
+    })
     return { email: auth.email }
   }
 

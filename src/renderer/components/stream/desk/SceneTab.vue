@@ -67,10 +67,8 @@ const projectorNote = computed(() => remoteScreen.state === 'on' ? '● obraz z 
     </template>
   </div>
   <div v-if="studio.preview.scene === 'split'" class="desk-opt-group" role="group" aria-label="Dwa okna">
-    <small class="muted">Lewe okno</small>
-    <select :value="studio.preview.split?.a" aria-label="Lewe okno" @change="setSplit({ a: ($event.target as HTMLSelectElement).value })"><option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option></select>
-    <small class="muted">Prawe okno</small>
-    <select :value="studio.preview.split?.b" aria-label="Prawe okno" @change="setSplit({ b: ($event.target as HTMLSelectElement).value })"><option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option></select>
+    <label class="fld"><span>Lewe okno</span><select :value="studio.preview.split?.a" aria-label="Lewe okno" @change="setSplit({ a: ($event.target as HTMLSelectElement).value })"><option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option></select></label>
+    <label class="fld"><span>Prawe okno</span><select :value="studio.preview.split?.b" aria-label="Prawe okno" @change="setSplit({ b: ($event.target as HTMLSelectElement).value })"><option v-for="[id, n] in pipSources" :key="id" :value="id">{{ n }}</option></select></label>
   </div>
   <!-- tło „Dwa okna” — od razu na podglądzie i wizji (jak wygląd plansz) -->
   <LookBg v-if="studio.preview.scene === 'split'" :look="splitLook" dark />

@@ -268,10 +268,9 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
               <span class="tx-val">{{ editNow.o ?? 100 }}%</span>
             </div>
             <div class="tx-row">
-              <span class="tx-lab">Czcionka</span>
-              <select class="tx-font" :value="editNow.f || ''" aria-label="Czcionka" @change="setEdit({ f: ($event.target as HTMLSelectElement).value })">
+              <label class="fld"><span>Czcionka</span><select class="tx-font" :value="editNow.f || ''" @change="setEdit({ f: ($event.target as HTMLSelectElement).value })">
                 <option v-for="[id, name] in FONTS" :key="id" :value="id">{{ name }}</option>
-              </select>
+              </select></label>
             </div>
             <div class="tx-row">
               <span class="tx-lab">Styl</span>
@@ -286,8 +285,8 @@ onBeforeUnmount(() => { clearTimeout(frame); studio.prepOpen = false })
           </div>
         </div>
         <div class="prep-head">
-          <label>Nazwa <input v-model="preset.name" maxlength="30" placeholder="np. Zbiórka na remont"></label>
-          <label>Opis <input v-model="preset.desc" maxlength="60" placeholder="np. Po kazaniu"></label>
+          <label class="fld"><span>Nazwa</span><input v-model="preset.name" maxlength="30" placeholder="np. Zbiórka na remont"></label>
+          <label class="fld"><span>Opis</span><input v-model="preset.desc" maxlength="60" placeholder="np. Po kazaniu"></label>
           <button class="small" @click="duplicate"><Icon name="copy" />Duplikuj</button>
           <button class="small" @click="remove"><Icon name="trash" />Usuń</button>
         </div>

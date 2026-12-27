@@ -285,12 +285,12 @@ else load(nearestService.value)
         <template v-else>
           <h2>Nabożeństwo</h2>
           <div class="grid2">
-            <div><label for="pDate">Data *</label><input id="pDate" v-model="current.date" type="date"></div>
-            <div><label for="pSpeaker">Mówca *</label><input id="pSpeaker" v-model="current.speaker" type="text" :class="{ invalid: blank('speaker') }"></div>
-            <div><label for="pTitle">Tytuł kazania *</label><input id="pTitle" v-model="current.sermonTitle" type="text" :class="{ invalid: blank('sermonTitle') }"></div>
-            <div><label for="pPassage">Fragment *</label><input id="pPassage" v-model="current.passage" type="text" placeholder="np. J 3,16–21" :class="{ invalid: blank('passage') }"></div>
-            <div><label for="pTime">Godzina</label><input id="pTime" v-model="current.time" type="time" :placeholder="DEFAULT_TIME"></div>
-            <div><label for="pPlace">Miejsce</label><input id="pPlace" v-model="current.place" type="text" :placeholder="DEFAULT_PLACE"></div>
+            <div class="fld"><label for="pDate">Data *</label><input id="pDate" v-model="current.date" type="date"></div>
+            <div class="fld"><label for="pSpeaker">Mówca *</label><input id="pSpeaker" v-model="current.speaker" type="text" :class="{ invalid: blank('speaker') }"></div>
+            <div class="fld"><label for="pTitle">Tytuł kazania *</label><input id="pTitle" v-model="current.sermonTitle" type="text" :class="{ invalid: blank('sermonTitle') }"></div>
+            <div class="fld"><label for="pPassage">Fragment *</label><input id="pPassage" v-model="current.passage" type="text" placeholder="np. J 3,16–21" :class="{ invalid: blank('passage') }"></div>
+            <div class="fld"><label for="pTime">Godzina</label><input id="pTime" v-model="current.time" type="time" :placeholder="DEFAULT_TIME"></div>
+            <div class="fld"><label for="pPlace">Miejsce</label><input id="pPlace" v-model="current.place" type="text" :placeholder="DEFAULT_PLACE"></div>
           </div>
 
           <label>Myśli z kazania</label>
@@ -389,8 +389,7 @@ else load(nearestService.value)
           </ol>
           <button class="attach" @click="attachToService(current)"><Icon name="plus" />Dodaj załącznik</button>
 
-          <label for="pNotes">Dodatkowe informacje — co szczególnego dzieje się na nabożeństwie</label>
-          <textarea id="pNotes" v-model="current.notes" placeholder="np. chrzest po kazaniu, błogosławieństwo dzieci, rocznica…"></textarea>
+          <div class="fld"><label for="pNotes">Dodatkowe informacje — co szczególnego dzieje się na nabożeństwie</label><textarea id="pNotes" v-model="current.notes" placeholder="np. chrzest po kazaniu, błogosławieństwo dzieci, rocznica…"></textarea></div>
 
           <div class="btnrow end">
             <button title="Zapisuje nabożeństwo jako folder do przeniesienia na inny komputer" @click="exportIt"><Icon name="folder" />Zapisz jako folder</button>

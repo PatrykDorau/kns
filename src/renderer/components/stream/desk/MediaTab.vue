@@ -62,7 +62,7 @@ async function fromService() {
     <div class="desk-media-it desk-media-ann" :class="{ on: annPv, live: annAir }">
       <button class="desk-media-pic" title="Ogłoszenia w pętli na cały ekran" @click="showMediaFull(ANN_MEDIA)"><Thumb v-if="annSrcItem" :item="annSrcItem" /><img v-else-if="ann.pic" :src="ann.pic" alt=""><span v-else class="desk-ann-ph"><Icon name="slides" /></span></button>
       <span class="desk-media-meta"><b>Ogłoszenia w pętli</b><small v-if="annSrcItem">zamiast nich: {{ label(annSrcItem) }}</small><small v-else>{{ ann.on }} z {{ ann.all }} · co {{ studio.slideEvery }} s</small></span>
-      <AnnSource scene="loop" text="Tu i w okienku:" />
+      <AnnSource scene="loop" text="Tu i w okienku" />
       <span class="desk-media-act">
         <button :class="{ on: annPv }" title="Na cały ekran (scena Materiał) — zmieniają się same" @click="showMediaFull(ANN_MEDIA)"><Icon name="monitor" />Na ekran</button>
         <button title="Które ogłoszenia i co ile sekund" @click="deskTab = 'slides'"><Icon name="gear" />Ustaw</button>

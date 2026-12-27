@@ -16,8 +16,7 @@ const close = () => { textPopup.value = null }
       </div>
       <div class="mgr-cols">
         <div class="col">
-          <label for="popText">{{ textPopup.type === 'song' ? 'Tekst (pusta linia = nowy slajd)' : 'Treść' }}</label>
-          <textarea id="popText" v-model="textPopup.text" :ref="focusOnce" spellcheck="false"></textarea>
+          <div class="fld"><label for="popText">{{ textPopup.type === 'song' ? 'Tekst (pusta linia = nowy slajd)' : 'Treść' }}</label><textarea id="popText" v-model="textPopup.text" :ref="focusOnce" spellcheck="false"></textarea></div>
         </div>
         <div v-if="textPopup.type === 'song'" class="col">
           <label>Podział na slajdy: {{ rawVerses(textPopup).length }}</label>

@@ -32,20 +32,18 @@ defineProps({ model: Object })
 
   <div class="row2">
     <div>
-      <label>W poziomie</label>
-      <select v-model="model.align" aria-label="Wyrównanie w poziomie">
+      <label class="fld"><span>W poziomie</span><select v-model="model.align">
         <option value="left">Do lewej</option>
         <option value="center">Do środka</option>
         <option value="right">Do prawej</option>
-      </select>
+      </select></label>
     </div>
     <div>
-      <label>W pionie</label>
-      <select :value="model.valign || 'center'" aria-label="Położenie w pionie" @change="model.valign = ($event.target as HTMLInputElement).value">
+      <label class="fld"><span>W pionie</span><select :value="model.valign || 'center'" @change="model.valign = ($event.target as HTMLInputElement).value">
         <option value="top">Od góry</option>
         <option value="center">Na środku</option>
         <option value="bottom">Na dole</option>
-      </select>
+      </select></label>
     </div>
   </div>
   <label class="check"><input v-model="model.shadow" type="checkbox"> Cień pod literami (czytelniej na zdjęciu)</label>

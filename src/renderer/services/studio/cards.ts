@@ -56,13 +56,13 @@ export const annKey = (scene?: string) => (scene === 'countdown' || scene === 'l
 // Odliczanie i Życie kościoła: najpierw preset (annSrc: id materiału, „app” — ogłoszenia z aplikacji, puste — jak ogólne),
 // potem ustawienie ogólne (zakładka „Ogłoszenia”). Pętla ogłoszeń: wybór w Bibliotece, potem ogólne.
 // L — wygląd, którego dotyczy (wizja, podgląd, preset w Przygotowaniu); bez niego — bieżące ustawienia planszy.
+const boardLook = (k: string, L: Look | null) => (L?.styles ? (k === 'countdown' ? L.styles.cd : L.styles.life) : null) || (k === 'countdown' ? settings.cdLook : settings.lifeLook)
 export function annSource(scene = S?.scene, L: Look | null = S) {
   const k = annKey(scene)
   let id: string
   if (k === 'loop') { const by = settings.annSourceBy; id = by && 'loop' in by ? by.loop : settings.annSource }
   else {
-    const st = L?.styles ? (k === 'countdown' ? L.styles.cd : L.styles.life) : null, look = st || (k === 'countdown' ? settings.cdLook : settings.lifeLook)
-    const own = look?.annSrc
+    const own = boardLook(k, L)?.annSrc
     id = own === 'app' ? '' : own || settings.annSource
   }
   return id && mediaSlide(id) ? id : ''
@@ -70,7 +70,9 @@ export function annSource(scene = S?.scene, L: Look | null = S) {
 export function slides(life = S?.scene === 'life') {
   const src = annSource(S?.scene, S)
   if (src) return [{ id: '@src:' + src, title: '', media: src }]
-  return slideCandidates().filter(c => !studio.hidden.includes(c.id) && (!c.sermon || (!life && hasSermon())))
+  // punkt przebiegu może mieć własny wybór ogłoszeń; gdy żadnego z nich już nie ma (wygasły) — jak zwykle, wszystkie z pętli
+  const k = annKey(S?.scene), all = slideCandidates(), pick = k === 'loop' ? null : boardLook(k, S)?.annOnly as string[] | undefined, only = pick?.length ? all.filter(c => pick.includes(c.id)) : []
+  return (only.length ? only : all.filter(c => !studio.hidden.includes(c.id))).filter(c => !c.sermon || (!life && hasSermon()))
     .map(c => (c.image ? (img(c.image) ? { ...c, im: img(c.image) } : null) : c)).filter(Boolean)
 }
 export function carousel(t) {

@@ -9,11 +9,10 @@ const { otherProjectors, pickedProjector, pickProjector, refreshProjectors } = u
 
 <template>
   <div v-if="settings.streamLyrics === 'remote'" class="desk-media-bar pp-row">
-    <label class="pp-lbl" for="pp-sel">Laptop z rzutnikiem</label>
-    <select id="pp-sel" :value="pickedProjector" @change="pickProjector(($event.target as HTMLSelectElement).value)">
+    <div class="fld"><label class="pp-lbl" for="pp-sel">Laptop z rzutnikiem</label><select id="pp-sel" :value="pickedProjector" @change="pickProjector(($event.target as HTMLSelectElement).value)">
       <option v-if="!pickedProjector" value="">{{ otherProjectors.length ? '— wybierz —' : '— nie widzę rzutnika —' }}</option>
       <option v-for="p in otherProjectors" :key="p.id" :value="p.id">{{ p.name }}{{ p.id === settings.deviceId ? ' (ten komputer)' : '' }} · {{ ago(p.updated) }}</option>
-    </select>
+    </select></div>
     <button class="small" title="Odśwież listę" aria-label="Odśwież listę rzutników" @click="refreshProjectors"><Icon name="refresh" /></button>
   </div>
 </template>

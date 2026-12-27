@@ -116,6 +116,12 @@ function fromPreview(): Pick<MyScene, 'scene' | 'data' | 'preset'> {
   if (hasText(p.scene)) d.sc = textCopy(p)
   return { scene: p.scene, data: d, preset: (k && settings.presetOn?.[k]) || '' }
 }
+// własna scena na podglądzie różni się od zapisanej — pod scenami widać wtedy „Zapisz w scenie”
+export function myChanged(): MyScene | null {
+  const m = myScene(sceneKey(studio.preview)); if (!m) return null
+  const now = fromPreview(), key = (x: Pick<MyScene, 'data' | 'preset'>) => JSON.stringify([...DEF_KEYS.map(k => (x.data as Record<string, any>)[k] ?? null), x.data.sc ?? null, x.preset || ''])
+  return key(now) === key(m) ? null : m
+}
 export const BAR_MAX = 10 // klawisze F1–F10
 const BAR_START = ['camera', 'projector', 'countdown', 'media', 'life', 'end', 'split']
 export const sceneBar = (): string[] => (settings.sceneBar || BAR_START).filter(id => sceneName(id))

@@ -188,7 +188,7 @@ export function sceneThumb(id: string) {
     cv.width = W * TH; cv.height = H * TH; cv.className = 'studio-canvas'
     thumbs[id] = { cv, ctx: cv.getContext('2d', { alpha: false }) }
   }
-  if (!thumbs[id].cv.dataset.done) { thumbs[id].cv.dataset.fresh = '1'; thumbsDirty = true } // jeszcze nie narysowana
+  thumbs[id].cv.dataset.fresh = '1'; thumbsDirty = true // pierwszy raz albo po powrocie na pasek (wygląd mógł się zmienić, gdy jej nie było)
   return thumbs[id].cv
 }
 function thumbStep(t: number) {
@@ -200,6 +200,15 @@ function thumbStep(t: number) {
   if (!cv.dataset.done) { cv.dataset.done = '1'; setTimeout(() => refreshThumbs(id), 4000) }
   ctx.setTransform(TH, 0, 0, TH, 0, 0)
   try { draw(ctx, sceneLook(id), t) } catch (e) { drawError(e, 'miniatura ' + id) } finally { ctx.setTransform(1, 0, 0, 1, 0, 0) }
+}
+
+// Dowolny wygląd jako obrazek (punkt przebiegu w oknie „Przebieg nabożeństwa”) — rysowany raz, na żądanie.
+export function lookShot(look: Look, width = 480): string {
+  const cv = document.createElement('canvas'); cv.width = width; cv.height = Math.round(width * H / W)
+  const ctx = cv.getContext('2d', { alpha: false })!, k = width / W
+  ctx.setTransform(k, 0, 0, k, 0, 0)
+  try { draw(ctx, look, performance.now()) } catch (e) { drawError(e, 'punkt przebiegu') }
+  return cv.toDataURL('image/jpeg', 0.85)
 }
 
 export function previewCanvas() {

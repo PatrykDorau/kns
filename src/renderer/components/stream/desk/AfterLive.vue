@@ -41,7 +41,7 @@ async function copy() { await navigator.clipboard.writeText(text.value); state.v
       <p v-if="liveLog.lowered" class="note">Jakość obniżona przez słaby internet: {{ liveLog.lowered }}×.</p>
       <h4>Rozdziały na YouTube</h4>
       <template v-if="text">
-        <textarea v-model="text" rows="7" aria-label="Rozdziały"></textarea>
+        <label class="fld"><span>Rozdziały</span><textarea v-model="text" rows="7"></textarea></label>
         <p class="note">Czasy biorą się z „Przebiegu nabożeństwa”. Możesz je poprawić przed zapisaniem.</p>
       </template>
       <p v-else class="note">Za mało punktów. Rozdziały powstają, gdy w trakcie przechodzisz przez co najmniej trzy punkty „Przebiegu nabożeństwa”.</p>

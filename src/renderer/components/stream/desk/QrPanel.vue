@@ -14,8 +14,8 @@ watch(() => JSON.stringify(preset.value?.data), () => { if (preset.value) qrEdit
 <template>
   <section class="qrp" aria-label="Kod QR na wizji">
     <div v-if="preset" class="qrp-row">
-      <label>Link <input v-model="preset.data.link" type="url" maxlength="500" placeholder="https://…"></label>
-      <label>Napis <input v-model="preset.data.title" maxlength="60" placeholder="np. Zapisy na obóz"></label>
+      <label class="fld"><span>Link</span><input v-model="preset.data.link" type="url" maxlength="500" placeholder="https://…"></label>
+      <label class="fld"><span>Napis</span><input v-model="preset.data.title" maxlength="60" placeholder="np. Zapisy na obóz"></label>
     </div>
     <p v-if="!qrReady()" class="qrp-hint"><Icon name="info" />Wpisz link — wtedy kod będzie można wysłać na wizję.</p>
     <PresetPicker kind="qr" />

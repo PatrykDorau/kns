@@ -11,7 +11,6 @@ import type { Look } from '@/types'
 // rzutnik widać na tym wyglądzie (scena „Rzutnik” albo okienko z rzutnikiem) — wtedy stan łącza z rzutnikiem obok
 const showsProj = (L: Look) => L.scene === 'projector' || (L.omedia === PROJ_MEDIA && L.ovl !== 'off' && L.scene !== 'media')
 import AudioMeter from './AudioMeter.vue'
-import RunBar from './RunBar.vue'
 import LiveChat from './LiveChat.vue'
 // chat — czat na żywo przypięty w tej kolumnie, pod dźwiękiem (układ „kolumna”)
 const props = defineProps<{ chat?: boolean }>()
@@ -176,7 +175,6 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
   </div>
   <!-- dźwięk transmisji: zawsze na widoku, obok obrazu -->
   <AudioMeter />
-  <RunBar />
   </div>
   </div>
   <div v-if="chat" class="mons-chat"><LiveChat docked /></div>

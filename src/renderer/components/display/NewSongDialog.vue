@@ -27,14 +27,13 @@ function save() {
         <button class="iconbtn" aria-label="Zamknij" @click="emit('close')"><Icon name="x" /></button>
       </div>
       <div class="ns-row">
-        <label class="ns-num">Numer<input v-model="number" inputmode="numeric" autocomplete="off"></label>
-        <label class="ns-title">Tytuł<input v-model="title" :ref="focusOnce" autocomplete="off" @keydown.enter.prevent="($refs.nsText as HTMLTextAreaElement)?.focus()"></label>
+        <label class="fld ns-num"><span>Numer</span><input v-model="number" inputmode="numeric" autocomplete="off"></label>
+        <label class="fld ns-title"><span>Tytuł</span><input v-model="title" :ref="focusOnce" autocomplete="off" @keydown.enter.prevent="($refs.nsText as HTMLTextAreaElement)?.focus()"></label>
       </div>
       <p v-if="taken" class="note bad">Numer {{ number }} ma już pieśń „{{ taken.title }}”.</p>
       <div class="mgr-cols">
         <div class="col">
-          <label for="nsText">Tekst (pusta linia = nowy slajd; skrót na początku slajdu, np. [R])</label>
-          <textarea id="nsText" ref="nsText" v-model="text" spellcheck="false" placeholder="Pierwsza zwrotka…&#10;&#10;[R] Refren…"></textarea>
+          <div class="fld"><label for="nsText">Tekst (pusta linia = nowy slajd; skrót na początku slajdu, np. [R])</label><textarea id="nsText" ref="nsText" v-model="text" spellcheck="false" placeholder="Pierwsza zwrotka…&#10;&#10;[R] Refren…"></textarea></div>
         </div>
         <div class="col">
           <label>Podział na slajdy: {{ preview.length }}</label>

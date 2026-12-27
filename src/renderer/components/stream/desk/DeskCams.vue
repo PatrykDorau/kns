@@ -159,13 +159,13 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
             <div class="cams-stickbtns">
               <button class="small" :disabled="!live(g)" title="Wyśrodkuj gimbal (pan, tilt i roll na zero)" @click="center(g)"><Icon name="target" />Środek</button>
               <button class="cams-switch" role="switch" :aria-checked="arrowsOn(g)" title="Strzałki na klawiaturze ruszają tą kamerą, gdziekolwiek jesteś w Studiu. Z Shiftem wolniej." @click="toggleArrows(g)"><i></i><span>Strzałki</span></button>
+              <button class="cams-more" :aria-expanded="!!settings.gimbalMore" title="Lock i przechył (roll)" @click="settings.gimbalMore = !settings.gimbalMore">{{ settings.gimbalMore ? 'Mniej' : 'Więcej' }}<Icon :name="settings.gimbalMore ? 'up' : 'down'" /></button>
               <button v-if="settings.gimbalMore || g.lock" class="cams-switch" role="switch" :aria-checked="!!g.lock" :disabled="!live(g)" title="Lock — kamera trzyma kierunek, gdy ruszasz rączką gimbala (jak przycisk trybu na gimbalu). Wyłączone — Follow: obrót podąża za rączką." @click="setLock(g, !g.lock)"><i></i><span>Lock</span></button>
               <div v-if="settings.gimbalMore" class="cams-row cams-roll" role="group" aria-label="Przechył (roll)">
                 <button class="small" :disabled="!live(g)" title="Przechyl w lewo (przytrzymaj)" aria-label="Przechył w lewo" @pointerdown.prevent="rollHold(g, -1)" @pointerup="stopMove(g)" @pointerleave="stopMove(g)" @pointercancel="stopMove(g)"><Icon name="undo" /></button>
                 <span>Roll</span>
                 <button class="small" :disabled="!live(g)" title="Przechyl w prawo (przytrzymaj)" aria-label="Przechył w prawo" @pointerdown.prevent="rollHold(g, 1)" @pointerup="stopMove(g)" @pointerleave="stopMove(g)" @pointercancel="stopMove(g)"><Icon name="undo" class="flip" /></button>
               </div>
-              <button class="cams-more" :aria-expanded="!!settings.gimbalMore" title="Lock i przechył (roll)" @click="settings.gimbalMore = !settings.gimbalMore">{{ settings.gimbalMore ? 'Mniej' : 'Więcej' }}<Icon :name="settings.gimbalMore ? 'up' : 'down'" /></button>
             </div>
           </div>
 

@@ -58,14 +58,14 @@ const drop = (t: string) => { settings.stageMsgs = own.value.filter(x => x !== t
       <section>
         <h3><Icon name="link" />Gdzie otworzyć<span class="sp-st" :class="{ ok: linked || stage.win }">{{ linked || stage.win ? 'ekran połączony' : 'żaden ekran nie jest otwarty' }}</span></h3>
         <div class="sp-row">
-          <select v-model="screenId" aria-label="Monitor dla ekranu sceny"><option v-for="d in displays" :key="d.id" :value="d.id">{{ dlabel(d) }}</option></select>
+          <label class="fld"><span>Monitor</span><select v-model="screenId"><option v-for="d in displays" :key="d.id" :value="d.id">{{ dlabel(d) }}</option></select></label>
           <button v-if="!stage.win" @click="openWin"><Icon name="monitor" />Otwórz na monitorze</button>
           <button v-else @click="closeStageWindow()"><Icon name="x" />Zamknij okno</button>
         </div>
         <p v-if="winErr" class="np-muted">{{ winErr }}</p>
         <p class="np-muted">Telewizor ze Smart TV, tablet albo telefon — otwórz w przeglądarce ten adres (działa przez internet, także z innej sieci):</p>
         <div class="sp-row">
-          <input :value="stageUrl" readonly aria-label="Adres ekranu sceny" @focus="($event.target as HTMLInputElement).select()">
+          <label class="fld st-grow"><span>Adres</span><input :value="stageUrl" readonly @focus="($event.target as HTMLInputElement).select()"></label>
           <button class="small" @click="copy"><Icon :name="copied ? 'check' : 'copy'" />{{ copied ? 'Skopiowano' : 'Kopiuj' }}</button>
           <button class="small" :aria-expanded="showQr" @click="showQr = !showQr"><Icon name="qr" />Kod</button>
         </div>
@@ -88,7 +88,7 @@ const drop = (t: string) => { settings.stageMsgs = own.value.filter(x => x !== t
         </template>
         <div v-else class="sp-row">
           <button v-for="m in MINUTES" :key="m" class="small" @click="stageTimer(m)">{{ m }} min</button>
-          <form class="sp-custom" @submit.prevent="startCustom"><input v-model.number="custom" type="number" min="1" max="180" placeholder="min" aria-label="Własny czas w minutach"><button class="small" :disabled="!custom">Start</button></form>
+          <form class="sp-custom" @submit.prevent="startCustom"><label class="fld"><span>Minuty</span><input v-model.number="custom" type="number" min="1" max="180" placeholder="min"></label><button class="small" :disabled="!custom">Start</button></form>
         </div>
       </section>
 
@@ -96,7 +96,7 @@ const drop = (t: string) => { settings.stageMsgs = own.value.filter(x => x !== t
         <h3><Icon name="chat" />Wiadomość na ekran</h3>
         <p v-if="stage.msg" class="sp-now"><b>{{ stage.msg.text }}</b><button class="small" @click="stageMessage('')">Zdejmij</button></p>
         <form class="sp-row" @submit.prevent="sendText">
-          <input v-model="text" maxlength="120" placeholder="Np. Zostało 5 minut" aria-label="Wiadomość na ekran sceny">
+          <label class="fld st-grow"><span>Wiadomość</span><input v-model="text" maxlength="120" placeholder="Np. Zostało 5 minut"></label>
           <button class="primary small" :disabled="!text.trim()">Pokaż</button>
           <button type="button" class="small" :disabled="!text.trim()" title="Dodaj do szybkich wiadomości" @click="save"><Icon name="plus" /></button>
         </form>

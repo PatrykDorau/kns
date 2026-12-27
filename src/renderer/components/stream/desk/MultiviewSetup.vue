@@ -37,8 +37,7 @@ function assign(t: Tile) {
     <div class="overlay mv-ov" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
       <div class="modal mv" role="dialog" aria-modal="true" aria-label="Multiview z ATEM">
         <div class="modal-head"><h3>Multiview z ATEM</h3><span class="spacer"></span><button class="iconbtn" aria-label="Zamknij" @click="emit('close')"><Icon name="x" /></button></div>
-        <label class="mv-dev"><span>Przejściówka HDMI–USB</span>
-          <select :value="settings.multiviewDevice || ''" @change="choose">
+        <label class="fld mv-dev"><span>Przejściówka HDMI–USB</span><select :value="settings.multiviewDevice || ''" @change="choose">
             <option value="">Nie używam</option>
             <option v-if="missing" :value="settings.multiviewDevice">{{ settings.multiviewDevice }} (niepodłączona)</option>
             <option v-for="d in devices" :key="d.label" :value="d.label">{{ d.label }}</option>

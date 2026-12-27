@@ -63,8 +63,8 @@ const num = (e: Event) => Math.max(0, Math.min(500, Math.round(+(e.target as HTM
     <p v-if="atLimit && step < 3" class="fcm-err">Silnik doszedł do końca swojego zakresu. Jeśli obraz wciąż się zmieniał — wybierz większą szybkość i zacznij od nowa.</p>
 
     <div v-if="step === 3" class="fcm-keep">
-      <label>Zapas przy pierwszym końcu <input type="number" min="0" max="500" step="5" :value="keepA" @input="keepA = num($event)"> j.</label>
-      <label>Zapas przy drugim końcu <input type="number" min="0" max="500" step="5" :value="keepB" @input="keepB = num($event)"> j.</label>
+      <label class="fld"><span>Zapas przy pierwszym końcu</span><input type="number" min="0" max="500" step="5" :value="keepA" @input="keepA = num($event)"> j.</label>
+      <label class="fld"><span>Zapas przy drugim końcu</span><input type="number" min="0" max="500" step="5" :value="keepB" @input="keepB = num($event)"> j.</label>
       <p class="fcm-hint">Zakres: {{ span }} j., po odjęciu zapasu: <b>{{ usable }}</b> j. Silnik nigdy nie dojedzie bliżej końca niż zapas.</p>
       <span class="fcm-row">
         <button type="button" class="primary small" :disabled="saving || usable < 100" @click="save">{{ saving ? 'Zapisuję…' : 'Zapisz kalibrację' }}</button>

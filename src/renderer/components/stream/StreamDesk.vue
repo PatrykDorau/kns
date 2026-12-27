@@ -13,6 +13,7 @@ import DeskGoLive from './desk/DeskGoLive.vue'
 import DeskMonitors from './desk/DeskMonitors.vue'
 import DeskOverlays from './desk/DeskOverlays.vue'
 import DeskScenes from './desk/DeskScenes.vue'
+import RunBar from './desk/RunBar.vue'
 import DeskTabs from './desk/DeskTabs.vue'
 import DeskPrepare from './desk/DeskPrepare.vue'
 import DeskStart from './desk/DeskStart.vue'
@@ -112,6 +113,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
           <DeskMonitors v-if="!prepFull" :chat="chatDocked" />
           <!-- reszta pulpitu; w układzie „kolumna” przewija się sama, podgląd i wizja stoją obok -->
           <div class="desk-stage-rest">
+            <RunBar v-if="!prepFull" />
             <!-- Studio: tylko wybór gotowych rzeczy; Przygotowanie: cała konfiguracja plansz i nakładek (przełącznik w prawej kolumnie) -->
             <DeskPrepare v-if="deskMode === 'prep'" />
             <template v-else>

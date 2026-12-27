@@ -45,10 +45,10 @@ const swatch = (id: string) => id === 'dark' ? { background: 'radial-gradient(ci
       <label class="desk-color" title="Kolor z lewej u góry"><input v-model="look.c1" type="color" aria-label="Pierwszy kolor"></label>
       <label class="desk-color" title="Kolor z prawej u dołu"><input v-model="look.c2" type="color" aria-label="Drugi kolor"></label>
     </template>
-    <select v-if="look.bg === 'image'" v-model="look.image" aria-label="Grafika na tło">
+    <label class="fld" v-if="look.bg === 'image'"><span>Grafika na tło</span><select v-model="look.image">
       <option value="">— wybierz grafikę z Biblioteki —</option>
       <option v-for="it in images" :key="it.id" :value="it.id">{{ label(it) }}</option>
-    </select>
+    </select></label>
     <label v-if="look.bg !== 'colors'" class="desk-dim" title="Przyciemnienie tła — żeby napisy były czytelne">Przyciemnienie <input v-model.number="look.dim" type="range" min="0" max="80" step="5" aria-label="Przyciemnienie"> {{ look.dim }}%</label>
     <button v-if="look.bg === 'image' && !images.length" class="small" @click="deskTab = 'media'">Dodaj grafikę w Bibliotece…</button>
   </div>

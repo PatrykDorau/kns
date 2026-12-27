@@ -53,12 +53,11 @@ const pct = (v: number | undefined) => v == null ? '—' : Math.round(v * 100) +
             <button class="small" title="Kamera sama dobiera przysłonę (jednorazowo)" @click="send('auto przysłona', 0, 5, 0)">Auto</button>
           </span>
 
-          <span class="cs-lbl">ISO</span>
-          <span class="cs-row">
-            <select :value="ctl.iso ?? ''" aria-label="ISO" @change="iso(num($event))">
+          <span class="cs-row cs-all">
+            <label class="fld"><span>ISO</span><select :value="ctl.iso ?? ''" @change="iso(num($event))">
               <option value="" disabled>wybierz…</option>
               <option v-for="v in ISO" :key="v" :value="v">{{ v }}{{ v === 400 || v === 3200 ? ' (natywne)' : '' }}</option>
-            </select>
+            </select></label>
           </span>
 
           <span class="cs-lbl">Balans bieli <b>{{ ctl.kelvin ? ctl.kelvin + ' K' : '—' }}</b></span>
@@ -69,12 +68,11 @@ const pct = (v: number | undefined) => v == null ? '—' : Math.round(v * 100) +
           <span class="cs-lbl">Odcień <b>{{ ctl.tint ?? 0 }}</b></span>
           <span class="cs-row"><input type="range" min="-50" max="50" step="1" :value="ctl.tint ?? 0" aria-label="Odcień (tint)" @change="wb(ctl.kelvin ?? 5600, num($event))"></span>
 
-          <span class="cs-lbl">Migawka</span>
-          <span class="cs-row">
-            <select :value="ctl.shutter ?? ''" aria-label="Kąt migawki" @change="shutter(num($event))">
+          <span class="cs-row cs-all">
+            <label class="fld"><span>Migawka</span><select :value="ctl.shutter ?? ''" @change="shutter(num($event))">
               <option value="" disabled>wybierz…</option>
               <option v-for="v in SHUTTER" :key="v" :value="v">{{ String(v).replace('.', ',') }}°{{ v === 180 ? ' (standard)' : v === 172.8 ? ' (bez migotania przy 50 Hz, 24 kl./s)' : '' }}</option>
-            </select>
+            </select></label>
           </span>
         </div>
         <p v-if="msg" class="cs-msg" :class="{ bad: msg.bad }" role="status">{{ msg.text }}</p>
@@ -91,6 +89,7 @@ const pct = (v: number | undefined) => v == null ? '—' : Math.round(v * 100) +
 .cs-grid { display: grid; grid-template-columns: 140px 1fr; gap: 12px 14px; align-items: center; }
 .cs-lbl { font-size: 13px; color: var(--muted); }
 .cs-lbl b { color: var(--text); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.cs-all { grid-column: 1 / -1; }
 .cs-row { display: flex; align-items: center; gap: 8px; }
 .cs-row input[type=range] { flex: 1; accent-color: var(--accent); }
 .cs-row button { display: inline-flex; align-items: center; gap: 6px; }

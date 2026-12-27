@@ -121,10 +121,10 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
           <div class="gl-what">
             <button type="button" class="gl-thumb" title="Wybierz wygląd miniatury" aria-label="Wybierz wygląd miniatury" @click="picking = true"><img v-if="thumb" :src="thumb" alt="Miniatura transmisji"><span>Zmień</span></button>
             <div class="gl-fields">
-              <select v-model="chosenId" aria-label="Transmisja na YouTube">
+              <label class="fld"><span>Transmisja</span><select v-model="chosenId">
                 <option v-for="b in upcoming" :key="b.id" :value="b.id">{{ b.title }}{{ when(b) ? ', ' + when(b) : '' }} · {{ PRIVACY[b.privacy] || b.privacy }}</option>
                 <option value="new">Nowa: „{{ newTitle }}”</option>
-              </select>
+              </select></label>
               <template v-if="chosen && !draft">
                 <span class="gl-muted">Widoczność: {{ PRIVACY[chosen.privacy] || chosen.privacy }}</span>
                 <span class="gl-row"><button type="button" class="small" :disabled="editBusy" @click="openEdit"><Icon name="pencil" />{{ editBusy ? 'Wczytuję…' : 'Zmień tytuł, opis i ustawienia' }}</button><button v-if="!['live', 'liveStarting', 'testing'].includes(chosen.status)" type="button" class="linkbtn gl-del" @click="remove">Usuń</button></span>
@@ -152,11 +152,11 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
           </div>
           <template v-if="mode === 'plan'">
             <div class="gl-row">
-              <input v-model="atDay" type="date" :min="ymd(Date.now())" aria-label="Dzień transmisji">
-              <input v-model="atTime" type="time" aria-label="Godzina transmisji">
+              <label class="fld"><span>Dzień</span><input v-model="atDay" type="date" :min="ymd(Date.now())"></label>
+              <label class="fld"><span>Godzina</span><input v-model="atTime" type="time"></label>
               <span v-if="planBad" class="gl-bad">{{ planBad }}</span>
             </div>
-            <label class="gl-row gl-auto">Nadawanie <select v-model="auto"><option value="">zacznę sam przyciskiem</option><option value="0">zacznie się samo o tej godzinie</option><option v-for="m in [5, 10, 15]" :key="m" :value="String(m)">zacznie się samo {{ m }} min wcześniej</option></select></label>
+            <label class="fld gl-row gl-auto"><span>Nadawanie</span><select v-model="auto"><option value="">zacznę sam przyciskiem</option><option value="0">zacznie się samo o tej godzinie</option><option v-for="m in [5, 10, 15]" :key="m" :value="String(m)">zacznie się samo {{ m }} min wcześniej</option></select></label>
             <p class="gl-muted">Transmisja od razu pojawi się na kanale z datą i odliczaniem.{{ auto !== '' ? ' Aplikacja musi być wtedy włączona.' : '' }}</p>
           </template>
           <p v-if="mode === 'in'" class="gl-muted">Odliczanie widać na przycisku w nagłówku. Tam też je anulujesz.</p>
@@ -166,9 +166,9 @@ const kbpsText = computed(() => ((+settings.streamKbps || autoKbps.value) / 1000
           <h4>Przy starcie</h4>
           <label class="gl-check"><input v-model="settings.recAuto" type="checkbox"> Nagrywaj razem z transmisją <span class="gl-muted">{{ rec.on ? 'nagrywanie już trwa' : recTo }}</span></label>
           <div class="gl-row gl-q">
-            <label>Rozdzielczość<select v-model="settings.streamQuality"><option value="1080">1080p</option><option value="720">720p</option></select></label>
-            <label>Klatki<select v-model.number="settings.streamFps"><option :value="25">25</option><option :value="30">30</option><option :value="50">50</option><option :value="60">60</option></select></label>
-            <label>Przepływność<select v-model.number="settings.streamKbps"><option :value="0">auto ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select></label>
+            <label class="fld"><span>Rozdzielczość</span><select v-model="settings.streamQuality"><option value="1080">1080p</option><option value="720">720p</option></select></label>
+            <label class="fld"><span>Klatki</span><select v-model.number="settings.streamFps"><option :value="25">25</option><option :value="30">30</option><option :value="50">50</option><option :value="60">60</option></select></label>
+            <label class="fld"><span>Przepływność</span><select v-model.number="settings.streamKbps"><option :value="0">auto ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select></label>
           </div>
           <span class="gl-muted">Napisy: {{ lyricsInfo }} · <button class="linkbtn" @click="moreSettings">więcej ustawień (rzutnik, dźwięk, koder)</button></span>
         </section>

@@ -23,7 +23,7 @@ const { atem, address, atemError, connecting, cameras, others, connect, disconne
         <button v-if="atem.via !== 'usb'" class="small" @click="disconnect">Rozłącz</button>
       </template>
       <template v-else>
-        <input v-model="address" class="desk-ip" placeholder="np. 192.168.10.240" aria-label="Adres IP miksera ATEM" inputmode="decimal" @keydown.enter="connect">
+        <label class="fld"><span>Adres IP ATEM</span><input v-model="address" class="desk-ip" placeholder="np. 192.168.10.240" inputmode="decimal" @keydown.enter="connect"></label>
         <button class="small primary" @click="connect">Połącz</button>
       </template>
     </div>

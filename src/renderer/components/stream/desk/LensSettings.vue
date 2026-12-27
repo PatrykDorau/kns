@@ -89,8 +89,7 @@ async function check() {
           <div class="ls-cam" :class="cam.cls">
             <i class="ls-dot"></i>
             <span class="ls-cam-txt"><b>{{ cam.text }}</b><small>{{ cam.sub }}</small></span>
-            <label class="ls-in">Wejście ATEM
-              <select :value="atemInput(g)" @change="setAtemInput(g, val($event))">
+            <label class="fld ls-in"><span>Wejście ATEM</span><select :value="atemInput(g)" @change="setAtemInput(g, val($event))">
                 <option :value="0">nie wybrano</option>
                 <option v-for="inp in inputs" :key="inp.id" :value="inp.id">{{ inp.name }}</option>
               </select>

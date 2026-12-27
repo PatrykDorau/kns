@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { barToggle, clearSceneDefault, dropMyScene, myScene, refreshThumbs, saveSceneDefault, sceneBar, sceneDefault, sceneKey, sceneName, studio, updateMyScene } from '@/services/studio'
+import { barToggle, myChanged, clearSceneDefault, dropMyScene, myScene, refreshThumbs, saveSceneDefault, sceneBar, sceneDefault, sceneKey, sceneName, studio, updateMyScene } from '@/services/studio'
 import { settings } from '@/stores'
 import Icon from '@/components/common/Icon.vue'
 import SceneThumb from './SceneThumb.vue'
 import SceneManager from './SceneManager.vue'
 import { SCENE_KEYS } from '@/composables/stream/useDeskKeys'
-import { pickScene, shownScenes, waitingShot } from '@/composables/stream/useScenes'
+import { pickScene, waitingShot } from '@/composables/stream/useScenes'
 import { ask } from '@/utils/ask'
 // co robi scena — w podpowiedzi przycisku (wcześniej ramka z tekstem pod scenami)
 const SCENE_HELP: Record<string, string> = {
@@ -31,7 +31,7 @@ const thumbs = () => settings.sceneThumbs !== false
 // Miniatury są stałe, ale po zmianie wyglądu (preset planszy, nakładki, tło, materiał na podglądzie) rysują się od nowa —
 // raz, pół sekundy po ostatniej zmianie (bez pracy w tle, gdy nic się nie zmienia)
 let redraw = 0
-const looksKey = () => JSON.stringify([studio.preview, settings.cdLook, settings.endLook, settings.lifeLook, settings.lowerLook, settings.qrLook, settings.verseLook, settings.splitLook, settings.presetOn, settings.sceneDefaults, settings.sceneText, settings.boardLook, settings.myScenes])
+const looksKey = () => JSON.stringify([studio.preview, settings.cdLook, settings.endLook, settings.lifeLook, settings.lowerLook, settings.qrLook, settings.verseLook, settings.splitLook, settings.presetOn, settings.sceneDefaults, settings.sceneText, settings.boardLook, settings.myScenes, settings.annSource, settings.studioHidden, (settings.studioPresets || []).filter(p => settings.myScenes?.some(m => m.preset === p.id))])
 watch(looksKey, () => { clearTimeout(redraw); redraw = window.setTimeout(() => refreshThumbs(), 500) })
 onBeforeUnmount(() => clearTimeout(redraw))
 const menu = ref<{ id: string, name: string, x: number, y: number } | null>(null)
@@ -43,6 +43,10 @@ function save() { const id = menu.value!.id; saveSceneDefault(id); refreshThumbs
 function clear() { const id = menu.value!.id; clearSceneDefault(id); refreshThumbs(id); menu.value = null }
 const keys = computed(() => ({ pv: sceneKey(studio.preview), pg: sceneKey(studio.program) }))
 const keyOf = (id: string) => SCENE_KEYS[sceneBar().indexOf(id)] || ''
+// pasek to dokładnie sceny włączone w oknie „Sceny”; nazwę ukrytej sceny na podglądzie i wizji widać nad ekranami
+const shownScenes = computed(sceneBar)
+const changed = computed(myChanged)
+function saveChanged() { const id = changed.value!.id; updateMyScene(id); refreshThumbs(id) }
 const perRow = computed(() => (shownScenes.value.length > 8 ? Math.ceil(shownScenes.value.length / 2) : shownScenes.value.length))
 const manage = ref<string | null>(null) // okno „Sceny”; id — od razu otwarta ta scena
 function saveMine() { const id = menu.value!.id; updateMyScene(id); refreshThumbs(id); menu.value = null }
@@ -67,6 +71,7 @@ const tip = (id: string, name: string, key: string) => (keys.value.pg === id ? '
     </span>
   </div>
   <p v-if="waitingShot" class="sc-wait" role="status">Kamera pojedzie do ujęcia {{ waitingShot }} po „Na wizję”.</p>
+  <p v-if="changed" class="sc-wait sc-chg" role="status">Podgląd różni się od sceny „{{ changed.name }}”. <button class="small" @click="saveChanged"><Icon name="check" />Zapisz w scenie</button></p>
   <SceneManager v-if="manage !== null" :edit="manage" @close="manage = null; refreshThumbs()" />
   <Teleport to="body">
     <div v-if="menu" class="sc-menu-bg" @click="menu = null" @contextmenu.prevent="menu = null"></div>
@@ -94,6 +99,8 @@ const tip = (id: string, name: string, key: string) => (keys.value.pg === id ? '
 .desk-scenes { grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)) 28px !important; }
 .sc-tools { display: grid; gap: 4px; grid-column: -2 / -1; grid-row: 1; }
 .sc-wait { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.sc-chg { display: flex; align-items: center; gap: 10px; }
+.sc-chg button { display: inline-flex; align-items: center; gap: 6px; }
 .sc { position: relative; }
 .sc-mode { display: grid; place-items: center; padding: 0 !important; min-width: 0; color: var(--muted); }
 .sc-mode :deep(svg) { width: 15px; height: 15px; }

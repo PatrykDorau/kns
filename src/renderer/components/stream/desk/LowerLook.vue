@@ -16,8 +16,8 @@ if (props.look.photo === undefined) props.look.photo = LOWER_DEFAULT.photo // no
     <LayoutPick kind="lower" :look="look" field="style" label="Styl" fallback="rock" :options="[['rock', 'Ciemny', 'Ciemny pasek'], ['edit', 'Jasny', 'Jasny pasek'], ['sign', 'Podpis', 'Bez prostokąta: zdjęcie w kółku, imię w szeryfie, kreska w wybranym kolorze']]" />
     <TextColor :look="look" />
     <div class="desk-opt-group desk-cd-text">
-      <label>Imię i nazwisko <input v-model="look.name" maxlength="60"></label>
-      <label>Podpis <input v-model="look.sub" maxlength="100"></label>
+      <label class="fld"><span>Imię i nazwisko</span><input v-model="look.name" maxlength="60"></label>
+      <label class="fld"><span>Podpis</span><input v-model="look.sub" maxlength="100"></label>
     </div>
     <div class="desk-opt-group">
       <small class="muted">Zdjęcie mówcy</small>

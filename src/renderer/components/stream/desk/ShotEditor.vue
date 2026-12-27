@@ -135,10 +135,9 @@ function del() {
 
 
     <div class="sed-fields">
-      <label><span>Nazwa</span><input v-model="ed.name" maxlength="20" placeholder="np. Ambona" aria-label="Nazwa ujęcia"></label>
+      <label class="fld"><span>Nazwa</span><input v-model="ed.name" maxlength="20" placeholder="np. Ambona" aria-label="Nazwa ujęcia"></label>
       <div class="sed-colors" role="radiogroup" aria-label="Kolor ujęcia na mapie"><span>Kolor</span><button v-for="(c, n) in SHOT_COLORS" :key="c" type="button" role="radio" class="sed-c" :class="{ on: color === c }" :style="{ background: c }" :aria-checked="color === c" :aria-label="'Kolor ' + (n + 1)" @click="ed.color = c"></button></div>
-      <label title="Ile trwa przejazd kamery (i focus motora) do tego ujęcia. Bez wyboru czas wynika z odległości i szybkości ustawionej nad mapą."><span>Przejście</span>
-        <select v-model="ed.time" aria-label="Czas przejścia do ujęcia">
+      <label class="fld" title="Ile trwa przejazd kamery (i focus motora) do tego ujęcia. Bez wyboru czas wynika z odległości i szybkości ustawionej nad mapą."><span>Przejście</span><select v-model="ed.time" aria-label="Czas przejścia do ujęcia">
           <option :value="null">wg odległości ({{ tune(g).rate }}°/s)</option>
           <option v-for="t in TIMES" :key="t" :value="t">{{ sec(t) }}</option>
         </select>

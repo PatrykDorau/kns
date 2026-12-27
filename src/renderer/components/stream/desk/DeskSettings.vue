@@ -90,12 +90,12 @@ const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncod
         <div class="st-card-h"><span class="ic"><Icon name="camera" /></span><span><b>Kamera i dźwięk <InfoTip>Skąd idzie obraz (ATEM po USB) i dźwięk transmisji. Poziom dźwięku widać pod wizją.</InfoTip></b></span></div>
         <div class="st-grid2">
           <template v-if="engine === 'studio'">
-            <label>Kamera<select :value="settings.studioCamera" :disabled="liveOn" @change="chooseCamera(($event.target as HTMLSelectElement).value)"><option v-if="!studioDevices.video.length" value="">— brak —</option><option v-for="d in studioDevices.video" :key="d.deviceId" :value="d.label">{{ d.label || 'Kamera' }}</option></select></label>
-            <label>Dźwięk<select :value="settings.studioAudio" :disabled="liveOn" @change="chooseAudio(($event.target as HTMLSelectElement).value)"><option value="">bez dźwięku</option><option v-for="d in studioDevices.audio" :key="d.deviceId" :value="d.label">{{ d.label || 'Mikrofon' }}</option></select></label>
+            <label class="fld"><span>Kamera</span><select :value="settings.studioCamera" :disabled="liveOn" @change="chooseCamera(($event.target as HTMLSelectElement).value)"><option v-if="!studioDevices.video.length" value="">— brak —</option><option v-for="d in studioDevices.video" :key="d.deviceId" :value="d.label">{{ d.label || 'Kamera' }}</option></select></label>
+            <label class="fld"><span>Dźwięk</span><select :value="settings.studioAudio" :disabled="liveOn" @change="chooseAudio(($event.target as HTMLSelectElement).value)"><option value="">bez dźwięku</option><option v-for="d in studioDevices.audio" :key="d.deviceId" :value="d.label">{{ d.label || 'Mikrofon' }}</option></select></label>
           </template>
           <template v-else>
-            <label>Obraz<select v-model="settings.streamVideo" :disabled="liveOn"><option v-if="!devices.video.length && !devices.screens.length" value="">— brak —</option><option v-for="d in devices.video" :key="d" :value="d">{{ d }}</option><optgroup v-if="devices.screens.length" label="Ekran (na próbę, bez ATEM)"><option v-for="d in devices.screens" :key="d.value" :value="d.value">{{ d.label }}</option></optgroup></select></label>
-            <label>Dźwięk<select v-model="settings.streamAudio" :disabled="liveOn"><option value="">bez dźwięku</option><option v-for="d in devices.audio" :key="d" :value="d">{{ d }}</option></select></label>
+            <label class="fld"><span>Obraz</span><select v-model="settings.streamVideo" :disabled="liveOn"><option v-if="!devices.video.length && !devices.screens.length" value="">— brak —</option><option v-for="d in devices.video" :key="d" :value="d">{{ d }}</option><optgroup v-if="devices.screens.length" label="Ekran (na próbę, bez ATEM)"><option v-for="d in devices.screens" :key="d.value" :value="d.value">{{ d.label }}</option></optgroup></select></label>
+            <label class="fld"><span>Dźwięk</span><select v-model="settings.streamAudio" :disabled="liveOn"><option value="">bez dźwięku</option><option v-for="d in devices.audio" :key="d" :value="d">{{ d }}</option></select></label>
           </template>
         </div>
         <p v-if="liveOn" class="st-hint" style="padding-bottom:10px">Źródło dźwięku zmienisz w trakcie na pasku stanu nad podglądem.</p>
@@ -119,19 +119,18 @@ const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncod
         </div>
         <template v-if="settings.streamLyrics === 'remote'">
           <div class="st-stack">
-            <span class="st-lbl">Laptop z rzutnikiem</span>
             <div class="st-copy">
-              <select :value="pickedProjector" aria-label="Laptop z rzutnikiem" style="flex:1;min-width:0" @change="chooseProjector(($event.target as HTMLSelectElement).value)">
+              <label class="fld st-grow"><span>Laptop z rzutnikiem</span><select :value="pickedProjector" style="flex:1;min-width:0" @change="chooseProjector(($event.target as HTMLSelectElement).value)">
                 <option v-if="!otherProjectors.length" value="">— nie widzę rzutnika —</option>
                 <option v-for="p in otherProjectors" :key="p.id" :value="p.id">{{ p.name }}{{ p.id === settings.deviceId ? ' (ten komputer)' : '' }} · {{ p.screen ? 'obraz i napisy' : 'napisy' }} · {{ ago(p.updated) }}</option>
                 <option value="">Wklej adres ręcznie…</option>
-              </select>
+              </select></label>
               <button class="small" title="Odśwież listę" aria-label="Odśwież listę rzutników" @click="refreshProjectors"><Icon name="refresh" /></button>
             </div>
             <!-- pole na adres: wybrane „Wklej adres ręcznie…” albo żaden rzutnik z listy nie jest wybrany -->
             <template v-if="manualKey || !pickedProjector">
-              <span class="st-lbl">Adres rzutnika (napisy i obraz) <InfoTip>To adres, przez który laptop przy rzutniku wysyła napisy pieśni (i obraz rzutnika). Na tamtym laptopie: Ustawienia aplikacji → Dla streamu → „Adres tego rzutnika” → Kopiuj. Zwykle nie trzeba — laptop sam pojawia się na liście powyżej.</InfoTip></span>
-              <input v-model="settings.streamLyricsKey" class="desk-lyr" placeholder="Wklej adres skopiowany z laptopa przy rzutniku" aria-label="Adres rzutnika">
+              <span class="st-lbl">Napisy i obraz z rzutnika <InfoTip>To adres, przez który laptop przy rzutniku wysyła napisy pieśni (i obraz rzutnika). Na tamtym laptopie: Ustawienia aplikacji → Dla streamu → „Adres tego rzutnika” → Kopiuj. Zwykle nie trzeba — laptop sam pojawia się na liście powyżej.</InfoTip></span>
+              <label class="fld"><span>Adres rzutnika</span><input v-model="settings.streamLyricsKey" class="desk-lyr" placeholder="Wklej adres skopiowany z laptopa przy rzutniku"></label>
             </template>
             <span v-if="!otherProjectors.length" class="st-hint">Na laptopie przy rzutniku: Ustawienia aplikacji → Dla streamu → włącz „Obraz rzutnika” albo „Napisy pieśni”.</span>
           </div>
@@ -154,12 +153,12 @@ const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncod
       <div v-if="tab === 'quality'" class="st-card">
         <div class="st-card-h"><span class="ic"><Icon name="chart" /></span><span><b>Jakość <InfoTip>Internet w kościele musi wysyłać ok. 1,5× przepływności (speedtest.net → „Upload”).</InfoTip></b></span></div>
         <div class="st-grid2">
-          <label>Rozdzielczość<select v-model="settings.streamQuality" :disabled="liveOn"><option value="1080">1080p</option><option value="720">720p (słabszy internet albo komputer)</option></select></label>
-          <label title="Tyle, ile wysyła ATEM: ATEM Software Control → Ustawienia → Standard wideo (np. 1080p50 → 50)">Klatki na sekundę<select v-model.number="settings.streamFps" :disabled="liveOn"><option :value="25">25</option><option :value="30">30</option><option :value="50">50</option><option :value="60">60</option></select></label>
+          <label class="fld"><span>Rozdzielczość</span><select v-model="settings.streamQuality" :disabled="liveOn"><option value="1080">1080p</option><option value="720">720p (słabszy internet albo komputer)</option></select></label>
+          <label class="fld" title="Tyle, ile wysyła ATEM: ATEM Software Control → Ustawienia → Standard wideo (np. 1080p50 → 50)"><span>Klatki na sekundę</span><select v-model.number="settings.streamFps" :disabled="liveOn"><option :value="25">25</option><option :value="30">30</option><option :value="50">50</option><option :value="60">60</option></select></label>
         </div>
         <div class="st-stack">
-          <span class="st-lbl">Przepływność <InfoTip>YouTube zaleca dla 1080p 4,5–9 Mb/s. Klatki ustaw jak w ATEM. Przy „słabym sygnale” — zmniejsz.</InfoTip></span>
-          <select v-model.number="settings.streamKbps" aria-label="Przepływność" :disabled="liveOn"><option :value="0">automatycznie ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select>
+          <span class="st-lbl">Jakość wysyłania <InfoTip>YouTube zaleca dla 1080p 4,5–9 Mb/s. Klatki ustaw jak w ATEM. Przy „słabym sygnale” — zmniejsz.</InfoTip></span>
+          <label class="fld"><span>Przepływność</span><select v-model.number="settings.streamKbps" :disabled="liveOn"><option :value="0">automatycznie ({{ (autoKbps / 1000).toLocaleString('pl') }} Mb/s)</option><option v-for="v in [3000, 4500, 6000, 8000, 10000, 12000]" :key="v" :value="v">{{ (v / 1000).toLocaleString('pl') }} Mb/s</option></select></label>
         </div>
         <div v-if="engine === 'studio'" class="st-row">
           <span class="st-txt"><b>Dopasuj do internetu</b><small>Gdy łącze zwalnia w trakcie, obraz robi się trochę mniej ostry, zamiast się zacinać. Nowe: wypróbuj najpierw na transmisji prywatnej.</small></span>
@@ -170,10 +169,10 @@ const encHint = computed(() => ENCODERS.find(e => e[0] === (settings.streamEncod
           <input v-model="settings.eco" class="sw" type="checkbox" aria-label="Oszczędzaj laptop">
         </div>
         <div v-if="engine === 'studio'" class="st-stack">
-          <span class="st-lbl">Koder <InfoTip>{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</InfoTip></span>
-          <select :value="settings.streamEncoder || 'native'" :disabled="liveOn" aria-label="Koder" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">
+          <span class="st-lbl">Kodowanie obrazu <InfoTip>{{ encHint }} Po zmianie — „Sprawdź” poniżej pokaże, czy nadąża.</InfoTip></span>
+          <label class="fld"><span>Koder</span><select :value="settings.streamEncoder || 'native'" :disabled="liveOn" @change="settings.streamEncoder = ($event.target as HTMLSelectElement).value; testGpu()">
             <option v-for="[id, name] in ENCODERS" :key="id" :value="id">{{ name }}</option>
-          </select>
+          </select></label>
           <span v-if="!['gpu', 'native'].includes(settings.streamEncoder || 'native') && (+settings.streamFps || 30) > 30" class="st-hint st-warn">Koder FFmpeg przy {{ settings.streamFps }} kl./s: każda klatka 1080p jest kopiowana z karty do FFmpeg — laptop nie nadąża, klatki giną, a dźwięk (np. muzyka) potrafi zniknąć. Z FFmpeg ustaw 30 kl./s albo wybierz „Natywny, jak OBS”.</span>
         </div>
         <!-- czy karta graficzna nadąży z kodowaniem -->

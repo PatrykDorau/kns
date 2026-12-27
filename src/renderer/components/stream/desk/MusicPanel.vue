@@ -116,9 +116,9 @@ async function findLinks() {
           <button class="iconbtn" :class="{ on: editing === t.id }" title="Tytuł, wykonawca i link na plakietkę" :aria-label="'Plakietka: ' + t.name" :aria-expanded="editing === t.id" @click="editing = editing === t.id ? '' : t.id"><Icon name="pencil" /></button>
           <button class="iconbtn" title="Usuń z listy" :aria-label="'Usuń: ' + t.name" @click="removeMusic(t.id)"><Icon name="trash" /></button>
           <div v-if="editing === t.id" class="desk-music-edit">
-            <label>Tytuł<input v-model="t.title" :placeholder="trackInfo({ name: t.name, yt: t.yt }).title"></label>
-            <label>Wykonawca<input v-model="t.artist" :placeholder="trackInfo({ name: t.name, yt: t.yt }).artist"></label>
-            <label>Link na YouTube<input :value="t.link" placeholder="https://youtu.be/…" inputmode="url" @change="t.link = ytLink(($event.target as HTMLInputElement).value); ($event.target as HTMLInputElement).value = t.link"></label>
+            <label class="fld"><span>Tytuł</span><input v-model="t.title" :placeholder="trackInfo({ name: t.name, yt: t.yt }).title"></label>
+            <label class="fld"><span>Wykonawca</span><input v-model="t.artist" :placeholder="trackInfo({ name: t.name, yt: t.yt }).artist"></label>
+            <label class="fld"><span>Link na YouTube</span><input :value="t.link" placeholder="https://youtu.be/…" inputmode="url" @change="t.link = ytLink(($event.target as HTMLInputElement).value); ($event.target as HTMLInputElement).value = t.link"></label>
           </div>
         </li>
       </ul>

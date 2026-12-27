@@ -52,7 +52,7 @@ const drop = p => { settings.speakerPhotos = settings.speakerPhotos.filter(x => 
   <div v-else-if="!quick" class="sp" role="group" aria-label="Zdjęcia mówców">
     <div class="desk-opt-group">
       <small class="muted">Zdjęcia mówców</small>
-      <label class="sp-who">Mówca <input v-model="who" maxlength="60" aria-label="Imię mówcy" placeholder="np. Piotr Gruchała"></label>
+      <label class="fld sp-who"><span>Mówca</span><input v-model="who" maxlength="60" aria-label="Imię mówcy" placeholder="np. Piotr Gruchała"></label>
       <PhotoPicker text="Dodaj zdjęcie…" @pick="(id, title) => picked(id, title)" />
       <button class="small" :disabled="importing" title="Dodaje do galerii wszystkie zdjęcia z Materiałów o tytule „Zdjęcia mówców – Imię Nazwisko”" @click="importAll">{{ importing ? 'Pobieram…' : 'Wszystkie z Materiałów' }}</button>
     </div>

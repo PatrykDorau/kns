@@ -48,11 +48,10 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
     </div>
     <template v-if="b.style === 'image'">
       <div class="desk-opt-group">
-        <small class="muted">Grafika</small>
-        <select v-model="b.pic" aria-label="Grafika banera">
+        <label class="fld"><span>Grafika</span><select v-model="b.pic" aria-label="Grafika banera">
           <option value="">— wybierz grafikę —</option>
           <option v-for="it in images" :key="it.id" :value="it.id">{{ label(it) }}</option>
-        </select>
+        </select></label>
         <PhotoPicker v-model="b.pic" text="Z Materiałów lub dysku…" />
       </div>
       <div class="desk-opt-group">
@@ -65,16 +64,15 @@ function moveQueued(i, d) { const l = set.queue, [x] = l.splice(i, 1); l.splice(
     <TextColor :look="b" />
     <h4 class="prep-h">Treść</h4>
     <div class="desk-opt-group desk-cd-text">
-      <label>Napis <input v-model="b.title" maxlength="60"></label>
-      <label>Podpis <input v-model="b.sub" maxlength="80"></label>
-      <label>Dopisek <input v-model="b.note" maxlength="120"></label>
+      <label class="fld"><span>Napis</span><input v-model="b.title" maxlength="60"></label>
+      <label class="fld"><span>Podpis</span><input v-model="b.sub" maxlength="80"></label>
+      <label class="fld"><span>Dopisek</span><input v-model="b.note" maxlength="120"></label>
     </div>
     <div class="desk-opt-group">
-      <small class="muted">Kod QR</small>
-      <select v-model="b.qr" aria-label="Kod QR">
+      <label class="fld"><span>Kod QR</span><select v-model="b.qr" aria-label="Kod QR">
         <option v-for="[id, name] in QRS" :key="id" :value="id">{{ name }}</option>
-      </select>
-      <input v-if="b.qr === 'link'" v-model="b.link" type="url" aria-label="Link do kodu QR" placeholder="https://…" maxlength="500" style="min-width: 260px">
+      </select></label>
+      <label class="fld" v-if="b.qr === 'link'"><span>Link do kodu QR</span><input v-model="b.link" type="url" placeholder="https://…" maxlength="500" style="min-width: 260px"></label>
       <button class="small" title="Przywróć domyślny baner" @click="Object.assign(b, BANNER_DEFAULT)">Domyślny</button>
     </div>
     <p class="desk-help">Puste pole nic nie pokazuje. {nabożeństwo} wstawia najbliższe nabożeństwo, {opis kodu} — podpis do kodu QR.</p>

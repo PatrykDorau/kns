@@ -45,10 +45,11 @@ export function accessReason(which) {
 // Logowanie do Dysku Google: aplikacja sama czyta i zapisuje folder „Aplikacja KNS Nabo” — bez programu
 // „Dysk Google na komputer” i bez wskazywania folderu. W ustawieniach zamiast ścieżki jest wtedy „google”.
 export async function loginGoogle() {
-  busy.value = 'Dokończ logowanie w przeglądarce, która się otworzyła…'
+  busy.value = 'Loguję do Google…' // stronę logowania prowadzi okno LoginWait.vue
   try {
     googleError.value = ''
     const res = await api.googleLogin()
+    if (res.cancelled) return
     if (res.error) { googleError.value = 'Logowanie nie powiodło się: ' + res.error; return }
     googleExpired.value = false
     if (cloud) {

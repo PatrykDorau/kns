@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('api', {
   sharedEnsure: invoke('shared:ensure'),
   mirrorNames: invoke('mirror:names'), mirrorUpload: invoke('mirror:upload'), mirrorFetch: invoke('mirror:fetch'), mirrorClean: invoke('mirror:clean'), mirrorHave: invoke('mirror:have'), mirrorWipe: invoke('mirror:wipe'), mirrorRead: invoke('mirror:read'), mirrorWrite: invoke('mirror:write'), mirrorCommit: invoke('mirror:commit'), onMirrorProgress: on('mirror:progress'), onMirrorUpProgress: on('mirror:upProgress'), onGoogleExpired: on('google:expired'),
   googleLogin: invoke('google:login'),
+  loginAgain: invoke('login:again'), loginCancel: invoke('login:cancel'), loginCopy: invoke('login:copy'), onLoginState: on('login:state'),
   googleLogout: invoke('google:logout'),
   googleStatus: invoke('google:status'),
   cloudIdToken: invoke('cloud:idToken'),

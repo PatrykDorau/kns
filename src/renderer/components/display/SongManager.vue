@@ -257,13 +257,12 @@ watch(() => visible.value.length, n => { if (n && !current.value) currentId.valu
           <p v-if="!current" class="empty">Kliknij pieśń na liście, żeby ją obejrzeć i poprawić.</p>
           <template v-else>
             <div class="row-num">
-              <div><label for="mNum">Numer</label><input id="mNum" v-model="current.number" type="text" inputmode="numeric" @beforeinput="touch" @blur="editing = null"></div>
-              <div><label for="mTitle">Tytuł</label><input id="mTitle" v-model="current.title" type="text" @beforeinput="touch" @blur="editing = null"></div>
+              <div class="fld"><label for="mNum">Numer</label><input id="mNum" v-model="current.number" type="text" inputmode="numeric" @beforeinput="touch" @blur="editing = null"></div>
+              <div class="fld"><label for="mTitle">Tytuł</label><input id="mTitle" v-model="current.title" type="text" @beforeinput="touch" @blur="editing = null"></div>
             </div>
             <div class="mgr-cols">
               <div class="col">
-                <label for="mText">Tekst (pusta linia = nowy slajd, [2] na początku = skrót)</label>
-                <textarea id="mText" v-model="current.text" spellcheck="false" @beforeinput="touch" @blur="editing = null"></textarea>
+                <div class="fld"><label for="mText">Tekst (pusta linia = nowy slajd, [2] na początku = skrót)</label><textarea id="mText" v-model="current.text" spellcheck="false" @beforeinput="touch" @blur="editing = null"></textarea></div>
               </div>
               <div class="col">
                 <label>Podział na slajdy: {{ rawVerses(current).length }}</label>

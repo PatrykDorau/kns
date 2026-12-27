@@ -1,30 +1,21 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
-import { ask } from '@/utils/ask'
 import { parseRef, passage, refLabel, toSlides } from '@/services/bible'
 import BiblePick from '@/components/common/BiblePick.vue'
-import { activeService, addPassage, bibleOpen, bibleOwn, bibles, dropBible, goLive, importBible, loadBible, nearestService, output, settings } from '@/stores'
+import BibleSelect from '@/components/common/BibleSelect.vue'
+import { activeService, addPassage, bibleNow as book, bibleOpen, goLive, loadBible, nearestService, output, settings } from '@/stores'
 
 // Biblia na rzutniku. Jedno pole na wszystko: odnośnik („J 3,16–21”) albo słowa z wersetu. Bez wpisywania: księga → rozdział →
 // wersety. Po prawej od razu slajdy. „Dodaj” — do Biblioteki, „Pokaż teraz” — od razu na ekran w sali.
-const refText = ref(''), error = ref(''), loading = ref(true), input = ref<HTMLInputElement | null>(null), menu = ref(false)
+const refText = ref(''), error = ref(''), loading = ref(true), input = ref<HTMLInputElement | null>(null)
 const perSlide = computed({ get: () => settings.biblePer || 2, set: v => { settings.biblePer = v } })
-const book = computed(() => bibles.value.find(b => b.name === settings.bibleName) || bibles.value[0] || null)
 onMounted(async () => { await loadBible(); loading.value = false; await nextTick(); input.value?.focus() })
 
 const servicePassage = computed(() => (activeService.value || nearestService.value)?.passage?.trim() || '')
 const parsed = computed(() => parseRef(refText.value))
 const verses = computed(() => (parsed.value && book.value ? passage(book.value, parsed.value) : []))
 const slides = computed(() => (verses.value.length ? toSlides(parsed.value.book, verses.value, perSlide.value) : []))
-async function addOwn() {
-  menu.value = false; error.value = ''
-  try { const d = await importBible(bibleOwn.value[0] ? 1 : 0); if (d) settings.bibleName = d.name } catch (e) { error.value = e.message }
-}
-async function removeOwn(i: number) {
-  menu.value = false
-  if (await ask('Usunąć przekład „' + bibleOwn.value[i].name + '” z tego komputera?', { ok: 'Usuń' })) await dropBible(i as 0 | 1)
-}
 async function add(show = false) {
   const res = addPassage(refText.value, perSlide.value, null, book.value)
   if (res.error) { error.value = res.error; return }
@@ -34,18 +25,11 @@ async function add(show = false) {
 </script>
 
 <template>
-  <div class="overlay" @click.self="bibleOpen = false" @keydown.esc.stop="menu ? menu = false : bibleOpen = false">
+  <div class="overlay" @click.self="bibleOpen = false" @keydown.esc.stop="bibleOpen = false">
     <div class="modal bb" role="dialog" aria-modal="true" aria-label="Biblia">
       <div class="modal-head">
         <h3>Biblia</h3>
-        <span class="bb-ver">
-          <select :value="book?.name" aria-label="Przekład" @change="settings.bibleName = ($event.target as HTMLSelectElement).value"><option v-for="b in bibles" :key="b.name" :value="b.name">{{ b.name }}</option></select>
-          <button class="iconbtn" title="Przekłady na tym komputerze" aria-label="Przekłady" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu"><Icon name="gear" /></button>
-          <span v-if="menu" class="bb-menu" role="menu">
-            <button role="menuitem" :disabled="!!bibleOwn[0] && !!bibleOwn[1]" @click="addOwn"><Icon name="import" /><span><b>Wczytaj własny przekład…</b><small>Np. Biblię Warszawską. Plik OpenSong albo Zefania XML, raz na tym komputerze.</small></span></button>
-            <template v-for="(o, i) in bibleOwn" :key="i"><button v-if="o" role="menuitem" @click="removeOwn(i)"><Icon name="trash" /><span><b>Usuń: {{ o.name }}</b></span></button></template>
-          </span>
-        </span>
+        <BibleSelect v-if="!loading" class="bb-ver" />
         <span class="spacer"></span>
         <button class="iconbtn" aria-label="Zamknij" @click="bibleOpen = false"><Icon name="x" /></button>
       </div>
@@ -76,13 +60,7 @@ async function add(show = false) {
 
 <style scoped>
 .bb { width: min(1080px, 100%); height: min(760px, calc(100vh - 32px)); display: flex; flex-direction: column; gap: 10px; }
-.bb-ver { position: relative; display: flex; align-items: center; gap: 4px; margin-left: 8px; }
-.bb-ver select { max-width: 320px; }
-.bb-menu { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 340px; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
-.bb-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 9px 10px; border: 0; background: transparent; text-align: left; }
-.bb-menu button:hover:not(:disabled) { background: var(--panel3); }
-.bb-menu span { display: grid; line-height: 1.35; } .bb-menu small { color: var(--muted); white-space: normal; }
-.bb-menu :deep(svg) { flex: none; color: var(--accent); }
+.bb .bb-ver { width: 320px; margin: 4px 0 0 8px !important; }
 .bb-find { margin: 0; } .bb-find input { font-size: 17px; height: 44px; }
 .bb-svc { align-self: flex-start; }
 .bb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; }

@@ -34,9 +34,9 @@ async function qa(b: Board) { await showQa({ id: b.id, token: b.token, title: b.
     <section>
       <h3><Icon name="bell" />Wezwanie rodzica (Kids Club)</h3>
       <form class="np-row" @submit.prevent="kid()">
-        <input v-model="num" class="np-num" inputmode="numeric" maxlength="6" placeholder="Numer" aria-label="Numer dziecka">
-        <input v-model="room" class="np-room" maxlength="40" placeholder="Sala (opcjonalnie)" aria-label="Sala">
-        <select v-model="pos" aria-label="Gdzie na ekranie"><option v-for="[id, n] in POS" :key="id" :value="id">{{ n }}</option></select>
+        <label class="fld"><span>Numer dziecka</span><input v-model="num" class="np-num" inputmode="numeric" maxlength="6" placeholder="Numer"></label>
+        <label class="fld"><span>Sala (opcjonalnie)</span><input v-model="room" class="np-room" maxlength="40" placeholder="Sala (opcjonalnie)"></label>
+        <label class="fld"><span>Gdzie na ekranie</span><select v-model="pos"><option v-for="[id, n] in POS" :key="id" :value="id">{{ n }}</option></select></label>
         <button class="primary" :disabled="!num.trim()"><Icon name="monitor" />Pokaż</button>
       </form>
       <p v-if="kidsOnScreen.length" class="np-on">Teraz na rzutniku: <b>{{ kidsOnScreen.map(c => c.num).join(', ') }}</b> <button class="small" @click="hideKids()">Zdejmij</button></p>

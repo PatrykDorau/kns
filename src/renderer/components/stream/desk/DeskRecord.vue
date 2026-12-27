@@ -42,8 +42,7 @@ const driveName = (d: { root: string, label: string }) => d.root.replace(/\\$/, 
           <small>Nagranie zapisze się prosto na nim, w folderze „Nagrania KNS”. Bez pendrive’a — na tym komputerze (folder Wideo).</small>
         </div>
       </div>
-      <label v-if="!rec.on && rec.drives.length > 1" class="rec-pick">Zapisuj na
-        <select v-model="settings.recDrive" aria-label="Pendrive do nagrań">
+      <label v-if="!rec.on && rec.drives.length > 1" class="fld rec-pick"><span>Zapisuj na</span><select v-model="settings.recDrive" aria-label="Pendrive do nagrań">
           <option v-for="d in rec.drives" :key="d.root" :value="d.root">{{ driveName(d) }} · wolne {{ gb(d.free) }} GB</option>
         </select>
       </label>

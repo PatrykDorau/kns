@@ -15,9 +15,9 @@ const SIZES = [['s', 'Mały'], ['m', 'Średni'], ['l', 'Duży']] as const
   <div class="desk-cd desk-banner" role="group" aria-label="Kod QR">
     <h4 class="prep-h">Treść</h4>
     <div class="desk-opt-group desk-cd-text">
-      <label>Link <input v-model="look.link" type="url" maxlength="500" placeholder="https://…"></label>
-      <label>Napis <input v-model="look.title" maxlength="60"></label>
-      <label>Podpis <input v-model="look.sub" maxlength="80"></label>
+      <label class="fld"><span>Link</span><input v-model="look.link" type="url" maxlength="500" placeholder="https://…"></label>
+      <label class="fld"><span>Napis</span><input v-model="look.title" maxlength="60"></label>
+      <label class="fld"><span>Podpis</span><input v-model="look.sub" maxlength="80"></label>
     </div>
     <p v-if="look.link" class="desk-help">Po zeskanowaniu otworzy się: {{ qrText(look.link) }}</p>
     <h4 class="prep-h">Wygląd</h4>

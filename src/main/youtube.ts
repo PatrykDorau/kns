@@ -3,11 +3,10 @@
 // raz), transmisje (tworzenie z tytułem i opisem z nabożeństwa, zmiana, zakończenie) i stan sygnału.
 // Interfejs: YouTube Data API v3 (w Google Cloud musi być włączony dla projektu klienta z google-config.cjs).
 // Zależności z zewnątrz (dir, open, encrypt/decrypt), żeby test działał bez Electrona; KNS_YT_BASE — podstawiony serwer.
-import http from 'node:http'
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import CONFIG from './google-config'
+import { browserLogin, type LoginState } from './oauth'
 
 const TEST_BASE = process.env.KNS_YT_BASE || ''
 const API = (TEST_BASE || 'https://www.googleapis.com') + '/youtube/v3'
@@ -35,7 +34,7 @@ function explain(status, data) {
   return msg || `YouTube odpowiedział błędem ${status}.`
 }
 
-export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s), decrypt = b => b.toString() }) {
+export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s), decrypt = b => b.toString(), onState, onDone }: { dir: any, open: any, encrypt?: any, decrypt?: any, onState?: (s: LoginState) => void, onDone?: () => void }) {
   const file = () => path.join(dir(), 'youtube-auth.bin')
   let auth = null // { refresh, access, expires, channel, channelId, streamId }
   try { auth = JSON.parse(decrypt(fs.readFileSync(file()))) } catch { auth = null }
@@ -99,47 +98,27 @@ export default function createYouTube({ dir, open, encrypt = s => Buffer.from(s)
     save()
   }
 
-  // Logowanie w przeglądarce (jak Dysk): zgoda Google → powrót na chwilowy adres 127.0.0.1.
-  async function login() {
-    let code = 'test', redirect = 'http://127.0.0.1', verifier = 'test'
-    if (!TEST_BASE) {
-      const b64 = buf => buf.toString('base64url')
-      verifier = b64(crypto.randomBytes(32))
-      const challenge = b64(crypto.createHash('sha256').update(verifier).digest())
-      const state = b64(crypto.randomBytes(16))
-      ;({ code, redirect } = await new Promise<any>((resolve, reject) => {
-        let port = 0, done = false
-        const server = http.createServer((req, res) => {
-          const url = new URL(req.url, 'http://127.0.0.1')
-          if (url.pathname !== '/' || done) { res.writeHead(404).end(); return }
-          done = true
-          const ok = url.searchParams.get('state') === state && url.searchParams.get('code')
-          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html><meta charset="utf-8"><title>Kościół Na Skale</title>
-<body style="font:18px system-ui;background:#1a1a1a;color:#f4f4f2;display:grid;place-items:center;height:90vh;text-align:center">
-<div>${ok ? '<h2>Połączono z YouTube ✓</h2><p>Możesz zamknąć tę kartę i wrócić do aplikacji.</p>' : '<h2>Logowanie przerwane</h2><p>Wróć do aplikacji i spróbuj ponownie.</p>'}</div>`)
-          clearTimeout(timer)
-          server.close()
-          ok ? resolve({ code: url.searchParams.get('code'), redirect: `http://127.0.0.1:${port}` })
-            : reject(new Error(url.searchParams.get('error') === 'access_denied' ? 'Logowanie anulowane.' : 'Logowanie przerwane.'))
-        })
-        const timer = setTimeout(() => { server.close(); reject(new Error('Logowanie nie zostało dokończone w ciągu 5 minut.')) }, 5 * 60000)
-        server.listen(0, '127.0.0.1', () => {
-          port = (server.address() as any).port
-          open('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
-            client_id: CONFIG.clientId, redirect_uri: `http://127.0.0.1:${port}`, response_type: 'code', scope: SCOPE,
-            code_challenge: challenge, code_challenge_method: 'S256', access_type: 'offline', prompt: 'consent select_account', state,
-          }))
-        })
-      }))
-    }
+  // Logowanie w przeglądarce (oauth.ts, jak Dysk). Gdy zawiedzie tylko nazwa kanału, aplikacja jest zalogowana — nazwa dojdzie
+  // przy następnym odświeżeniu, a błąd widać w aplikacji.
+  async function exchange({ code, redirect, verifier }) {
     let data
     try { data = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirect }) } catch (e) { logError('token ' + (e.code || '') + ' ' + e.message); throw e }
     auth = { refresh: data.refresh_token, access: data.access_token, expires: Date.now() + (Number(data.expires_in) || 3600) * 1000 }
     save()
-    try { await loadChannel() } catch (e) {
-      if (/nie ma kanału/.test(e.message)) { logout(); throw e }
-      throw e // zalogowane — nazwa kanału dojdzie przy następnym odświeżeniu
-    }
+    try { await loadChannel(); return null } catch (e) { if (/nie ma kanału/.test(e.message)) { logout(); throw e } return e }
+  }
+  async function login() {
+    let late = null
+    if (TEST_BASE) late = await exchange({ code: 'test', redirect: 'http://127.0.0.1', verifier: 'test' })
+    else await browserLogin({
+      kind: 'yt', open, onState, onDone,
+      url: ({ redirect, challenge, state }) => 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: CONFIG.clientId, redirect_uri: redirect, response_type: 'code', scope: SCOPE,
+        code_challenge: challenge, code_challenge_method: 'S256', access_type: 'offline', prompt: 'consent select_account', state,
+      }),
+      finish: async p => { late = await exchange(p); return { title: 'Połączono z YouTube', text: (auth?.channel ? 'Kanał: ' + auth.channel + '. ' : '') + 'Możesz zamknąć tę kartę i wrócić do aplikacji.' } },
+    })
+    if (late) throw late
     return status()
   }
   function logout() { auth = null; fs.rmSync(file(), { force: true }) }

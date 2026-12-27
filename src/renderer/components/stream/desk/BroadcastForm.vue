@@ -45,7 +45,7 @@ const CATS = [['22', 'Ludzie i blogi'], ['29', 'Organizacje non profit'], ['27',
 
 <template>
   <div class="bf">
-    <label class="bf-f">Tytuł <small>{{ title.length }}/100</small><input v-model="title" maxlength="100"></label>
+    <label class="fld bf-f"><span>Tytuł <small>{{ title.length }}/100</small></span><input v-model="title" maxlength="100"></label>
     <div v-if="!edit && svc" class="bf-chips" role="group" aria-label="Z czego składa się tytuł">
       <button v-for="[k, n] in PARTS" :key="k" type="button" class="small" :class="{ on: form.parts[k] && !ownTitle }" :aria-pressed="form.parts[k]" @click="togglePart(k)">{{ n }}</button>
       <button v-if="ownTitle" type="button" class="linkbtn" @click="ownTitle = ''">Wróć do tytułu z planu</button>
@@ -53,7 +53,7 @@ const CATS = [['22', 'Ludzie i blogi'], ['29', 'Organizacje non profit'], ['27',
     <div class="bf-f"><span>Widoczność</span>
       <div class="bf-chips" role="group" aria-label="Widoczność"><button v-for="[v, n] in [['public', 'Publiczna'], ['unlisted', 'Niepubliczna'], ['private', 'Prywatna']]" :key="v" type="button" class="small" :class="{ on: vis === v }" :aria-pressed="vis === v" @click="vis = v">{{ n }}</button></div>
     </div>
-    <label class="bf-f">{{ edit ? 'Opis' : 'Stały opis' }} <small>{{ edit ? 'pod filmem na YouTube' : 'zostaje na następne transmisje' }}</small><textarea v-model="desc" rows="4" maxlength="4500" :placeholder="edit ? '' : 'Np. o kościele, adres, linki, numer konta'"></textarea></label>
+    <label class="fld bf-f"><span>{{ edit ? 'Opis' : 'Stały opis' }} <small>{{ edit ? 'pod filmem na YouTube' : 'zostaje na następne transmisje' }}</small></span><textarea v-model="desc" rows="4" maxlength="4500" :placeholder="edit ? '' : 'Np. o kościele, adres, linki, numer konta'"></textarea></label>
     <div class="bf-row">
       <button type="button" class="small" :disabled="lastBusy" @click="fromLast"><Icon name="undo" />{{ lastBusy ? 'Szukam…' : 'Weź z poprzedniej transmisji' }}</button>
       <small v-if="lastNote" class="bf-note" role="status">{{ lastNote }}</small>
@@ -69,10 +69,10 @@ const CATS = [['22', 'Ludzie i blogi'], ['29', 'Organizacje non profit'], ['27',
     <details class="bf-more">
       <summary>Więcej ustawień</summary>
       <div class="bf-grid">
-        <label class="bf-f">Playlista<select :value="rest('playlist')" @change="setRest('playlist', val($event))"><option value="">{{ edit ? 'bez zmian' : 'żadna' }}</option><option v-for="l in lists" :key="l.id" :value="l.id">{{ l.title }}</option></select></label>
-        <label class="bf-f">Kategoria<select :value="rest('category')" @change="setRest('category', val($event))"><option value="">domyślna kanału</option><option v-for="[id, n] in CATS" :key="id" :value="id">{{ n }}</option></select></label>
-        <label class="bf-f">Opóźnienie<select :value="rest('latency')" @change="setRest('latency', val($event))"><option value="normal">Normalne, najlepsza jakość</option><option value="low">Małe, szybsza rozmowa na czacie</option><option value="ultraLow">Bardzo małe, bez napisów YouTube</option></select></label>
-        <label class="bf-f">Tagi<input :value="rest('tags')" placeholder="kazanie, uwielbienie" @change="setRest('tags', val($event))"></label>
+        <label class="fld bf-f"><span>Playlista</span><select :value="rest('playlist')" @change="setRest('playlist', val($event))"><option value="">{{ edit ? 'bez zmian' : 'żadna' }}</option><option v-for="l in lists" :key="l.id" :value="l.id">{{ l.title }}</option></select></label>
+        <label class="fld bf-f"><span>Kategoria</span><select :value="rest('category')" @change="setRest('category', val($event))"><option value="">domyślna kanału</option><option v-for="[id, n] in CATS" :key="id" :value="id">{{ n }}</option></select></label>
+        <label class="fld bf-f"><span>Opóźnienie</span><select :value="rest('latency')" @change="setRest('latency', val($event))"><option value="normal">Normalne, najlepsza jakość</option><option value="low">Małe, szybsza rozmowa na czacie</option><option value="ultraLow">Bardzo małe, bez napisów YouTube</option></select></label>
+        <label class="fld bf-f"><span>Tagi</span><input :value="rest('tags')" placeholder="kazanie, uwielbienie" @change="setRest('tags', val($event))"></label>
       </div>
       <label class="bf-c"><input type="checkbox" :checked="rest('dvr')" @change="setRest('dvr', on($event))"> Widzowie mogą przewijać wstecz w trakcie</label>
       <label class="bf-c"><input type="checkbox" :checked="rest('embed')" @change="setRest('embed', on($event))"> Można odtwarzać na innych stronach</label>

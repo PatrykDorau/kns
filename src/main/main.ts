@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, screen, dialog, protocol, powerMonitor, powerSaveBlocker, shell, safeStorage, session, desktopCapturer, webContents } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, dialog, protocol, powerMonitor, powerSaveBlocker, shell, clipboard, safeStorage, session, desktopCapturer, webContents } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -6,6 +6,8 @@ import crypto from 'node:crypto'
 import http from 'node:http'
 import { Readable } from 'node:stream'
 import { execFile } from 'node:child_process'
+import { readBible } from './bibleFile'
+import { loginAgain, loginCancel, loginUrl, type LoginState } from './oauth'
 import createGoogleDrive from './gdrive'
 import { Atem } from './atem'
 import { AtemUsb } from './atemUsb'
@@ -1231,8 +1233,16 @@ app.whenReady().then(() => {
   // „google” zamiast ścieżki = folder aplikacji obsługiwany przez logowanie do Dysku Google.
   const GOOGLE = 'google'
   // logowanie wygasło (Google w trybie testowym co 7 dni) — okno „Zaloguj ponownie” w aplikacji zamiast samego błędu
-  const gdrive = createGoogleDrive({ serviceFolderName, safeId, onExpired: () => toControl('google:expired') })
-  const viaGoogle = async job => { try { return await job() } catch (e) { return { error: e.message, needLogin: !!e.needLogin } } }
+  // logowanie w przeglądarce: okno „Dokończ logowanie” w aplikacji, a po zalogowaniu aplikacja wraca na wierzch
+  const loginUi = {
+    onState: (s: LoginState) => toControl('login:state', s),
+    onDone: () => { if (process.env.RZUTNIK_HIDDEN || !control || control.isDestroyed()) return; if (control.isMinimized()) control.restore(); control.show(); control.focus() },
+  }
+  ipcMain.handle('login:again', () => loginAgain())
+  ipcMain.handle('login:cancel', () => loginCancel())
+  ipcMain.handle('login:copy', () => { const u = loginUrl(); if (u) clipboard.writeText(u); return !!u })
+  const gdrive = createGoogleDrive({ serviceFolderName, safeId, onExpired: () => toControl('google:expired'), ...loginUi })
+  const viaGoogle = async job => { try { return await job() } catch (e) { return { error: e.message, needLogin: !!e.needLogin, cancelled: !!e.cancelled } } }
   ipcMain.handle('google:login', () => viaGoogle(() => gdrive.login()))
   ipcMain.handle('google:logout', () => gdrive.logout())
   ipcMain.handle('google:status', () => gdrive.status())
@@ -1396,9 +1406,9 @@ app.whenReady().then(() => {
   const secure = safeStorage.isEncryptionAvailable()
   const youtube = createYouTube({
     dir: () => app.getPath('userData'), open: url => shell.openExternal(url),
-    encrypt: text => (secure ? safeStorage.encryptString(text) : Buffer.from(text)), decrypt: buf => (secure ? safeStorage.decryptString(buf) : buf.toString()),
+    encrypt: text => (secure ? safeStorage.encryptString(text) : Buffer.from(text)), decrypt: buf => (secure ? safeStorage.decryptString(buf) : buf.toString()), ...loginUi,
   })
-  const yt = job => async (e, ...args) => { try { return await job(...args) } catch (err) { return { error: err.message, needLogin: !!err.needLogin } } }
+  const yt = job => async (e, ...args) => { try { return await job(...args) } catch (err) { return { error: err.cancelled ? '' : err.message, needLogin: !!err.needLogin, cancelled: !!err.cancelled } } }
   ipcMain.handle('yt:status', yt(() => youtube.status()))
   ipcMain.handle('yt:login', yt(() => youtube.login()))
   ipcMain.handle('yt:logout', yt(() => { youtube.logout(); return youtube.status() }))
@@ -1529,16 +1539,11 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('lyrics:set', (e, on) => setLyrics(!!on))
   // Podpis autora zmian w nabożeństwie, gdy komputer nie jest zalogowany do Google.
-  // Plik Biblii (OpenSong albo Zefania XML) — tekst trafia do panelu, który go rozbiera.
+  // Plik Biblii: XML rozbiera panel, moduły SQLite (MySword, e-Sword, MyBible) i .zip — bibleFile.ts.
   ipcMain.handle('bible:pick', async () => {
-    const res = await dialog.showOpenDialog(control, { title: 'Wybierz plik Biblii', filters: [{ name: 'Biblia (XML)', extensions: ['xml', 'xmm', 'bible', 'zefania'] }, { name: 'Wszystkie pliki', extensions: ['*'] }], properties: ['openFile'] })
+    const res = await dialog.showOpenDialog(control, { title: 'Wybierz plik Biblii', filters: [{ name: 'Biblia', extensions: ['mybible', 'bblx', 'bbli', 'sqlite3', 'zip', 'xml', 'xmm', 'bible', 'zefania'] }, { name: 'Wszystkie pliki', extensions: ['*'] }], properties: ['openFile'] })
     if (res.canceled || !res.filePaths[0]) return null
-    const buf = await fs.promises.readFile(res.filePaths[0])
-    // Starsze pliki bywają w kodowaniu Windows-1250 / ISO-8859-2 — wtedy deklarują to w nagłówku.
-    const enc = /encoding=["']([\w-]+)["']/i.exec(buf.subarray(0, 200).toString('latin1'))?.[1]?.toLowerCase() || 'utf-8'
-    let text
-    try { text = new TextDecoder(enc).decode(buf) } catch { text = buf.toString('utf8') }
-    return { name: path.basename(res.filePaths[0]), text }
+    try { return readBible(await fs.promises.readFile(res.filePaths[0]), res.filePaths[0]) } catch (e) { return { error: (e as Error).message } }
   })
   ipcMain.handle('update:state', () => ({ current: app.getVersion(), ...(update || {}) }))
   ipcMain.handle('update:install', async () => {

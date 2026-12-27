@@ -30,14 +30,12 @@ watch(() => [svc.value?.id, svc.value?.sermonTitle, svc.value?.passage, svc.valu
 <template>
   <section v-if="yt.loggedIn" class="desk-ctrl desk-start" aria-label="Transmisja">
     <template v-if="!liveOn">
-      <label class="desk-field">Transmisja
-        <select v-model="chosenId">
+      <label class="fld desk-field"><span>Transmisja</span><select v-model="chosenId">
           <option v-for="b in upcoming" :key="b.id" :value="b.id">{{ b.title }}{{ when(b) ? ', ' + when(b) : '' }} · {{ PRIVACY[b.privacy] || b.privacy }}</option>
           <option value="new">Nowa: „{{ newTitle }}”</option>
         </select>
       </label>
-      <label v-if="chosenId === 'new'" class="desk-field">Widoczność
-        <select v-model="privacy"><option value="public">Publiczna</option><option value="unlisted">Niepubliczna</option><option value="private">Prywatna</option></select>
+      <label v-if="chosenId === 'new'" class="fld desk-field"><span>Widoczność</span><select v-model="privacy"><option value="public">Publiczna</option><option value="unlisted">Niepubliczna</option><option value="private">Prywatna</option></select>
       </label>
       <div v-if="svc" class="ythumb">
         <button class="thumb-img" title="Wybierz wygląd miniatury" aria-label="Wybierz wygląd miniatury" @click="picking = true"><img v-if="thumb" :src="thumb" alt="Miniatura transmisji"></button>

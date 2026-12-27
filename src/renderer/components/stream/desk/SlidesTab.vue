@@ -31,8 +31,8 @@ function step(id: string, by: number) { const i = props.slides.findIndex(x => x.
 <template>
   <p v-if="replaced.length" class="desk-help" role="status">Z Biblioteki zamiast ogłoszeń: <template v-for="(r, i) in replaced" :key="r.k">{{ i ? ' · ' : '' }}{{ r.name }} — <b>{{ r.what }}</b></template>. <button class="small" @click="backToAnn">Wróć do ogłoszeń wszędzie</button></p>
   <div class="desk-slide-bar">
-    <AnnSource scene="all" text="Zamiast ogłoszeń (wszystkie sceny):" />
-    <label>Zmiana co <select v-model.number="settings.studioSlideSec"><option v-for="v in [5, 8, 10, 15, 20]" :key="v" :value="v">{{ v }} s</option></select></label>
+    <AnnSource scene="all" text="Zamiast ogłoszeń (wszystkie sceny)" />
+    <label class="fld"><span>Zmiana co</span><select v-model.number="settings.studioSlideSec"><option v-for="v in [5, 8, 10, 15, 20]" :key="v" :value="v">{{ v }} s</option></select></label>
     <span class="desk-slide-info" tabindex="0" role="note" aria-label="Jak działa pętla ogłoszeń" title="Kliknij grafikę — pokaże się teraz. Oko — w pętli albo pominięte. Przeciągnij kafelek, żeby zmienić kolejność.
 Pętla gra w Odliczaniu i na scenie Materiał (Biblioteka → „Ogłoszenia w pętli” → Na ekran). Pętla „Ogłoszenia — grafiki” z Rzutnika to osobna kopia.
 Są tu tylko ogłoszenia „dla wszystkich” z „Pokaż na nabożeństwie” — dodasz je albo wyłączysz w Ogłoszeniach. Lista zmienia się sama."><Icon name="info" /></span>
@@ -47,8 +47,8 @@ Są tu tylko ogłoszenia „dla wszystkich” z „Pokaż na nabożeństwie” �
     <button v-if="cardPic(currentSpeaker())" class="small" @click="setCardPic(currentSpeaker(), '')">Bez zdjęcia</button>
   </div>
   <form v-if="writing" class="desk-slide-form" @submit.prevent="addText">
-    <input v-model="newTitle" placeholder="Tytuł" aria-label="Tytuł ogłoszenia" maxlength="80">
-    <input v-model="newText" placeholder="Treść (opcjonalnie)" aria-label="Treść ogłoszenia" maxlength="240">
+    <label class="fld"><span>Tytuł</span><input v-model="newTitle" placeholder="Tytuł" maxlength="80"></label>
+    <label class="fld"><span>Treść (opcjonalnie)</span><input v-model="newText" placeholder="Treść (opcjonalnie)" maxlength="240"></label>
     <button class="primary small" :disabled="!newTitle.trim()">Dodaj</button>
   </form>
   <div class="desk-slide-grid">

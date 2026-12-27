@@ -18,8 +18,8 @@ const QRS = [['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny l
     <TextColor :look="look" />
     <h4 class="prep-h">Treść</h4>
     <div class="desk-opt-group desk-cd-text">
-      <label>Napis <input v-model="look.title" maxlength="50"></label>
-      <label>Nazwa <input v-model="look.brand" maxlength="40"></label>
+      <label class="fld"><span>Napis</span><input v-model="look.title" maxlength="50"></label>
+      <label class="fld"><span>Nazwa</span><input v-model="look.brand" maxlength="40"></label>
     </div>
     <!-- etykiety w jednej kolumnie, pola równo obok -->
     <div class="lf-grid">
@@ -30,15 +30,13 @@ const QRS = [['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny l
         <label v-if="look.layout !== 'float'" class="check" title="Tylko wydarzenia zaznaczone „Pokaż na nabożeństwie” i dostępne dla wszystkich"><input v-model="look.events" type="checkbox"> Najbliższe wydarzenia</label>
       </div>
       <template v-if="look.ann !== false">
-        <span class="lf-lab">Zamiast ogłoszeń</span>
-        <div class="lf-row"><AnnSource scene="all" :look="look" /></div>
+        <div class="lf-row lf-all"><AnnSource scene="all" :look="look" /></div>
       </template>
-      <span class="lf-lab">Kod QR</span>
-      <div class="lf-row">
-        <select v-model="look.qr" aria-label="Kod QR">
+      <div class="lf-row lf-all">
+        <label class="fld"><span>Kod QR</span><select v-model="look.qr">
           <option v-for="[id, name] in QRS" :key="id" :value="id">{{ name }}</option>
-        </select>
-        <input v-if="look.qr === 'link'" v-model="look.link" type="url" aria-label="Link do kodu QR" placeholder="https://…">
+        </select></label>
+        <label v-if="look.qr === 'link'" class="fld"><span>Link do kodu QR</span><input v-model="look.link" type="url" placeholder="https://…"></label>
       </div>
     </div>
     <p class="desk-help">Puste pole nic nie pokazuje. Ogłoszenia wybierasz w zakładce „Ogłoszenia” — albo zamiast nich zdjęcie, film czy prezentację z Biblioteki. Wydarzenia: tylko zaznaczone „Pokaż na nabożeństwie” i dostępne dla wszystkich.</p>
@@ -49,7 +47,6 @@ const QRS = [['youtube', 'YouTube'], ['spotify', 'Spotify'], ['link', 'Własny l
 .lf-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; align-items: center; margin: 8px 0; }
 .lf-lab { font-size: 13px; color: var(--muted); }
 .lf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
-.lf-row select, .lf-row input[type=url], .lf-row :deep(.desk-ann-src select) { width: 320px; max-width: 100%; flex: 0 1 320px; }
-.lf-row :deep(.desk-ann-src > span) { display: none; }
-.lf-row :deep(.desk-ann-src) { flex: 0 1 320px; }
+.lf-all { grid-column: 1 / -1; }
+.lf-all > :deep(.fld) { flex: 0 1 320px; }
 </style>

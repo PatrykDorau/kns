@@ -108,11 +108,11 @@ async function importBackup() {
             <div class="st-card">
               <div class="st-card-h"><span class="ic"><Icon name="text" /></span><span><b>Napisy na streamie w częściach</b><small>Rzutnik pokazuje całą zwrotkę, a na streamie napisy idą po kilka linijek — np. 5 linijek jako 3 + 2.</small></span></div>
               <div class="st-grid2">
-                <label>Najwyżej linijek naraz<select v-model.number="settings.streamLines"><option :value="0">cała zwrotka</option><option :value="2">2</option><option :value="3">3</option><option :value="4">4</option></select></label>
-                <label>Następna część<select v-model="settings.streamPartMode" :disabled="!settings.streamLines"><option value="keys">strzałką (rzutnik stoi)</option><option value="auto">sama, po czasie</option></select></label>
+                <label class="fld"><span>Najwyżej linijek naraz</span><select v-model.number="settings.streamLines"><option :value="0">cała zwrotka</option><option :value="2">2</option><option :value="3">3</option><option :value="4">4</option></select></label>
+                <label class="fld"><span>Następna część</span><select v-model="settings.streamPartMode" :disabled="!settings.streamLines"><option value="keys">strzałką (rzutnik stoi)</option><option value="auto">sama, po czasie</option></select></label>
               </div>
               <div v-if="settings.streamLines && settings.streamPartMode === 'auto'" class="st-stack">
-                <label>Czas na linijkę<select v-model.number="settings.streamLineSec"><option v-for="s in [3, 4, 5, 6, 8]" :key="s" :value="s">{{ s }} s</option></select></label>
+                <label class="fld"><span>Czas na linijkę</span><select v-model.number="settings.streamLineSec"><option v-for="s in [3, 4, 5, 6, 8]" :key="s" :value="s">{{ s }} s</option></select></label>
               </div>
               <p v-if="settings.streamLines" class="st-hint" style="padding:0 14px 12px">{{ settings.streamPartMode === 'auto' ? 'Druga część pojawia się sama po czasie zależnym od liczby linijek pierwszej; strzałka jak zwykle przechodzi do następnej zwrotki.' : 'Strzałka w dół najpierw zmienia tylko napisy na streamie (rzutnik zostaje na całej zwrotce), kolejna — przechodzi do następnej zwrotki.' }}</p>
             </div>
@@ -147,7 +147,7 @@ async function importBackup() {
                 <input class="sw" type="checkbox" :checked="settings.kidsCalls !== false" aria-label="Wezwania z Kids Club na rzutniku" @change="settings.kidsCalls = ($event.target as HTMLInputElement).checked">
               </div>
               <div v-if="settings.kidsCalls !== false" class="st-grid2">
-                <label>Miejsce domyślne<select v-model="settings.kidsPos"><option value="top">u góry, na środku</option><option value="top-left">u góry, z lewej</option><option value="top-right">u góry, z prawej</option><option value="bottom">na dole, na środku</option><option value="bottom-left">na dole, z lewej</option><option value="bottom-right">na dole, z prawej</option></select></label>
+                <label class="fld"><span>Miejsce domyślne</span><select v-model="settings.kidsPos"><option value="top">u góry, na środku</option><option value="top-left">u góry, z lewej</option><option value="top-right">u góry, z prawej</option><option value="bottom">na dole, na środku</option><option value="bottom-left">na dole, z lewej</option><option value="bottom-right">na dole, z prawej</option></select></label>
                 <label>Sprawdzenie<button type="button" class="st-kids-test" @click="testKidsCalls">{{ kidsTest ? 'Próbne wezwanie czeka…' : 'Próbne wezwanie' }}</button></label>
               </div>
               <p v-if="settings.kidsCalls !== false && kidsOnScreen.length" class="st-hint" style="padding:0 14px 12px">Teraz na rzutniku: {{ kidsOnScreen.map(c => c.num).join(', ') }}</p>

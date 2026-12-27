@@ -7,7 +7,17 @@ import type { MyScene, Preset, PresetKind, SceneText } from './studio'
 export type Role = 'display' | 'stream' | 'planner' | 'calendar' | 'people'
 
 // Przebieg nabożeństwa: co ma się ustawić przy punkcie programu
-export interface RunLook { scene: string, shot?: string, lower?: boolean, prayer?: boolean, lyrics?: boolean }
+export interface RunLook {
+  scene: string, shot?: string, lower?: boolean, prayer?: boolean, lyrics?: boolean
+  preset?: string // plansza (Odliczanie, Życie kościoła, Koniec): który preset; puste — ten, który jest wybrany
+  ann?: string // co zamiast ogłoszeń na tej planszy: '' — jak w presecie, 'app' — ogłoszenia, 'pick' — tylko wybrane (annOnly), inaczej id materiału
+  annOnly?: string[]
+  media?: string // scena „Materiał”: co pokazać
+}
+// Własny przebieg: zmiany nałożone na program z planu. Klucz punktu to rodzaj i kolejny numer („ogloszenia#2”), więc
+// ustawienie „drugich ogłoszeń” działa także na następnym nabożeństwie.
+export interface RunOwn { key: string, name: string, detail?: string, time?: string }
+export interface RunPlan { order?: string[], hide?: string[], own?: RunOwn[], patch?: Record<string, { name?: string, detail?: string, time?: string, look?: Partial<RunLook> }> }
 
 export interface Settings {
   fadeMs: number // 0 = bez przejścia
@@ -120,6 +130,7 @@ export interface Settings {
   audioFolded?: boolean // panel dźwięku pod wizją zwinięty do jednego wiersza
   sceneDefaults?: Record<string, Record<string, any>> // domyślny wygląd sceny (dwuklik — na podgląd)
   runLooks?: Record<string, RunLook> // przebieg nabożeństwa: co ustawić przy rodzaju punktu programu
+  runCustom?: Record<string, RunPlan> // własny przebieg: '*' — każde nabożeństwo, id — tylko to jedno
   runAt?: { svc: string, key: string } // przebieg: punkt, który trwa (zostaje po ponownym uruchomieniu)
   camInput?: number // wejście ATEM z kamerą kamerzysty — sygnały i ramka na jego telefonie same
   camView?: boolean // podgląd dla kamerzysty na telefonie (WebRTC)

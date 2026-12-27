@@ -21,7 +21,7 @@ function pickStudio() {
 
 // ustawienia, których obraz nie używa (gimbale z miniaturami ujęć, suwaki kamer, dźwięk, zwinięte panele…): nie jadą do okna wizji.
 // Dawniej każdy ruch suwaka przysłony wysyłał całość ustawień (~100 kB, 20 razy na sekundę) i kazał rysować zawczasu wszystkie sceny.
-const NO_LOOK = /^(gimbal|yt|monitor|audio|rec[A-Z]|alarm|check|guide$|camCtl$|cams|camInput$|camView|studioGain$|runLog$|runAt$|chatPos$|chatDock$|dockPos$|monSize$|cfgTab$|gpuBench$|eco$|libraryTrash$|deletedSongs$|serviceTrash$)|Folded$/
+const NO_LOOK = /^(gimbal|yt|monitor|audio|rec[A-Z]|alarm|check|guide$|camCtl$|cams|camInput$|camView|studioGain$|runLog$|runAt$|runLooks$|runCustom$|bible|chatPos$|chatDock$|dockPos$|monSize$|cfgTab$|gpuBench$|eco$|libraryTrash$|deletedSongs$|serviceTrash$)|Folded$/
 const keyStops = new Map<string, WatchStopHandle>()
 function queueKey(k: string) {
   const set = { ...(pending?.set || {}) }, gone = (pending?.gone || []).filter((x: string) => x !== k)

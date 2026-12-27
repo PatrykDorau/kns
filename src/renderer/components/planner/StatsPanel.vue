@@ -54,9 +54,9 @@ const pct = (n, max) => Math.max(3, Math.round((n / max) * 100)) + '%'
           <button role="tab" :class="{ on: tab === 'sermons' }" :aria-selected="tab === 'sermons'" @click="tab = 'sermons'"><Icon name="book" /><span>Kazania</span></button>
         </div>
         <span class="spacer"></span>
-        <select v-model="range" aria-label="Okres">
+        <label class="fld"><span>Okres</span><select v-model="range">
           <option v-for="[id, name] in RANGES" :key="id" :value="id">{{ name }}</option>
-        </select>
+        </select></label>
         <button class="iconbtn" aria-label="Zamknij" @click="emit('close')"><Icon name="x" /></button>
       </div>
 
