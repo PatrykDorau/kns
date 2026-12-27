@@ -83,9 +83,8 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
   </div>
 
   <div v-if="picking && serviceList.length" class="bulk">
-    <button class="small" @click="pickAll">{{ allPicked() ? 'Odznacz wszystkie' : 'Zaznacz wszystkie' }}</button>
-    <span class="spacer"></span>
-    <button class="small" :disabled="!picked.size" title="Pieśni zostają w bazie" @click="removePicked"><Icon name="x" />Zdejmij zaznaczone ({{ picked.size }})</button>
+    <label class="bulk-all"><input class="pickbox" type="checkbox" :checked="allPicked()" :indeterminate="!!picked.size && !allPicked()" @change="pickAll"><span>{{ picked.size ? 'Zaznaczone: ' + picked.size : 'Zaznacz wszystkie' }}</span></label>
+    <button v-if="picked.size" class="small" title="Pieśni zostają w bazie" @click="removePicked"><Icon name="x" />Zdejmij</button>
   </div>
 
   <ul class="list">
@@ -98,7 +97,7 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
         @dragstart="dragFrom = i" @dragend="dragFrom = dragTo = null"
         @dragover="dragFrom !== null && ($event.preventDefault(), dragTo = i)" @drop="dragFrom !== null && ($event.preventDefault(), drop(i))">
       <input v-if="picking" class="pickbox" type="checkbox" :checked="picked.has(entry.key)" :aria-label="'Zaznacz: ' + entry.song.title" @change="togglePick(entry.key)">
-      <button class="pick" @click="selectedId = entry.song.id" @dblclick="goLive">
+      <button class="pick" @click="picking ? togglePick(entry.key) : (selectedId = entry.song.id)" @dblclick="picking || goLive()">
         <span class="num">{{ i + 1 }}</span>
         <span class="meta">
           <span class="name">{{ title(entry.song) }}</span>

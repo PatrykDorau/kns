@@ -123,3 +123,12 @@ label > .sw { width: 36px; height: 21px; } label > .sw::after { width: 15px; hei
 .props label.check:has(> .sw) { justify-content: flex-start; }
 .props label.check > .sw { order: 2; margin-left: auto; }
 :where(input[type=checkbox]:not(.pickbox)) { margin: 0; }
+/* zaznaczanie wielu pozycji: jedna linia, pole „wszystkie” równo z polami na liście */
+.bulk { min-height: 44px; margin-bottom: 6px; padding: 4px 6px 4px 0; border: 1px solid transparent; background: transparent; }
+.bulk-all { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: 0; padding: 6px 0; color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.bulk > span.bulk-all { padding-left: 9px; }
+.bulk > button { flex: none; white-space: nowrap; }
+input[type=checkbox]:not(.sw):indeterminate { border-color: var(--accent); background: var(--accent); }
+input[type=checkbox]:not(.sw):indeterminate::after { height: 0; margin: 0; border-width: 0 0 2.5px; transform: none; }
+/* same ikony obok „Szukaj”: pełna wysokość, nie zgniecione */
+.searchrow > button.small { flex: none; min-width: 36px; height: 36px; padding: 0 9px; border-radius: 10px; }

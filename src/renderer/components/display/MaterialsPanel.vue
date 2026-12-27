@@ -74,13 +74,13 @@ function drop(it) {
   </div>
   <LibraryTrash v-if="showTrash" />
   <div v-if="picking" class="bulk">
-    <button class="small" @click="pickAll">{{ allPicked() ? 'Odznacz wszystkie' : 'Zaznacz wszystkie' }}</button>
-    <span class="spacer"></span>
+    <span v-if="confirmBulk" class="bulk-all">Usunąć zaznaczone ({{ picked.size }})?</span>
+    <label v-else class="bulk-all"><input class="pickbox" type="checkbox" :checked="allPicked()" :indeterminate="!!picked.size && !allPicked()" @change="pickAll"><span>{{ picked.size ? 'Zaznaczone: ' + picked.size : 'Zaznacz wszystkie' }}</span></label>
     <template v-if="confirmBulk">
-      <button class="small del-yes" @click="removePicked">Tak, usuń {{ picked.size }}</button>
+      <button class="small del-yes" @click="removePicked">Usuń</button>
       <button class="small" @click="confirmBulk = false">Nie</button>
     </template>
-    <button v-else class="small" :disabled="!picked.size" @click="confirmBulk = true"><Icon name="trash" />Usuń zaznaczone ({{ picked.size }})</button>
+    <button v-else-if="picked.size" class="small" @click="confirmBulk = true"><Icon name="trash" />Usuń</button>
   </div>
   <ul class="list">
     <li v-if="!visibleItems.length" class="empty">
@@ -98,7 +98,7 @@ function drop(it) {
         <input :ref="focusRename" v-model="renameValue" class="rename" aria-label="Nazwa"
                @keydown.enter.prevent="commitRename(it)" @keydown.esc.prevent="renamingId = null" @blur="commitRename(it)">
       </div>
-      <button v-else class="pick" @click="selectedId = it.id" @dblclick="goLive">
+      <button v-else class="pick" @click="picking ? togglePick(it.id) : (selectedId = it.id)" @dblclick="picking || goLive()">
         <Thumb :item="it" />
         <span class="meta">
           <span class="name">{{ label(it) }}</span>
