@@ -164,7 +164,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
           </div>
 
           <div class="cams-col cams-mapcol">
-            <InfoTip class="cams-maptip" label="Jak działa mapa">Klik — kamera jedzie w to miejsce. Prawy klik — jedzie i zapisuje nowe ujęcie. Najechanie na punkt — podgląd ujęcia.</InfoTip>
+            <InfoTip class="cams-maptip" label="Jak działa mapa">Klik — kamera jedzie w to miejsce. Kółko myszy — przybliż i oddal mapę, przeciągnij — przesuń. Prawy klik — jedzie i zapisuje nowe ujęcie. Najechanie na punkt — podgląd ujęcia.</InfoTip>
             <GimbalMap :g="g" :disabled="!live(g)" @edit="i => openEdit(g, i)" :edit="editor?.key === g.key ? editor.i : undefined" :draft="editor?.key === g.key ? editor.pose : null" />
           </div>
 
@@ -265,7 +265,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 /* mapa: stała, niska — z proporcji 2,4:1 przy szerokiej kolumnie rosła na 300+ px i wychodziła poza kartę */
 .cams-mapcol { position: relative; }
 .cams-mapcol :deep(.gmap) { flex: 1; aspect-ratio: auto; height: auto; min-height: clamp(140px, 17vh, 180px); }
-.cams-mapcol :deep(.cams-maptip) { position: absolute !important; right: 68px; bottom: 5px; z-index: 4; }
+.cams-mapcol :deep(.cams-maptip) { position: absolute !important; left: 4px; bottom: 6px; z-index: 4; }
 .cams-row { display: inline-flex; align-items: center; gap: 6px; }
 .cams-row button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; touch-action: none; user-select: none; }
 .cams-switch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 6px; font-size: 12px; border-radius: 999px; }
