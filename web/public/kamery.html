@@ -4,136 +4,203 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1a1a1a">
+<meta name="theme-color" content="#161616">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Pilot kamer — Kościół Na Skale</title>
-<!-- Pilot kamer: telefon steruje gimbalami DJI połączonymi z komputerem Streamu (aplikacja na komputer → Stream → „Gimbale DJI”
-     → „Pilot kamer na telefonie”, kod QR). Adres: /kamery?k=KLUCZ. Wszystko idzie kanałem na żywo bazy „kamery-KLUCZ”
-     (bez zapisu, bez logowania), więc telefon może być w innej sieci niż komputer — wystarczy internet.
-     Podgląd: obraz z komputera (ATEM po USB — to, co jest na wizji) bezpośrednio przez WebRTC; kanał bazy tylko zestawia
-     połączenie. Każdy operator wybiera swoją kamerę (zapamiętane po nazwie gimbala); gdy jest na wizji — czerwona ramka,
-     gdy nie — w rogu jej ostatnia klatka z wizji.
-     Joystick wysyła kierunek co 150 ms, póki palec na nim leży; komputer sam zatrzymuje ruch, gdy polecenia przestaną
-     przychodzić (zerwane połączenie nie zostawi kręcącej się kamery). -->
+<!-- Pilot kamer: telefon steruje gimbalami DJI połączonymi z komputerem Streamu i pokazuje, co jest na wizji (aplikacja na
+     komputer → Stream → przy gimbalu „Telefon”, kod QR). Adres: /kamery?k=KLUCZ. Połączenie zestawia kanał na żywo bazy
+     „kamery-KLUCZ” (bez zapisu, bez logowania); potem obraz i ruch idą prosto do komputera (WebRTC). Gdy sieć na to nie
+     pozwala, sterowanie idzie kanałem bazy, a podgląd to zdjęcie co kilka sekund.
+     Podgląd: „Wizja” — to, co widzą widzowie; „Kamera” — sam obraz z ATEM, do kadrowania. Dotknięcie — na cały ekran.
+     Joystick wysyła kierunek, póki palec na nim leży; komputer sam zatrzymuje ruch, gdy polecenia przestaną przychodzić
+     (zerwane połączenie nie zostawi kręcącej się kamery). -->
 <style>
-  :root { --bg: #1a1a1a; --panel: #1f1f1f; --panel2: #262626; --panel3: #303030; --line: #333; --text: #fff; --muted: #a8a49f; --accent: #f6a836; }
+  :root { --bg: #161616; --panel: #212121; --panel2: #2b2b2b; --panel3: #3a3a3a; --line: #3a3a3a; --text: #fff; --muted: #b3aea8; --accent: #f6a836; --air: #e5484d; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.4 Inter, system-ui, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { display: flex; flex-direction: column; gap: 12px; min-height: 100dvh; padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); user-select: none; overscroll-behavior: none; }
-  header { display: flex; align-items: center; gap: 10px; }
-  header b { flex: 1; font-size: 15px; }
-  #st { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--panel2); color: var(--muted); font-size: 13px; }
-  #st i { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
-  #st.ok i { background: #5fd38d; }
-  #tabs { display: flex; gap: 8px; }
-  #tabs button { flex: 1; padding: 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: 700 15px/1.2 inherit; font-family: inherit; }
-  #tabs button.on { border-color: var(--accent); color: var(--accent); }
-  #tabs small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
-  #view { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; border: 3px solid var(--line); flex: none; }
-  #view.air { border-color: #e5484d; }
-  #view video { width: 100%; height: 100%; object-fit: contain; display: block; }
-  #vmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); font-size: 14px; }
-  #badge { position: absolute; left: 8px; top: 8px; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.65); font-size: 13px; font-weight: 600; }
-  #view.air #badge { background: #e5484d; color: #fff; letter-spacing: .04em; }
-  #pip { position: absolute; right: 8px; bottom: 8px; width: 34%; border-radius: 8px; overflow: hidden; border: 2px solid var(--accent); background: #000; }
-  #pip img { width: 100%; display: block; }
-  #pip span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px; background: rgba(0,0,0,.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #vbtn { flex: none; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2); color: var(--muted); font: 600 13px/1 inherit; font-family: inherit; }
-  #vbtn.on { color: var(--accent); border-color: var(--accent); }
-  #side .row { display: flex; gap: 6px; } #side .row button { flex: 1; }
-  #note { margin: 0; padding: 10px 12px; border-radius: 12px; background: #3a1b1c; color: #ff8c8f; font-size: 14px; }
-  #shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-  #shots button { min-height: 58px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: 700 16px/1.2 inherit; font-family: inherit; touch-action: manipulation; }
-  #shots button.last { border-color: var(--accent); color: var(--accent); }
-  #shots button.add { border-style: dashed; color: var(--muted); font-weight: 600; }
-  #ctl { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 220px; }
-  #stick { position: relative; justify-self: center; width: min(56vw, 280px); aspect-ratio: 1; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); touch-action: none; display: grid; place-items: center; }
-  #stick::before { content: ''; position: absolute; inset: 24%; border-radius: 50%; border: 1px dashed var(--line); }
-  #knob { width: 40%; aspect-ratio: 1; border-radius: 50%; background: var(--panel3); border: 1px solid var(--muted); box-shadow: 0 3px 10px rgba(0,0,0,.5); pointer-events: none; }
-  #stick.on { border-color: var(--accent); } #stick.on #knob { background: var(--accent); border-color: var(--accent); }
-  #side { display: flex; flex-direction: column; gap: 8px; width: 112px; }
-  #side button { padding: 14px 6px; border: 0; border-radius: 16px; background: var(--panel2); color: var(--text); font: 700 15px/1.1 inherit; font-family: inherit; touch-action: none; }
-  #side .z { font-size: 28px; padding: 10px 6px; }
-  #side small { text-align: center; color: var(--muted); font-size: 12px; }
-  #side button:active, #shots button:active { filter: brightness(1.2); transform: scale(.97); }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.35 Inter, system-ui, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; overflow: hidden; }
+  body { display: flex; flex-direction: column; gap: 10px; height: 100dvh; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  button { font-family: inherit; color: var(--text); touch-action: manipulation; }
   button:disabled { opacity: .4; }
-  #empty { margin: auto; max-width: 420px; padding: 22px; border-radius: 18px; background: var(--panel); text-align: center; color: var(--muted); }
-  #help { display: none; margin: auto; max-width: 420px; padding: 22px; border-radius: 18px; background: var(--panel); }
-  #help b { color: var(--accent); }
-  body.nokey > :not(#help) { display: none; }
-  body.nokey #help { display: block; }
   .hide { display: none !important; }
+
+  header { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  #st { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #st i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--air); }
+  #st.ok i { background: #5fd38d; } #st.slow i { background: var(--accent); }
+  .seg { flex: none; display: flex; padding: 3px; border-radius: 12px; background: var(--panel); }
+  .seg button { min-height: 36px; padding: 0 13px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .seg button[aria-pressed=true] { background: var(--panel3); color: var(--text); }
+
+  #view { position: relative; flex: none; width: 100%; max-height: 38dvh; aspect-ratio: 16 / 9; align-self: center; border-radius: 12px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 3px transparent; }
+  #view video, #still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  #view::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--line); border-radius: 12px; pointer-events: none; }
+  #view.air::after { border-color: var(--air); }
+  #vmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); font-size: 15px; }
+  #badge { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px); padding: 4px 9px; border-radius: 7px; background: rgba(0,0,0,.7); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #view.air #badge { background: var(--air); }
+  #pip { position: absolute; right: 10px; bottom: 10px; width: 32%; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 2px var(--accent); background: #000; }
+  #pip img { width: 100%; display: block; }
+  #pip span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px; background: rgba(0,0,0,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #tabs { flex: none; display: flex; gap: 8px; }
+  #tabs button { flex: 1; min-width: 0; min-height: 48px; padding: 6px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--panel); font-size: 15px; font-weight: 700; line-height: 1.2; }
+  #tabs button.on { border-color: var(--accent); }
+  #tabs small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); } #tabs small.air { color: #ff8c8f; }
+  #note { flex: none; margin: 0; padding: 10px 12px; border-radius: 12px; background: #3a1b1c; color: #ffb1b3; font-size: 14px; }
+
+  #shots { flex: 1 1 90px; min-height: 76px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; overflow-y: auto; overscroll-behavior: contain; }
+  #shots button { position: relative; aspect-ratio: 16 / 9; min-height: 64px; width: 100%; padding: 0; overflow: hidden; border: 3px solid transparent; border-radius: 12px; background: var(--panel2); font-size: 14px; font-weight: 700; line-height: 1.15; }
+  #shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #shots .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 7px 5px; background: linear-gradient(transparent, rgba(0,0,0,.85)); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #shots .no { position: absolute; left: 5px; top: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c, #ccc); color: #14161a; font-size: 12px; font-weight: 800; line-height: 1; }
+  #shots button.last { border-color: var(--c, var(--accent)); border-style: dashed; } #shots button.at { border-style: solid; }
+  #shots button.add { border: 2px dashed var(--line); background: transparent; color: var(--muted); }
+
+  #ctl { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 14px; align-items: center; }
+  #stick { position: relative; justify-self: center; width: min(50vw, 30dvh, 250px); aspect-ratio: 1; border-radius: 50%; background: var(--panel); touch-action: none; display: grid; place-items: center; }
+  #stick::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--line); }
+  #knob { width: 40%; aspect-ratio: 1; border-radius: 50%; background: var(--panel3); pointer-events: none; }
+  #stick.on::before { border-color: var(--accent); } #stick.on #knob { background: var(--accent); }
+  #stick.dead { opacity: .4; }
+  #side { display: grid; gap: 8px; }
+  #side > button, #side .row button { min-height: 46px; border: 0; border-radius: 12px; background: var(--panel2); font-size: 15px; font-weight: 700; }
+  #side > button[aria-pressed=true] { background: var(--accent); color: #221500; }
+  .row { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; } .row span { text-align: center; color: var(--muted); font-size: 13px; } .row button { font-size: 24px !important; touch-action: none; }
+  button:active:not(:disabled) { filter: brightness(1.25); }
+
+  #empty, #help { margin: auto; max-width: 360px; padding: 20px; text-align: center; color: var(--muted); }
+  #help { display: none; }
+  body.nokey > :not(#help) { display: none; } body.nokey #help { display: block; }
+
+  /* niski telefon w pionie: mniejszy podgląd, „Wolno” i „Środek” obok siebie, ujęcia przewijane w bok */
+  @media (orientation: portrait) and (max-height: 740px) {
+    body { gap: 7px; } #view { max-height: 26dvh; width: auto; max-width: 100%; height: 26dvh; } #tabs button { min-height: 44px; } #note { padding: 7px 10px; font-size: 13px; }
+    #shots { flex: 0 0 66px; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; } #shots button { flex: none; width: 112px; min-height: 0; height: 63px; }
+    #ctl { margin-top: auto; grid-template-columns: minmax(0, 1fr) 156px; } #side { grid-template-columns: 1fr 1fr; gap: 6px; } #side > button { padding: 0 4px; min-height: 42px; font-size: 14px; } #af, .row { grid-column: 1 / -1; } #side .row button { min-height: 42px; }
+  }
+
+  /* sama wizja na cały ekran */
+  body.full { padding: 0; gap: 0; } body.full > :not(#view) { display: none; }
+  body.full #view { flex: 1; width: 100%; max-width: none; height: auto; max-height: none; aspect-ratio: auto; border-radius: 0; } body.full #view::after { border-radius: 0; }
+
+  /* telefon w poziomie: joystick pod lewym kciukiem, ostrość i zoom pod prawym, obraz i ujęcia w środku */
+  @media (orientation: landscape) and (max-height: 560px) {
+    body:not(.full):not(.nokey) { display: grid; grid-template-columns: minmax(150px, 24vw) minmax(0, 1fr) 140px; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'st head head' 'stick view side' 'stick view side' 'stick shots side'; gap: 6px 14px; }
+    body:not(.full) header { grid-area: st / st / st / head; min-height: 36px; } body.cam:not(.full) header { grid-column: 1 / -1; }
+    #view { grid-area: view; width: auto; max-width: 100%; height: 100%; max-height: none; justify-self: center; }
+    #tabs { grid-area: shots; align-self: start; display: none; }
+    body.many #tabs { display: flex; position: fixed; left: 50%; transform: translateX(-50%); top: calc(6px + env(safe-area-inset-top)); gap: 6px; } body.many #tabs button { min-height: 36px; padding: 2px 12px; font-size: 13px; } body.many #tabs small { display: none; }
+    #shots { grid-area: shots; display: flex; min-height: 0; overflow-x: auto; overflow-y: hidden; } #shots button { flex: none; width: 112px; min-height: 0; height: 63px; }
+    #ctl { display: contents; } #stick { grid-area: stick; width: min(24vw, 62dvh); align-self: center; } #side { grid-area: side; align-self: center; }
+    #note { grid-area: view; align-self: end; z-index: 2; } #empty { grid-area: view; }
+    #side > button, #side .row button { min-height: 42px; }
+  }
+  @media (min-width: 700px) and (min-height: 561px) { body:not(.full) { max-width: 760px; margin: 0 auto; } }
 </style>
 </head>
 <body>
-<header><span id="st"><i></i><span id="stt">Łączenie…</span></span><b>Pilot kamer</b><button id="vbtn" class="on" aria-pressed="true">Podgląd</button></header>
+<header>
+  <span id="st" role="status"><i></i><span id="stt">Łączę…</span></span>
+  <div class="seg" id="src" role="group" aria-label="Podgląd"><button data-v="program">Wizja</button><button data-v="camera">Kamera</button><button data-v="off">Bez</button></div>
+</header>
+<div id="view" role="button" aria-label="Podgląd — dotknij, żeby powiększyć"><video id="vid" muted playsinline autoplay></video><img id="still" class="hide" alt=""><div id="vmsg">Łączę podgląd…</div><span id="badge" class="hide"></span><div id="pip" class="hide"><img id="pipimg" alt=""><span id="piptxt"></span></div></div>
 <div id="tabs" class="hide"></div>
-<div id="view" class="hide"><video id="vid" muted playsinline autoplay></video><div id="vmsg">Łączę podgląd…</div><span id="badge" class="hide"></span><div id="pip" class="hide"><img id="pipimg" alt=""><span id="piptxt"></span></div></div>
 <p id="note" class="hide"></p>
 <div id="shots" class="hide"></div>
 <div id="ctl" class="hide">
-  <div id="stick" role="application" aria-label="Joystick — przeciągnij palcem"><div id="knob"></div></div>
+  <div id="stick" role="application" aria-label="Joystick: przeciągnij palcem"><div id="knob"></div></div>
   <div id="side">
+    <button id="slow" aria-pressed="false">Wolno</button>
     <button id="center">Środek</button>
-    <small>Focus</small>
-    <div class="row"><button class="z" id="fout" aria-label="Focus w stronę 0">−</button><button class="z" id="fin" aria-label="Focus w stronę 4095">+</button></div>
-    <small id="zlbl">Zoom</small>
-    <div class="row" id="zrow"><button class="z" id="zout" aria-label="Zoom w stronę 0">−</button><button class="z" id="zin" aria-label="Zoom w stronę 4095">+</button></div>
+    <button id="af">Autofocus</button>
+    <div class="row" id="frow"><button id="fout" aria-label="Ostrość bliżej">−</button><span>Ostrość</span><button id="fin" aria-label="Ostrość dalej">+</button></div>
+    <div class="row" id="zrow"><button id="zout" aria-label="Oddal">−</button><span>Zoom</span><button id="zin" aria-label="Przybliż">+</button></div>
   </div>
 </div>
-<div id="empty">Czekam na komputer ze Streamem…</div>
-<div id="help"><p><b>Pilot kamer</b></p><p>Zeskanuj kod QR z aplikacji na komputerze: Stream → „Gimbale DJI” → „Pilot kamer na telefonie”.</p></div>
+<div id="empty">Szukam komputera ze Streamem…</div>
+<div id="help"><p><b>Pilot kamer</b></p><p>Zeskanuj kod QR z aplikacji na komputerze: Stream, przy gimbalu przycisk „Telefon”.</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
   const key = (new URLSearchParams(location.search).get('k') || '').replace(/[^\w-]/g, '')
   if (!key) document.body.classList.add('nokey')
   const $ = id => document.getElementById(id)
+  const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) { /* tryb prywatny */ } } }
   const sb = supabase.createClient('https://igkjlgdpvgdeqfqctnnf.supabase.co', 'sb_publishable_Ji4v_zRY2OGsMRAWwiis-g_x6WAYCPI', { auth: { persistSession: false, autoRefreshToken: false } })
-  let ch = null, ok = false, last = 0, retry = 0, cams = [], sel = 0, prog = ''
-  let myName = localStorage.getItem('kamery-cam') || '' // moja kamera — po nazwie gimbala (numery zmieniają się po restarcie komputera)
-  const snaps = {} // k → { img, at }
-  const status = (good, text) => { $('st').classList.toggle('ok', good); $('stt').textContent = text }
-  const send = m => { if (ok) ch.send({ type: 'broadcast', event: 'm', payload: m }).catch(() => {}) }
+  const me = Math.random().toString(36).slice(2, 12)
+  let ch = null, ok = false, last = 0, retry = 0, cams = [], sel = 0, prog = '', scene = null, seq = 0
+  let pc = null, dc = null
+  let myName = store.get('kamery-cam') || '' // moja kamera — po nazwie gimbala (numery zmieniają się po restarcie komputera)
+  const snaps = {}, thumbs = {} // k → { img, at }; „k:i” → { th, img }
   const buzz = () => navigator.vibrate && navigator.vibrate(10)
   const cam = () => cams.find(c => c.name === myName) || cams.find(c => c.k === sel) || cams[0]
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const viaCloud = m => { if (ok) ch.send({ type: 'broadcast', event: 'm', payload: m }).catch(() => {}) }
+  const direct = () => !!dc && dc.readyState === 'open'
+  // polecenia: prosto do komputera, a gdy się nie da — kanałem bazy; numer n pozwala pominąć spóźnione
+  function send(m) { m = { ...m, id: me, n: ++seq }; if (direct()) { try { dc.send(JSON.stringify(m)); return } catch (e) { /* zapas niżej */ } } viaCloud(m) }
+  function sendSure(m) { m = { ...m, id: me, n: ++seq }; if (direct()) { try { dc.send(JSON.stringify(m)) } catch (e) { /* zapas niżej */ } } viaCloud(m) } // stop — obiema drogami
+
+  function status() {
+    const fresh = Date.now() - last < 25000
+    $('st').className = !ok || !fresh ? '' : direct() ? 'ok' : 'slow'
+    $('stt').textContent = !ok ? 'Brak internetu, łączę…' : !last ? 'Szukam komputera…' : !fresh ? 'Komputer nie odpowiada' : direct() ? 'Połączono' : 'Połączono przez internet'
+  }
+  // przebudowa tylko przy zmianie: podmiana przycisku pod palcem gubiłaby dotknięcie
+  const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html } }
+  const ago = at => { const s = Math.max(0, Math.round((Date.now() - at) / 10000) * 10); return s < 60 ? s + ' s temu' : Math.round(s / 60) + ' min temu' }
 
   function render() {
-    last = Date.now(); status(true, 'Połączono')
+    status()
     const c = cam()
+    document.body.classList.toggle('cam', !!c); document.body.classList.toggle('many', cams.length > 1)
     $('empty').classList.toggle('hide', !!c)
-    $('empty').textContent = 'Komputer jest połączony, ale nie ma na nim połączonego gimbala. Połącz gimbal w Streamie.'
-    for (const id of ['tabs', 'shots', 'ctl']) $(id).classList.toggle('hide', !c)
-    $('view').classList.toggle('hide', !videoOn)
+    if (last) $('empty').textContent = 'Komputer jest połączony, ale nie ma na nim gimbala. Połącz gimbal w Streamie.'
+    for (const id of ['shots', 'ctl']) $(id).classList.toggle('hide', !c)
+    $('tabs').classList.toggle('hide', cams.length < 2)
+    $('view').classList.toggle('hide', src === 'off')
+    $('src').querySelector('[data-v=program]').classList.toggle('hide', last > 0 && scene === null) // starsza aplikacja ma tylko obraz kamery
+    // ramka i napis: moja kamera na wizji — czerwone; nie — co jest na wizji i w rogu moja ostatnia klatka
+    const what = [scene, prog].filter(Boolean).join(' · ')
+    $('view').classList.toggle('air', !!(c && c.air))
+    $('badge').textContent = c && c.air ? 'TWOJA KAMERA NA WIZJI' : what ? 'Na wizji: ' + what : ''
+    $('badge').classList.toggle('hide', !$('badge').textContent)
+    const sn = c && !c.air && snaps[c.k]
+    $('pip').classList.toggle('hide', !sn)
+    if (sn) { if ($('pipimg').src !== sn.img) $('pipimg').src = sn.img; $('piptxt').textContent = 'twoja kamera, ' + ago(sn.at) }
     if (!c) { $('note').classList.add('hide'); return }
     sel = c.k
-    // podgląd: moja kamera na wizji — czerwona ramka; nie — co jest na wizji i w rogu moja ostatnia klatka
-    $('view').classList.toggle('air', !!c.air)
-    $('badge').textContent = c.air ? 'TWOJA KAMERA NA WIZJI' : prog ? 'Na wizji: ' + prog : ''
-    $('badge').classList.toggle('hide', !c.air && !prog)
-    const sn = !c.air && snaps[c.k]
-    $('pip').classList.toggle('hide', !sn)
-    if (sn) { $('pipimg').src = sn.img; $('piptxt').textContent = 'twoja kamera · ' + ago(sn.at) }
-    const mot = c.motors || ['f']
-    $('zlbl').classList.toggle('hide', !mot.includes('z')); $('zrow').classList.toggle('hide', !mot.includes('z'))
-    $('tabs').classList.toggle('hide', cams.length < 2)
-    $('tabs').innerHTML = cams.map(x => `<button data-k="${x.k}" class="${x.k === sel ? 'on' : ''}">${esc(x.name)}<small>${x.air ? 'NA WIZJI' : x.state !== 'on' ? 'rozłączony' : x.asleep ? 'śpi' : 'gotowy'}</small></button>`).join('')
-    const live = c.state === 'on' && !c.asleep
-    const msg = c.state !== 'on' ? 'Gimbal „' + c.name + '” jest rozłączony z komputerem.' : c.asleep ? 'Gimbal śpi — silniki wyłączone. Wybudź go przyciskiem zasilania.' : ''
+    const mot = c.motors || ['f'], focus = c.focus === undefined ? mot.includes('f') : c.focus
+    $('frow').classList.toggle('hide', !focus); $('zrow').classList.toggle('hide', !mot.includes('z'))
+    put($('tabs'), cams.map(x => `<button data-k="${x.k}" class="${x.k === sel ? 'on' : ''}">${esc(x.name)}<small class="${x.air ? 'air' : ''}">${x.air ? 'na wizji' : x.state !== 'on' ? 'rozłączona' : x.asleep ? 'śpi' : 'gotowa'}</small></button>`).join(''))
+    const live = c.state === 'on' && !c.asleep, low = c.batt != null && c.batt <= 15
+    const msg = c.state !== 'on' ? 'Gimbal „' + c.name + '” jest rozłączony z komputerem.' : c.asleep ? 'Gimbal śpi. Wybudź go przyciskiem zasilania.' : low ? 'Bateria gimbala: ' + c.batt + '%. Podłącz zasilanie.' : ''
     $('note').textContent = msg; $('note').classList.toggle('hide', !msg)
-    $('shots').innerHTML = c.shots.map((n, i) => `<button data-i="${i}" class="${i === c.last ? 'last' : ''}" ${live ? '' : 'disabled'}>${esc(n)}</button>`).join('') +
-      `<button class="add" data-add="1" ${c.state === 'on' && c.pose ? '' : 'disabled'}>+ Zapisz ujęcie</button>`
-    for (const id of ['center', 'zin', 'zout', 'fin', 'fout']) $(id).disabled = c.state !== 'on' || (id === 'center' && c.asleep)
-    $('stick').style.opacity = live ? 1 : .4
+    const looks = c.looks || [], need = []
+    put($('shots'), c.shots.map((n, i) => {
+      const l = looks[i] || {}, th = thumbs[c.k + ':' + i]
+      if (l.th && (!th || th.th !== l.th)) need.push(i)
+      return `<button data-i="${i}" class="${i === c.last ? 'last' : ''} ${i === c.at ? 'at' : ''}" style="--c:${/^#\w{3,8}$/.test(l.c) ? l.c : '#ccc'}" ${live ? '' : 'disabled'}>${l.th && th ? `<img alt="" src="${esc(th.img)}">` : ''}<span class="no">${i + 1}</span><span class="nm">${esc(n)}</span></button>`
+    }).join('') + `<button class="add" data-add="1" ${c.state === 'on' && c.pose ? '' : 'disabled'}>+ Ujęcie</button>`)
+    if (need.length && Date.now() - askedThumbs > 3000) { askedThumbs = Date.now(); send({ t: 'thumbs', k: c.k, i: need }) }
+    for (const id of ['center', 'zin', 'zout', 'fin', 'fout']) $(id).disabled = !live
+    $('af').classList.toggle('hide', !c.af); $('af').disabled = !live || c.af === 'off'; $('af').textContent = c.af === 'busy' ? 'Szukam… stop' : 'Autofocus'
+    $('stick').classList.toggle('dead', !live)
   }
-  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.k; myName = (cams.find(c => c.k === sel) || {}).name || ''; localStorage.setItem('kamery-cam', myName); render() })
-  const ago = at => { const s = Math.max(0, Math.round((Date.now() - at) / 1000)); return s < 60 ? s + ' s temu' : Math.round(s / 60) + ' min temu' }
+  let askedThumbs = 0
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.k; myName = (cams.find(c => c.k === sel) || {}).name || ''; store.set('kamery-cam', myName); render() })
   $('shots').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; buzz()
-    if (b.dataset.add) send({ t: 'save', k: sel }); else send({ t: 'shot', k: sel, i: +b.dataset.i })
+    if (!b.dataset.add) { send({ t: 'shot', k: sel, i: +b.dataset.i }); return }
+    const name = prompt('Nazwa ujęcia (kamera zostaje tam, gdzie stoi):', 'Ujęcie ' + (cam().shots.length + 1))
+    if (name !== null) send({ t: 'save', k: sel, name: name.trim().slice(0, 20) })
   })
   $('center').onclick = () => { buzz(); send({ t: 'center', k: sel }) }
+  $('af').onclick = () => { buzz(); send({ t: 'af', k: sel }) }
+  let slow = store.get('kamery-slow') === '1'
+  const showSlow = () => $('slow').setAttribute('aria-pressed', slow)
+  $('slow').onclick = () => { slow = !slow; store.set('kamery-slow', slow ? '1' : '0'); showSlow() }; showSlow()
 
-  // joystick: kierunek co 150 ms, póki palec na nim; puszczenie — stop
+  // joystick: kierunek co 60 ms (prosto do komputera) albo co 150 ms (przez internet), póki palec na nim; puszczenie — stop
   let vec = null, tick = 0, pid = -1
   const stick = $('stick')
   function at(e) {
@@ -141,55 +208,75 @@
     let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad
     const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len }
     $('knob').style.transform = `translate(${x * 75}%, ${y * 75}%)`
-    vec = { x: Math.round(x * 100) / 100, y: Math.round(-y * 100) / 100 }
+    const f = slow ? .5 : 1 // komputer podnosi wychylenie do kwadratu: połowa to ćwierć szybkości
+    vec = { x: Math.round(x * f * 100) / 100, y: Math.round(-y * f * 100) / 100 }
   }
+  const beat = () => { if (!vec) return; send({ t: 'drive', k: sel, ...vec }); tick = setTimeout(beat, direct() ? 60 : 150) }
   stick.addEventListener('pointerdown', e => {
-    const c = cam(); if (!c || c.state !== 'on' || c.asleep) return
-    pid = e.pointerId; stick.setPointerCapture(pid); stick.classList.add('on'); at(e); buzz()
-    send({ t: 'drive', k: sel, ...vec }); clearInterval(tick); tick = setInterval(() => vec && send({ t: 'drive', k: sel, ...vec }), 150)
+    const c = cam(); if (!c || c.state !== 'on' || c.asleep || pid !== -1) return
+    pid = e.pointerId; stick.setPointerCapture(pid); stick.classList.add('on'); at(e); buzz(); clearTimeout(tick); beat()
   })
   stick.addEventListener('pointermove', e => { if (e.pointerId === pid) at(e) })
-  const release = e => { if (e && e.pointerId !== pid) return; pid = -1; clearInterval(tick); vec = null; stick.classList.remove('on'); $('knob').style.transform = ''; send({ t: 'stop', k: sel }); setTimeout(() => send({ t: 'stop', k: sel }), 120) }
-  stick.addEventListener('pointerup', release); stick.addEventListener('pointercancel', release); stick.addEventListener('lostpointercapture', release)
-
-  // zoom: przytrzymanie — odświeżenie co 300 ms; puszczenie — stop
-  let zt = 0
-  function zoom(btn, d, m) {
-    btn.addEventListener('pointerdown', e => { if (btn.disabled) return; e.preventDefault(); btn.setPointerCapture(e.pointerId); buzz(); send({ t: 'zoom', k: sel, d, m }); clearInterval(zt); zt = setInterval(() => send({ t: 'zoom', k: sel, d, m }), 300) })
-    const end = () => { if (!zt) return; clearInterval(zt); zt = 0; send({ t: 'zoom', k: sel, d: 0, m }) }
-    btn.addEventListener('pointerup', end); btn.addEventListener('pointercancel', end); btn.addEventListener('lostpointercapture', end)
+  const release = e => {
+    if (pid === -1 || (e && e.pointerId !== pid)) return
+    pid = -1; clearTimeout(tick); vec = null; stick.classList.remove('on'); $('knob').style.transform = ''
+    const k = sel; sendSure({ t: 'stop', k }); setTimeout(() => { if (pid === -1) sendSure({ t: 'stop', k }) }, 120)
   }
-  zoom($('fin'), 1, 'f'); zoom($('fout'), -1, 'f'); zoom($('zin'), 1, 'z'); zoom($('zout'), -1, 'z')
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(n, release)
+  addEventListener('contextmenu', e => e.preventDefault())
 
-  // podgląd wideo (WebRTC): prośba „want”, komputer odsyła ofertę, telefon odpowiada; obraz idzie bezpośrednio
-  const me = Math.random().toString(36).slice(2, 12)
+  // ostrość i zoom: przytrzymanie — odświeżenie co 300 ms; puszczenie — stop
+  function hold(btn, d, m) {
+    let t = 0
+    btn.addEventListener('pointerdown', e => { if (btn.disabled || t) return; e.preventDefault(); btn.setPointerCapture(e.pointerId); buzz(); send({ t: 'zoom', k: sel, d, m }); t = setInterval(() => send({ t: 'zoom', k: sel, d, m }), 300) })
+    const end = () => { if (!t) return; clearInterval(t); t = 0; sendSure({ t: 'zoom', k: sel, d: 0, m }) }
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(n, end)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) end() })
+  }
+  hold($('fin'), 1, 'f'); hold($('fout'), -1, 'f'); hold($('zin'), 1, 'z'); hold($('zout'), -1, 'z')
+
+  // podgląd (WebRTC): prośba „want”, komputer odsyła ofertę, telefon odpowiada; obraz i polecenia idą bezpośrednio.
+  // Połączenie zostaje także bez podglądu — dla szybkiego joysticka.
   const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
-  let videoOn = localStorage.getItem('kamery-video') !== '0', pc = null, askedAt = 0, gotFrame = false
+  let src = store.get('kamery-src') || (store.get('kamery-video') === '0' ? 'off' : 'program'), askedAt = 0, frameAt = 0, stillAt = 0
+  const seeing = () => Date.now() - frameAt < 4000
   const vmsg = t => { $('vmsg').textContent = t; $('vmsg').classList.toggle('hide', !t) }
-  function closePc(tell) { if (pc) { pc.close(); pc = null } if (tell) send({ t: 'bye', id: me }); $('vid').srcObject = null; gotFrame = false }
-  function want() { if (!videoOn || !ok) return; closePc(false); askedAt = Date.now(); vmsg('Łączę podgląd…'); send({ t: 'want', id: me }) }
+  function closePc(tell) { const p = pc; pc = null; dc = null; if (p) p.close(); if (tell) viaCloud({ t: 'bye', id: me }); $('vid').srcObject = null; frameAt = 0 }
+  function want() { if (!ok) return; closePc(false); askedAt = Date.now(); if (!stillAt) vmsg('Łączę podgląd…'); viaCloud({ t: 'want', id: me, v: src }) }
   async function onOffer(sdp) {
     closePc(false)
     const p = pc = new RTCPeerConnection({ iceServers: ICE })
+    p.ondatachannel = e => { if (p !== pc) return; dc = e.channel; dc.onopen = dc.onclose = status; dc.onmessage = x => { try { onMsg(JSON.parse(x.data)) } catch (err) { /* nie nasze */ } }; status() }
     p.ontrack = e => { $('vid').srcObject = e.streams[0] || new MediaStream([e.track]); $('vid').play().catch(() => {}) }
-    p.onicecandidate = e => { if (e.candidate) send({ t: 'ice', from: me, c: e.candidate.toJSON() }) }
-    p.onconnectionstatechange = () => { if (p !== pc) return; if (p.connectionState === 'failed') { vmsg('Podgląd nie połączył się — telefon i komputer najlepiej w tej samej sieci Wi-Fi. Ponawiam…'); setTimeout(want, 5000) } }
+    p.onicecandidate = e => { if (e.candidate) viaCloud({ t: 'ice', from: me, c: e.candidate.toJSON() }) }
+    p.onconnectionstatechange = () => {
+      if (p !== pc) return
+      status()
+      if (p.connectionState === 'failed') setTimeout(() => { if (p === pc) want() }, 3000)
+      else if (p.connectionState === 'disconnected') setTimeout(() => { if (p === pc && p.connectionState === 'disconnected') want() }, 4000)
+    }
     await p.setRemoteDescription({ type: 'offer', sdp })
     await p.setLocalDescription(await p.createAnswer())
-    send({ t: 'answer', id: me, sdp: p.localDescription.sdp })
+    viaCloud({ t: 'answer', id: me, sdp: p.localDescription.sdp })
   }
-  $('vid').addEventListener('playing', () => { gotFrame = true; vmsg('') })
-  $('vid').addEventListener('resize', () => { gotFrame = true; vmsg('') })
-  $('vbtn').onclick = () => {
-    videoOn = !videoOn; localStorage.setItem('kamery-video', videoOn ? '1' : '0')
-    $('vbtn').classList.toggle('on', videoOn); $('vbtn').setAttribute('aria-pressed', videoOn)
-    if (videoOn) want(); else closePc(true)
+  // kiedy przyszła ostatnia klatka
+  const vid = $('vid'), gotFrame = () => { frameAt = Date.now(); if (stillAt) { stillAt = 0; $('still').classList.add('hide') } vmsg('') }
+  if (vid.requestVideoFrameCallback) { const f = () => { gotFrame(); vid.requestVideoFrameCallback(f) }; vid.requestVideoFrameCallback(f) } else vid.addEventListener('timeupdate', gotFrame)
+
+  function showSrc() { for (const b of $('src').children) b.setAttribute('aria-pressed', b.dataset.v === src) }
+  $('src').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.v === src) return
+    src = b.dataset.v; store.set('kamery-src', src); showSrc(); frameAt = 0; stillAt = 0; $('still').classList.add('hide'); if (src !== 'off') vmsg('Łączę podgląd…')
+    if (pc && scene !== null) viaCloud({ t: 'src', id: me, v: src }); else want()
     render()
-  }
-  $('vbtn').classList.toggle('on', videoOn); $('vbtn').setAttribute('aria-pressed', videoOn)
+  }); showSrc()
+  $('view').onclick = () => { document.body.classList.toggle('full'); release() }
+
   function onMsg(p) {
-    if (p.t === 'state') { cams = p.cams || []; prog = p.prog || ''; render(); if (videoOn && !pc && Date.now() - askedAt > 8000) want() }
-    else if (p.t === 'snap') { snaps[p.k] = { img: p.img, at: p.at }; if (cams.length) render() }
+    if (p.t === 'state') { last = Date.now(); cams = p.cams || []; prog = p.prog || ''; scene = p.scene === undefined ? null : p.scene; if (scene === null && src === 'program') { src = 'camera'; showSrc() } render(); if (!pc && Date.now() - askedAt > 8000) want() }
+    else if (p.t === 'snap') { snaps[p.k] = { img: p.img, at: p.at }; render() }
+    else if (p.t === 'thumb') { if (/^data:image\//.test(p.img)) thumbs[p.k + ':' + p.i] = { th: p.th, img: p.img }; render() }
+    else if (p.t === 'still' && p.to === me) { if (seeing() || src === 'off' || !/^data:image\//.test(p.img)) return; stillAt = Date.now(); $('still').src = p.img; $('still').classList.remove('hide'); vmsg('') }
     else if (p.t === 'offer' && p.to === me) onOffer(p.sdp).catch(e => vmsg('Podgląd: ' + e.message))
     else if (p.t === 'ice' && p.to === me && pc) pc.addIceCandidate(p.c).catch(() => {})
   }
@@ -200,25 +287,33 @@
     c.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload) onMsg(payload) })
     c.subscribe(s => {
       if (ch !== c) return
-      if (s === 'SUBSCRIBED') { ok = true; retry = 0; status(false, 'Szukam komputera…'); send({ t: 'hello' }); want() }
+      if (s === 'SUBSCRIBED') { ok = true; retry = 0; status(); viaCloud({ t: 'hello', id: me }); if (!pc) want() }
       else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') {
-        ok = false; status(false, 'Brak internetu — łączę…')
+        ok = false; status()
         setTimeout(() => { const old = ch; open(); sb.removeChannel(old).catch(() => {}) }, Math.min(15000, 1000 * 2 ** retry++))
       }
     })
   }
   if (key) {
-    open()
+    render(); open()
+    setInterval(() => { if (!document.hidden) viaCloud({ t: 'hello', id: me }) }, 8000)
     setInterval(() => {
-      send({ t: 'hello' }); if (ok && Date.now() - last > 25000) status(false, last ? 'Komputer nie odpowiada' : 'Szukam komputera…')
-      // podgląd: brak obrazu przez dłuższą chwilę — prośba od nowa (np. komputer uruchomiony ponownie)
-      if (videoOn && !gotFrame && Date.now() - askedAt > 15000) want()
-      if (!gotFrame && videoOn && pc && pc.connectionState === 'connected') vmsg('Brak obrazu z komputera — kamera (ATEM po USB) nie gra w Streamie.')
-      if (cams.length) render()
-    }, 10000)
-    const wake = () => navigator.wakeLock?.request('screen').catch(() => {})
-    wake(); document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); closePc(true) } else { wake(); send({ t: 'hello' }); want() } })
-    window.addEventListener('pagehide', () => closePc(true))
+      if (document.hidden) return
+      if (cams.length) render(); else status()
+      const alive = last && Date.now() - last < 25000
+      if (!alive) return
+      const up = pc && pc.connectionState === 'connected'
+      if (!up && Date.now() - askedAt > 15000) want() // np. komputer uruchomiony ponownie
+      if (src === 'off' || seeing()) return
+      // brak obrazu na żywo: zdjęcie co kilka sekund, żeby operator nie jechał w ciemno
+      if (Date.now() - askedAt > 5000) send({ t: 'still', v: src })
+      if (stillAt && Date.now() - stillAt > 12000) { stillAt = 0; $('still').classList.add('hide') }
+      if (!stillAt && Date.now() - askedAt > 7000) vmsg(src === 'camera' ? 'Brak obrazu z kamery. Sprawdź w Streamie, czy ATEM jest podłączony po USB.' : 'Podgląd się łączy. Najlepiej działa w tym samym Wi-Fi co komputer.')
+    }, 2500)
+    const wake = () => navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {})
+    wake()
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); closePc(true) } else { wake(); viaCloud({ t: 'hello', id: me }); want() } })
+    addEventListener('pagehide', () => { release(); closePc(true) })
   }
 </script>
 </body>

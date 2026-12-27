@@ -1,20 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import qrcode from 'qrcode-generator'
 import Icon from '@/components/common/Icon.vue'
 import InfoTip from '@/components/common/InfoTip.vue'
 import { settings } from '@/stores'
 import { addGimbal, check, motorName, motorsOf, gimbals, label, reconnect, removeGimbal, rename, scan } from '@/services/gimbal'
-import { newRemoteKey, remote, remoteVideo } from '@/services/gimbal/remote'
+import PhonePilot from './PhonePilot.vue'
 
 // Gimbale DJI (prawa kolumna Streamu): łączenie, nazwy, stan silnika zoomu, pilot kamer na telefonie (kod QR) i dziennik.
 // Samo sterowanie (ujęcia, joystick, zoom) — w pasku „Kamery” pod scenami.
 const fold = () => { settings.gimbalFolded = !settings.gimbalFolded }
 const live = () => gimbals.filter(g => g.state === 'on').length
-const qr = computed(() => { if (!remote.url) return ''; const q = qrcode(0, 'M'); q.addData(remote.url); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) })
-const copied = ref(false)
-function copy() { navigator.clipboard.writeText(remote.url).then(() => { copied.value = true; setTimeout(() => { copied.value = false }, 2000) }).catch(() => {}) }
-const askNew = ref(false)
 </script>
 
 <template>
@@ -49,16 +43,7 @@ const askNew = ref(false)
       <button class="small" :disabled="scan.busy" @click="addGimbal"><Icon :name="gimbals.length ? 'plus' : 'search'" />{{ scan.busy ? 'Szukam…' : gimbals.length ? 'Dodaj kolejny gimbal' : 'Połącz z gimbalem' }}</button>
       <p v-if="scan.error" class="note bad">{{ scan.error }}</p>
 
-      <div class="gb-remote">
-        <label class="gb-switch"><input v-model="settings.gimbalRemote" type="checkbox"> Pilot kamer na telefonie</label>
-        <template v-if="settings.gimbalRemote && remote.url">
-          <p class="desk-help">Zeskanuj telefonem. <InfoTip>Każdy operator wybiera na telefonie swoją kamerę: ujęcia, joystick, focus i zoom, a u góry podgląd wizji (obraz z ATEM po USB; najlepiej telefon w tym samym Wi-Fi co komputer).</InfoTip> {{ remote.phones ? 'Telefon połączony.' : '' }}{{ remoteVideo.viewers ? ' Podgląd ogląda: ' + remoteVideo.viewers + '.' : '' }}</p>
-          <div class="gb-qr" v-html="qr"></div>
-          <div class="gb-url"><input :value="remote.url" readonly aria-label="Adres pilota kamer" @focus="($event.target as HTMLInputElement).select()"><button class="small" @click="copy"><Icon name="copy" />{{ copied ? 'Skopiowano' : 'Kopiuj' }}</button></div>
-          <button v-if="!askNew" class="small" @click="askNew = true"><Icon name="refresh" />Nowy kod</button>
-          <span v-else class="gb-row"><span class="muted">Stary kod przestanie działać.</span><button class="small" @click="newRemoteKey(); askNew = false">Zmień kod</button><button class="small" @click="askNew = false">Anuluj</button></span>
-        </template>
-      </div>
+      <div class="gb-remote"><PhonePilot /></div>
     </template>
   </section>
 </template>
@@ -70,9 +55,4 @@ const askNew = ref(false)
 .gb-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .gb-log { max-height: 180px; overflow: auto; font-size: 11px; white-space: pre-wrap; margin: 6px 0 0; }
 .gb-remote { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.gb-switch { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.gb-qr { width: 180px; padding: 8px; background: #fff; border-radius: 10px; }
-.gb-qr :deep(svg) { display: block; width: 100%; height: auto; }
-.gb-url { display: flex; gap: 6px; }
-.gb-url input { flex: 1; min-width: 0; font-size: 12px; }
 </style>

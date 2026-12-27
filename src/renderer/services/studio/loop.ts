@@ -19,6 +19,25 @@ const PV = 0.5
 // przeglądarka nie musi co klatkę skalować i przerysowywać go w oknie aplikacji.
 let monCanvas: HTMLCanvasElement = null, mon: CanvasRenderingContext2D = null, monNo = 0
 const MON = 0.4
+// telefon ogląda wizję (pilot kamer): ta sama mała kopia idzie do niego, także gdy pulpit jest zminimalizowany
+let phoneOn = false, phoneTrack: MediaStreamTrack | null = null
+export function phoneProgram(on: boolean) {
+  if (on === phoneOn) return
+  phoneOn = on
+  if (!on) { phoneTrack?.stop(); phoneTrack = null }
+}
+export function programTrack(): MediaStreamTrack | null {
+  const c = programMonitor()
+  if (!phoneTrack || phoneTrack.readyState !== 'live') phoneTrack = c.captureStream(15).getVideoTracks()[0] || null
+  return phoneTrack
+}
+// jedna klatka wizji (telefon bez połączenia bezpośredniego)
+export function programShot(w = 480): string | null {
+  programMonitor()
+  const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * H / W)
+  c.getContext('2d')!.drawImage(canvas, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.6)
+}
 let scratch: HTMLCanvasElement = null
 // Koder natywny: okno „wizja” rysuje wizję w takt swojego odświeżania (rAF = klatka okna, każdą koduje proces główny);
 // pulpit wtedy nie koduje, a wizję rysuje tylko dla małego ekranu „Na wizji” (15 kl./s) — karta pracuje dla okna wizji.
@@ -117,7 +136,7 @@ function frame(t: number, due: number) {
   const lazy = slow(), hz = lazy ? slowHz() : studio.fps
   // bez transmisji i w Przygotowaniu wizja na pulpicie wystarczy 10 razy na sekundę (nikt jej nie nadaje)
   // koder natywny, a podglądu i wizji nie widać (inny ekran, okno zminimalizowane) — pulpit nie rysuje nic, widzów obsługuje okno „wizja”
-  const unseen = nativeOn && lazy && (document.hidden || (!monCanvas?.isConnected && !pvCanvas?.isConnected))
+  const unseen = !phoneOn && nativeOn && lazy && (document.hidden || (!monCanvas?.isConnected && !pvCanvas?.isConnected))
   const idleAir = unseen || studio.prepOpen && !studio.live && !wizjaMode && thin++ % Math.max(1, Math.round(hz / 10)) !== 0
   // przenikanie po „Na wizję”: ostatni obraz poprzedniej wizji — raz skopiowany (płótno ma go jeszcze z poprzedniej klatki) —
   // znika nad nową. Dawniej co klatkę przez pół sekundy rysowała się cała poprzednia scena drugi raz (podwójna praca
@@ -150,7 +169,7 @@ function frame(t: number, due: number) {
   } else n = due
   if (wizjaMode) warmStep(t)
   if (thumbsDirty) thumbStep(t)
-  if (!unseen && monCanvas?.isConnected && monNo++ % Math.max(1, Math.round(hz / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
+  if (!unseen && (phoneOn || monCanvas?.isConnected) && monNo++ % Math.max(1, Math.round(hz / 15)) === 0) mon.drawImage(canvas, 0, 0, W * MON, H * MON)
   // ile trwa jedna klatka (rysowanie + oddanie do kodera), średnio — widać w stanie transmisji
   paintAvg = paintAvg ? paintAvg * 0.95 + (performance.now() - t) * 0.05 : performance.now() - t
   if (frameNo2 % 15 === 0) studio.paintMs = Math.round(paintAvg * 10) / 10
@@ -229,7 +248,7 @@ function watchdog() {
     cancel(); timer = 0; restartClock(); tick()
   }
 }
-export function pauseIdle() { if (!studio.live && running) { running = false; cancel(); timer = 0 } }
+export function pauseIdle() { if (!studio.live && !phoneOn && running) { running = false; cancel(); timer = 0 } }
 export function setFps(fps) {
   const f = [25, 30, 50, 60].includes(+fps) ? +fps : 30
   if (f === studio.fps) return

@@ -10,6 +10,8 @@ import ShotEditor from './ShotEditor.vue'
 import { arrowGimbal, useGimbalKeys } from '@/composables/stream/useGimbalKeys'
 import CameraSettings from './CameraSettings.vue'
 import LensSettings from './LensSettings.vue'
+import PhonePilot from './PhonePilot.vue'
+import { remote } from '@/services/gimbal/remote'
 import { cameraChange, cameraSharpness, cameraSignal, cameraSnapshot } from '@/services/studio/camera'
 import { showsCamera, studio } from '@/services/studio'
 import { useAtem } from '@/composables/stream/useAtem'
@@ -103,6 +105,9 @@ function motorUp(g: Gimbal, addr: number, cancel = false) {
 }
 onBeforeUnmount(() => press.forEach(p => clearTimeout(p.t)))
 const lensOpen = ref<Gimbal | null>(null) // okno „Kamera i obiektyw”
+// „Telefon”: kod QR pilota; kliknięcie od razu włącza sterowanie z telefonu (wyłącznik jest w oknie)
+const phoneOpen = ref(false)
+function openPhone() { settings.gimbalRemote = true; phoneOpen.value = true }
 const camOpen = ref<{ input: number, title: string } | null>(null) // okno ustawień kamery Blackmagic
 // gimbal, którego kamera jest teraz na wizji ATEM (po USB albo po sieci)
 const onAir = (g: Gimbal) => !!atemInput(g) && atem.value.connected && atem.value.program === atemInput(g)
@@ -128,6 +133,7 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
         <span class="cams-tools" :class="{ solo: folded }">
           <button v-if="g.state === 'connecting'" class="small" title="Przerwij łączenie" @click="disconnectGimbal(g)">Przerwij</button>
           <button v-if="g.state === 'off'" class="small" title="Połącz z tym gimbalem" @click="reconnect(g)"><Icon name="refresh" />Połącz</button>
+          <button v-if="gi === 0" class="small cams-phone" :class="{ on: remote.phones }" :title="remote.phones ? 'Połączone telefony: ' + remote.phones : 'Steruj kamerą i oglądaj wizję na telefonie — pokaż kod QR'" @click="openPhone"><Icon name="qr" />Telefon</button>
           <button class="iconbtn" :title="'Ustawienia gimbala — pan ' + tune(g).speedX + '%, tilt ' + tune(g).speedY + '%, płynność ' + tune(g).smooth + '%, joystick: ' + (tune(g).axis ? 'jedna oś' : 'także po skosie')" aria-label="Ustawienia gimbala" @click="lensOpen = g"><Icon name="gear" /></button>
           <button v-if="g.state === 'on' && !folded" class="iconbtn" title="Rozłącz gimbal (np. żeby połączyć go z telefonem); aplikacja nie będzie łączyć się sama" aria-label="Rozłącz gimbal" @click="disconnectGimbal(g)"><Icon name="logout" /></button>
           <button v-if="gi === 0" class="iconbtn" :aria-expanded="!folded" :title="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie (zostają ujęcia)'" :aria-label="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie'" @click="toggleFold"><Icon :name="folded ? 'down' : 'up'" /></button>
@@ -196,6 +202,14 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
         </div>
     </section>
     <LensSettings v-if="lensOpen" :g="lensOpen" @close="lensOpen = null" @camera="camOpen = { input: atemInput(lensOpen!), title: label(lensOpen!) }; lensOpen = null" />
+    <Teleport to="body">
+      <div v-if="phoneOpen" class="overlay cams-phone-ov" @click.self="phoneOpen = false" @keydown.esc.stop="phoneOpen = false">
+        <div class="modal cams-phone-box" role="dialog" aria-modal="true" aria-label="Pilot kamer na telefonie">
+          <div class="modal-head"><h3>Kamera w telefonie</h3><span class="spacer"></span><button class="iconbtn" aria-label="Zamknij" @click="phoneOpen = false"><Icon name="x" /></button></div>
+          <PhonePilot />
+        </div>
+      </div>
+    </Teleport>
     <CameraSettings v-if="camOpen" :input="camOpen.input" :title="camOpen.title" @close="camOpen = null" />
     <p v-for="g in gimbals.filter(x => x.shaky)" :key="'s' + g.key" class="cams-note cams-err">{{ gimbals.length > 1 ? label(g) + ': ' : '' }}Połączenie często się zrywa. Zamknij aplikację Ronin na telefonach, podejdź bliżej z komputerem i przełącz go z Wi-Fi 2,4 GHz na 5 GHz albo kabel.</p>
     <p v-for="g in gimbals.filter(x => x.error)" :key="'e' + g.key" class="cams-note bad cams-err">{{ gimbals.length > 1 ? label(g) + ': ' : '' }}{{ g.error }}</p>
@@ -216,6 +230,9 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 .cams-tools { display: inline-flex; align-items: center; gap: 4px; }
 .cams-tools.solo { margin-left: auto; }
 .cams-tools .small { display: inline-flex; align-items: center; gap: 6px; }
+.cams-phone.on { color: #2fbf71; }
+.cams-phone-ov { z-index: 40; }
+.cams-phone-box { width: min(500px, 100%); display: flex; flex-direction: column; gap: 14px; }
 .cams-tools .iconbtn { width: 32px; height: 32px; }
 
 /* ujęcia: kafelki 16:9 jak sceny; kolor ujęcia — kropka z numerem, ramka — stan */

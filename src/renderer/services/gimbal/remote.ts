@@ -1,30 +1,35 @@
-// Pilot kamer na telefonie: strona kns-nabo.netlify.app/kamery?k=… (kod QR w Streamie → „Gimbale DJI”) steruje gimbalami
-// połączonymi z tym komputerem. Idzie kanałem na żywo bazy „kamery-<klucz>” (bez zapisu, bez logowania) — telefon może być
-// w innej sieci. Klucz jest stały (ustawienia), żeby zapisany na telefonie pilot działał przy kolejnych nabożeństwach;
-// „Nowy kod” unieważnia stary.
-//   telefon → komputer: { t: 'hello' } | { t: 'drive', k, x, y } (co ~150 ms, póki palec na joysticku) | { t: 'stop', k }
-//                       | { t: 'shot', k, i } | { t: 'center', k } | { t: 'zoom', k, d, m } (−1/1 co ~300 ms, 0 — stop; m: 'f' focus, 'z' zoom)
-//                       | { t: 'save', k }
-//                       | podgląd: { t: 'want', id } | { t: 'answer', id, sdp } | { t: 'ice', from: id, c } | { t: 'bye', id }
-//   komputer → telefon: { t: 'state', prog, cams: [{ k, name, state, asleep, shots: [nazwy], last, pose, air, motors: ['f','z'] }] }
-//                       | podgląd: { t: 'offer', to, sdp } | { t: 'ice', to, c } | { t: 'snap', k, img, at } (ostatnia klatka kamery z wizji)
-// Podgląd na telefonie: obraz z ATEM po USB (to, co jest na wizji) bezpośrednio przez WebRTC (ok. 640×360, do 0,8 Mb/s);
-// kanał bazy służy tylko do zestawienia połączenia. Z jednego kabla USB jest jeden obraz, więc dla kamery, która nie jest
-// na wizji, telefon pokazuje jej ostatnią klatkę z czasu, gdy była na wizji (snap).
+// Pilot kamer na telefonie: strona kns-nabo.netlify.app/kamery?k=… (kod QR: przycisk „Telefon” przy gimbalu) steruje gimbalami
+// połączonymi z tym komputerem i pokazuje, co jest na wizji. Zestawienie połączenia idzie kanałem na żywo bazy „kamery-<klucz>”
+// (bez zapisu, bez logowania); potem obraz i ruch idą prosto między telefonem a komputerem (WebRTC), a kanał bazy zostaje jako
+// zapas, gdy sieć na to nie pozwala. Klucz jest stały (ustawienia), żeby zapisany na telefonie pilot działał przy kolejnych
+// nabożeństwach; „Nowy kod” unieważnia stary.
+//   telefon → komputer: { t: 'hello', id } | { t: 'drive', k, x, y } (co 60–150 ms, póki palec na joysticku) | { t: 'stop', k }
+//                       | { t: 'shot', k, i } | { t: 'center', k } | { t: 'af', k } | { t: 'save', k, name }
+//                       | { t: 'zoom', k, d, m } (−1/1 co ~300 ms, 0 — stop; m: 'f' ostrość, 'z' zoom)
+//                       | { t: 'thumbs', id, k, i: [numery] } | { t: 'still', id, v } | podgląd: videoHost.ts (v: 'program' | 'camera' | 'off')
+//     id, n — telefon i rosnący numer polecenia: ruch, zoom i stop, które przyszły po nowszym, są pomijane
+//   komputer → telefon: { t: 'state', prog, scene, cams: [{ k, name, state, asleep, shots: [nazwy], looks: [{ c, th }], last, at, pose, air, motors: ['f','z'], focus, af, batt }] }
+//                       | { t: 'thumb', k, i, th, img } | { t: 'still', to, img } | { t: 'snap', k, img, at } (ostatnia klatka kamery z wizji)
+// 'program' — to, co widzą widzowie (scena, napisy, plansze); 'camera' — sam obraz z ATEM po USB, do kadrowania.
+// Z jednego kabla USB jest jeden obraz, więc dla kamery, która nie jest na wizji ATEM, telefon pokazuje jej ostatnią klatkę (snap).
 // Bezpieczeństwo: ruch i zoom z telefonu stają same, gdy przez chwilę nie przyjdzie nowe polecenie (zerwane połączenie).
 import { reactive, watch } from 'vue'
 import { api, liveChannel, settings, uid } from '@/stores'
-import { FOCUS, ZOOM, atemInput, center, drive, gimbals, goShot, label, lastShot, motorsOf, saveShot, settledPose, shotsOf, startZoom, stopMove, stopZoom, type Gimbal } from '.'
-import { cameraSnapshot } from '@/services/studio/camera'
+import { FOCUS, ZOOM, afBlock, afMethod, atShot, atemInput, autofocusAny, center, drive, gimbals, goShot, label, lastShot, lensFocus, mafState, motorsOf, saveShot, setLensFocus, settledPose, shotsOf, startZoom, stopMotorAF, stopMove, stopZoom, type Gimbal } from '.'
+import { cameraSnapshot, cameraTrack } from '@/services/studio/camera'
+import { phoneProgram, programShot, programTrack, sceneKey, sceneName, studio } from '@/services/studio'
 import { videoHost } from '@/services/videoHost'
 import type { AtemState } from '@/types'
 
 export const REMOTE_PAGE = 'https://kns-nabo.netlify.app/kamery?k='
-export const remote = reactive({ url: '', phones: 0, seen: 0 })
+export const remote = reactive({ url: '', phones: 0 })
 
 let ch: { send: (m: unknown) => void, close: () => void } | null = null
 let chKey = ''
 const zoomAt = new Map<string, { g: Gimbal, addr: number, at: number }>()
+const seen = new Map<string, number>() // telefon → kiedy ostatnio się odezwał
+const lastN = new Map<string, number>() // telefon → numer ostatniego polecenia ruchu
+const owner = new Map<number, { id: string, at: number }>() // kto teraz rusza kamerą — dwa telefony naraz szarpałyby gimbalem
 
 /* ---------- ATEM: co jest na wizji (po USB albo po sieci) ---------- */
 const atem = reactive<{ s: AtemState | null }>({ s: null })
@@ -34,30 +39,51 @@ const progName = () => { const s = atem.s; if (!s?.connected || s.program == nul
 const newKey = () => (uid() + uid() + uid()).replace(/[^\w]/g, '').slice(0, 24)
 export function newRemoteKey() { settings.gimbalRemoteKey = newKey() }
 
+// wersja miniatury: telefon prosi o obrazek tylko wtedy, gdy ma inny
+const version = (t?: string) => (t ? t.length + '.' + t.slice(-12, -4) : '')
+const hasF = (g: Gimbal) => motorsOf(g).some(m => m.addr === FOCUS)
 function state() {
   return {
     t: 'state',
-    prog: progName(),
-    cams: gimbals.map(g => ({ k: g.key, name: label(g), state: g.state, asleep: g.asleep, shots: shotsOf(g).map(s => s.name), last: lastShot[g.key] ?? -1, pose: !!g.pose, air: onAir(g), motors: motorsOf(g).map(m => m.addr === ZOOM ? 'z' : 'f') })),
+    prog: progName(), scene: sceneName(sceneKey(studio.program)),
+    cams: gimbals.map(g => ({
+      k: g.key, name: label(g), state: g.state, asleep: g.asleep, last: lastShot[g.key] ?? -1, pose: !!g.pose, air: onAir(g),
+      shots: shotsOf(g).map(s => s.name), looks: shotsOf(g).map(s => ({ c: s.color, th: version(s.thumb) })), at: shotsOf(g).findIndex((s, i) => lastShot[g.key] === i && atShot(g, s)),
+      motors: motorsOf(g).map(m => m.addr === ZOOM ? 'z' : 'f'), focus: hasF(g) || !!atemInput(g),
+      af: !afMethod(g) ? '' : mafState[g.key]?.busy ? 'busy' : afBlock(g) ? 'off' : 'on', batt: g.battery && !g.battery.charging ? g.battery.pct : null,
+    })),
   }
 }
 let pending = 0
 function push() { if (!ch || pending) return; pending = window.setTimeout(() => { pending = 0; ch?.send(state()) }, 200) }
+const reply = (id: string, m: any) => { if (!host.data(id, m)) ch?.send(m) }
 
 function onMsg(m: any) {
   if (!m || typeof m !== 'object') return
-  remote.seen = Date.now(); remote.phones = 1
-  if (m.t === 'hello') { ch?.send(state()); for (const [k, sn] of snaps) ch?.send({ t: 'snap', k, ...sn }); return }
-  if (m.t === 'want' || m.t === 'answer' || m.t === 'bye' || (m.t === 'ice' && m.from)) { host.onMsg(m).catch(() => {}); return }
+  const id = String(m.id || m.from || 'telefon').slice(0, 40)
+  if (m.t === 'bye') seen.delete(id); else seen.set(id, Date.now())
+  remote.phones = seen.size
+  if (m.t === 'hello') { ch?.send(state()); for (const [k, sn] of snaps) reply(id, { t: 'snap', k, ...sn }); return }
+  if (['want', 'src', 'answer', 'bye'].includes(m.t) || (m.t === 'ice' && m.from)) { host.onMsg(m).catch(() => {}); return }
+  if (m.t === 'still') { const img = m.v === 'camera' ? cameraSnapshot(480) : programShot(480); if (img) reply(id, { t: 'still', to: id, img }); return }
   const g = gimbals.find(x => x.key === m.k)
-  if (!g || g.state !== 'on') { push(); return }
-  if (m.t === 'drive') drive(g, +m.x || 0, +m.y || 0, undefined, true)
-  else if (m.t === 'stop') stopMove(g)
+  if (!g) { push(); return }
+  if (m.t === 'thumbs') { const l = shotsOf(g); for (const i of (Array.isArray(m.i) ? m.i : []).slice(0, 40)) { const t = l[+i]?.thumb; if (t) reply(id, { t: 'thumb', k: g.key, i: +i, th: version(t), img: t }) } return }
+  if (['drive', 'stop', 'zoom'].includes(m.t) && m.n) { if (+m.n <= (lastN.get(id) || 0)) return; lastN.set(id, +m.n) }
+  if (g.state !== 'on') { push(); return }
+  if (m.t === 'drive') {
+    const o = owner.get(g.key), now = Date.now()
+    if (o && o.id !== id && now - o.at < 800) return
+    owner.set(g.key, { id, at: now })
+    drive(g, +m.x || 0, +m.y || 0, undefined, true)
+  } else if (m.t === 'stop') { if ((owner.get(g.key)?.id ?? id) === id) { owner.delete(g.key); stopMove(g) } }
   else if (m.t === 'shot') { goShot(g, +m.i); push() }
   else if (m.t === 'center') center(g)
-  else if (m.t === 'save') { settledPose(g).then(() => { saveShot(g); push() }) }
+  else if (m.t === 'af') { if (mafState[g.key]?.busy) stopMotorAF(g); else autofocusAny(g); push() }
+  else if (m.t === 'save') { settledPose(g).then(() => { saveShot(g, String(m.name || '')); push() }) }
   else if (m.t === 'zoom') {
     const d = Math.sign(+m.d || 0), addr = m.m === 'z' ? ZOOM : FOCUS, zk = g.key + ':' + addr
+    if (addr === FOCUS && !hasF(g)) { if (d && atemInput(g)) setLensFocus(g, (lensFocus(g) ?? 0.5) + d * 0.01); return } // bez silnika F — ostrość obiektywu przez ATEM
     if (!d) { zoomAt.delete(zk); stopZoom(g, addr) } else { zoomAt.set(zk, { g, addr, at: Date.now() }); startZoom(g, d, addr) }
   }
 }
@@ -67,12 +93,12 @@ export function startRemote() {
   if (started) return
   started = true
   if (!settings.gimbalRemoteKey) settings.gimbalRemoteKey = newKey()
-  // kanał otwarty, gdy pilot jest włączony (przełącznik w „Gimbale DJI”); zmiana klucza — nowy kanał
+  // kanał otwarty, gdy pilot jest włączony (przełącznik w oknie „Telefon”); zmiana klucza — nowy kanał
   watch([() => settings.gimbalRemote, () => settings.gimbalRemoteKey], ([on, key]) => {
     remote.url = key ? REMOTE_PAGE + key : ''
     const want = on && key ? key : ''
     if (want === chKey) return
-    host.close(); ch?.close(); ch = null; chKey = want; remote.phones = 0
+    host.close(); ch?.close(); ch = null; chKey = want; seen.clear(); lastN.clear(); owner.clear(); remote.phones = 0
     if (want) ch = liveChannel('kamery', want, onMsg)
   }, { immediate: true })
   // co jest na wizji ATEM
@@ -89,21 +115,25 @@ export function startRemote() {
     }
     host.sync()
   }, 2000)
-  // stan gimbali i ujęć → telefon
-  watch(() => [state(), settings.gimbalNames, settings.gimbalShots], push, { deep: true })
-  watch(() => [atem.s?.program, atem.s?.connected], push)
-  // zoom z telefonu bez odświeżenia przez 700 ms — stop; telefon cicho przez 30 s — „nie połączony”
+  // stan gimbali, ujęć i wizji → telefon (tylko gdy naprawdę się zmienił)
+  watch(() => JSON.stringify(state()), push)
+  // zoom z telefonu bez odświeżenia przez 700 ms — stop; telefon cicho przez 25 s — „nie połączony”
   setInterval(() => {
     const now = Date.now()
     for (const [k, z] of zoomAt) if (now - z.at > 700) { zoomAt.delete(k); stopZoom(z.g, z.addr) }
-    if (remote.phones && now - remote.seen > 30000) remote.phones = 0
+    for (const [id, at] of seen) if (now - at > 25000) { seen.delete(id); lastN.delete(id) }
+    if (remote.phones !== seen.size) remote.phones = seen.size
     // kanał mógł nie powstać (baza jeszcze niegotowa) — ponawiamy
     if (!ch && chKey) ch = liveChannel('kamery', chKey, onMsg)
   }, 250)
 }
 
-/* ---------- podgląd na telefonie (WebRTC, obraz z ATEM po USB) ---------- */
+/* ---------- podgląd na telefonie (WebRTC) ---------- */
 const snaps = new Map<number, { img: string, at: number }>()
 const wasAir = new Map<number, boolean>()
 export const remoteVideo = reactive({ viewers: 0 })
-const host = videoHost(m => ch?.send(m), n => { remoteVideo.viewers = n })
+const host = videoHost(m => ch?.send(m), n => { remoteVideo.viewers = n }, {
+  track: v => (v === 'off' ? null : v === 'program' ? programTrack() : cameraTrack()),
+  onData: onMsg,
+  onUse: views => phoneProgram(views.includes('program')), // pulpit rysuje wizję także zminimalizowany — tylko gdy ktoś ją ogląda
+})
