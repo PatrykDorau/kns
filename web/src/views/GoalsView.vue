@@ -6,7 +6,7 @@ import { computed, defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { focusEl } from '@/utils/dom'
 
-// Cele wsparcia: najpierw okienko „ile w tym miesiącu wpłaciłeś(-aś) dziesięciny”, potem procent tej kwoty (ustala rada)
+// Cele wsparcia: karta miesiąca („Podaj kwotę” otwiera okienko: ile wpłaciłeś(-aś) dziesięciny), potem procent tej kwoty (ustala rada)
 // rozdzielasz na cele. Do końca miesiąca można zmieniać — potem miesiąc zamyka się sam (bez potwierdzania).
 const IN_MONTH = ['styczniu', 'lutym', 'marcu', 'kwietniu', 'maju', 'czerwcu', 'lipcu', 'sierpniu', 'wrześniu', 'październiku', 'listopadzie', 'grudniu']
 export default defineComponent({

@@ -1,6 +1,6 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
-import { computed, defineComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineComponent } from 'vue'
 import { useApp } from '@/composables/useApp'
 import { useSwipe } from '@/utils/swipe'
 
@@ -8,22 +8,11 @@ import { useSwipe } from '@/utils/swipe'
 export default defineComponent({
   setup() {
     const app = useApp()
-    // zaproszenie przypięte u dołu: dopóki lista jest pod nim — sam przycisk (nie zasłania wydarzeń);
-    // pełny pasek wjeżdża, gdy dojedziemy do końca (znacznik nad zaproszeniem widać na ekranie)
-    const inviteEnd = ref(null), inviteStuck = ref(false)
-    let io = null
-    watch(inviteEnd, el => {
-      io?.disconnect(); io = null
-      if (!el) return
-      io = new IntersectionObserver(([e]) => { inviteStuck.value = !e.isIntersecting }, { rootMargin: '0px 0px -150px 0px' }) // margines: dolne menu (ok. 90 px) i sam pasek pod znacznikiem
-      io.observe(el)
-    }, { flush: 'post' })
-    onBeforeUnmount(() => io?.disconnect())
     // miesiąc idzie za palcem; strzałki — to samo przejście
     // najbliższe wydarzenie w polu koloru (Monolit) — gdy nie wybrano dnia; lista pod nim bez niego
     const nextEv = computed(() => (!app.selDay.value && app.agenda.value.length ? app.agenda.value[0] : null))
     const listAgenda = computed(() => (nextEv.value ? app.agenda.value.slice(1) : app.agenda.value))
-    return { ...app, nextEv, listAgenda, inviteEnd, inviteStuck, ...useSwipe(() => app.shiftMonth(1), () => app.shiftMonth(-1), { target: '.cal-grid' }) }
+    return { ...app, nextEv, listAgenda, ...useSwipe(() => app.shiftMonth(1), () => app.shiftMonth(-1), { target: '.cal-grid' }) }
   },
 })
 </script>
@@ -76,11 +65,8 @@ export default defineComponent({
   </Transition>
   </div>
   <div class="cal-actions">
-    <!-- nowe wydarzenie: przycisk w przypiętym zaproszeniu poniżej -->
     <button v-if="drive.backend === 'supabase' || drive.demo" @click="openGcal"><svg class="i"><use href="#calendar"/></svg>Dodaj do swojego kalendarza</button>
   </div>
-  <!-- zaproszenie: przypięte u dołu ekranu jako sam przycisk; na końcu listy — pełny pasek -->
-  <!-- znacznik PRZED paskiem: zmiana wysokości paska (przycisk przypięty albo w pasku) nie przesuwa znacznika, więc pasek nie miga -->
-  <div v-if="canSubmit" ref="inviteEnd" class="invite-end" aria-hidden="true"></div>
-  <div v-if="canSubmit" class="invite invite-cal" :class="{ stuck: inviteStuck }"><svg class="i"><use href="#users"/></svg><span><b><span class="inv-long">Zaproś kościół na swoje wydarzenie</span><span class="inv-short">Zaproś na swoje wydarzenie</span></b><small>Organizujesz coś i chcesz zaprosić ludzi z kościoła? Wpisz to do kalendarza — wszyscy zobaczą zaproszenie na stronie i w aplikacji.{{ canEdit || canReview ? '' : ' Zgłoszenie zatwierdza rada.' }}</small></span><button class="primary" @click="inviteEvent"><svg class="i"><use href="#plus"/></svg><span class="inv-long">{{ canEdit || canReview ? 'Dodaj wydarzenie' : 'Zgłoś wydarzenie' }}</span><span class="inv-short">{{ canEdit || canReview ? 'Dodaj' : 'Zgłoś' }}</span></button></div>
+  <!-- zaproszenie na końcu listy; „Dodaj” pod ręką jest w nagłówku (AppHeader) -->
+  <div v-if="canSubmit" class="invite invite-cal"><svg class="i"><use href="#users"/></svg><span><b><span class="inv-long">Zaproś kościół na swoje wydarzenie</span><span class="inv-short">Zaproś na swoje wydarzenie</span></b><small>Organizujesz coś i chcesz zaprosić ludzi z kościoła? Wpisz to do kalendarza — wszyscy zobaczą zaproszenie na stronie i w aplikacji.{{ canEdit || canReview ? '' : ' Zgłoszenie zatwierdza rada.' }}</small></span><button class="primary" @click="inviteEvent"><svg class="i"><use href="#plus"/></svg><span class="inv-long">{{ canEdit || canReview ? 'Dodaj wydarzenie' : 'Zgłoś wydarzenie' }}</span><span class="inv-short">{{ canEdit || canReview ? 'Dodaj' : 'Zgłoś' }}</span></button></div>
 </template>

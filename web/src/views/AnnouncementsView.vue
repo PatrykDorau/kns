@@ -23,13 +23,16 @@ export default defineComponent({
     const deckAuds = computed(() => [['', 'Wszystkie'], ...Object.entries(AUD_WORD).filter(([k]) => app.shownActiveAnns.value.some(a => a.audience === k))])
     const deckCards = computed(() => app.shownActiveAnns.value.filter(a => !deckAud.value || a.audience === deckAud.value).map(a => ({
       key: a.id, title: a.title, image: a.image || '', color: a.important ? 'var(--accent)' : AUD_COLOR[a.audience],
-      tag: a.important ? 'Komunikat rady' : app.annIsNew(a) ? 'Nowe' : app.AUDIENCE[a.audience], sub: a.text || app.shortDate(a.date),
+      tag: a.important ? 'Komunikat rady' : app.annIsNew(a) ? 'Nowe' : app.canEdit.value || app.canReview.value ? app.AUDIENCE[a.audience] : '', sub: a.text || app.shortDate(a.date),
     })))
     const openCard = c => { const a = app.shownActiveAnns.value.find(x => x.id === c.key); if (a) app.openAnn(a) }
     // pole koloru (Monolit): komunikat rady albo przypięte ogłoszenie na górze listy; lista pod nim bez niego
     const fieldAnn = computed(() => (app.annQuery.value.trim() ? null : app.shownActiveAnns.value.find(a => a.important) || app.shownActiveAnns.value.find(a => a.pinned) || null))
     const listAnns = computed(() => app.shownActiveAnns.value.filter(a => a !== fieldAnn.value))
-    return { ...app, plainRich, annMode, deckAud, deckAuds, deckCards, openCard, fieldAnn, listAnns }
+    // odbiorców widzą tylko osoby, które redagują albo zatwierdzają ogłoszenia
+    const seesAud = computed(() => app.canEdit.value || app.canReview.value)
+    const hasTags = a => a.pinned || a.video || a.important || a.until || seesAud.value
+    return { ...app, plainRich, seesAud, hasTags, annMode, deckAud, deckAuds, deckCards, openCard, fieldAnn, listAnns }
   },
 })
 </script>
@@ -82,15 +85,15 @@ export default defineComponent({
   <div v-if="annMode !== 'cards' || !shownActiveAnns.length" class="wide-list ann-list">
   <button v-for="a in listAnns" :key="a.id" class="ann" :class="{ important: a.important, fresh: annIsNew(a) }" @click="openAnn(a)">
     <img v-if="a.image" class="ann-img" :src="a.image" alt="" loading="lazy">
-    <span class="ann-tags"><span v-if="annIsNew(a)" class="ann-tag kh-new">Nowe</span><span v-if="a.pinned" class="ann-tag pin"><svg class="i"><use href="#pin"/></svg>Przypięte</span><span v-if="a.video" class="ann-tag vid">▶ Film</span><span v-if="a.important" class="ann-tag imp"><svg class="i"><use href="#alert"/></svg>Komunikat rady</span><span class="ann-tag">{{ AUDIENCE[a.audience] }}</span><span v-if="a.until" class="ann-tag">do {{ shortDate(a.until) }}</span></span>
-    <b>{{ a.title }}</b>
+    <span v-if="hasTags(a)" class="ann-tags"><span v-if="a.pinned" class="ann-tag pin"><svg class="i"><use href="#pin"/></svg>Przypięte</span><span v-if="a.video" class="ann-tag vid">▶ Film</span><span v-if="a.important" class="ann-tag imp"><svg class="i"><use href="#alert"/></svg>Komunikat rady</span><span v-if="seesAud" class="ann-tag">{{ AUDIENCE[a.audience] }}</span><span v-if="a.until" class="ann-tag">do {{ shortDate(a.until) }}</span></span>
+    <b><i v-if="annIsNew(a)" class="ann-dot" role="img" aria-label="Nowe" title="Nowe"></i>{{ a.title }}</b>
     <span class="ann-body">{{ plainRich(a.text) }}</span>
   </button>
   </div>
   <template v-if="shownOldAnns.length">
     <div class="section"><h2>Archiwum · {{ shownOldAnns.length }}</h2></div>
     <button v-for="a in shownOldAnns" :key="a.id" class="ann old" @click="openAnn(a)">
-      <span class="ann-tags"><span class="ann-tag">{{ AUDIENCE[a.audience] }}</span><span class="ann-tag">do {{ shortDate(a.until) }}</span></span>
+      <span class="ann-tags"><span v-if="seesAud" class="ann-tag">{{ AUDIENCE[a.audience] }}</span><span class="ann-tag">do {{ shortDate(a.until) }}</span></span>
       <b>{{ a.title }}</b>
     </button>
   </template>

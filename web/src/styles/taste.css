@@ -465,9 +465,6 @@ html[data-theme="light"] .tabbar .tab-ind { background: rgba(0, 0, 0, .06); }
   .mn-head .kh-spacer { display: none; }
   .mn-head .ann-tag { order: 9; margin-left: 32px; }
   .tabbar button, .tabbar a { white-space: nowrap; }
-  /* kalendarz: przycisk przypięty do ekranu nad dolnym menu, pełny pasek stoi na końcu listy */
-  .invite-cal { position: static; }
-  .invite-cal.stuck > button { position: fixed; right: 16px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 19; }
   .avail-table td.pick { min-width: 52px; height: 44px; cursor: pointer; }
   .avail-plan { margin-top: 10px; }
 }
@@ -622,3 +619,15 @@ html[data-theme="light"] { --km-bg: #efebe5; --km-fill: #fffefc; --km-fill-has: 
 #app .login-screen .login-card > img:has(+ .login-brand) { margin-bottom: 8px !important; }
 .login-screen .login-card > img + .login-brand { display: block; margin: 0 0 18px; font: 800 12px/1.2 var(--display, inherit); letter-spacing: .16em; text-transform: uppercase; color: var(--text); }
 .login-pop .login-card.pw-open > .login-brand { margin-bottom: 10px; }
+/* ---------- przegląd wygody (1–8) ---------- */
+.hm-for .hw-link { margin-top: 10px; min-height: 44px; }
+header > .hdr-add { min-height: 40px; padding: 0 14px !important; border-radius: 999px; font-size: 15px; }
+.ann-dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.asb-hero { margin-top: 12px !important; text-align: left; }
+.asb-hero-miss { font-weight: 600; }
+.asb-past-m { font-size: 15px !important; letter-spacing: 0 !important; text-transform: none !important; }
+.asb-seasons { margin: 12px 0 0; }
+@media (max-width: 767px) {
+  .asb-add-l { display: none; }
+  .invite-cal > button { position: static; }
+}

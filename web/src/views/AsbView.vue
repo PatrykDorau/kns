@@ -1,12 +1,37 @@
 <script lang="ts">
 // @ts-nocheck — szablon przeniesiony z App.vue; stan i działania wspólne (useApp)
-import { defineComponent } from 'vue'
+import { computed, defineComponent, ref, watch } from 'vue'
 import { useApp } from '@/composables/useApp'
 import EmptyState from '@/components/EmptyState.vue'
 import AsbStats from '@/components/AsbStats.vue'
 
 // AsbView
-export default defineComponent({ components: { EmptyState, AsbStats }, setup: () => useApp() })
+// Grafik: na górze najbliższe spotkanie, pod nim nadchodzące; minione zwinięte w jeden wiersz („Minione spotkania”).
+export default defineComponent({
+  components: { EmptyState, AsbStats },
+  setup() {
+    const app = useApp(), { asb, asbGroups, asbList, asbNext, todayStr, asbPause } = app
+    const hero = computed(() => (asb.kind ? null : asbNext.value)) // przy filtrze zostaje sama lista
+    const isPast = (g, m) => (m.date ? m.date < todayStr.value : g.past)
+    const part = want => asbGroups.value.map(g => ({ ...g, list: g.list.filter(m => isPast(g, m) === want && m.id !== hero.value?.id) })).filter(g => g.list.length)
+    const past = computed(() => part(true)), next = computed(() => part(false))
+    const pastCount = computed(() => past.value.reduce((n, g) => n + g.list.length, 0))
+    const pastOpen = ref(false)
+    watch(() => asb.season, () => { pastOpen.value = false })
+    const showPast = computed(() => pastOpen.value || (!next.value.length && !hero.value)) // dawny rok — od razu cały
+    const shown = computed(() => {
+      let concept = null // nagłówek cyklu tam, gdzie się zaczyna na tym, co widać
+      return [...(showPast.value ? past.value.map(g => ({ ...g, was: true })) : []), ...next.value].map(g => ({ ...g, list: g.list.map(m => {
+        const cyc = m.kind === 'cykliczne', head = cyc && !!m.concept && m.concept !== concept
+        if (cyc) concept = m.concept
+        return { ...m, conceptStart: head }
+      }) }))
+    })
+    // rodzaje, które w tym roku naprawdę są; jeden rodzaj — nie ma czego filtrować
+    const kinds = computed(() => app.ASB_KINDS.map(k => ({ ...k, n: asbList.value.filter(m => m.kind === k.id && !asbPause(m)).length })).filter(k => k.n))
+    return { ...app, hero, pastCount, pastOpen, showPast, shown, kinds }
+  },
+})
 </script>
 
 <template>
@@ -34,34 +59,37 @@ export default defineComponent({ components: { EmptyState, AsbStats }, setup: ()
     </div>
   </template>
   <template v-else>
-    <div class="asb-seasons" role="tablist" aria-label="Rok akademicki">
-      <button v-for="se in asbSeasons" :key="se" class="chipbtn" :class="{ on: asb.season === se }" @click="asb.season = se">{{ se }}</button>
-    </div>
-    <div v-if="asbList.some(m => m.date && m.topic) || asbNext" class="asb-stats">
-      <span><b>{{ asbList.filter(m => m.date && m.topic).length }}</b> spotkań z tematem</span>
-      <span v-if="asbAvg"><b>{{ asbAvg }}</b> średnia frekwencja</span>
-      <span v-if="asbNext"><b>{{ shortDate(asbNext.date) }}</b> najbliższe</span>
-    </div>
-    <div v-if="asbList.length" class="asb-kinds" role="group" aria-label="Rodzaj spotkań">
-      <button class="chipbtn" :class="{ on: !asb.kind }" @click="asb.kind = ''">Wszystkie</button>
-      <button v-for="k in ASB_KINDS" :key="k.id" class="chipbtn" :class="['k-' + k.id, { on: asb.kind === k.id }]" @click="asb.kind = asb.kind === k.id ? '' : k.id"><i></i>{{ k.plural }} · {{ asbList.filter(m => m.kind === k.id && !asbPause(m)).length }}</button>
-      <button v-if="canAsb && asbMissingCount" class="chipbtn miss" :class="{ on: asb.kind === 'braki' }" title="Najbliższe spotkania bez tematu, prowadzącego albo miejsca" @click="asb.kind = asb.kind === 'braki' ? '' : 'braki'"><svg class="i"><use href="#warn"/></svg>Do uzupełnienia · {{ asbMissingCount }}</button>
+    <button v-if="hero" class="mo-next asb-hero" @click="asbPreview = hero">
+      <span class="mo-next-d"><small>{{ wd(hero.date) }}</small><b>{{ day(hero.date) }}</b><small>{{ month(hero.date) }}</small></span>
+      <span class="mo-next-b"><small>Najbliższe{{ hero.kind !== 'cykliczne' ? ' · ' + asbKindName(hero.kind) : '' }}</small><b>{{ asbTitle(hero) }}</b><span v-if="hero.time || hero.place">{{ [hero.time, hero.place].filter(Boolean).join(' · ') }}</span><span v-if="hero.leader">Prowadzi: {{ hero.leader }}<template v-if="hero.helper && hero.helper !== hero.leader"> · pomaga: {{ hero.helper }}</template></span><span v-if="canAsb && asbMissing(hero).length" class="asb-hero-miss">Brakuje: {{ asbMissing(hero).join(', ') }}</span></span>
+      <svg class="i"><use href="#chev"/></svg>
+    </button>
+    <div v-if="hero && (hero.files || []).length" class="asb-file-row">
+      <button v-for="f in hero.files" :key="f.path || f.url" type="button" class="chipbtn" :title="'Otwórz ' + f.name" @click="asbOpenFile(f)"><svg class="i"><use href="#clip"/></svg>{{ f.name }}</button>
     </div>
     <p v-if="!canAsb" class="note asb-ro">Widzisz grafik jako zaangażowany — zmiany wprowadzają organizatorzy ASB. Swoje pomysły dopisz w zakładce „Pomysły”.</p>
     <div v-if="canAsb && asbList.length" class="asb-tools">
-      <button class="primary asb-add" @click="asbEdit()"><svg class="i"><use href="#plus"/></svg>Dodaj spotkanie</button>
+      <button class="primary asb-add" @click="asbEdit()"><svg class="i"><use href="#plus"/></svg><span>Dodaj<span class="asb-add-l"> spotkanie</span></span></button>
       <button v-if="msgRanks.some(r => r.id === 'asb')" title="Powiadomienie dla wszystkich z rangą ASB" @click="openMsg({ ranks: ['asb'] })"><svg class="i"><use href="#megaphone"/></svg>Wiadomość</button>
+    </div>
+    <div v-if="asbSeasons.length > 1" class="asb-seasons" role="tablist" aria-label="Rok akademicki">
+      <button v-for="se in asbSeasons" :key="se" class="chipbtn" :class="{ on: asb.season === se }" @click="asb.season = se">{{ se }}</button>
+    </div>
+    <div v-if="kinds.length > 1 || asb.kind || (canAsb && asbMissingCount)" class="asb-kinds" role="group" aria-label="Rodzaj spotkań">
+      <button class="chipbtn" :class="{ on: !asb.kind }" @click="asb.kind = ''">Wszystkie</button>
+      <template v-if="kinds.length > 1"><button v-for="k in kinds" :key="k.id" class="chipbtn" :class="['k-' + k.id, { on: asb.kind === k.id }]" @click="asb.kind = asb.kind === k.id ? '' : k.id"><i></i>{{ k.plural }} · {{ k.n }}</button></template>
+      <button v-if="canAsb && asbMissingCount" class="chipbtn miss" :class="{ on: asb.kind === 'braki' }" title="Najbliższe spotkania bez tematu, prowadzącego albo miejsca" @click="asb.kind = asb.kind === 'braki' ? '' : 'braki'"><svg class="i"><use href="#warn"/></svg>Do uzupełnienia · {{ asbMissingCount }}</button>
     </div>
     <EmptyState v-if="!asbList.length" icon="book" title="Grafik na ten rok jest pusty" :text="canAsb ? 'Dodaj pierwsze spotkanie — temat i prowadzącego możesz dopisać później.' : 'Gdy organizatorzy zaplanują spotkania, zobaczysz je tutaj.'"><button v-if="canAsb" class="primary" @click="asbEdit()"><svg class="i"><use href="#plus"/></svg>Dodaj spotkanie</button></EmptyState>
     <p v-else-if="!asbGroups.length" class="note">W tym roku nie ma jeszcze takich spotkań.</p>
-    <template v-for="g in asbGroups" :key="g.month">
-      <h2 v-if="!g.past" class="mn-sec">{{ g.month }}</h2>
-      <button v-else class="asb-past" :aria-expanded="!!asb.openPast[asb.season + g.month]" @click="asb.openPast[asb.season + g.month] = !asb.openPast[asb.season + g.month]">
-        <span class="asb-past-m">{{ g.month }}</span>
-        <small>{{ g.list.length }} {{ g.list.length === 1 ? 'spotkanie' : g.list.length < 5 ? 'spotkania' : 'spotkań' }}<template v-if="g.att.length"> · śr. {{ Math.round(g.att.reduce((a, b) => a + b, 0) / g.att.length) }} os.</template></small>
-        <svg class="i"><use href="#down"/></svg>
-      </button>
-      <template v-for="m in (!g.past || asb.openPast[asb.season + g.month] ? g.list : [])" :key="m.id">
+    <button v-if="pastCount && (shown.some(g => !g.was) || hero)" class="asb-past" :aria-expanded="showPast" @click="pastOpen = !pastOpen">
+      <span class="asb-past-m">Minione spotkania</span>
+      <small>{{ pastCount }}<template v-if="asbAvg"> · średnio {{ asbAvg }} os.</template></small>
+      <svg class="i"><use href="#down"/></svg>
+    </button>
+    <template v-for="g in shown" :key="(g.was ? 'p' : 'n') + g.month">
+      <h2 class="mn-sec">{{ g.month }}{{ g.was && shown.some(x => !x.was && x.month === g.month) ? ' · minione' : '' }}</h2>
+      <template v-for="m in g.list" :key="m.id">
         <p v-if="m.conceptStart" class="asb-concept">{{ m.concept }}</p>
         <button class="asb-row" :class="['k-' + m.kind, { past: m.date && m.date < todayStr, next: asbNext && m.id === asbNext.id, pause: asbPause(m), incomplete: asbMissing(m).length }]" @click="asbPreview = m">
           <span class="asb-date"><small>{{ m.date ? wd(m.date) : '' }}</small><b>{{ m.date ? day(m.date) : '—' }}</b><small>{{ m.date ? month(m.date) : '' }}</small></span>

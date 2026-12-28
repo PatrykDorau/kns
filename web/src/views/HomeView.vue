@@ -52,21 +52,32 @@ export default defineComponent({
     })
     const aheadOn = computed(() => (app.api.enabled && app.ready.value ? ahead.value.filter(a => a.n) : []))
     // służby, w których brakuje mojej dyspozycyjności na najbliższe 4 niedziele
-    const avMissing = computed(() => mine.av.filter(m => m.member).map(m => ({ name: m.name, n: (m.days || []).slice(0, 4).filter(d => !m.mine?.[d]).length })).filter(x => x.n))
+    const avMissing = computed(() => mine.av.filter(m => m.member).map(m => ({ id: m.id, name: m.name, n: (m.days || []).slice(0, 4).filter(d => !m.mine?.[d]).length })).filter(x => x.n))
     const roleOn = d => [...new Set(myDuties.value.filter(x => x.day === d).map(x => x.name))]
     const dutyDay = d => (d === today() ? 'dziś' : app.pretty(d).replace(/ \d{4}$/, ''))
+    // „Podaj dyspozycyjność” otwiera od razu właściwą służbę i zakładkę (MyMinistries pamięta wybór pod tym kluczem)
+    const openAvail = id => { try { localStorage.setItem('kns-sluzba', JSON.stringify({ id, tab: 'dyspo' })) } catch { /* otworzy się ostatnia zakładka */ } app.openServe('mine') }
+    const daysTo = d => Math.round((new Date(d + 'T12:00').getTime() - new Date(today() + 'T12:00').getTime()) / 864e5)
+    // u — pilność (mniejsza liczba = wyżej): na Starcie widać trzy najpilniejsze sprawy
     const forYou = computed(() => {
       const out = [], byDay = {}
       for (const x of myDuties.value) (byDay[x.day] ||= []).push(x.name)
-      if (app.modOn('grafik')) for (const [d, names] of Object.entries(byDay)) out.push({ key: 'g' + d, icon: 'serve', title: [...new Set(names)].join(', '), sub: 'Jesteś w grafiku · ' + dutyDay(d), go: () => app.openServe('mine') })
-      if (app.modOn('serve')) for (const x of avMissing.value) out.push({ key: 'a' + x.name, icon: 'calendar', title: x.name, sub: 'Podaj dyspozycyjność · ' + (x.n === 1 ? 'brakuje 1 niedzieli' : 'brakuje ' + x.n + ' niedziel'), go: () => app.openServe('mine') })
-      if (app.modOn('zadania')) for (const t of mine.tasks.slice(0, 4)) out.push({ key: 't' + t.id, icon: 'tasks', title: t.title, sub: 'Zadanie · ' + t.board + (t.due ? ' · termin ' + app.shortDate(t.due) : ''), go: () => app.openPage('zadania') })
-      if (app.modOn('votes')) for (const v of (app.votes.list || []).filter(x => x.status === 'voting' && !x.voted)) out.push({ key: 'v' + v.id, icon: 'check', title: 'Głosowanie: ' + v.title, sub: 'oddaj tajny głos', go: () => app.goToVote(v) })
-      for (const sv of mine.surveys.filter(x => x.status === 'open' && !x.answered)) out.push({ key: 's' + sv.id, icon: 'list', title: 'Ankieta: ' + sv.title, sub: sv.closes ? 'odpowiedz do ' + app.shortDate(sv.closes) : 'czeka na Twoją odpowiedź', go: () => { app.openAnns(); app.annTab.value = 'survey'; app.surveyOpen.value = sv.id } })
-      if (app.goalDue.value) out.push({ key: 'goal', icon: 'money', title: 'Cele wsparcia: ' + app.monthName(app.goalDue.value.month).split(' ')[0], sub: 'podaj kwotę i rozdziel ' + app.goals.status.percent + '% do ' + app.monthEnd.value, go: () => app.openGoals() })
-      if (app.canReview.value && app.reviewItems.value.length) out.push({ key: 'rev', icon: 'megaphone', title: 'Do zatwierdzenia: ' + app.reviewItems.value.length, sub: 'zgłoszenia czekają na decyzję', go: () => document.querySelector('.kh-web .kh-review')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) })
-      return out
+      if (app.modOn('grafik')) for (const [d, names] of Object.entries(byDay)) out.push({ key: 'g' + d, u: daysTo(d) <= 2 ? 0 : 7, icon: 'serve', title: [...new Set(names)].join(', '), sub: 'Jesteś w grafiku · ' + dutyDay(d), go: () => app.openServe('mine') })
+      // dyspozycyjność: jedna pozycja na wszystkie służby
+      const av = app.modOn('serve') ? avMissing.value : []
+      if (av.length === 1) out.push({ key: 'av', u: 3, icon: 'calendar', title: 'Podaj dyspozycyjność', sub: av[0].name + ' · ' + (av[0].n === 1 ? 'brakuje 1 niedzieli' : 'brakuje ' + av[0].n + ' niedziel'), go: () => openAvail(av[0].id) })
+      else if (av.length) out.push({ key: 'av', u: 3, icon: 'calendar', title: 'Podaj dyspozycyjność', sub: av.length + ' ' + pl(av.length, 'służba', 'służby', 'służb') + ': ' + av.map(x => x.name).join(', '), go: () => openAvail(av[0].id) })
+      if (app.modOn('zadania')) for (const t of mine.tasks.slice(0, 4)) out.push({ key: 't' + t.id, u: t.due && daysTo(t.due) <= 2 ? 1 : 6, icon: 'tasks', title: t.title, sub: 'Zadanie · ' + t.board + (t.due ? ' · termin ' + app.shortDate(t.due) : ''), go: () => app.openPage('zadania') })
+      if (app.modOn('votes')) for (const v of (app.votes.list || []).filter(x => x.status === 'voting' && !x.voted)) out.push({ key: 'v' + v.id, u: 2, icon: 'check', title: 'Głosowanie: ' + v.title, sub: 'oddaj tajny głos', go: () => app.goToVote(v) })
+      for (const sv of mine.surveys.filter(x => x.status === 'open' && !x.answered)) out.push({ key: 's' + sv.id, u: sv.closes && daysTo(sv.closes) <= 2 ? 1 : 4, icon: 'list', title: 'Ankieta: ' + sv.title, sub: sv.closes ? 'odpowiedz do ' + app.shortDate(sv.closes) : 'czeka na Twoją odpowiedź', go: () => { app.openAnns(); app.annTab.value = 'survey'; app.surveyOpen.value = sv.id } })
+      if (app.goalDue.value) out.push({ key: 'goal', u: 5, icon: 'money', title: 'Cele wsparcia: ' + app.monthName(app.goalDue.value.month).split(' ')[0], sub: 'podaj kwotę i rozdziel ' + app.goals.status.percent + '% do ' + app.monthEnd.value, go: () => app.openGoals() })
+      if (app.canReview.value && app.reviewItems.value.length) out.push({ key: 'rev', u: 2, icon: 'megaphone', title: 'Do zatwierdzenia: ' + app.reviewItems.value.length, sub: 'zgłoszenia czekają na decyzję', go: () => document.querySelector('.kh-web .kh-review')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) })
+      return out.sort((a, b) => a.u - b.u)
     })
+    // zaproszenia do służby (osobna karta nad listą) liczą się jako jedna ze spraw
+    const forAll = ref(false)
+    const forTop = computed(() => (invites.value ? 2 : 3))
+    const forShown = computed(() => (forAll.value ? forYou.value : forYou.value.slice(0, forTop.value)))
     const focus = computed(() => !app.modOn('pray') ? null : mine.focus.find(f => f.scope === 'day') || mine.focus[0] || null)
     // trwający albo najbliższy (do 2 tygodni) czas postu i modlitwy
     const theme = computed(() => {
@@ -184,7 +195,7 @@ export default defineComponent({
     // służby i cele do kolumny „Wspólnota” — gdyby pierwsze wczytanie (zaraz po zalogowaniu) wróciło puste
     onMounted(() => setTimeout(() => { if (app.api.enabled && app.ready.value) { if (!app.serve.list.length && !app.serve.busy) app.loadServe(); if (!app.goals.list.length && !app.goals.busy) app.loadGoals() } }, 2500))
     async function hideShown() { lbPaused.value = true; if (await app.hidePhoto(shown.value)) lb.value = null; lbPaused.value = false }
-    return { ...app, hideShown, plainRich, sunArc, invites, ahead, aheadOn, forYou, focus, nextAsb, recording, streamLink, theme, lbRow, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, waitPhotos, photosTitle }
+    return { ...app, hideShown, plainRich, sunArc, invites, ahead, aheadOn, forYou, forAll, forTop, forShown, focus, nextAsb, recording, streamLink, theme, lbRow, roleOn, annMode, deckCards, openCard, toNotes, sermonService, monthOf, lb, shown, lbStep, lbPaused, lbDx, lbSliding, lbDown, lbMove, lbUp, lbTap, photoTiles, hasThoughts, hasPhotos, waitPhotos, photosTitle }
   },
 })
 </script>
@@ -209,62 +220,9 @@ export default defineComponent({
       <button v-if="modOn('serve')" @click="openServe('mine')"><svg class="i"><use href="#serve"/></svg>Grafik</button>
     </nav>
 
-    <SermonNotes v-if="notesService" :service="notesService" />
-
-    <!-- ostatnia niedziela: myśli z kazania (na samej górze, żeby każdy szybko je dostał) i mozaika zdjęć -->
-    <section v-if="hasThoughts || hasPhotos || waitPhotos" class="kh-panel hm-last" :class="{ 'kh-thoughts': hasThoughts, 'has-ph': hasPhotos || waitPhotos }">
-      <div class="hm-last-text">
-        <div class="kh-panel-h"><h2>{{ hasThoughts ? 'Myśli z kazania' : photosTitle }}</h2><span class="kh-muted">{{ shortDate(hasThoughts ? lastSermon.date : photos?.date || '') }}</span><span class="kh-spacer"></span><button v-if="hasThoughts && canEdit" class="kh-link" @click="open(lastSermon)">Edytuj</button></div>
-        <template v-if="hasThoughts">
-          <p class="kh-th-sermon"><b>{{ lastSermon.sermonTitle || 'Kazanie' }}</b><template v-if="lastSermon.passage"> · {{ lastSermon.passage }}</template><template v-if="lastSermon.speaker"> · {{ lastSermon.speaker }}</template></p>
-          <ul class="kh-th-list"><li v-for="(t, i) in thoughtList(lastSermon)" :key="i">{{ t }}</li></ul>
-        </template>
-        <a v-if="recording" class="hm-pill" :href="recording" target="_blank" rel="noopener"><svg class="i"><use href="#play"/></svg>Nagranie kazania</a>
-      </div>
-      <div v-if="hasPhotos" class="hm-mosaic" :style="{ '--n': Math.min(HERO_ART.length, photoTiles) }">
-        <button v-for="(u, i) in HERO_ART.slice(0, photoTiles)" :key="u" class="hm-ph" :aria-label="'Zdjęcie ' + (i + 1) + ' z ' + HERO_ART.length" @click="lb = i">
-          <img :src="u" alt="" loading="lazy">
-          <span v-if="i === photoTiles - 1 && HERO_ART.length > photoTiles" class="hm-more">+{{ HERO_ART.length - photoTiles }}</span>
-        </button>
-      </div>
-      <div v-else-if="waitPhotos" class="hm-mosaic" :style="{ '--n': Math.min(photosBefore, photoTiles) }" aria-hidden="true"><span v-for="n in Math.min(photosBefore, photoTiles)" :key="n" class="hm-ph"></span></div>
-    </section>
-    <!-- zdjęcia na cały ekran jak relacja: pasek postępu, same przechodzą dalej; przesunięcie palcem albo stuknięcie w lewą/prawą część — wstecz/dalej -->
-    <div v-if="lb !== null" class="hm-story" role="dialog" aria-modal="true" aria-label="Zdjęcia z ostatniego nabożeństwa" tabindex="-1" @keydown.esc="lb = null" @keydown.left="lbStep(-1)" @keydown.right="lbStep(1)" @pointerdown="lbDown" @pointermove="lbMove" @pointerup="lbUp" @pointercancel="lbUp" @dragstart.prevent>
-      <div class="hm-st-bars"><i v-for="(u, i) in HERO_ART" :key="u" :class="{ done: i < shown }"><b v-if="i === shown" :key="'b' + shown" :class="{ run: !lbPaused && shown === lb }"></b></i></div>
-      <div class="hm-st-top"><b>{{ photosTitle }}</b><small v-if="photos?.date">{{ shortDate(photos.date) }}</small><button v-if="canManage" class="hm-st-hide" title="Zniknie ze Startu u wszystkich" @click.stop="hideShown" @pointerdown.stop><svg class="i"><use href="#eye"/></svg>Ukryj zdjęcie</button><button class="hm-st-x" aria-label="Zamknij" @click="lb = null"><svg class="i"><use href="#x"/></svg></button></div>
-      <div class="hm-st-track" :class="{ sliding: lbSliding }" :style="{ transform: 'translate3d(' + lbDx + 'px, 0, 0)' }">
-        <!-- jedna lista z kluczem: po przesunięciu ten sam, już narysowany obrazek zmienia miejsce (nowy element mignąłby pustką) -->
-        <img v-for="i in lbRow" :key="HERO_ART[i]" :class="{ prev: i < shown, next: i > shown }" :src="HERO_ART[i]" alt="" decoding="sync" draggable="false">
-      </div>
-      <button class="hm-st-tap prev" aria-label="Poprzednie zdjęcie" @click="lbTap(-1)"></button>
-      <button class="hm-st-tap next" aria-label="Następne zdjęcie" @click="lbTap(1)"></button>
-    </div>
-
-    <!-- 1. Dla Ciebie: to, co czeka właśnie na tę osobę -->
-    <section v-if="api.enabled" class="hm-sec hm-for">
-      <h3 class="hw-h"><span class="hw-step">1</span>Dla Ciebie<small v-if="forYou.length + invites">{{ forYou.length + invites }}</small></h3>
-      <DutyInvites v-if="modOn('grafik')" compact />
-      <div v-if="forYou.length" class="hm-for-list">
-        <button v-for="it in forYou" :key="it.key" class="hm-for-it" @click="it.go()">
-          <span class="hm-for-ic"><svg class="i"><use :href="'#' + it.icon"/></svg></span>
-          <span class="hw-row-text"><b>{{ it.title }}</b><small>{{ it.sub }}</small></span>
-          <svg class="i hw-arr"><use href="#chev"/></svg>
-        </button>
-      </div>
-      <p v-else-if="!invites" class="hm-calm">Nic na Ciebie nie czeka. Dobrego tygodnia!</p>
-    </section>
-
-    <!-- komunikaty rady: baner -->
-    <button v-for="a in importantAnns" :key="a.id" class="hw-banner" :class="{ fresh: annIsNew(a) }" @click="openAnn(a)">
-      <span class="hw-banner-ic"><svg class="i"><use href="#megaphone"/></svg></span>
-      <span class="hw-banner-text"><small>Komunikat rady zboru<em v-if="annIsNew(a)" class="kh-new">Nowe</em></small><b>{{ a.title }}</b><span>{{ plainRich(a.text) }}</span></span>
-      <span class="hw-go">Czytaj<svg class="i"><use href="#chev"/></svg></span>
-    </button>
-
-    <!-- 2. najbliższe nabożeństwo: przed (rola, skróty), w trakcie (transmisja, notatki) -->
+    <!-- 1. najbliższe nabożeństwo: przed (rola, skróty), w trakcie (transmisja, notatki) -->
     <section class="hm-sec">
-      <h3 class="hw-h"><span class="hw-step">2</span>{{ countdown?.live ? 'Teraz' : 'Najbliższe nabożeństwo' }}</h3>
+      <h3 class="hw-h"><span class="hw-step">1</span>{{ countdown?.live ? 'Teraz' : 'Najbliższe nabożeństwo' }}</h3>
       <!-- Monolit + Wschód: wielka cyfra dnia, a pod nią pole koloru z kazaniem i łukiem tygodnia (słońce = dziś, koniec łuku = niedziela) -->
       <article v-if="nextService" class="mo-sun" :class="{ live: countdown?.live }">
         <div class="mo-day">
@@ -326,6 +284,60 @@ export default defineComponent({
         <span>{{ DEFAULT_PLACE }} · szczegóły pojawią się wkrótce</span>
       </div>
     </section>
+
+    <SermonNotes v-if="notesService" :service="notesService" />
+
+    <!-- ostatnia niedziela: myśli z kazania (na samej górze, żeby każdy szybko je dostał) i mozaika zdjęć -->
+    <section v-if="hasThoughts || hasPhotos || waitPhotos" class="kh-panel hm-last" :class="{ 'kh-thoughts': hasThoughts, 'has-ph': hasPhotos || waitPhotos }">
+      <div class="hm-last-text">
+        <div class="kh-panel-h"><h2>{{ hasThoughts ? 'Myśli z kazania' : photosTitle }}</h2><span class="kh-muted">{{ shortDate(hasThoughts ? lastSermon.date : photos?.date || '') }}</span><span class="kh-spacer"></span><button v-if="hasThoughts && canEdit" class="kh-link" @click="open(lastSermon)">Edytuj</button></div>
+        <template v-if="hasThoughts">
+          <p class="kh-th-sermon"><b>{{ lastSermon.sermonTitle || 'Kazanie' }}</b><template v-if="lastSermon.passage"> · {{ lastSermon.passage }}</template><template v-if="lastSermon.speaker"> · {{ lastSermon.speaker }}</template></p>
+          <ul class="kh-th-list"><li v-for="(t, i) in thoughtList(lastSermon)" :key="i">{{ t }}</li></ul>
+        </template>
+        <a v-if="recording" class="hm-pill" :href="recording" target="_blank" rel="noopener"><svg class="i"><use href="#play"/></svg>Nagranie kazania</a>
+      </div>
+      <div v-if="hasPhotos" class="hm-mosaic" :style="{ '--n': Math.min(HERO_ART.length, photoTiles) }">
+        <button v-for="(u, i) in HERO_ART.slice(0, photoTiles)" :key="u" class="hm-ph" :aria-label="'Zdjęcie ' + (i + 1) + ' z ' + HERO_ART.length" @click="lb = i">
+          <img :src="u" alt="" loading="lazy">
+          <span v-if="i === photoTiles - 1 && HERO_ART.length > photoTiles" class="hm-more">+{{ HERO_ART.length - photoTiles }}</span>
+        </button>
+      </div>
+      <div v-else-if="waitPhotos" class="hm-mosaic" :style="{ '--n': Math.min(photosBefore, photoTiles) }" aria-hidden="true"><span v-for="n in Math.min(photosBefore, photoTiles)" :key="n" class="hm-ph"></span></div>
+    </section>
+    <!-- zdjęcia na cały ekran jak relacja: pasek postępu, same przechodzą dalej; przesunięcie palcem albo stuknięcie w lewą/prawą część — wstecz/dalej -->
+    <div v-if="lb !== null" class="hm-story" role="dialog" aria-modal="true" aria-label="Zdjęcia z ostatniego nabożeństwa" tabindex="-1" @keydown.esc="lb = null" @keydown.left="lbStep(-1)" @keydown.right="lbStep(1)" @pointerdown="lbDown" @pointermove="lbMove" @pointerup="lbUp" @pointercancel="lbUp" @dragstart.prevent>
+      <div class="hm-st-bars"><i v-for="(u, i) in HERO_ART" :key="u" :class="{ done: i < shown }"><b v-if="i === shown" :key="'b' + shown" :class="{ run: !lbPaused && shown === lb }"></b></i></div>
+      <div class="hm-st-top"><b>{{ photosTitle }}</b><small v-if="photos?.date">{{ shortDate(photos.date) }}</small><button v-if="canManage" class="hm-st-hide" title="Zniknie ze Startu u wszystkich" @click.stop="hideShown" @pointerdown.stop><svg class="i"><use href="#eye"/></svg>Ukryj zdjęcie</button><button class="hm-st-x" aria-label="Zamknij" @click="lb = null"><svg class="i"><use href="#x"/></svg></button></div>
+      <div class="hm-st-track" :class="{ sliding: lbSliding }" :style="{ transform: 'translate3d(' + lbDx + 'px, 0, 0)' }">
+        <!-- jedna lista z kluczem: po przesunięciu ten sam, już narysowany obrazek zmienia miejsce (nowy element mignąłby pustką) -->
+        <img v-for="i in lbRow" :key="HERO_ART[i]" :class="{ prev: i < shown, next: i > shown }" :src="HERO_ART[i]" alt="" decoding="sync" draggable="false">
+      </div>
+      <button class="hm-st-tap prev" aria-label="Poprzednie zdjęcie" @click="lbTap(-1)"></button>
+      <button class="hm-st-tap next" aria-label="Następne zdjęcie" @click="lbTap(1)"></button>
+    </div>
+
+    <!-- 2. Dla Ciebie: to, co czeka właśnie na tę osobę — najpilniejsze, reszta po „Pokaż” -->
+    <section v-if="api.enabled" class="hm-sec hm-for">
+      <h3 class="hw-h"><span class="hw-step">2</span>Dla Ciebie<small v-if="forYou.length + invites">{{ forYou.length + invites }}</small></h3>
+      <DutyInvites v-if="modOn('grafik')" compact />
+      <div v-if="forYou.length" class="hm-for-list">
+        <button v-for="it in forShown" :key="it.key" class="hm-for-it" @click="it.go()">
+          <span class="hm-for-ic"><svg class="i"><use :href="'#' + it.icon"/></svg></span>
+          <span class="hw-row-text"><b>{{ it.title }}</b><small>{{ it.sub }}</small></span>
+          <svg class="i hw-arr"><use href="#chev"/></svg>
+        </button>
+      </div>
+      <button v-if="forYou.length > forTop" class="hw-link" :aria-expanded="forAll" @click="forAll = !forAll">{{ forAll ? 'Pokaż mniej' : 'Pokaż wszystkie (' + forYou.length + ')' }}<svg class="i"><use :href="forAll ? '#up' : '#down'"/></svg></button>
+      <p v-if="!forYou.length && !invites" class="hm-calm">Nic na Ciebie nie czeka. Dobrego tygodnia!</p>
+    </section>
+
+    <!-- komunikaty rady: baner -->
+    <button v-for="a in importantAnns" :key="a.id" class="hw-banner" :class="{ fresh: annIsNew(a) }" @click="openAnn(a)">
+      <span class="hw-banner-ic"><svg class="i"><use href="#megaphone"/></svg></span>
+      <span class="hw-banner-text"><small>Komunikat rady zboru<em v-if="annIsNew(a)" class="kh-new">Nowe</em></small><b>{{ a.title }}</b><span>{{ plainRich(a.text) }}</span></span>
+      <span class="hw-go">Czytaj<svg class="i"><use href="#chev"/></svg></span>
+    </button>
 
     <!-- skład na najbliższą niedzielę: kto służy, z rolą i potwierdzeniem -->
     <SundayLineup v-if="api.enabled && modOn('grafik')" class="hm-sec" />

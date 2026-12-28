@@ -25,6 +25,7 @@ export default defineComponent({ setup: () => useApp() })
   <button v-else-if="gcalView" class="ghost back" @click="gcalView = false; calView = true"><svg class="i"><use href="#back"/></svg>Kalendarz</button>
   <button v-else-if="songView || peopleView" class="ghost back to-start" @click="backOut"><svg class="i"><use href="#back"/></svg>{{ fromMore ? 'Więcej' : 'Start' }}</button>
   <template v-else>
+    <button v-if="ready && calView && canSubmit" class="primary hdr-add" @click="inviteEvent"><svg class="i"><use href="#plus"/></svg>{{ canEdit || canReview ? 'Dodaj' : 'Zgłoś' }}</button>
     <button v-if="ready && (calView || moreView)" class="ghost wide-only back to-start" @click="showServices"><svg class="i"><use href="#back"/></svg>Start</button>
     <button v-if="ready || booting" class="ghost" :class="{ 'narrow-only': !peopleView }" :disabled="!ready || busy || peopleBusy" aria-label="Odśwież" title="Odśwież" @click="peopleView ? loadPeople() : reload()"><svg class="i"><use href="#refresh"/></svg></button>
   </template>

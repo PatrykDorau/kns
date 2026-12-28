@@ -57,7 +57,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <DutyInvites v-if="modOn('grafik')" />
+  <DutyInvites v-if="modOn('grafik')" :max="1" />
   <p v-if="!mine.length" class="note">Nie należysz jeszcze do żadnej służby — zgłoś się w „Wszystkie służby”.</p>
   <template v-if="m">
     <!-- kilka służb: przełącznik -->

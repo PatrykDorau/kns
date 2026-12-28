@@ -143,9 +143,9 @@ export default defineComponent({
         <tbody>
           <tr v-for="d in days" :key="d" :class="{ next: isNext(d) }">
             <th class="sg-d" :title="dayLong(d)"><b>{{ dayName(d) }}</b><small>{{ isNext(d) ? 'najbliższa' : 'niedziela' }}</small></th>
-            <td v-for="c in cols" :key="c.key" :class="{ edit: m.lead }" @click="open(d, c)">
+            <td v-for="c in cols" :key="c.key" :data-l="c.name" :class="{ edit: m.lead, none: !inCol(d, c).length && !(m.lead && hintCol(c) && volunteers(d).length), loose: c.key === '\u0000', join: canSelf && !m.lead && !amIn(d) }" @click="open(d, c)">
               <span v-for="x in inCol(d, c)" :key="x.id" class="sg-pill" :class="['st-' + x.state, { me: x.me, clash: x.clash }]" :title="STATE[x.state][1] + (x.clash ? ' — w dyspozycyjności zaznaczył(a): nie mogę' : '')"><i>{{ STATE[x.state][0] }}</i>{{ x.name }}<b v-if="x.clash" class="sg-clash">nie może</b><em v-if="c.key === '\u0000' && x.role">{{ x.role }}</em><button v-if="x.me && canSelf && !m.lead && x.state === 'yes'" class="sg-x" :disabled="st.busy" :aria-label="'Wypisz się z ' + dayName(d)" @click.stop="selfJoin(d, c, false)">×</button></span>
-              <span v-if="m.lead && !inCol(d, c).length && !(hintCol(c) && volunteers(d).length)" class="sg-add" aria-hidden="true">+</span>
+              <span v-if="m.lead && !inCol(d, c).length && !(hintCol(c) && volunteers(d).length)" class="sg-add" aria-hidden="true">+<b>{{ c.name }}</b></span>
               <!-- podpowiedzi: zgłosili się na ten dzień (dyspozycyjność „mogę”) — stuknij, żeby dodać -->
               <template v-if="m.lead && hintCol(c)"><button v-for="p in volunteers(d)" :key="'v' + p.id" class="sg-hintp" :class="'av-' + p.states[d]" :disabled="st.busy" :title="(p.states[d] === 'yes' ? 'Może' : 'Nie wie') + ' — dodaj do grafiku'" @click.stop="addVolunteer(d, c, p)">+ {{ p.name }}<i v-if="p.states[d] === 'maybe'">?</i></button></template>
               <button v-if="canSelf && !m.lead && !amIn(d) && (roles.length ? c.key !== '\u0000' : true)" class="sg-join" :disabled="st.busy" @click.stop="selfJoin(d, c, true)">+ Zapisz się</button>
@@ -155,7 +155,7 @@ export default defineComponent({
         </tbody>
       </table>
     </div>
-    <p v-if="m.lead" class="sg-hint">Stuknij komórkę, żeby wybrać osoby, albo przerywaną podpowiedź „+ imię” — to osoby, które zaznaczyły, że mogą. {{ m.self ? 'Zapisy są otwarte: członkowie dopisują się też sami.' : '„Otwórz zapisy” — członkowie dopiszą się sami.' }} Zaproszenia wychodzą dopiero po „Powiadom”.</p>
+    <p v-if="m.lead" class="sg-hint">Stuknij miejsce przy niedzieli, żeby wybrać osoby, albo przerywaną podpowiedź „+ imię” — to osoby, które zaznaczyły, że mogą. {{ m.self ? 'Zapisy są otwarte: członkowie dopisują się też sami.' : '„Otwórz zapisy” — członkowie dopiszą się sami.' }} Zaproszenia wychodzą dopiero po „Powiadom”.</p>
     <p v-else-if="canSelf" class="sg-hint">Zapisy są otwarte — dopisz się na niedzielę{{ roles.length ? ' w swojej roli' : '' }}. Lider dostanie powiadomienie. Wypisujesz się krzyżykiem przy swoim imieniu.</p>
 
     <!-- lider: wybór osób do komórki (z dyspozycyjnością na ten dzień) -->
@@ -207,6 +207,7 @@ tr.next .sg-d b { color: var(--accent-text); }
 .sg-pill.st-no { text-decoration: line-through; color: var(--muted) !important; }
 .sg-pill.st-no i { background: var(--bad-soft); color: var(--bad-text); }
 .sg-add { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px dashed var(--panel3); color: var(--muted); font-weight: 600; }
+.sg-add b { display: none; }
 .sg-s { white-space: nowrap; font-size: 13px; font-weight: 600; }
 .sg-s span { margin-right: 8px; }
 .sg-pill.clash { box-shadow: inset 0 0 0 1.5px var(--bad-text); }
@@ -232,4 +233,25 @@ tr.next .sg-d b { color: var(--accent-text); }
 .sg-av.av-yes { background: var(--ok-soft); color: var(--ok-text); }
 .sg-av.av-no { background: var(--bad-soft); color: var(--bad-text); }
 .sg-av.av-maybe { background: var(--accent-soft); color: var(--accent-text); }
+/* telefon: lista niedziel zamiast tabeli przewijanej w bok — obsadzone role pod sobą, puste jako „+ rola” w jednym rzędzie */
+@media (max-width: 700px) {
+  .sg-top { flex-direction: row; }
+  .sg-legend { order: 9; flex-basis: 100%; }
+  .sg-sp { display: none; }
+  .sg-wrap { overflow: visible; background: none; border-radius: 0; }
+  .sg-table, .sg-table tbody { display: block; }
+  .sg-table thead, .sg-table .sg-s { display: none; }
+  .sg-table tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 64px; padding: 12px 0 12px 78px; border-bottom: 1px solid var(--line); }
+  .sg-table tbody tr:last-child { border-bottom: 0; }
+  .sg-table th.sg-d { position: absolute; left: 0; top: 12px; min-width: 0; padding: 0; border: 0; background: none; }
+  .sg-table td { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; position: relative; min-width: 0; min-height: 36px; padding: 0 0 0 84px; border: 0; }
+  .sg-table td::before { content: attr(data-l); position: absolute; left: 0; top: 9px; width: 78px; line-height: 1.3; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .sg-table td.none { order: 1; flex: 0 0 auto; padding-left: 0; }
+  .sg-table td.none::before, .sg-table td.none.loose, .sg-table td.none:not(.edit):not(.join) { display: none; }
+  .sg-table td.none.join { flex: 1 1 100%; padding-left: 84px; }
+  .sg-table td.none.join::before { display: block; }
+  .sg-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .sg-add { display: inline-flex; gap: 5px; width: auto; height: auto; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+  .sg-add b { display: inline; font-weight: 500; }
+}
 </style>

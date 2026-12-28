@@ -114,7 +114,7 @@ const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d
 const lines = text => String(text || '').replace(/^\[[^\]\s]{1,3}\]\s*/, '').trim().split('\n').filter(l => l.trim()).slice(0, 2).join(' / ')
 const asDate = date => new Date((date || today()) + 'T12:00')
 // Widoczna w stopce — po każdej zmianie strony rośnie, żeby było widać, że telefon ma nową wersję.
-const VERSION = '4.60 · 27.12.2026'
+const VERSION = '4.61 · 28.12.2026'
 
 /* ---------- Kamera ---------- */
 // Operator streamu wysyła stan przez ntfy.sh (temat z config.js); telefon gra sygnał i potwierdza odbiór,
@@ -625,12 +625,15 @@ export default defineComponent({
           { id: 'mats', icon: 'list', name: 'Materiały' },
           ...(api.enabled ? [{ id: 'finanse', icon: 'money', name: 'Finanse służb' }, { id: 'tlumaczenie', icon: 'globe', name: 'Tłumaczenie' }, { id: 'qr', icon: 'qr', name: 'Kody QR' }] : []),
           ...(canEdit.value ? [{ id: 'tpl', icon: 'file', name: 'Szablony' }] : []),
-          ...(canManage.value ? [{ id: 'people', icon: 'user', name: 'Osoby', badge: pendingCount.value || '' }] : []),
           ...(canMsg.value ? [{ id: 'msg', icon: 'mail', name: 'Wyślij wiadomość' }] : []),
           ...(cueTopic && tech && !inApp ? [{ id: 'camera', icon: 'camera', name: 'Kamera (sygnały)' }] : []),
-          ...(canManage.value ? [{ id: 'moduly', icon: 'menu', name: 'Administracja' }] : []), // moduły, role, miejsce na dane
-          { id: 'bugs', icon: 'alert', name: canManage.value || myRoles.value.includes('dev') ? 'Zgłoszenia (backlog)' : 'Moje zgłoszenia' },
+          ...(canManage.value ? [] : [{ id: 'bugs', icon: 'alert', name: myRoles.value.includes('dev') ? 'Zgłoszenia (backlog)' : 'Moje zgłoszenia' }]),
         ] },
+        ...(canManage.value ? [{ title: 'Dla administratora', items: [
+          { id: 'people', icon: 'user', name: 'Osoby', badge: pendingCount.value || '' },
+          { id: 'moduly', icon: 'menu', name: 'Administracja' }, // moduły, role, miejsce na dane
+          { id: 'bugs', icon: 'alert', name: 'Zgłoszenia (backlog)' },
+        ] }] : []),
       ]
     })
     function navOn(id) {
@@ -674,7 +677,11 @@ export default defineComponent({
     }
     // otwarte z zakładki Więcej — strzałka wstecz wraca do Więcej (a nie na Start)
     const fromMore = ref(false)
-    async function navFromMore(id) { await navTo(id); if (!['display', 'stream', 'msg', 'camera'].includes(id)) fromMore.value = true }
+    // „Ostatnio używane” na ekranie Więcej: cztery ostatnio otwarte części, zapamiętane na tym urządzeniu
+    const NAV_LAST = 'kns-nav-last'
+    const navLast = ref((() => { try { const l = JSON.parse(localStorage.getItem(NAV_LAST) || '[]'); return Array.isArray(l) ? l : [] } catch { return [] } })())
+    function rememberNav(id) { navLast.value = [id, ...navLast.value.filter(x => x !== id)].slice(0, 4); try { localStorage.setItem(NAV_LAST, JSON.stringify(navLast.value)) } catch { /* bez zapamiętania */ } }
+    async function navFromMore(id) { rememberNav(id); await navTo(id); if (!['display', 'stream', 'msg', 'camera'].includes(id)) fromMore.value = true }
     function backOut() { const m = fromMore.value; resetViews(); if (m) openMore(); else showServices() }
     function showServices() { fromMore.value = false; serveView.value = false; listenView.value = false; asbView.value = false; goalsView.value = false; svcListView.value = false; votesView.value = false; prayView.value = false; bugsView.value = false; profileView.value = false; songView.value = false; peopleView.value = false; calView.value = false; moreView.value = false; gcalView.value = false; scrollTo(0, 0) }
     function openSongs() { songView.value = true; peopleView.value = false; calView.value = false; songQuery.value = ''; scrollTo(0, 0) }
@@ -2061,8 +2068,6 @@ export default defineComponent({
       svcListView.value = false; prayView.value = false; goalsView.value = true; goals.open = id; goals.edit = null; scrollTo(0, 0)
       loadSupport()
       return loadGoals().then(() => {
-        // najpierw okienko: ile w tym miesiącu wpłaciłeś(-aś) — dopiero potem rozdzielanie na cele
-        if (goals.status.month && goals.status.tithe == null && openGoalsExist.value && !goals.asked) goals.ask = goals.asked = true // raz na otwarcie aplikacji — dalej jest „Podaj kwotę” na górze
         if (id && goals.canManage) loadGoalPeople(id)
       })
     }
@@ -2968,7 +2973,7 @@ export default defineComponent({
       migrating, migrated, migrate,
       gcalView, gcal, openGcal, renewGcal, copyGcal,
       weekDays, greeting, firstName, webTiles, chooseTile, boardNews, boardMore, weekRange,
-      inviteEvent, moreView, openMore, fromMore, navFromMore, backOut, nextService, startsAt, now, nextSundayDate, planSunday, untilText, weekItems, dayLabel, desktopMode,
+      inviteEvent, moreView, openMore, fromMore, navFromMore, navLast, backOut, nextService, startsAt, now, nextSundayDate, planSunday, untilText, weekItems, dayLabel, desktopMode,
       api, me, gate, viewAs, setViewAs, realManage, canEdit, canManage, canCamera, myRanks, recheck, continueToDrive,
       peopleView, people, peopleBusy, peopleGroups, peopleUi, rankName, ranksShown, openRanks, cancelRanks, pendingCount, statusCount, undoPerson, askAgain, askAgainState, ranks, initials, ago, rolesChanged, toggleRank, loadPeople, openPeople, setPerson,
       showTabs, countdown, wd, relDay, DEFAULT_TIME, DEFAULT_PLACE, push, enablePush, disablePush, pushAsk, pushAskMode, pushLater, installAsk, installLater, canInstall, testPush, mailTest, testNewsletter, saveSchedule, DAYS, HOURS,
