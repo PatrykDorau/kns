@@ -7,7 +7,7 @@ import fs from 'node:fs'
 
 const E = 'tests/electron/'
 const list = [
-  'tests/test-meta.mjs', ...['atem.cjs', 'gimbal.cjs', 'gimbal-drive.mjs', 'mapa-gimbala.mjs', 'wznowienie.cjs', 'zawieszenie.cjs', 'debug.cjs', 'avsync.cjs', 'pomiar-synchro.mjs', 'gimbal-powrot.mjs', 'podazanie.mjs', 'youtube.cjs', ...(process.argv.includes('nadawanie') ? ['stream.cjs', 'stream-audio.cjs', 'stream-outage.cjs', 'studio-stream.cjs'] : [])].map(n => E + 'test-' + n),
+  'tests/test-meta.mjs', 'tests/test-wykrywanie-piesni.mjs', ...['atem.cjs', 'gimbal.cjs', 'gimbal-drive.mjs', 'mapa-gimbala.mjs', 'wznowienie.cjs', 'zawieszenie.cjs', 'debug.cjs', 'avsync.cjs', 'pomiar-synchro.mjs', 'gimbal-powrot.mjs', 'podazanie.mjs', 'youtube.cjs', ...(process.argv.includes('nadawanie') ? ['stream.cjs', 'stream-audio.cjs', 'stream-outage.cjs', 'studio-stream.cjs'] : [])].map(n => E + 'test-' + n),
   ...fs.readdirSync('supabase').filter(n => /^test-.*\.mjs$/.test(n)).map(n => 'supabase/' + n),
 ]
 const bad = []
