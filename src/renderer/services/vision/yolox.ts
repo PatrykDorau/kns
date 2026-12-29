@@ -62,6 +62,8 @@ export function people(o: Float32Array, px: Uint8ClampedArray, w: number, h: num
     return { x: x / w, y: y / h, w: (r - x) / w, h: (d - y) / h, score: b.score, look: look(px, w, h, b) }
   }).filter(p => p.w > 0.01 && p.h > 0.04)
 }
+// czy w tym miejscu (środek b) jest już ktoś znaleziony
+export const covers = (all: { x: number, y: number, w: number, h: number }[], b: { x: number, y: number, w: number, h: number }) => all.some(p => { const x = b.x + b.w / 2, y = b.y + b.h / 2; return x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h })
 // jasność w 16 × 9 polach — nagła zmiana całego obrazu to przełączona kamera
 export function sketch(px: Uint8ClampedArray, w: number, h: number) {
   const out = new Float32Array(144), n = new Float32Array(144)

@@ -13,7 +13,7 @@ export async function resolve(spec, ctx, next) {
   return next(spec, ctx)
 }`), import.meta.url)
 const { Load, Pilot, Target, personAt, LOST_MS } = await import('../../src/renderer/services/gimbal/followCore.ts')
-const { around, decode, look, people, same, SIDE, SIDE2, TALL, TALL2, sketch, sketchDiff } = await import('../../src/renderer/services/vision/yolox.ts')
+const { around, covers, decode, look, people, same, SIDE, SIDE2, TALL, TALL2, sketch, sketchDiff } = await import('../../src/renderer/services/vision/yolox.ts')
 const shirt = n => { const a = new Float32Array(64); a[n] = 0.7; a[n + 1] = 0.3; return a }
 const person = (x, y = 0.2, c = 5, w = 0.1, h = 0.6) => ({ x: x - w / 2, y, w, h, score: 0.9, look: shirt(c) })
 const out = []
@@ -40,6 +40,7 @@ const out = []
   // obraz stoi albo ktoś się ruszył
   const pic = (at, noise) => { const p = new Uint8ClampedArray(416 * 234 * 4); for (let y = 0; y < 234; y++) for (let x = 0; x < 416; x++) p.fill((x >= at && x < at + 30 && y > 60 ? 150 : 60) + (noise ? (x * 7 + y * 13) % 11 - 5 : 0), (y * 416 + x) * 4, (y * 416 + x) * 4 + 4); return sketch(p, 416, 234) }
   assert.ok(same(pic(200), pic(200, true)), 'szum to nie ruch'); assert.ok(!same(pic(200), pic(204)), 'krok o 1% kadru to ruch')
+  { const white = { x: 0.1, y: 0.2, w: 0.15, h: 0.7 }; assert.ok(covers([white], white)); assert.ok(!covers([white], { x: 0.6, y: 0.2, w: 0.2, h: 0.6 }), 'wynik z inną osobą nie zastępuje szukania w tym miejscu'); assert.ok(!covers([], white)) }
   assert.ok(sketchDiff(sketch(px, 100, 50), sketch(new Uint8ClampedArray(100 * 50 * 4), 100, 50)) > 150)
 }
 
