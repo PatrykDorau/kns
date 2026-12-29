@@ -1,6 +1,6 @@
 // Wszystkie testy bez urządzeń i bez prawdziwych usług: baza (supabase/test-*.mjs na PGlite), ATEM, gimbal, YouTube, wznowienie.
 // Najpierw npm run build:main, potem npm test. „npm test -- nadawanie” dokłada testy wysyłki przez FFmpeg — uruchamiać na komputerze
-// z aplikacją: na GitHubie udawany serwer RTMP nie przyjmuje połączenia. Zawsze poza listą (okno Electrona): test-e2e-stream, test-pilot-telefon, test-podazanie-okno, test-debug-okno, test-synchro, test-miniatura, test-obciazenie;
+// z aplikacją: na GitHubie udawany serwer RTMP nie przyjmuje połączenia. Zawsze poza listą (okno Electrona): test-e2e-stream, test-wykrywanie-okno, test-pilot-telefon, test-podazanie-okno, test-debug-okno, test-synchro, test-miniatura, test-obciazenie;
 // test-napisy (prawdziwa baza).
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'

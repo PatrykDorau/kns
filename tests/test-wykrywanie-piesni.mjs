@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { buildIndex, matchSong, words } from '../src/renderer/services/songDetect/match.ts'
-import { SongTracker } from '../src/renderer/services/songDetect/tracker.ts'
+import { SongTracker, applyRehearsal, mayShow, nextOnList } from '../src/renderer/services/songDetect/tracker.ts'
 
 const base = JSON.parse(fs.readFileSync(new URL('../przyklady/baza-piesni.json', import.meta.url), 'utf8')).songs
 const byTitle = t => base.find(s => s.title.startsWith(t)).id
@@ -91,6 +91,28 @@ test('podpowiedź: przejście do następnej pieśni', () => {
   t.push('a słowo ciałem się stało i mieszkało między nami', 0, ix, ctx)
   t.push('kiedy ranne wstają zorze tobie ziemia tobie morze', 6000, ix, ctx)
   assert.equal(t.push('tobie śpiewa żywioł wszelki bądź pochwalon boże wielki', 12000, ix, ctx)?.id, ZORZE)
+})
+
+test('następna według kolejności: rozstrzyga wspólny refren, ale nie przy tej, którą jeszcze śpiewają', () => {
+  const list = ['brzeg', 'gora']
+  assert.equal(matchSong(ix, REF, list, { next: 'gora' })?.id, 'gora')
+  assert.equal(matchSong(ix, REF, list, { next: 'gora', live: 'brzeg' })?.id, 'brzeg')
+  const t = new SongTracker()
+  for (let i = 0; i < 5; i++) assert.equal(t.push(REF, i * 6000, ix, { service: list, liveId: 'brzeg', next: 'gora' }), null)
+  assert.equal(matchSong(ix, 'bóg się rodzi moc truchleje pan niebiosów obnażony ogień krzepnie', list, { next: 'gora', live: 'brzeg' })?.id, RODZI)
+})
+test('następna według kolejności: mowa nadal nic nie włącza', () => { for (const s of SPEECH) for (const x of songs) assert.equal(matchSong(ix, s, songs.map(y => y.id), { next: x.id }), null, s) })
+test('automat: tylko z listy, przy włączonym rzutniku i bez niedawnej ręcznej zmiany', () => {
+  const ok = { on: true, listed: true, output: true, hidden: false, frozen: false, editing: false, liveType: 'song', sinceManual: 60000 }
+  assert.equal(mayShow(ok), true)
+  for (const x of [{ on: false }, { listed: false }, { output: false }, { hidden: true }, { frozen: true }, { editing: true }, { liveType: 'video' }, { liveType: 'web' }, { sinceManual: 5000 }]) assert.equal(mayShow({ ...ok, ...x }), false, JSON.stringify(x))
+})
+test('kolejność z próby', () => {
+  const list = [{ key: 'a', songId: '1', order: [0, 1, 0] }, { key: 'b', songId: '2' }, { key: 'c', songId: '3' }]
+  const got = applyRehearsal(list, ['3', '9', '1', '3'], songId => ({ key: 'n', songId }))
+  assert.deepEqual(got.map(e => e.songId), ['3', '9', '1', '2'])
+  assert.deepEqual(got[2], list[0])
+  assert.equal(nextOnList(['3', '9'], null), '3'); assert.equal(nextOnList(['3', '9'], '3'), '9'); assert.equal(nextOnList(['3', '9'], '9'), null)
 })
 
 test('duża baza: 2000 pieśni, trafienie i czas', () => {

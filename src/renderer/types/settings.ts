@@ -59,6 +59,11 @@ export interface Settings {
   stageDisplay?: number | null // monitor, na którym ostatnio otwarto ekran sceny
   remoteToken: string
   songSort: 'number' | 'title'
+  // wykrywanie pieśni po śpiewie (stores/songListen.ts)
+  listenInput?: string // wejście dźwięku (nazwa); puste — to samo co w Streamie
+  listenModel?: string // 'small' (domyślny, szybki) | 'turbo' (dokładniejszy, na mocny procesor)
+  listenAuto?: boolean // pieśni z listy wchodzą na rzutnik same (domyślnie nie)
+  rehearsal?: { at: number, songs: string[] } // kolejność pieśni zapisana na próbie (id)
   service: ServiceSongRef[] // pieśni na najbliższe nabożeństwo
   serviceTrash?: (ServiceSongRef & { at: number })[] // zdjęte z listy (do przywrócenia na to samo miejsce)
   activeService: string | null

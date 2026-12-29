@@ -21,6 +21,7 @@ import { createSession } from './liveSession'
 import { createDebug } from './debug'
 import { nativeAvailable, startWizja, stopWizja, wizjaKbps, wizjaKey, wizjaLive, wizjaOwe, wizjaReady, wizjaState } from './wizja'
 import { checkProjector, openIProjection } from './projectorLink'
+import { whisperCancel, whisperDownload, whisperHear, whisperInfo, whisperStart, whisperStop } from './whisper'
 import CONFIG from './google-config'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
@@ -1588,9 +1589,17 @@ app.whenReady().then(() => {
     liveRun.leave()
     stopWizja()
     stopSysmon()
+    whisperStop()
     recCloseAll()
     streamer.stop()
   })
+  // wykrywanie pieśni po śpiewie: rozpoznawanie słów na tym komputerze
+  ipcMain.handle('whisper:info', () => whisperInfo())
+  ipcMain.handle('whisper:download', (e, model) => whisperDownload(model, pct => toControl('whisper:progress', pct)))
+  ipcMain.handle('whisper:cancel', () => whisperCancel())
+  ipcMain.handle('whisper:start', (e, model) => whisperStart(model))
+  ipcMain.handle('whisper:stop', () => whisperStop())
+  ipcMain.handle('whisper:hear', (e, pcm) => whisperHear(pcm))
   ipcMain.handle('lyrics:set', (e, on) => setLyrics(!!on))
   // Podpis autora zmian w nabożeństwie, gdy komputer nie jest zalogowany do Google.
   // Plik Biblii: XML rozbiera panel, moduły SQLite (MySword, e-Sword, MyBible) i .zip — bibleFile.ts.

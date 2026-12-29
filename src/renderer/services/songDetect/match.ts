@@ -18,7 +18,7 @@ export interface SongIndex { songs: Entry[], weight: Map<string, number>, byWord
 
 const MIN_WORDS = 5 // tyle różnych słów pieśni trzeba usłyszeć
 const RUN = 3 // krótsze ciągi zgodnych słów to przypadek
-const COVER = { service: 0.42, base: 0.55 } // najmniejsza zgodność: pieśń z listy nabożeństwa / z całej bazy
+const COVER = { next: 0.34, service: 0.42, base: 0.55 } // najmniejsza zgodność: następna na liście / z listy nabożeństwa / z całej bazy
 const RIVAL = 0.8 // druga pieśń musi być wyraźnie słabsza (jej wynik najwyżej tyle części wyniku pierwszej)
 const SHORTLIST = 25
 
@@ -27,7 +27,7 @@ const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, 
 export const words = (s: string): string[] => fold(s).match(/[a-z]+/g) || []
 
 // Bez śpiewu modele typu Whisper „słyszą” podpisy z filmów, na których się uczyły, i opisy dźwięków w nawiasach.
-const GHOST = /napisy (stworzone|wykonane|przez)[^.\n]*|amara\.?\s?org|dzi[eę]kuj[eę] (bardzo )?za (uwag[eę]|ogl[aą]danie|obejrzenie)[^.\n]*|zapraszam na kolejn[^.\n]*|(sub|za)skrybuj[^.\n]*/gi
+const GHOST = /napisy (stworzone|wykonane|przez|by)[^.\n]*|amara\.?\s?org|dzi[eę]kuj[eę] (bardzo )?za (uwag[eę]|ogl[aą]danie|obejrzenie)[^.\n]*|zapraszam na kolejn[^.\n]*|(sub|za)skrybuj[^.\n]*/gi
 export const cleanHeard = (s: string) => s.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪/g, ' ').replace(GHOST, ' ')
 
 function entry(song: SongLike): Entry {
@@ -136,8 +136,9 @@ function score(e: Entry, heard: string[], sim: Map<string, number>[], heavy: num
 }
 
 // Usłyszany tekst (ostatnie kilkadziesiąt sekund) → pieśń albo null, gdy nie ma pewności.
-// service — id pieśni z listy nabożeństwa: mają pierwszeństwo i niższy próg.
-export function matchSong(ix: SongIndex, text: string, service: Iterable<string> = []): Match | null {
+// service — id pieśni z listy nabożeństwa: mają pierwszeństwo i niższy próg. next — następna według kolejności (np. z próby): ma je
+// przed resztą listy. live — pieśń na rzutniku: dopóki pasuje podobnie dobrze (wspólny refren), nadal ją śpiewają.
+export function matchSong(ix: SongIndex, text: string, service: Iterable<string> = [], { next = null, live = null }: { next?: string | null, live?: string | null } = {}): Match | null {
   const heard = words(cleanHeard(text)).slice(-120)
   if (heard.filter(w => w.length > 2).length < MIN_WORDS) return null
   const known = new Map<string, Map<string, number>>()
@@ -152,24 +153,27 @@ export function matchSong(ix: SongIndex, text: string, service: Iterable<string>
   const total = heavy.reduce((a, b) => a + b, 0)
 
   // wstępny wybór: suma wag wspólnych słów
-  const on = new Set(service), rough = new Float64Array(ix.songs.length)
+  const on = new Set(service)
+  if (next) on.add(next)
+  const rough = new Float64Array(ix.songs.length)
   for (const [, list] of known) {
     const got = new Map<number, number>()
     for (const [x, s] of list) for (const i of ix.byWord.get(x)!) got.set(i, Math.max(got.get(i) || 0, s * ix.weight.get(x)!))
     for (const [i, v] of got) rough[i] += v
   }
   const order = [...rough.keys()].filter(i => rough[i] > 0).sort((a, b) => rough[b] - rough[a])
-  const pick = [...new Set([...order.slice(0, SHORTLIST), ...order.filter(i => on.has(ix.songs[i].id))])]
+  const pick = [...new Set([...order.slice(0, SHORTLIST), ...order.filter(i => on.has(ix.songs[i].id) || ix.songs[i].id === live)])]
   const all = pick.map(i => score(ix.songs[i], heard, sim, heavy, total, ix)).sort((a, b) => b.value - a.value || +on.has(b.e.id) - +on.has(a.e.id))
   if (!all[0]?.value) return null
 
   // pieśń z listy wygrywa z niewiele lepszą spoza listy (podobne teksty, dwie wersje tej samej pieśni)
-  const listed = all.find(s => on.has(s.e.id))
-  const best = listed && listed.value >= all[0].value * RIVAL ? listed : all[0]
+  const near = (s?: Scored) => (s && s.value >= all[0].value * RIVAL ? s : undefined)
+  const now = near(all.find(s => s.e.id === live)), after = near(all.find(s => s.e.id === next))
+  const best = now || after || near(all.find(s => on.has(s.e.id))) || all[0]
   const mine = on.has(best.e.id)
-  if (best.words < MIN_WORDS || best.cover < (mine ? COVER.service : COVER.base)) return null
+  if (best.words < MIN_WORDS || best.cover < (best === after ? COVER.next : mine ? COVER.service : COVER.base)) return null
   // rywale: ta sama treść pod innym numerem to nie rywal; dla pieśni z listy liczą się tylko inne z listy
-  const rival = all.find(s => s !== best && s.e.same !== best.e.same && (!mine || on.has(s.e.id)))
+  const rival = best === now || best === after ? null : all.find(s => s !== best && s.e.same !== best.e.same && (!mine || on.has(s.e.id)))
   if (rival && rival.value > best.value * RIVAL) return null
   return { id: best.e.id, verse: best.verse, cover: best.cover, words: best.words, sure: best.words >= 10 && best.cover >= 0.7 }
 }
