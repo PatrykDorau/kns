@@ -11,6 +11,7 @@ export interface Rehearsed { id: string, order: number[], times: number, fixed?:
 const SPAN_MS = 30000 // z tylu ostatnich sekund zbieramy dowody
 const APART_MS = 9000 // fragmenty mają 10 s i zachodzą na siebie — te same słowa liczymy raz
 const LEAD = 9 // o tyle zgodnych głosek pieśń musi wygrać z każdą inną
+const LISTED = 5 // pieśni z listy na nabożeństwo wystarczy tyle: zwykle to właśnie je ćwiczą
 const TRY = 60 // dokładnie porównujemy tylko tyle pieśni, resztę odsiewają wspólne trójki głosek
 
 const triples = (s: string) => { const r = new Set<string>(); for (let i = 0; i + 3 <= s.length; i++) r.add(s.slice(i, i + 3)); return r }
@@ -23,7 +24,7 @@ export class SongFinder {
   private ix: QuickIndex
   constructor(ix: QuickIndex) { this.ix = ix; this.grams = ix.map(v => triples(v.text)) }
 
-  // Pewnie rozpoznana pieśń albo null. prefer — pieśni z listy: rozstrzygają, gdy ta sama pieśń jest w bazie dwa razy.
+  // Pewnie rozpoznana pieśń albo null. prefer — pieśni z listy: wystarcza im mniejsza przewaga i rozstrzygają, gdy ta sama pieśń jest w bazie dwa razy.
   push(text: string, at: number, prefer: string[] = []): string | null {
     const h = sounds(cleanHeard(text)), score = new Map<number, number>()
     if (h.length >= 8) {
@@ -43,10 +44,12 @@ export class SongFinder {
       for (const [i, v] of s.score) sum.set(i, (sum.get(i) || 0) + v)
     }
     const all = [...sum].sort((a, b) => b[1] - a[1])
-    if (!all.length || all[0][1] < LEAD) return null
+    if (!all.length) return null
+    const lead = prefer.includes(this.ix[all[0][0]].id) ? LISTED : LEAD
+    if (all[0][1] < lead) return null
     const [best, top] = all[0], same = [best]
     for (const [i, v] of all.slice(1)) {
-      if (top - v >= LEAD) break
+      if (top - v >= lead) break
       if (!this.twin(best, i)) return null
       same.push(i)
     }

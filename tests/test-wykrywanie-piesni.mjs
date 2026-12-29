@@ -180,6 +180,10 @@ test('próba: pieśń z całej bazy; mowa, wspólny refren i bliźniacza pieśń
   assert.equal(run(versesOf('gora')).at(0), 'gora')
   for (const s of SPEECH.slice(0, 5)) assert.deepEqual(run(s.match(/(?:\S+\s*){1,12}/g)).filter(Boolean), [], s)
   assert.deepEqual(run([REF, REF]), [null, null], 'sam wspólny refren niczego nie rozstrzyga')
+  for (const s of SPEECH.slice(0, 5)) assert.deepEqual(run(s.match(/(?:\S+\s*){1,12}/g), songs, songs.map(x => x.id)).filter(Boolean), [], 'mowa przy pełnej liście: ' + s)
+  const few = Array.from({ length: 40 }, (_, i) => versesOf('gora')[0].replace(/\s+/g, ' ').slice(0, 8 + i))
+  const need = list => few.findIndex(t => run([t], songs, list)[0] === 'gora')
+  assert.ok(need(['gora']) >= 0 && need(['gora']) < need([]), 'pieśni z listy wystarcza mniej')
   const twice = [...songs, { id: 'inaczej', title: 'Wchodzę na górę', text: songs.find(s => s.id === 'gora').text }]
   assert.deepEqual(new Set(run(versesOf('gora'), twice, ['inaczej'])), new Set(['inaczej']), 'ta z listy, i już przy niej zostaje')
 })

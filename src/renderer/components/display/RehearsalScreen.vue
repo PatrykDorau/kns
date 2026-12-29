@@ -53,13 +53,15 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
       </div>
       <div v-else-if="!rehearsal.length" class="rh-start">
         <p>Włącz przed próbą. Aplikacja posłucha zespołu i zapisze po kolei pieśni oraz ich zwrotki i refreny. Dźwięk zostaje na tym komputerze i nie jest nagrywany.</p>
+        <p v-if="notRehearsed.length">Na liście na nabożeństwo: <b>{{ notRehearsed.map(s => s.title).join(', ') }}</b>. Te pieśni rozpozna najpewniej, ale zapisze też inne z bazy.</p>
         <ListenSetup />
         <p v-if="listen.error" class="rh-err" role="alert">{{ listen.error }}</p>
         <button class="primary rh-big" :disabled="!listenReady || !listenInput" @click="startRehearsal(true)"><Icon name="play" />Zacznij zapisywać próbę</button>
       </div>
       <p v-else class="rh-done">Zapis z próby: {{ when }}. Sprawdź kolejność. Kliknięcie zwrotki usuwa ją, plus dodaje.</p>
 
-      <ol v-if="rehearsal.length" ref="list" class="rh-list">
+      <ol v-if="rehearsal.length || listen.rehearsing && notRehearsed.length" ref="list" class="rh-list">
+        <li v-if="!rehearsal.length" class="rh-sep">Zaśpiewane pieśni pojawią się tutaj po kolei.</li>
         <li v-for="(r, i) in rehearsal" :key="r.id" :class="{ now: r.id === listen.now?.id }">
           <span class="rh-n">{{ i + 1 }}</span>
           <div class="rh-body">
@@ -81,6 +83,10 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
             <button class="iconbtn danger" title="Usuń z zapisu próby" :aria-label="'Usuń z zapisu: ' + r.song.title" @click="dropRehearsed(r.id)"><Icon name="x" /></button>
           </span>
         </li>
+        <template v-if="notRehearsed.length">
+          <li class="rh-sep">{{ listen.rehearsing ? 'Z listy na nabożeństwo, jeszcze nie śpiewane' : 'Nie było ich na próbie, zostaną na końcu listy' }}</li>
+          <li v-for="s in notRehearsed" :key="s.id" class="rh-wait"><span class="rh-n">–</span><b>{{ s.title }}</b><button class="small" title="Dopisz do zapisu próby, bez kolejności zwrotek" @click="addRehearsed(s.id)"><Icon name="plus" />Dodaj</button></li>
+        </template>
       </ol>
       <p v-else-if="listen.rehearsing" class="rh-empty">Tu pojawią się pieśni w kolejności, w jakiej zespół je zaśpiewa.</p>
 
@@ -92,7 +98,6 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
         </ul>
       </div>
 
-      <p v-if="!listen.rehearsing && rehearsal.length && notRehearsed.length" class="rh-rest">Na liście, ale nie na próbie: {{ notRehearsed.map(s => s.title).join(', ') }}. Zostaną na końcu listy.</p>
       <div v-if="listen.rehearsing || rehearsal.length" class="modal-foot">
         <template v-if="listen.rehearsing"><span class="rh-sum">Zapisane: {{ count(rehearsal.length) }}</span><span class="spacer"></span><button class="primary rh-big" @click="stopRehearsal"><Icon name="check" />Zakończ próbę</button></template>
         <template v-else>
@@ -125,13 +130,18 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
 .rh-level i { display: block; height: 100%; background: var(--ok); transition: width .12s linear; }
 .rh-start { display: grid; gap: 18px; justify-items: start; }
 .rh-start > .ls { width: min(560px, 100%); }
-.rh-start p, .rh-done, .rh-rest, .rh-empty { margin: 0; color: var(--muted); line-height: 1.5; }
+.rh-start p, .rh-done, .rh-empty { margin: 0; color: var(--muted); line-height: 1.5; }
 .rh-start .rh-err { color: var(--live); }
 .rh-big { padding: 11px 20px; font-size: 15px; }
 .rh > .rh-list { flex: 1 1 0; min-height: 90px; overflow: hidden auto; list-style: none; margin: 0; padding: 0 4px 0 0; display: grid; align-content: start; gap: 6px; }
 .rh > .rh-empty { flex: 1; display: grid; place-items: center; font-size: 15px; }
 .rh-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 10px 11px 12px; border-radius: 12px; background: var(--panel2); }
 .rh-list li.now { background: rgba(116, 198, 157, .1); outline: 1px solid rgba(116, 198, 157, .55); outline-offset: -1px; }
+.rh .rh-list .rh-sep { display: block; padding: 8px 2px 2px; background: none; color: var(--muted); font-size: 13.5px; }
+.rh .rh-list .rh-wait { align-items: center; padding-block: 7px; background: none; border: 1px dashed var(--line); }
+.rh-wait b { font-weight: 500; color: var(--muted); }
+.rh-wait .rh-n { color: var(--muted); }
+.rh-start p b { color: var(--text); font-weight: 600; }
 .rh-n { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--accent); font-variant-numeric: tabular-nums; }
 .rh-t { display: flex; align-items: center; gap: 10px; min-height: 26px; }
 .rh-t b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
