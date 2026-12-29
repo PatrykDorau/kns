@@ -7,6 +7,8 @@ import {
   removeFromService, removeManyFromService, restoreFromTrash, search, selectedId, serviceList, serviceResults, settings, shiftInService, songs, verses,
 } from '@/stores'
 
+import { listen } from '@/stores/songListen'
+
 // Zakładka „Pieśni” to lista na najbliższe nabożeństwo. Cała baza (dodawanie, import, edycja)
 // jest w osobnym oknie „Baza pieśni”.
 const newSong = ref(false) // okno „Nowa pieśń”
@@ -57,6 +59,7 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
     <span v-else>Nie wczytano nabożeństwa</span>
     <button class="small" @click="serviceModal = true">Wczytaj nabożeństwo</button>
   </div>
+  <button class="wide rehearse" title="Zapisuje kolejność pieśni i zwrotek z próby zespołu" @click="listen.rehearsalOpen = true"><Icon name="checklist" />{{ listen.rehearsing ? 'Trwa zapis próby' : settings.rehearsal?.songs.length ? 'Zapis z próby (' + settings.rehearsal.songs.length + ')' : 'Zapisz próbę zespołu' }}</button>
   <div ref="finderBox" class="finder">
     <label class="searchbox">
       <Icon name="search" />
@@ -135,6 +138,7 @@ const title = song => (song.number ? song.number + '. ' : '') + (song.title || '
 </template>
 
 <style scoped>
+.rehearse { margin-bottom: 10px; }
 .browse-results { max-height: 360px; overflow: hidden auto; }
 /* pasek przewijania w środku ramki (z odstępem od zaokrąglonych rogów) */
 .browse-results::-webkit-scrollbar { width: 12px; }

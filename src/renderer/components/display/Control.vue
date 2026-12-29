@@ -12,6 +12,8 @@ import AppSettings from '@/components/display/AppSettings.vue'
 import MirrorStatus from '@/components/display/MirrorStatus.vue'
 import NoticePanel from '@/components/display/NoticePanel.vue'
 import StagePanel from '@/components/display/StagePanel.vue'
+import ListenPanel from '@/components/display/ListenPanel.vue'
+import { listen } from '@/stores/songListen'
 import { stage } from '@/services/stageScreen'
 import { kidsOnScreen } from '@/stores/kidsCalls'
 import { useOutputFrame } from '@/services/outputFrame'
@@ -31,6 +33,7 @@ const previewStage = ref(null)
 const showSettings = ref<boolean | string>(false) // true albo nazwa zakładki
 const guideOpen = ref(false) // „Krok po kroku”: przygotowanie do nabożeństwa
 const stageOpen = ref(false) // „Ekran sceny”: kaznodzieja i zespół — adres, czas kazania, wiadomości
+const listenOpen = ref(false) // „Pieśń po śpiewie”: nasłuch zespołu i kolejność z próby
 const noticeOpen = ref(false) // „Powiadomienia”: wezwania z Kids Club i ekran pytań — ręcznie, na żądanie
 // Wysokość elementów pod dużym podglądem: nagłówek, przyciski i skróty (220), pasek filmu, „wyślij zmiany”, następny slajd.
 // Pieśń: pod podglądem siatka wszystkich slajdów (ok. 40% wysokości) — zamiast małego „następnego slajdu”.
@@ -232,12 +235,16 @@ onBeforeUnmount(() => { for (const [name, fn] of Object.entries(listeners)) wind
       </button>
       <button class="guidebtn" :class="{ on: guideOpen }" :aria-pressed="guideOpen" aria-label="Krok po kroku" title="Przeprowadzi Cię przez wszystko, co trzeba zrobić przed nabożeństwem" @click="guideOpen = !guideOpen"><Icon name="route" /><span class="lbl-wide">Krok po kroku</span></button>
       <span class="np-wrap">
-        <button class="iconbtn" :class="{ on: stageOpen || stage.msg || stage.timer || stage.win }" title="Ekran sceny — dla kaznodziei i zespołu: co na rzutniku i co dalej, czas kazania, wiadomości" aria-label="Ekran sceny" :aria-expanded="stageOpen" @click="stageOpen = !stageOpen; noticeOpen = false"><Icon name="stage" /></button>
+        <button class="iconbtn" :class="{ on: stageOpen || stage.msg || stage.timer || stage.win }" title="Ekran sceny — dla kaznodziei i zespołu: co na rzutniku i co dalej, czas kazania, wiadomości" aria-label="Ekran sceny" :aria-expanded="stageOpen" @click="stageOpen = !stageOpen; noticeOpen = listenOpen = false"><Icon name="stage" /></button>
         <StagePanel v-if="stageOpen" @close="stageOpen = false" />
       </span>
       <span class="np-wrap">
-        <button class="iconbtn" :class="{ on: noticeOpen || kidsOnScreen.length }" title="Powiadomienia na rzutniku — wezwanie rodzica (Kids Club), ekran pytań (Q&A)" aria-label="Powiadomienia na rzutniku" :aria-expanded="noticeOpen" @click="noticeOpen = !noticeOpen; stageOpen = false"><Icon name="bell" /></button>
+        <button class="iconbtn" :class="{ on: noticeOpen || kidsOnScreen.length }" title="Powiadomienia na rzutniku — wezwanie rodzica (Kids Club), ekran pytań (Q&A)" aria-label="Powiadomienia na rzutniku" :aria-expanded="noticeOpen" @click="noticeOpen = !noticeOpen; stageOpen = listenOpen = false"><Icon name="bell" /></button>
         <NoticePanel v-if="noticeOpen" @close="noticeOpen = false" />
+      </span>
+      <span class="np-wrap">
+        <button :class="listen.on ? 'listenbtn' : 'iconbtn'" title="Pieśń po śpiewie — podpowiada pieśń, którą śpiewa zespół, i zapisuje kolejność z próby" aria-label="Pieśń po śpiewie" :aria-expanded="listenOpen" @click="listenOpen = !listenOpen; stageOpen = noticeOpen = false"><Icon name="music" /><span v-if="listen.on" class="ltxt" :class="{ bad: listen.state === 'error' }">{{ listen.state === 'error' ? 'Brak dźwięku' : listen.state === 'starting' ? 'Włączam…' : listen.rehearsing ? 'Zapisuję próbę' : 'Słucham' }}</span></button>
+        <ListenPanel v-if="listenOpen" @close="listenOpen = false" />
       </span>
       <button class="iconbtn" title="Ustawienia aplikacji" aria-label="Ustawienia aplikacji" @click="showSettings = true"><Icon name="gear" /></button>
     </header>

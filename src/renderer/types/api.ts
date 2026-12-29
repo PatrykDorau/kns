@@ -192,6 +192,14 @@ export interface KnsApi {
   onWizjaError?: (h: (msg: string) => void) => () => void
   onBattery?: Listen<boolean>
   battery?: () => Promise<boolean>
+  // wykrywanie pieśni po śpiewie (whisper.cpp na tym komputerze)
+  whisperInfo?: () => Promise<{ program: boolean, models: Record<string, boolean>, running: boolean }>
+  whisperDownload?: (model: string) => Promise<{ ok?: boolean, error?: string }>
+  whisperCancel?: () => Promise<void>
+  onWhisperProgress?: Listen<number>
+  whisperStart?: (model: string) => Promise<string>
+  whisperStop?: () => Promise<void>
+  whisperHear?: (pcm: Uint8Array) => Promise<{ text?: string, cut?: boolean, ms?: number, error?: string }>
   remoteState: (state: unknown) => void
   onRemoteCmd: Listen
   // okno rzutnika

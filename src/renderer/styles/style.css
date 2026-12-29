@@ -1708,6 +1708,10 @@ html.kns-onair *, html.kns-onair *::before, html.kns-onair *::after { animation-
 /* Rzutnik: „Powiadomienia” (wezwania, ekran pytań) — okienko pod dzwonkiem w nagłówku */
 .np-wrap { position: relative; display: inline-flex; }
 .np-wrap > .iconbtn.on { color: var(--accent); }
+/* „Pieśń po śpiewie”: gdy nasłuch działa, przycisk ma podpis — widać to bez otwierania okienka */
+.listenbtn { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
+.listenbtn .ltxt { font-size: 13px; }
+.listenbtn .ltxt.bad { color: #ff6b70; }
 
 /* Studio: lista okienek PIP — każde w osobnym wierszu, „+ Dodaj PIP” na końcu */
 .desk-pips { row-gap: 6px; }

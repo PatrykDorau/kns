@@ -8,6 +8,8 @@ import LoginWait from '@/components/common/LoginWait.vue'
 import Control from '@/components/display/Control.vue'
 import KidsCallBanner from '@/components/display/KidsCallBanner.vue'
 import QaScreenBanner from '@/components/display/QaScreenBanner.vue'
+import ListenHint from '@/components/display/ListenHint.vue'
+import * as songListen from '@/stores/songListen'
 import PlannerPanel from '@/components/planner/PlannerPanel.vue'
 import StreamPanel from '@/components/stream/StreamPanel.vue'
 import CalendarView from '@/components/planner/CalendarView.vue'
@@ -44,7 +46,7 @@ import { access, accessReason, canUse, refreshAccess, api, appUpdate, busy, init
 const ready = ref(false)
 onMounted(async () => {
   window.rzutnik = store // uchwyt do podglądania stanu z konsoli i w testach
-  window.rzutnikStream = { sys, frames, setScene, take, setLowerThird, YuvReader, mirrorDirect: { serveDirect, clientDirect }, benchEncoder, studioCanvas, cardPic, sermonThumb, setCardPic, setAudio, startDuck, studio, lyricsFeed, startEncoding, stopEncoding, audioInfo, setCamera, setEndOverlay, bannerPending, bannerToProgram, followSlide, pilot, stage, projFiles, projectorMessage: onShow, presetThumb, lowerNow, choosePhoto, showSlide, musicTag, music, paintOn, speakerPic, drawPreset, rec, startRec, stopRec, setMonitor, monitorInfo }
+  window.rzutnikStream = { songListen, sys, frames, setScene, take, setLowerThird, YuvReader, mirrorDirect: { serveDirect, clientDirect }, benchEncoder, studioCanvas, cardPic, sermonThumb, setCardPic, setAudio, startDuck, studio, lyricsFeed, startEncoding, stopEncoding, audioInfo, setCamera, setEndOverlay, bannerPending, bannerToProgram, followSlide, pilot, stage, projFiles, projectorMessage: onShow, presetThumb, lowerNow, choosePhoto, showSlide, musicTag, music, paintOn, speakerPic, drawPreset, rec, startRec, stopRec, setMonitor, monitorInfo }
   await init()
   ready.value = true
   // tryb zapamiętany na tym komputerze — od razu; inaczej pytanie (okno wyboru)
@@ -195,6 +197,7 @@ const TILES = [
   <!-- wezwania z Kids Club czekające na decyzję osoby przy rzutniku -->
   <KidsCallBanner />
   <QaScreenBanner />
+  <ListenHint />
   <AskDialog />
   <GoogleRelogin />
   <LoginWait />

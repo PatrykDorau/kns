@@ -177,6 +177,10 @@ contextBridge.exposeInMainWorld('api', {
   remoteState: state => ipcRenderer.send('remote:state', state),
   onRemoteCmd: on('remote:cmd'),
 
+  // wykrywanie pieśni po śpiewie (whisper.cpp na tym komputerze)
+  whisperInfo: invoke('whisper:info'), whisperDownload: invoke('whisper:download'), whisperCancel: invoke('whisper:cancel'), onWhisperProgress: on('whisper:progress'),
+  whisperStart: invoke('whisper:start'), whisperStop: invoke('whisper:stop'), whisperHear: invoke('whisper:hear'),
+
   // okno rzutnika
   outputReady: () => ipcRenderer.send('output:ready'),
   outputPainted: () => ipcRenderer.send('output:painted'),

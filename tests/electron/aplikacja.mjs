@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 
 export const wait = ms => new Promise(r => setTimeout(r, ms))
 const HELP = `const w=ms=>new Promise(r=>setTimeout(r,ms)), $$=q=>[...document.querySelectorAll(q)], s=window.rzutnik, u=window.rzutnikStream, st=u?.studio;
@@ -12,7 +13,7 @@ const clk=async(t,q)=>{const b=byText(t,q); if(!b) throw new Error('nie ma przyc
 export async function app({ profile, port, args = [], env = {}, w = 1600, h = 900 }) {
   const e = { ...process.env, RZUTNIK_HIDDEN: '1', KNS_CUE_BASE: 'http://127.0.0.1:9', ...env }
   delete e.ELECTRON_RUN_AS_NODE
-  const proc = spawn(path.resolve('node_modules/electron/dist/electron.exe'), ['.', '--user-data-dir=' + profile, '--remote-debugging-port=' + port, '--use-fake-device-for-media-stream', '--disable-features=MediaFoundationD3D11VideoCapture', '--use-fake-ui-for-media-stream', ...args], { env: e, stdio: e.KNS_TEST_LOG ? ['ignore', 'ignore', fs.openSync(e.KNS_TEST_LOG, 'w')] : 'ignore' })
+  const proc = spawn(createRequire(import.meta.url)('electron'), ['.', '--user-data-dir=' + profile, '--remote-debugging-port=' + port, '--use-fake-device-for-media-stream', '--disable-features=MediaFoundationD3D11VideoCapture', '--use-fake-ui-for-media-stream', ...args], { env: e, stdio: e.KNS_TEST_LOG ? ['ignore', 'ignore', fs.openSync(e.KNS_TEST_LOG, 'w')] : 'ignore' })
   let t
   for (let i = 0; i < 40 && !t; i++) {
     await wait(500)
