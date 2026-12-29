@@ -154,7 +154,7 @@ export async function addGimbal() {
 
 function drop(g: Gimbal, link: Link) {
   clearInterval(link.timer); clearInterval(link.zoomTimer); link.timer = link.zoomTimer = null
-  link.writer = null; g.moving = ''
+  link.writer = null; g.moving = ''; auto.delete(g.key)
   for (const done of link.waiting.values()) done(null)
   link.waiting.clear()
   if (link.manual || link.attaching || links.get(g.key) !== link) return // w trakcie łączenia próbę ponawia ten, kto łączy
@@ -210,7 +210,7 @@ export function disconnectGimbal(g: Gimbal) {
   const link = links.get(g.key)
   if (!link) return
   if (g.state === 'connecting') link.stale = true // przerwane łączenie — następne „Połącz” zaczyna od szukania
-  link.manual = true; halt(g); pendingGo.delete(g.key)
+  link.manual = true; takeOver(g, 'rozłączono gimbal'); halt(g); pendingGo.delete(g.key)
   try { link.device.gatt.disconnect() } catch {}
   drop(g, link)
   g.state = 'off'; g.pose = null; g.error = ''; g.retrying = g.shaky = false; drops.delete(g.key)
@@ -218,6 +218,7 @@ export function disconnectGimbal(g: Gimbal) {
 }
 export function removeGimbal(g: Gimbal) {
   const link = links.get(g.key)
+  takeOver(g, 'usunięto gimbal'); halt(g)
   if (link) { link.manual = true; clearInterval(link.timer); clearInterval(link.zoomTimer); try { link.device.gatt.disconnect() } catch {} links.delete(g.key) }
   const i = gimbals.indexOf(g)
   if (i >= 0) gimbals.splice(i, 1)
@@ -300,8 +301,29 @@ const target = new Map<number, { x: number, y: number, r: number, maxX: number, 
 const vel = new Map<number, { yaw: number, pitch: number, roll: number }>() // prędkość wysłana ostatnio
 const curve = (n: number) => Math.sign(n) * n * n // małe wychylenie — precyzyjnie, pełne — szybko
 const axisLock = new Map<number, 'x' | 'y'>()
+// Podążanie za osobą (follow.ts) jedzie tym samym zegarem co joystick: auto — prędkość w jednostkach gimbala. Bez odświeżenia przez
+// AUTO_STALE ms kamera staje. Każde sterowanie ręką (joystick, strzałki, telefon, ujęcie, mapa, środek, Lock) najpierw woła
+// takeOver: podążanie się kończy, a ręka przejmuje kamerę od prędkości, którą właśnie miała.
+const auto = new Map<number, { yaw: number, pitch: number, at: number }>()
+const AUTO_STALE = 400
+export const autoHook = { taken: null as null | ((g: Gimbal, why: string) => void) }
+export function takeOver(g: Gimbal, why = 'sterujesz ręcznie') {
+  const was = auto.delete(g.key)
+  autoHook.taken?.(g, why)
+  return was
+}
+export function steer(g: Gimbal, yaw: number, pitch: number) {
+  const link = links.get(g.key)
+  if (!link?.writer || target.has(g.key)) return false // ręka ma pierwszeństwo
+  if (!auto.has(g.key)) { fixSeq.set(g.key, (fixSeq.get(g.key) || 0) + 1); pendingGo.delete(g.key) }
+  auto.set(g.key, { yaw, pitch, at: Date.now() })
+  if (!link.timer) pump(g, link)
+  return true
+}
+export function steerStop(g: Gimbal) { if (auto.delete(g.key)) halt(g) }
 // zwraca wychylenie, które naprawdę poszło do gimbala (po blokadzie osi) — joystick rysuje gałkę tam
 export function drive(g: Gimbal, x: number, y: number, max?: number, remote = false, r = 0): [number, number] {
+  takeOver(g)
   const tn = tune(g), f = fine.on && !remote ? 0.3 : 1
   const maxX = max ?? MAX_SPEED * tn.speedX / 100 * f, maxY = max ?? MAX_SPEED * tn.speedY / 100 * f
   const c = (n: number) => Math.max(-1, Math.min(1, n || 0))
@@ -319,9 +341,20 @@ export function drive(g: Gimbal, x: number, y: number, max?: number, remote = fa
   fixSeq.set(g.key, (fixSeq.get(g.key) || 0) + 1) // ręczny ruch odwołuje poprawkę ujęcia
   if (link.timer) return [x, y]
   g.error = ''
+  pump(g, link)
+  return [x, y]
+}
+// jeden zegar ruchu na gimbal: ramka prędkości co 100 ms, póki trwa joystick, wyhamowanie albo podążanie
+function pump(g: Gimbal, link: Link) {
   vel.set(g.key, { yaw: 0, pitch: 0, roll: 0 })
   const tick = () => {
     let t = target.get(g.key)
+    const a = t ? undefined : auto.get(g.key)
+    if (a) {
+      if (Date.now() - a.at > AUTO_STALE) { auto.delete(g.key); halt(g); return }
+      vel.set(g.key, { yaw: a.yaw, pitch: a.pitch, roll: 0 }) // rozpęd i hamowanie liczy podążanie
+      fire(g, CMD.speed, speedData(a.yaw, 0, a.pitch, true)); return
+    }
     if (t?.remote && Date.now() - t.at > STALE) { target.delete(g.key); axisLock.delete(g.key); t = undefined }
     const want = t ? { yaw: curve(t.x) * t.maxX, pitch: curve(t.y) * t.maxY, roll: curve(t.r) * Math.max(t.maxX, t.maxY) * 0.5 } : { yaw: 0, pitch: 0, roll: 0 }
     const v = vel.get(g.key)!, k = 1 - 0.85 * tune(g).smooth / 100
@@ -329,18 +362,18 @@ export function drive(g: Gimbal, x: number, y: number, max?: number, remote = fa
     if (!t && Math.abs(v.yaw) < 4 && Math.abs(v.pitch) < 4 && Math.abs(v.roll) < 4) { halt(g); return }
     fire(g, CMD.speed, speedData(v.yaw, v.roll, v.pitch, true))
   }
-  tick(); link.timer = setInterval(tick, TICK)
-  return [x, y]
+  link.timer = setInterval(tick, TICK); tick()
 }
 export function startMove(g: Gimbal, x: number, y: number, speed: number) { drive(g, x, y, speed) }
 // koniec ruchu: z płynnością kamera wyhamowuje stopniowo, bez — staje od razu
 export function stopMove(g: Gimbal) {
+  if (auto.has(g.key)) return // nikt nie trzyma joysticka (np. mysz zjechała z przycisku przechyłu) — podążanie ma własny „Stop”
   target.delete(g.key); axisLock.delete(g.key); g.moving = ''
   if (!tune(g).smooth) halt(g)
 }
 // natychmiastowe zatrzymanie: zera kilka razy, potem oddanie sterowania
 export function halt(g: Gimbal) {
-  target.delete(g.key); vel.delete(g.key); axisLock.delete(g.key)
+  target.delete(g.key); vel.delete(g.key); axisLock.delete(g.key); auto.delete(g.key)
   const link = links.get(g.key)
   if (!link || !link.timer) return
   clearInterval(link.timer); link.timer = null; g.moving = ''
@@ -351,12 +384,14 @@ export function halt(g: Gimbal) {
 
 // Lock / Follow — to samo, co przełącza przycisk trybu na gimbalu
 export async function setLock(g: Gimbal, on: boolean) {
+  if (takeOver(g, on ? 'włączono Lock' : 'wyłączono Lock')) { halt(g); await sleep(150) }
   g.error = ''
   const f = await send(g, 0x04, CMD.center, modeData(on)).catch(e => { g.error = e.message; return undefined })
   refused(g, f, on ? 'tryb Lock' : 'tryb Follow')
   if (f && f.data[0] === 0) g.lock = on
 }
 export async function center(g: Gimbal) {
+  if (takeOver(g, 'kamera wraca na środek')) { halt(g); await sleep(150) }
   fixSeq.set(g.key, (fixSeq.get(g.key) || 0) + 1)
   g.error = ''
   refused(g, await send(g, 0x04, CMD.center, centerData()).catch(e => { g.error = e.message; return undefined }), 'środek')
@@ -410,6 +445,7 @@ export function bigMove(g: Gimbal, t: { yaw: number, pitch: number }): string | 
   return [dy > BIG.yaw && 'obrót o ' + r(dy), dp > BIG.pitch && 'pochylenie o ' + r(dp), dr > BIG.roll && 'roll z ' + r(p.roll) + ' do 0°'].filter(Boolean).join(', ')
 }
 export async function goTo(g: Gimbal, shot: Target) {
+  takeOver(g, 'kamera jedzie do wybranego miejsca')
   g.error = ''
   const link = links.get(g.key)
   if (!link?.writer) { pendingGo.set(g.key, { shot, at: Date.now() }); note(g, 'ujęcie czeka na połączenie'); return }

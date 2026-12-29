@@ -118,6 +118,9 @@ export async function reconnectCamera(): Promise<'none' | 'retry'> {
 export const cameraNote = () => note
 export const cameraVideo = () => (camVideo && camVideo.readyState >= 2 && camVideo.videoWidth ? camVideo : null) // pomiar synchronizacji (avSync.ts)
 
+// obraz i chwila ostatniej klatki (podążanie gimbala samo ocenia, czy klatka jest świeża)
+export const cameraFrame = () => { const v = cameraVideo(); return v ? { video: v, at: lastFrame } : null }
+
 // Strażnik: co sekundę sprawdza, czy obraz płynie; jeśli nie — otwiera kamerę ponownie (coraz rzadziej, najwyżej co 10 s).
 setInterval(() => {
   if (!wanted || opening) return

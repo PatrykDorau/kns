@@ -115,6 +115,7 @@ export interface Settings {
   gimbalLens?: Record<string, number> // ostatnio wysłana ostrość przez ATEM (0–1)
   gimbalArrows?: boolean // strzałki na klawiaturze sterują gimbalem w całym Studiu
   gimbalArrowsFor?: string // którym (nazwa), gdy jest kilka
+  gimbalFov?: Record<string, number> // podążanie za osobą: kąt widzenia kadru w poziomie (°), według nazwy gimbala
   gimbalMore?: boolean // Lock i roll przy joysticku rozwinięte
   gimbalMapFull?: boolean // mapa ujęć: cały zakres zamiast dopasowania do ujęć
   gimbalTune?: Record<string, { speed?: number, speedX?: number, speedY?: number, smooth: number, axis?: boolean, time?: number, rate?: number, stepF?: number, stepZ?: number, hold?: number, afMin?: number, afMax?: number }> // szybkość, płynność, jedna oś joysticka, czas przejścia do ujęć, osobno dla każdego gimbala

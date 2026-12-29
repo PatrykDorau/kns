@@ -77,6 +77,7 @@ setInterval(() => {
 
 const live = () => (video && mv.stream && video.readyState >= 2 && video.videoWidth && performance.now() - lastFrame < FROZEN_MS ? video : null)
 export const multiviewTrack = (): MediaStreamTrack | null => { const t = mv.stream?.getVideoTracks()[0]; return t?.readyState === 'live' ? t : null }
+export const multiviewFrame = () => { const v = live(); return v ? { video: v, at: lastFrame } : null } // podążanie gimbala
 export const tileOf = (name: string): Tile | null => (settings.multiviewDevice && settings.multiviewTiles?.[name]) || null
 
 /* ---------- jedna kamera ---------- */

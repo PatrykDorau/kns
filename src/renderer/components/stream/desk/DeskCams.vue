@@ -11,6 +11,9 @@ import { arrowGimbal, useGimbalKeys } from '@/composables/stream/useGimbalKeys'
 import CameraSettings from './CameraSettings.vue'
 import LensSettings from './LensSettings.vue'
 import PhonePilot from './PhonePilot.vue'
+import FollowPanel from './FollowPanel.vue'
+import { followOf, following, openFollow, stopFollow } from '@/services/gimbal/follow'
+import { startFollowSource } from '@/services/gimbal/followSource'
 import { remote } from '@/services/gimbal/remote'
 import { cameraChange, cameraSharpness, cameraSignal, cameraSnapshot } from '@/services/studio/camera'
 import { showsCamera, studio } from '@/services/studio'
@@ -111,6 +114,11 @@ function openPhone() { settings.gimbalRemote = true; phoneOpen.value = true }
 const camOpen = ref<{ input: number, title: string } | null>(null) // okno ustawień kamery Blackmagic
 // gimbal, którego kamera jest teraz na wizji ATEM (po USB albo po sieci)
 const onAir = (g: Gimbal) => !!atemInput(g) && atem.value.connected && atem.value.program === atemInput(g)
+// podążanie za osobą: przycisk w nagłówku (także przy zwiniętej karcie) — otwiera i chowa obraz kamery, a gdy jest schowany, zatrzymuje
+startFollowSource()
+const followStop = (g: Gimbal) => following(g) && !followOf(g).open
+const followClick = (g: Gimbal) => followStop(g) ? stopFollow(g) : openFollow(g, !followOf(g).open)
+onBeforeUnmount(() => { for (const g of gimbals) { stopFollow(g); openFollow(g, false) } }) // bez pulpitu nie byłoby jak zatrzymać
 const afFlash = (g: Gimbal) => Date.now() - (afState[g.key] || 0) < 1500
 const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onBeforeUnmount(() => clearInterval(tickTimer))
 </script>
@@ -124,6 +132,8 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
         <Icon name="gimbal" /><b class="cams-tag" :title="g.name">{{ label(g) }}</b>
         <span v-if="g.state !== 'on' || g.asleep" class="cams-state">{{ g.state === 'connecting' ? (g.reconnects !== undefined || g.log[0]?.includes('ponownie') ? 'łączę ponownie…' : 'łączę…') : g.state === 'off' ? (g.retrying ? 'rozłączony, próbuję dalej' : 'rozłączony') : 'śpi' }}</span>
         <span v-if="onAir(g)" class="cams-air" title="Kamera z tego gimbala jest teraz na wizji ATEM">NA WIZJI</span>
+        <button class="small cams-follow" :class="{ on: followStop(g) }" :aria-expanded="followOf(g).open" :disabled="!live(g) && !following(g) && !followOf(g).open" :title="followStop(g) ? 'Kamera sama podąża za wskazaną osobą. Klik zatrzymuje.' : 'Wskaż osobę na obrazie, a kamera sama utrzyma ją w kadrze'" @click="followClick(g)"><Icon :name="followStop(g) ? 'x' : 'users'" />{{ followStop(g) ? 'Zatrzymaj podążanie' : 'Podążaj za osobą' }}</button>
+        <span v-if="!followOf(g).open && followOf(g).text" class="cams-state" role="status">{{ followOf(g).text }}</span>
         <span v-if="batt(g)" class="cams-batt" :class="{ low: batt(g)!.pct <= 20 && !batt(g)!.charging }" :title="'Bateria gimbala: ' + batt(g)!.volt.toFixed(2).replace('.', ',') + ' V, ' + batt(g)!.temp.toFixed(0) + ' °C' + (batt(g)!.charging ? ', ładuje się' : '')"><i :style="{ width: batt(g)!.pct + '%' }"></i><b>{{ batt(g)!.pct }}%</b><template v-if="batt(g)!.charging"> ⚡</template></span>
         <label v-if="!folded" class="cams-rate" title="Szybkość przejazdu do ujęcia i do miejsca klikniętego na mapie — daleki ruch trwa dłużej, krótki krócej. Ujęcie może mieć własny, stały czas.">
           <span>Przejazd</span>
@@ -139,6 +149,8 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
           <button v-if="gi === 0" class="iconbtn" :aria-expanded="!folded" :title="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie (zostają ujęcia)'" :aria-label="folded ? 'Pokaż sterowanie' : 'Schowaj sterowanie'" @click="toggleFold"><Icon :name="folded ? 'down' : 'up'" /></button>
         </span>
       </div>
+
+      <FollowPanel v-if="followOf(g).open" :g="g" />
 
       <!-- 2. ujęcia: najczęstsza rzecz w trakcie nabożeństwa — duże kafelki z obrazem; kolor i numer jak na mapie -->
       <div class="cams-shots" role="group" :aria-label="'Ujęcia: ' + label(g)">
@@ -227,6 +239,8 @@ const tick = ref(0); const tickTimer = setInterval(() => tick.value++, 500); onB
 .cams-rate { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; color: var(--muted); }
 .cams-rate input { width: 110px; accent-color: var(--accent); }
 .cams-rate b { min-width: 40px; color: var(--text); font-variant-numeric: tabular-nums; }
+.cams-follow { display: inline-flex; align-items: center; gap: 6px; }
+.cams-follow.on { border-color: #e5484d; background: #e5484d; color: #fff; font-weight: 700; }
 .cams-tools { display: inline-flex; align-items: center; gap: 4px; }
 .cams-tools.solo { margin-left: auto; }
 .cams-tools .small { display: inline-flex; align-items: center; gap: 6px; }

@@ -16,7 +16,7 @@
 // Bezpieczeństwo: ruch i zoom z telefonu stają same, gdy przez chwilę nie przyjdzie nowe polecenie (zerwane połączenie).
 import { reactive, watch } from 'vue'
 import { api, liveChannel, settings, uid } from '@/stores'
-import { FOCUS, ZOOM, afBlock, afMethod, atShot, atemInput, autofocusAny, center, drive, focusCal, gimbals, goShot, label, lastShot, lensFocus, mafState, motorsOf, saveShot, setLensFocus, settledPose, shotsOf, startZoom, stopMotorAF, stopMove, stopZoom, type Gimbal } from '.'
+import { FOCUS, ZOOM, afBlock, afMethod, atShot, atemInput, autofocusAny, center, drive, focusCal, gimbals, goShot, halt, takeOver, label, lastShot, lensFocus, mafState, motorsOf, saveShot, setLensFocus, settledPose, shotsOf, startZoom, stopMotorAF, stopMove, stopZoom, type Gimbal } from '.'
 import { cameraSnapshot, cameraTrack } from '@/services/studio/camera'
 import { phoneProgram, programShot, programTrack, sceneKey, sceneName, studio } from '@/services/studio'
 import { multiviewShot, multiviewTrack, mv, needMultiview, tileOf, tileShot, tileTrack } from '@/services/studio/multiview'
@@ -81,7 +81,7 @@ function onMsg(m: any) {
     if (o && o.id !== id && now - o.at < 800) return
     owner.set(g.key, { id, at: now })
     drive(g, +m.x || 0, +m.y || 0, undefined, true)
-  } else if (m.t === 'stop') { if ((owner.get(g.key)?.id ?? id) === id) { owner.delete(g.key); stopMove(g) } }
+  } else if (m.t === 'stop') { if ((owner.get(g.key)?.id ?? id) === id) { owner.delete(g.key); takeOver(g, 'zatrzymano z telefonu') ? halt(g) : stopMove(g) } }
   else if (m.t === 'shot') { goShot(g, +m.i); push() }
   else if (m.t === 'center') center(g)
   else if (m.t === 'af') { if (mafState[g.key]?.busy) stopMotorAF(g); else autofocusAny(g); push() }
