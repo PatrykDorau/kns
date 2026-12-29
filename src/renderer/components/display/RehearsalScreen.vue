@@ -5,10 +5,11 @@ import { computed, nextTick, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import ListenSetup from '@/components/display/ListenSetup.vue'
 import RehearsalWords from '@/components/display/RehearsalWords.vue'
-import { level as width, part, status } from '@/components/display/rehearsalStatus'
+import VerseTip from '@/components/display/VerseTip.vue'
+import { level as width, opening, part, status } from '@/components/display/rehearsalStatus'
 import { findSongs, label, settings } from '@/stores'
 import { ask } from '@/utils/ask'
-import { addRehearsed, clearRehearsal, dropRehearsed, listen, listenInput, listenReady, moveRehearsed, notRehearsed, rehearsal, setRehearsedOrder, startRehearsal, stopRehearsal, useRehearsal } from '@/stores/songListen'
+import { addRehearsed, clearRehearsal, dropRehearsed, listen, listenInput, listenReady, moveRehearsed, notRehearsed, placeRehearsed, rehearsal, setRehearsedOrder, startRehearsal, stopRehearsal, useRehearsal } from '@/stores/songListen'
 
 const close = () => { listen.rehearsalOpen = false }
 const adding = ref<string | null>(null) // przy której pieśni otwarty jest wybór zwrotki
@@ -16,6 +17,22 @@ const shown = ref<{ id: string, j: number } | null>(null) // zwrotka, której s�
 const shownVerse = (r: { id: string, order: { key: string, text: string }[] }) => (shown.value?.id === r.id ? r.order[shown.value.j] : null)
 const toggle = (id: string, j: number) => { shown.value = shown.value?.id === id && shown.value.j === j ? null : { id, j }; adding.value = null }
 const setOrder = (r: (typeof rehearsal.value)[number], f: (o: number[]) => number[]) => setRehearsedOrder(r.id, f(r.order.map(v => v.i)))
+// przeciąganie pieśni, także tych z listy, których w zapisie jeszcze nie ma
+const drag = ref<string | null>(null)
+const over = ref<{ id: string, after: boolean } | null>(null)
+function hover(e: DragEvent, id: string) {
+  if (!drag.value) return
+  e.preventDefault()
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  over.value = { id, after: e.clientY > r.top + r.height / 2 }
+}
+function drop() {
+  const id = drag.value, o = over.value
+  drag.value = over.value = null
+  if (!id || !o || o.id === id) return
+  const ids = rehearsal.value.map(r => r.id).filter(x => x !== id), i = ids.indexOf(o.id)
+  placeRehearsed(id, (o.after ? ids[i + 1] : ids[i]) ?? null)
+}
 const query = ref('')
 const found = computed(() => findSongs(query.value, 6).filter(s => !rehearsal.value.some(r => r.id === s.id)))
 function add(id: string) { addRehearsed(id); query.value = '' }
@@ -50,27 +67,26 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
         <p v-if="listen.error" class="rh-err" role="alert">{{ listen.error }}</p>
         <button class="primary rh-big" :disabled="!listenReady || !listenInput" @click="startRehearsal(true)"><Icon name="play" />Zacznij zapisywać próbę</button>
       </div>
-      <p v-else class="rh-done">Zapis z próby: {{ when }}. Sprawdź kolejność. Kliknij zwrotkę, żeby zobaczyć jej słowa.</p>
+      <p v-else class="rh-done">Zapis z próby: {{ when }}. Sprawdź kolejność. Najedź na zwrotkę, żeby zobaczyć cały tekst. Pieśni przeciągasz myszą.</p>
 
       <ol v-if="rehearsal.length || listen.rehearsing && notRehearsed.length" ref="list" class="rh-list">
         <li v-if="!rehearsal.length" class="rh-sep">Zaśpiewane pieśni pojawią się tutaj po kolei.</li>
-        <li v-for="(r, i) in rehearsal" :key="r.id" :class="{ now: r.id === listen.now?.id }">
-          <span class="rh-n">{{ i + 1 }}</span>
+        <li v-for="(r, i) in rehearsal" :key="r.id" draggable="true" :class="{ now: r.id === listen.now?.id, dragging: drag === r.id, before: drag !== r.id && over?.id === r.id && !over.after, after: drag !== r.id && over?.id === r.id && over.after }" @dragstart="drag = r.id" @dragend="drag = over = null" @dragover="hover($event, r.id)" @drop.prevent="drop">
+          <span class="rh-n" title="Przeciągnij, żeby zmienić kolejność">{{ i + 1 }}</span>
           <div class="rh-body">
-            <div class="rh-t"><b>{{ r.song.title }}</b><span v-if="r.id === listen.now?.id" class="badge">TERAZ</span><small v-if="r.times > 1">śpiewana {{ r.times }} razy</small></div>
+            <div class="rh-t"><b>{{ r.song.title }}</b><span v-if="r.id === listen.now?.id" class="badge">TERAZ</span><small v-if="r.times > 1">śpiewana {{ r.times }} razy</small><small v-else-if="!r.times">dodana ręcznie</small><span class="spacer"></span><button class="small rh-plus" title="Dodaj zwrotkę albo refren na koniec" :aria-label="'Dodaj zwrotkę: ' + r.song.title" :aria-expanded="adding === r.id" @click="adding = adding === r.id ? null : r.id; shown = null"><Icon :name="adding === r.id ? 'x' : 'plus'" />Zwrotka</button></div>
             <div class="rh-order">
-              <button v-for="(v, j) in r.order" :key="j" class="rh-chip" :class="{ ref: /^r/i.test(v.key), on: r.id === listen.now?.id && j === r.order.length - 1 }" :title="v.text" :aria-label="'Pokaż słowa: ' + part(v.key)" :aria-expanded="shown?.id === r.id && shown.j === j" @click="toggle(r.id, j)">{{ v.key }}</button>
+              <VerseTip v-for="(v, j) in r.order" :key="j" :text="v.text"><button class="rh-chip" :class="{ ref: /^r/i.test(v.key), on: r.id === listen.now?.id && j === r.order.length - 1 }" :aria-label="part(v.key) + ': ' + opening(v.text)" :aria-expanded="shown?.id === r.id && shown.j === j" @click="toggle(r.id, j)"><b>{{ v.key }}</b><span>{{ opening(v.text) }}</span></button></VerseTip>
               <span v-if="!r.order.length" class="rh-none">{{ r.id === listen.now?.id ? 'Słucham zwrotek…' : 'Bez kolejności zwrotek' }}</span>
-              <button class="rh-chip rh-plus" title="Dodaj zwrotkę albo refren na koniec" :aria-label="'Dodaj zwrotkę: ' + r.song.title" :aria-expanded="adding === r.id" @click="adding = adding === r.id ? null : r.id; shown = null"><Icon :name="adding === r.id ? 'x' : 'plus'" /></button>
             </div>
             <div v-if="shownVerse(r)" class="rh-verse">
               <p>{{ shownVerse(r)!.text }}</p>
               <button class="small" @click="setOrder(r, o => o.filter((_, k) => k !== shown!.j)); shown = null"><Icon name="x" />Usuń z kolejności</button>
             </div>
             <div v-if="adding === r.id" class="rh-pick" role="group" aria-label="Dodaj na koniec">
-              <button v-for="v in r.all" :key="v.i" class="small" :title="v.text" @click="setOrder(r, o => [...o, v.i])"><b>{{ v.key }}</b><span>{{ v.text.split('\n')[0] }}</span></button>
+              <button v-for="v in r.all" :key="v.i" class="small" :title="v.text" @click="setOrder(r, o => [...o, v.i])"><b>{{ v.key }}</b><span>{{ opening(v.text) }}</span></button>
             </div>
-            <p v-if="!listen.rehearsing && !r.usable" class="rh-warn">Usłyszano za mało zwrotek. Pieśń zostanie w układzie z tekstu.</p>
+            <p v-if="!listen.rehearsing && !r.usable" class="rh-warn">{{ r.times ? 'Usłyszano za mało zwrotek.' : 'Nie słyszałem tej pieśni.' }} Zostanie w układzie z tekstu.</p>
             <p v-else-if="!listen.rehearsing && r.missing.length" class="rh-warn"><span>Nie usłyszano: {{ r.missing.map(v => v.key).join(', ') }}. Tych slajdów nie będzie na nabożeństwie.</span><button class="small" title="Dodaje je na koniec kolejności" @click="setOrder(r, o => [...o, ...r.missing.map(v => v.i)])"><Icon name="plus" />Dodaj</button></p>
           </div>
           <span class="rh-act">
@@ -81,7 +97,7 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
         </li>
         <template v-if="notRehearsed.length">
           <li class="rh-sep">{{ listen.rehearsing ? 'Z listy na nabożeństwo, jeszcze nie śpiewane' : 'Nie było ich na próbie, zostaną na końcu listy' }}</li>
-          <li v-for="s in notRehearsed" :key="s.id" class="rh-wait"><span class="rh-n">–</span><b>{{ s.title }}</b><button class="small" title="Dopisz do zapisu próby, bez kolejności zwrotek" @click="addRehearsed(s.id)"><Icon name="plus" />Dodaj</button></li>
+          <li v-for="s in notRehearsed" :key="s.id" class="rh-wait" :class="{ dragging: drag === s.id }" draggable="true" @dragstart="drag = s.id" @dragend="drag = over = null"><span class="rh-n" title="Przeciągnij między zaśpiewane pieśni">–</span><b>{{ s.title }}</b><span class="rh-act"><button v-if="rehearsal.length" class="small" title="Zespół śpiewał ją przed włączeniem zapisu" :aria-label="'Na początek: ' + s.title" @click="placeRehearsed(s.id, rehearsal[0].id)"><Icon name="up" />Na początek</button><button class="small" title="Dopisz jako następną" :aria-label="'Dodaj na koniec: ' + s.title" @click="addRehearsed(s.id)"><Icon name="plus" />Dodaj</button></span></li>
         </template>
       </ol>
       <p v-else-if="listen.rehearsing" class="rh-empty">Tu pojawią się pieśni w kolejności, w jakiej zespół je zaśpiewa.</p>
@@ -108,7 +124,7 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
 </template>
 
 <style scoped>
-.rh { width: min(820px, 100%); height: min(800px, 100%); display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.rh { width: min(960px, 100%); height: min(920px, 100%); display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
 .rh > * { flex: none; }
 .rh-rec { display: inline-flex; align-items: center; gap: 7px; color: var(--live); font-weight: 600; font-size: 13.5px; }
 .rh-rec i { width: 9px; height: 9px; border-radius: 50%; background: var(--live); animation: rh-blink 1.6s ease-in-out infinite; }
@@ -143,25 +159,29 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
 .rh-t b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rh-t small { color: var(--muted); white-space: nowrap; }
 .rh-t .badge { background: rgba(116, 198, 157, .2); color: var(--ok); }
-.rh-order { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-.rh-chip { min-width: 30px; height: 28px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; font-weight: 600; background: var(--panel3); border-color: transparent; }
-.rh-chip.ref { background: var(--accent-soft); color: var(--accent); }
-.rh-chip.on { background: var(--ok); color: #10241a; }
-.rh-chip[aria-expanded="true"]:not(.rh-plus) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rh-order { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 7px; margin-top: 8px; }
+.rh-chip { flex: 1; min-width: 0; height: 34px; padding: 0 10px 0 0; gap: 0; justify-content: flex-start; overflow: hidden; border-radius: 8px; font-size: 13.5px; background: var(--panel3); border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
+.rh-chip b { flex: none; display: grid; place-items: center; align-self: stretch; min-width: 32px; padding: 0 6px; margin-right: 9px; background: color-mix(in srgb, var(--text) 13%, transparent); font-weight: 700; }
+.rh-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rh-chip.ref b { background: var(--accent); color: #1f1608; }
+.rh-chip.on { border-color: var(--ok); }
+.rh-chip.on b { background: var(--ok); color: #10241a; }
+.rh-list li[draggable] .rh-n { cursor: grab; }
+.rh-list li.dragging { opacity: .4; }
+.rh-list li.before { box-shadow: inset 0 4px 0 var(--accent); }
+.rh-list li.after { box-shadow: inset 0 -4px 0 var(--accent); }
+.rh-chip[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rh-verse { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 9px; padding: 10px 12px; border-radius: 10px; background: var(--panel3); }
 .rh-verse p { margin: 0; white-space: pre-line; line-height: 1.45; font-size: 14.5px; }
 .rh-verse button { flex: none; }
 .rh-now .rh-words { grid-column: 1 / -1; }
-.rh-words :deep(.rw-verse) { columns: 2; column-gap: 24px; }
-.rh-words :deep(.rw-verse span) { break-inside: avoid; }
-.rh-chip.rh-plus { flex: none; width: 30px; padding: 0; display: grid; place-items: center; background: transparent; border: 1px dashed color-mix(in srgb, var(--text) 35%, transparent); color: var(--text); }
-.rh-chip.rh-plus .icon { width: 14px; height: 14px; }
+.rh-plus { flex: none; }
 .rh-none { color: var(--muted); font-size: 13.5px; line-height: 28px; }
 .rh-pick { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .rh-pick button { max-width: 210px; }
 .rh-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .rh-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 7px 0 0; font-size: 13px; color: var(--accent); }
-.rh-act { display: flex; }
+.rh-act { display: flex; gap: 2px; }
 .rh-add { position: relative; }
 .rh-found { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(100% + 4px); list-style: none; margin: 0; padding: 6px; border-radius: 12px; background: var(--panel3); box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
 .rh-found button { width: 100%; justify-content: flex-start; background: transparent; border-color: transparent; }

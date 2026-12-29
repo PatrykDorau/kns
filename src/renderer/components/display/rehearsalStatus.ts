@@ -17,9 +17,14 @@ export const status = computed(() => {
   if (listen.hears === 'music') return { kind: 'wait', title: 'Grają, czekam na śpiew', text: 'Pieśń pojawi się na liście po kilkunastu sekundach śpiewu.' }
   return { kind: 'wait', title: 'Cisza', text: 'Czekam, aż zespół zacznie.' }
 })
-// Słowa śpiewanej zwrotki, linijka po linijce; hit — to słowo (choćby zniekształcone) słychać w ostatnich 10 s
-export const words = computed(() => {
-  const heard = listen.text.split(/\s+/).map(sounds).filter(Boolean), all = heard.join('')
+// Pierwsze słowa zwrotki (najwyżej pierwsza linijka); wielokropek, gdy to nie wszystko
+export function opening(text: string, count = 5) {
+  const all = text.trim(), start = all.split('\n')[0].split(/\s+/).slice(0, count).join(' ')
+  return start.length < all.length ? start.replace(/[,.;:!?–-]+$/, '') + '…' : start
+}
+// Zwrotka linijka po linijce; hit — to słowo (choćby zniekształcone) słychać w ostatnich 10 s
+export function markWords(verse: string, mark: boolean) {
+  const heard = mark ? listen.text.split(/\s+/).map(sounds).filter(Boolean) : [], all = heard.join('')
   const hit = (w: string) => { const s = sounds(w); return s.length >= 4 ? all.includes(s) : !!s && heard.includes(s) }
-  return (nowVerse.value?.text || '').split('\n').map(l => l.split(/\s+/).filter(Boolean).map(text => ({ text, hit: hit(text) })))
-})
+  return verse.split('\n').map(l => l.split(/\s+/).filter(Boolean).map(text => ({ text, hit: hit(text) })))
+}

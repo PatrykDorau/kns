@@ -2,6 +2,7 @@
 // Małe okienko próby: zostaje na wierzchu, gdy ktoś pracuje w aplikacji. Przeciąga się za nagłówek, dwa kliknięcia powiększają.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import VerseTip from '@/components/display/VerseTip.vue'
 import RehearsalWords from '@/components/display/RehearsalWords.vue'
 import { level as width, nowSong, status } from '@/components/display/rehearsalStatus'
 import { settings } from '@/stores'
@@ -45,7 +46,7 @@ const enlarge = () => { listen.rehearsalOpen = true }
     <div v-if="status" class="rm-body">
       <b>{{ status.title }}</b>
       <span>{{ status.text }}</span>
-      <div v-if="status.kind === 'song' && nowSong" class="rm-order" aria-label="Kolejność zwrotek"><i v-for="(v, j) in nowSong.order" :key="j" :class="{ on: j === nowSong.order.length - 1 }">{{ v.key }}</i></div>
+      <div v-if="status.kind === 'song' && nowSong" class="rm-order" aria-label="Kolejność zwrotek"><VerseTip v-for="(v, j) in nowSong.order" :key="j" :text="v.text"><i :class="{ on: j === nowSong.order.length - 1 }">{{ v.key }}</i></VerseTip></div>
       <RehearsalWords />
     </div>
   </div>

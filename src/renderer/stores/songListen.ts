@@ -204,6 +204,14 @@ function edit(change: (list: Rehearsed[]) => void) {
 const at = (list: Rehearsed[], id: string) => list.findIndex(r => r.id === id)
 export function dropRehearsed(id: string) { edit(l => { l.splice(at(l, id), 1); if (log.current === id) log.settle() }) }
 export function moveRehearsed(id: string, by: number) { edit(l => { const i = at(l, id), to = i + by; if (l[to]) [l[i], l[to]] = [l[to], l[i]] }) }
+// wstawia pieśń (także spoza zapisu) przed inną; before = null — na koniec
+export function placeRehearsed(id: string, before: string | null) {
+  if (id === before) return
+  edit(l => {
+    const i = at(l, id), r = i < 0 ? { id, order: [], times: 0 } : l.splice(i, 1)[0], to = before ? at(l, before) : -1
+    l.splice(to < 0 ? l.length : to, 0, r)
+  })
+}
 export function addRehearsed(id: string) { edit(l => { if (at(l, id) < 0) l.push({ id, order: [], times: 0 }) }) }
 export function setRehearsedOrder(id: string, order: number[]) { edit(l => { const r = l[at(l, id)]; r.order = order; r.fixed = true }) }
 export function clearRehearsal() { log = new RehearsalLog(verseTexts); settings.rehearsal = undefined }

@@ -61,10 +61,20 @@ try {
   assert.deepEqual(await a.ev('return s.settings.rehearsal.songs.map(r=>r.id)'), [RODZI, LULAJ])
   assert.match(await a.ev(`return document.querySelector('.rh-now').innerText + document.querySelector('.rh-list').innerText`), /Śpiewają teraz: zwrotka[^]*TERAZ/)
   // słowa śpiewanej zwrotki do sprawdzenia; chip pokazuje słowa, a nie usuwa
-  assert.ok(await a.ev(`u.songListen.listen.text='bóg się rodzi'; await w(100); return document.querySelectorAll('.rh-now .rw-verse span').length > 1 && document.querySelector('.rh-now .rw-heard').innerText.includes('bóg się rodzi')`))
-  const chips = await a.ev(`return $$('.rh-list .now .rh-chip:not(.rh-plus)').length`)
+  assert.ok(await a.ev(`u.songListen.listen.text='bóg się rodzi'; await w(100); return document.querySelector('.rh-now .rw-verse').innerText.includes('…') && document.querySelector('.rh-now .rw-heard').innerText.includes('bóg się rodzi')`))
+  const chips = await a.ev(`return $$('.rh-list .now .rh-chip').length`)
   await a.ev(`$$('.rh-list .now .rh-chip')[0].click(); await w(100)`)
-  assert.deepEqual(await a.ev(`return [$$('.rh-list .now .rh-chip:not(.rh-plus)').length, $$('.rh-verse p').length]`), [chips, 1])
+  assert.deepEqual(await a.ev(`return [$$('.rh-list .now .rh-chip').length, $$('.rh-verse p').length]`), [chips, 1])
+  // cała zwrotka po najechaniu
+  const tip = await a.ev(`const c=$$('.rh-list .now .vt')[0]; c.dispatchEvent(new PointerEvent('pointerenter')); await w(50); const n=$$('.vt-box span').length; c.dispatchEvent(new PointerEvent('pointerleave')); await w(50); return [n > 1, $$('.vt-box').length]`)
+  assert.deepEqual(tip, [true, 0])
+  // pieśń zaśpiewana przed włączeniem zapisu: przycisk i przeciąganie
+  const order = () => a.ev('return s.settings.rehearsal.songs.map(r=>r.id)')
+  await a.ev(`$$('button').find(b=>b.ariaLabel?.startsWith('Na początek')).click(); await w(100)`)
+  assert.deepEqual(await order(), [ZORZE, RODZI, LULAJ])
+  await a.ev(`const L=()=>$$('.rh-list li[draggable]'), dt=new DataTransfer(), r=L()[2].getBoundingClientRect(), f=(t,n)=>t.dispatchEvent(new DragEvent(n,{bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.x+9,clientY:r.bottom-3})); f(L()[0],'dragstart'); await w(50); f(L()[2],'dragover'); await w(50); f(L()[2],'drop'); await w(100)`)
+  assert.deepEqual(await order(), [RODZI, LULAJ, ZORZE])
+  await a.ev(`u.songListen.dropRehearsed('${ZORZE}'); await w(50)`)
   // małe okienko: przeciąganie, granice ekranu, powiększenie; zapis trwa dalej
   await a.ev(`$$('.iconbtn').find(b=>b.ariaLabel==='Zmniejsz do okienka').click(); await w(200)`)
   const box = () => a.ev(`const r=document.querySelector('.rm').getBoundingClientRect(); return { x: r.x, y: r.y, inside: r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }`)
