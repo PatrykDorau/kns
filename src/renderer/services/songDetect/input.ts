@@ -2,7 +2,7 @@
 // Osobno od dźwięku transmisji (services/studio/audio.ts) — Windows pozwala obu słuchać tego samego urządzenia.
 const RATE = 16000
 const WORKLET = `class Tap extends AudioWorkletProcessor {
-  constructor() { super(); this.buf = new Int16Array(3200); this.n = 0 }
+  constructor() { super(); this.buf = new Int16Array(1600); this.n = 0 }
   process(inputs) {
     const ch = inputs[0]
     if (!ch.length) return true
@@ -10,7 +10,7 @@ const WORKLET = `class Tap extends AudioWorkletProcessor {
       let v = 0
       for (const c of ch) v += c[i]
       this.buf[this.n++] = Math.max(-1, Math.min(1, v / ch.length)) * 32767
-      if (this.n === this.buf.length) { this.port.postMessage(this.buf.buffer, [this.buf.buffer]); this.buf = new Int16Array(3200); this.n = 0 }
+      if (this.n === this.buf.length) { this.port.postMessage(this.buf.buffer, [this.buf.buffer]); this.buf = new Int16Array(1600); this.n = 0 }
     }
     return true
   }
@@ -26,7 +26,7 @@ export const dbOf = (pcm: Int16Array) => {
 }
 
 export interface Tap { last: (sec: number) => Int16Array | null, stop: () => void }
-// level — poziom co 0,2 s; ended — urządzenie zniknęło (wyjęty kabel)
+// level — poziom co 0,1 s; ended — urządzenie zniknęło (wyjęty kabel)
 export async function openInput(label: string, keepSec: number, level: (db: number) => void, ended: () => void): Promise<Tap> {
   const dev = (await inputs()).find(d => d.label === label)
   if (!dev) throw new Error('nie ma teraz wejścia „' + label + '”')
@@ -40,7 +40,7 @@ export async function openInput(label: string, keepSec: number, level: (db: numb
     tap.port.onmessage = e => {
       const b = new Int16Array(e.data)
       blocks.push(b)
-      if (blocks.length > keepSec * 5) blocks.shift()
+      if (blocks.length > keepSec * 10) blocks.shift()
       level(dbOf(b))
     }
     ac.createMediaStreamSource(stream).connect(tap)
@@ -50,10 +50,10 @@ export async function openInput(label: string, keepSec: number, level: (db: numb
   return {
     stop,
     last(sec) {
-      const n = Math.round(sec * 5)
+      const n = Math.round(sec * 10)
       if (blocks.length < n) return null
-      const out = new Int16Array(n * 3200)
-      blocks.slice(-n).forEach((b, i) => out.set(b, i * 3200))
+      const out = new Int16Array(n * 1600)
+      blocks.slice(-n).forEach((b, i) => out.set(b, i * 1600))
       return out
     },
   }

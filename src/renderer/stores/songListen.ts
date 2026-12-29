@@ -5,15 +5,18 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { buildIndex, type SongIndex } from '@/services/songDetect/match'
 import { dbOf, openInput, type Tap } from '@/services/songDetect/input'
-import { SongTracker, applyRehearsal, mayShow, nextOnList } from '@/services/songDetect/tracker'
+import { quickIndex, type QuickIndex } from '@/services/songDetect/quick'
+import { SongTracker, applyRehearsal, mayShow, nextOnList, type Hint } from '@/services/songDetect/tracker'
 import { flash, goLive } from './display'
 import { serviceList } from './lists'
 import { find, label, liveItem, slidesOf } from './live'
 import { api, frozen, hidden, liveId, output, previewIndex, selectedId, settings, songIndex, songs, tab, textPopup, uid } from './state'
 
-const CHUNK_S = 12 // tyle ostatnich sekund rozpoznajemy naraz (najwyżej 15 — tyle liczy koder, -ac w src/main/whisper.ts)
-const HOP_MS = 3000 // tak często; na wolniejszym komputerze rzadziej: liczenie zajmuje najwyżej połowę czasu
-const LATE_MS = 6000 // dłuższe liczenie — podpowiedzi będą wyraźnie spóźnione
+const CHUNK_S = 4 // tyle ostatnich sekund rozpoznajemy naraz: krótko, bo wstęp grany bez śpiewu zagłusza pierwsze słowa
+const AGAIN_S = 3 // po przerwanym liczeniu (model się zapętlił) — inny kawałek, żeby nie zapętlił się na tym samym
+const HOP_MS = 1000 // tak często, gdy ktoś mówi albo śpiewa pieśń z rzutnika; na wolniejszym komputerze rzadziej (liczenie zajmuje najwyżej połowę czasu)
+const REST_MS = 60 // a w czasie wstępu — niemal bez przerwy, żeby złapać pierwsze słowo
+const LATE_MS = 3000 // dłuższe liczenie — podpowiedzi będą wyraźnie spóźnione
 const QUIET_DB = -50 // ciszej — nikt nie śpiewa, nie ma czego rozpoznawać
 
 export const listen = reactive({
@@ -23,7 +26,7 @@ export const listen = reactive({
   db: -100,
   slow: false, // komputer nie nadąża z rozpoznawaniem
   text: '', // ostatnio usłyszane słowa (tylko na ekranie)
-  hint: null as { id: string, verse: number, other?: string } | null,
+  hint: null as Hint | null,
   rehearsing: false,
   pct: -1, // pobieranie modelu
   info: null as { program: boolean, models: Record<string, boolean>, running: boolean } | null,
@@ -36,8 +39,9 @@ export const listenOther = computed(() => (listenHint.value && listen.hint?.othe
 export const rehearsal = computed(() => (settings.rehearsal?.songs || []).map(id => find(id)).filter(Boolean))
 
 const tracker = new SongTracker()
-let tap: Tap | null = null, timer = 0, retry = 0, busy = false, run = 0, late = 0
+let tap: Tap | null = null, timer = 0, retry = 0, busy = false, again = false, run = 0, late = 0
 let index: SongIndex | null = null, dirty = true
+let quick: QuickIndex = [], quickFor = ''
 let manualAt = -Infinity, ours = false, lastSong: string | null = null
 
 export async function refreshListen() { listen.info = (await api.whisperInfo?.()) || null }
@@ -79,7 +83,7 @@ function loop(mine: number, took = 0) {
     const t = performance.now()
     await hear()
     if (mine === run) loop(mine, performance.now() - t)
-  }, Math.max(HOP_MS - took, took))
+  }, took && tracker.eager(Date.now()) ? Math.max(REST_MS, took * 0.15) : Math.max(HOP_MS - took, took))
 }
 function shut() { run++; clearTimeout(timer); clearTimeout(retry); tap?.stop(); tap = null; tracker.reset(); listen.hint = null; listen.db = -100; listen.text = '' }
 function fail(msg: string) { shut(); listen.on = false; listen.rehearsing = false; listen.state = 'error'; listen.error = msg; api.whisperStop?.() }
@@ -96,7 +100,7 @@ export function reopenListen() { if (listen.on) { shut(); open() } }
 const listed = () => serviceList.value.map(e => e.song.id)
 async function hear() {
   if (busy) return // poprzedni fragment jeszcze się liczy — ten pomijamy
-  const pcm = tap?.last(CHUNK_S)
+  const pcm = tap?.last(again ? AGAIN_S : CHUNK_S)
   if (!pcm) return
   const mine = run
   busy = true
@@ -107,6 +111,7 @@ async function hear() {
       if (mine !== run) return
       if (r.error) { lost(r.error); return }
       text = r.text || ''
+      again = !!r.cut && !again
       late = (r.ms || 0) > LATE_MS ? late + 1 : 0 // pojedynczy długi fragment się zdarza (sama gra) — ostrzegamy po trzech z rzędu
       listen.slow = late >= 3
     }
@@ -116,18 +121,20 @@ async function hear() {
 }
 // Usłyszany fragment → podpowiedź, zapis próby albo samodzielne włączenie. (Testy podają tekst wprost.)
 export function heard(text: string, at = Date.now()) {
-  if (dirty || !index) { index = buildIndex(songs.value); dirty = false }
+  if (dirty || !index) { index = buildIndex(songs.value); dirty = false; quickFor = '' }
   const service = listed()
   const live = listen.rehearsing ? null : liveItem.value?.type === 'song' ? liveId.value : null
-  const m = tracker.push(text, at, index, { service, liveId: live, next: listen.rehearsing ? null : nextOnList(service, lastSong) })
-  listen.hint = m ? { id: m.id, verse: m.verse, other: m.other } : null
-  if (!m) return
+  const near = [...new Set([...service, ...(live ? [live] : [])])]
+  if (quickFor !== near.join()) { quickFor = near.join(); quick = quickIndex(songs.value.filter(s => near.includes(s.id))) }
+  const m = tracker.push(text, at, index, { service, liveId: live, next: listen.rehearsing ? null : nextOnList(service, lastSong), quick })
+  listen.hint = m ? { ...m } : null
+  if (!m || (listen.rehearsing && m.soft)) return
   if (listen.rehearsing) {
     const r = settings.rehearsal
     if (r && !r.songs.includes(m.id)) r.songs.push(m.id)
     return
   }
-  if (mayShow({ on: !!settings.listenAuto, listed: service.includes(m.id) && !m.other, output: output.value.open, hidden: hidden.value, frozen: frozen.value, editing: !!textPopup.value, liveType: liveItem.value?.type || null, sinceManual: at - manualAt })) show(true)
+  if (mayShow({ on: !!settings.listenAuto, listed: service.includes(m.id) && !m.other && !m.soft, output: output.value.open, hidden: hidden.value, frozen: frozen.value, editing: !!textPopup.value, liveType: liveItem.value?.type || null, sinceManual: at - manualAt })) show(true)
 }
 async function show(auto: boolean, id = listen.hint?.id) {
   const h = listen.hint, song = h && find(id)

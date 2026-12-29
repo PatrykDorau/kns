@@ -96,8 +96,7 @@ async function launch(m: WhisperModel): Promise<string> {
   sweep()
   port = await freePort()
   if (mine !== turn) return 'Zatrzymano.'
-  // -ac 768: koder liczy 15 s zamiast 30 (fragment ma 12 s) — ponad dwa razy szybciej przy tej samej jakości (zmierzone na nagraniach pieśni)
-  const p = spawn(exe(), ['-m', modelFile(m), '-l', 'pl', '-t', String(threads()), '--host', '127.0.0.1', '--port', String(port), '-ng', '-nt', '-sns', '-nf', '-mc', '0', '-ac', '768'], { cwd: path.dirname(exe()), windowsHide: true, stdio: 'ignore' })
+  const p = spawn(exe(), ['-m', modelFile(m), '-l', 'pl', '-t', String(threads()), '--host', '127.0.0.1', '--port', String(port), '-ng', '-nt', '-sns', '-nf', '-mc', '0'], { cwd: path.dirname(exe()), windowsHide: true, stdio: 'ignore' })
   proc = p
   let dead = false
   const gone = () => { dead = true; if (proc === p) { proc = null; ready = '' } }
@@ -106,7 +105,7 @@ async function launch(m: WhisperModel): Promise<string> {
   if (p.pid) try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* zostaje zwykły */ }
   // wczytanie modelu z dysku trwa kilka sekund
   for (let i = 0; i < 240 && !dead && mine === turn; i++) {
-    try { await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1000) }); ready = m; return '' } catch { await new Promise(r => setTimeout(r, 250)) }
+    try { await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1000) }); ready = m; usual = []; return '' } catch { await new Promise(r => setTimeout(r, 250)) }
   }
   if (mine !== turn) return 'Zatrzymano.'
   if (!dead) p.kill()
@@ -130,16 +129,29 @@ function wav(pcm: Buffer) {
   h.writeUInt32LE(16000, 24); h.writeUInt32LE(32000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40)
   return Buffer.concat([h, pcm])
 }
-// Fragment dźwięku (16 kHz, mono, 16 bitów) → tekst.
-export async function whisperHear(pcm: Uint8Array): Promise<{ text?: string, ms?: number, error?: string }> {
+// Przy samej grze model potrafi „zmyślać” długie zdania kilka sekund i przegapić wejście wokalu. Takie liczenie przerywamy: limit to
+// dwukrotność typowego czasu na tym komputerze (przerwane podnosi limit, więc na wolnym sprzęcie sam się dopasuje).
+let usual: number[] = []
+const limit = () => (usual.length < 3 ? 15000 : Math.min(15000, Math.max(500, 2 * [...usual].sort((a, b) => a - b)[usual.length >> 1])))
+const took = (ms: number) => { usual = [...usual.slice(-14), ms] }
+
+// Fragment dźwięku (16 kHz, mono, 16 bitów) → tekst (pusty, gdy liczenie przerwano).
+export async function whisperHear(pcm: Uint8Array): Promise<{ text?: string, cut?: boolean, ms?: number, error?: string }> {
   if (!ready || !proc) return { error: 'Rozpoznawanie nie działa.' }
   const t0 = Date.now(), form = new FormData()
   form.append('file', new Blob([new Uint8Array(wav(Buffer.from(pcm)))]), 'dzwiek.wav')
   form.append('response_format', 'json'); form.append('language', 'pl'); form.append('temperature', '0')
+  // koder liczy tylko tyle, ile trwa fragment (50 kroków na sekundę), a nie zawsze 30 s — kilka razy szybciej. Zapas 100 kroków
+  // jest potrzebny: bez niego model zapętla się na powtórzeniach (zmierzone na nagraniach pieśni).
+  form.append('audio_ctx', String(Math.min(1500, Math.ceil(pcm.length / 32000 * 50) + 100)))
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(60000) })
+    const res = await fetch(`http://127.0.0.1:${port}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(limit()) })
     const r: any = await res.json()
+    took(Date.now() - t0)
     if (typeof r.text !== 'string') return { error: 'Rozpoznawanie: ' + (r.error || res.status) }
     return { text: r.text, ms: Date.now() - t0 }
-  } catch (e) { return { error: 'Rozpoznawanie przerwane: ' + (e as Error).message } }
+  } catch (e) {
+    if ((e as Error).name === 'TimeoutError' && proc && Date.now() - t0 < 14000) { took(Date.now() - t0); return { text: '', cut: true, ms: Date.now() - t0 } }
+    return { error: 'Rozpoznawanie przerwane: ' + (e as Error).message }
+  }
 }

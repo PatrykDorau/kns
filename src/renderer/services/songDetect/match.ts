@@ -32,19 +32,23 @@ export const words = (s: string): string[] => fold(s).match(/[a-z]+/g) || []
 const GHOST = /napisy (stworzone|wykonane|przez|by)[^.\n]*|amara\.?\s?org|dzi[eę]kuj[eę] (bardzo )?za (uwag[eę]|ogl[aą]danie|obejrzenie)[^.\n]*|zapraszam na kolejn[^.\n]*|(sub|za)skrybuj[^.\n]*/gi
 export const cleanHeard = (s: string) => s.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪/g, ' ').replace(GHOST, ' ')
 
-function entry(song: SongLike): Entry {
-  const out: string[] = [], verse: number[] = [], seen = new Set<string>()
-  // tak samo jak parseSong w stores/live.ts: pusta linia rozdziela zwrotki, na początku bywa skrót „[R]”
-  const list = (song.text || '').split(/\n[ \t]*\n/).map(v => v.trim().replace(/^\[([^\]\s]{1,3})\][ \t]*/, '').trim()).filter(Boolean)
-  list.forEach((v, i) => {
+// Linijki do śpiewania z numerem zwrotki — tak samo jak parseSong w stores/live.ts: pusta linia rozdziela zwrotki, na początku bywa
+// skrót „[R]”. Bez „x2”, „Ref.” i powtórzonych linijek (refren liczy się raz).
+export function lines(text: string): { text: string, verse: number }[] {
+  const seen = new Set<string>(), out: { text: string, verse: number }[] = []
+  const list = (text || '').split(/\n[ \t]*\n/).map(v => v.trim().replace(/^\[([^\]\s]{1,3})\][ \t]*/, '').trim()).filter(Boolean)
+  list.forEach((v, verse) => {
     for (const line of v.split('\n')) {
-      const w = words(line.replace(/\(?\b(x\s?\d+|\d+\s?x)\b\)?|^\s*ref(ren)?\s*[.:]/gi, ' '))
-      const key = w.join(' ')
-      if (!key || seen.has(key)) continue // powtórzony refren liczy się raz
-      seen.add(key)
-      for (const x of w) { out.push(x); verse.push(i) }
+      const text = line.replace(/\(?\b(x\s?\d+|\d+\s?x)\b\)?|^\s*ref(ren)?\s*[.:]/gi, ' '), key = words(text).join(' ')
+      if (!key || seen.has(key)) continue
+      seen.add(key); out.push({ text, verse })
     }
   })
+  return out
+}
+function entry(song: SongLike): Entry {
+  const out: string[] = [], verse: number[] = []
+  for (const l of lines(song.text)) for (const x of words(l.text)) { out.push(x); verse.push(l.verse) }
   return { id: song.id, words: out, verse, set: new Set(out) }
 }
 

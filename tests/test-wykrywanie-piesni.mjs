@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { buildIndex, matchSong, words } from '../src/renderer/services/songDetect/match.ts'
+import { quickIndex, quickMatch } from '../src/renderer/services/songDetect/quick.ts'
 import { SongTracker, applyRehearsal, mayShow, nextOnList } from '../src/renderer/services/songDetect/tracker.ts'
 
 const base = JSON.parse(fs.readFileSync(new URL('../przyklady/baza-piesni.json', import.meta.url), 'utf8')).songs
@@ -115,6 +116,29 @@ test('automat: tylko z listy, przy włączonym rzutniku i bez niedawnej ręcznej
   const ok = { on: true, listed: true, output: true, hidden: false, frozen: false, editing: false, liveType: 'song', sinceManual: 60000 }
   assert.equal(mayShow(ok), true)
   for (const x of [{ on: false }, { listed: false }, { output: false }, { hidden: true }, { frozen: true }, { editing: true }, { liveType: 'video' }, { liveType: 'web' }, { sinceManual: 5000 }]) assert.equal(mayShow({ ...ok, ...x }), false, JSON.stringify(x))
+})
+const LIST = [ZORZE, RODZI, 'brzeg', 'gora'], qx = quickIndex(songs.filter(s => LIST.includes(s.id)))
+const quick = (text, more) => quickMatch(qx, text, more)?.id ?? null
+test('następna z listy: wystarczy jedno–dwa pierwsze słowa, także zniekształcone', () => {
+  assert.equal(quick('Stoje dziś', { next: 'brzeg' }), 'brzeg')
+  assert.equal(quick('wchodze dzi na', { next: 'gora' }), 'gora')
+  assert.equal(quick('Buk się', { next: RODZI }), RODZI)
+  assert.equal(quick('Stoje dziś', { next: 'gora' }), null, 'inna niż następna potrzebuje więcej')
+  assert.equal(quick('stoję dziś nad brzegiem', { next: 'gora' }), 'brzeg', 'zmieniona kolejność')
+})
+test('następna z listy zaczęta od innej zwrotki', () => assert.equal(quickMatch(qx, 'kiedy wiatr rozwiewa', { next: 'brzeg' })?.verse, 2))
+test('szybkie rozpoznanie: mowa i zmyślenia modelu nic nie dają', () => {
+  for (const next of LIST) for (const s of [...SPEECH, '', 'Muzyka', 'To jest...', 'Dzień dobry.', 'W tym odcinku...', 'Dziękuję.', 'Bóg', 'O']) assert.equal(quick(s, { next }), null, s)
+})
+test('po wstępie od razu, po mowie albo w trakcie pieśni dopiero po potwierdzeniu', () => {
+  const run = (before, liveId = null) => {
+    const t = new SongTracker(), ctx = { service: LIST, liveId, next: 'brzeg', quick: qx }
+    before.forEach((s, i) => t.push(s, i * 1000, ix, ctx))
+    return [0, 1].map(i => t.push('stoję dziś', (before.length + i) * 1000, ix, ctx)).map(h => h && [h.id, !!h.soft])
+  }
+  assert.deepEqual(run(['', 'Muzyka', '', 'To jest...', '']), [['brzeg', false], ['brzeg', false]])
+  assert.deepEqual(run(Array(6).fill('i dlatego chciałbym wam dzisiaj opowiedzieć o tym')), [['brzeg', true], ['brzeg', false]])
+  assert.deepEqual(run(Array(4).fill('kiedy ranne wstają zorze'), ZORZE), [['brzeg', true], ['brzeg', false]])
 })
 test('kolejność z próby', () => {
   const list = [{ key: 'a', songId: '1', order: [0, 1, 0] }, { key: 'b', songId: '2' }, { key: 'c', songId: '3' }]
