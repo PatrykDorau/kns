@@ -77,9 +77,23 @@ const freePort = () => new Promise<number>((res, rej) => {
 // Połowa rdzeni, najwyżej 6 — reszta zostaje dla rzutnika i transmisji.
 const threads = () => Math.max(2, Math.min(6, Math.floor(os.cpus().length / 2)))
 
+// Po nagłym zamknięciu aplikacji (zawieszenie, Menedżer zadań) program zostałby w tle — następny start go kończy.
+// Numer procesu mógł dostać już kto inny, więc najpierw sprawdzamy, że to nadal whisper-server.
+const pidFile = () => path.join(dir(), 'serwer.pid')
+function sweep() {
+  try {
+    const pid = parseInt(fs.readFileSync(pidFile(), 'utf8'), 10)
+    fs.rmSync(pidFile(), { force: true })
+    if (!pid) return
+    const r = spawnSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tasklist.exe'), ['/FI', 'PID eq ' + pid, '/FI', 'IMAGENAME eq whisper-server.exe', '/NH', '/FO', 'CSV'], { windowsHide: true, encoding: 'utf8' })
+    if (r.stdout?.includes('whisper-server.exe')) process.kill(pid)
+  } catch { /* nie ma po czym sprzątać */ }
+}
+
 async function launch(m: WhisperModel): Promise<string> {
   if (!fs.existsSync(exe()) || !fs.existsSync(modelFile(m))) return 'Brak modelu rozpoznawania — pobierz go w ustawieniach.'
   const mine = ++turn
+  sweep()
   port = await freePort()
   if (mine !== turn) return 'Zatrzymano.'
   // -ac 768: koder liczy 15 s zamiast 30 (fragment ma 12 s) — ponad dwa razy szybciej przy tej samej jakości (zmierzone na nagraniach pieśni)
@@ -88,6 +102,7 @@ async function launch(m: WhisperModel): Promise<string> {
   let dead = false
   const gone = () => { dead = true; if (proc === p) { proc = null; ready = '' } }
   p.on('error', gone); p.on('exit', gone)
+  if (p.pid) fs.promises.writeFile(pidFile(), String(p.pid)).catch(() => {})
   if (p.pid) try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* zostaje zwykły */ }
   // wczytanie modelu z dysku trwa kilka sekund
   for (let i = 0; i < 240 && !dead && mine === turn; i++) {

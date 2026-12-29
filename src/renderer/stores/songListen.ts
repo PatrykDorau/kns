@@ -34,7 +34,7 @@ export const listenHint = computed(() => (listen.hint && !listen.rehearsing ? fi
 export const rehearsal = computed(() => (settings.rehearsal?.songs || []).map(id => find(id)).filter(Boolean))
 
 const tracker = new SongTracker()
-let tap: Tap | null = null, timer = 0, retry = 0, busy = false, run = 0
+let tap: Tap | null = null, timer = 0, retry = 0, busy = false, run = 0, late = 0
 let index: SongIndex | null = null, dirty = true
 let manualAt = -Infinity, ours = false, lastSong: string | null = null
 
@@ -68,7 +68,7 @@ async function open() {
     if (mine !== run) { t.stop(); return }
     tap = t
   } catch (e) { if (mine === run) lost('Nie mogę otworzyć dźwięku: ' + (e?.message || e)); return }
-  tracker.reset(); listen.hint = null; listen.slow = false; listen.state = 'on'
+  tracker.reset(); listen.hint = null; listen.slow = false; late = 0; listen.state = 'on'
   clearInterval(timer)
   timer = window.setInterval(hear, HOP_MS)
 }
@@ -86,7 +86,7 @@ export function reopenListen() { if (listen.on) { shut(); open() } }
 
 const listed = () => serviceList.value.map(e => e.song.id)
 async function hear() {
-  if (busy) { listen.slow = true; return }
+  if (busy) return // poprzedni fragment jeszcze się liczy — ten pomijamy
   const pcm = tap?.last(CHUNK_S)
   if (!pcm) return
   const mine = run
@@ -98,7 +98,8 @@ async function hear() {
       if (mine !== run) return
       if (r.error) { lost(r.error); return }
       text = r.text || ''
-      listen.slow = (r.ms || 0) > HOP_MS
+      late = (r.ms || 0) > HOP_MS ? late + 1 : 0 // pojedynczy długi fragment się zdarza (sama gra) — ostrzegamy po trzech z rzędu
+      listen.slow = late >= 3
     }
     listen.text = text.trim()
     heard(text)
