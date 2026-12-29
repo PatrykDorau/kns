@@ -25,7 +25,7 @@ export class SongTracker {
       this.times = m.id === this.last ? this.times + 1 : 1
       this.last = m.id
       const waits = at - (this.dismissed.get(m.id) ?? -Infinity) < DISMISS_MS
-      if (m.id === ctx.liveId || waits) this.hint = null
+      if (m.id === ctx.liveId || (m.other && m.other === ctx.liveId) || waits) this.hint = null
       else if (m.sure || this.times >= CONFIRM) { this.hint = m; this.seenAt = at }
     } else { this.last = ''; this.times = 0 }
     if (this.hint && (this.hint.id === ctx.liveId || at - this.seenAt > FORGET_MS)) this.hint = null
@@ -39,7 +39,7 @@ export class SongTracker {
 /* ---------- samodzielne włączanie ---------- */
 export interface AutoState {
   on: boolean // włącznik „Włączaj sama”
-  listed: boolean // pieśń jest na liście na to nabożeństwo
+  listed: boolean // pieśń jest na liście na to nabożeństwo (i tylko ona pasuje)
   output: boolean // rzutnik wyświetla
   hidden: boolean, frozen: boolean, editing: boolean
   liveType: string | null // co jest na rzutniku

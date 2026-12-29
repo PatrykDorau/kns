@@ -46,6 +46,15 @@ test('wspólny refren: rozstrzyga lista na nabożeństwo', () => {
   assert.equal(id(REF, ['gora', 'brzeg']), null)
 })
 test('lista ma pierwszeństwo, ale nie zasłania pieśni spoza listy', () => assert.equal(id('stoję dziś nad brzegiem rzeki i wyglądam światła dnia woda niesie dawne lęki', ['gora', ZORZE]), 'brzeg'))
+test('prawie ta sama pieśń pod innym tytułem: obie do wyboru, a z listy tylko ta z listy', () => {
+  const twice = buildIndex([...songs, { id: 'inaczej', title: 'Wchodzę na górę', text: songs.find(s => s.id === 'gora').text.replace('blask', 'świt') }])
+  const t = 'wchodzę dziś na stromą górę kamień rani stopy me lecz twe słowo jest jak skrzydło'
+  const m = matchSong(twice, t)
+  assert.deepEqual([m.id, m.other].sort(), ['gora', 'inaczej'])
+  assert.deepEqual([matchSong(twice, t, ['inaczej', ZORZE])].map(x => [x.id, x.other]), [['inaczej', undefined]])
+  const k = new SongTracker()
+  for (let i = 0; i < 3; i++) assert.equal(k.push(t, i * 3000, twice, { service: [], liveId: m.other }), null, 'na rzutniku jest już jej druga wersja')
+})
 test('ta sama pieśń dwa razy w bazie: ta z listy', () => {
   const t = 'lulajże jezuniu moja perełko lulaj ulubione me pieścidełko zamknijże znużone płaczem powieczki'
   assert.ok([LULAJ, 'blizniak'].includes(id(t)))

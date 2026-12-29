@@ -10,16 +10,18 @@ export interface Match {
   verse: number // zwrotka w tekście pieśni (od 0), w której kończy się to, co usłyszano
   cover: number // jaka część usłyszanych słów pasuje do pieśni (0…1, ważona)
   words: number // ile różnych słów pieśni rozpoznano
-  sure: boolean // bardzo pewne — wystarczy jeden odsłuch
+  sure: boolean // pewne — wystarczy jeden odsłuch
+  other?: string // prawie ten sam tekst jest w bazie drugi raz (inny tytuł, wersja krótka) — wybiera człowiek
 }
 
-interface Entry { id: string, words: string[], verse: number[], same: string }
+interface Entry { id: string, words: string[], verse: number[], set: Set<string> }
 export interface SongIndex { songs: Entry[], weight: Map<string, number>, byWord: Map<string, number[]>, byLen: Map<number, string[]>, unknown: number }
 
 const MIN_WORDS = 5 // tyle różnych słów pieśni trzeba usłyszeć
 const RUN = 3 // krótsze ciągi zgodnych słów to przypadek
 const COVER = { next: 0.34, service: 0.42, base: 0.55 } // najmniejsza zgodność: następna na liście / z listy nabożeństwa / z całej bazy
 const RIVAL = 0.8 // druga pieśń musi być wyraźnie słabsza (jej wynik najwyżej tyle części wyniku pierwszej)
+const TWIN = 0.8 // tyle wspólnych słów (krótszej z dwóch) — ta sama pieśń zapisana dwa razy
 const SHORTLIST = 25
 
 // „Rz” i „ż”, „ch” i „h” brzmią tak samo — rozpoznawanie myli je najczęściej.
@@ -43,7 +45,7 @@ function entry(song: SongLike): Entry {
       for (const x of w) { out.push(x); verse.push(i) }
     }
   })
-  return { id: song.id, words: out, verse, same: out.join(' ') }
+  return { id: song.id, words: out, verse, set: new Set(out) }
 }
 
 export function buildIndex(songs: SongLike[]): SongIndex {
@@ -117,6 +119,11 @@ function bestRun(heard: string[], sim: Map<string, number>[], used: boolean[], e
   return { score: top, pairs: pairs.reverse() }
 }
 
+function twins(a: Entry, b: Entry) {
+  let n = 0
+  for (const w of a.set) if (b.set.has(w)) n++
+  return n >= TWIN * Math.min(a.set.size, b.set.size)
+}
 interface Scored { e: Entry, value: number, cover: number, words: number, verse: number }
 function score(e: Entry, heard: string[], sim: Map<string, number>[], heavy: number[], total: number, ix: SongIndex): Scored {
   const used = heard.map(() => false), hit = new Set<string>()
@@ -172,8 +179,11 @@ export function matchSong(ix: SongIndex, text: string, service: Iterable<string>
   const best = now || after || near(all.find(s => on.has(s.e.id))) || all[0]
   const mine = on.has(best.e.id)
   if (best.words < MIN_WORDS || best.cover < (best === after ? COVER.next : mine ? COVER.service : COVER.base)) return null
-  // rywale: ta sama treść pod innym numerem to nie rywal; dla pieśni z listy liczą się tylko inne z listy
-  const rival = best === now || best === after ? null : all.find(s => s !== best && s.e.same !== best.e.same && (!mine || on.has(s.e.id)))
-  if (rival && rival.value > best.value * RIVAL) return null
-  return { id: best.e.id, verse: best.verse, cover: best.cover, words: best.words, sure: best.words >= 10 && best.cover >= 0.7 }
+  // rywale: prawie ta sama treść pod innym tytułem to nie rywal, tylko druga propozycja; dla pieśni z listy liczą się tylko inne z listy
+  const rivals = best === now || best === after ? [] : all.filter(s => s !== best && s.value > best.value * RIVAL && (!mine || on.has(s.e.id)))
+  if (rivals.some(s => !twins(s.e, best.e))) return null
+  const need = mine ? { words: 6, cover: 0.55 } : { words: 10, cover: 0.7 }
+  // dwie wersje zawsze w tej samej kolejności — podpowiedź nie przeskakuje między nimi
+  const [first, second] = [best, ...rivals.slice(0, 1)].sort((a, b) => ix.songs.indexOf(a.e) - ix.songs.indexOf(b.e))
+  return { id: first.e.id, verse: first.verse, cover: best.cover, words: best.words, sure: best.words >= need.words && best.cover >= need.cover, ...(second && { other: second.e.id }) }
 }

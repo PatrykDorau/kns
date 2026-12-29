@@ -12,7 +12,8 @@ import { find, label, liveItem, slidesOf } from './live'
 import { api, frozen, hidden, liveId, output, previewIndex, selectedId, settings, songIndex, songs, tab, textPopup, uid } from './state'
 
 const CHUNK_S = 12 // tyle ostatnich sekund rozpoznajemy naraz (najwyżej 15 — tyle liczy koder, -ac w src/main/whisper.ts)
-const HOP_MS = 6000 // tak często
+const HOP_MS = 3000 // tak często; na wolniejszym komputerze rzadziej: liczenie zajmuje najwyżej połowę czasu
+const LATE_MS = 6000 // dłuższe liczenie — podpowiedzi będą wyraźnie spóźnione
 const QUIET_DB = -50 // ciszej — nikt nie śpiewa, nie ma czego rozpoznawać
 
 export const listen = reactive({
@@ -22,7 +23,7 @@ export const listen = reactive({
   db: -100,
   slow: false, // komputer nie nadąża z rozpoznawaniem
   text: '', // ostatnio usłyszane słowa (tylko na ekranie)
-  hint: null as { id: string, verse: number } | null,
+  hint: null as { id: string, verse: number, other?: string } | null,
   rehearsing: false,
   pct: -1, // pobieranie modelu
   info: null as { program: boolean, models: Record<string, boolean>, running: boolean } | null,
@@ -31,6 +32,7 @@ export const listenModel = computed(() => (settings.listenModel === 'turbo' ? 't
 export const listenReady = computed(() => !!listen.info?.program && !!listen.info.models[listenModel.value])
 export const listenInput = computed(() => settings.listenInput || settings.studioAudio || '')
 export const listenHint = computed(() => (listen.hint && !listen.rehearsing ? find(listen.hint.id) : null))
+export const listenOther = computed(() => (listenHint.value && listen.hint?.other ? find(listen.hint.other) : null))
 export const rehearsal = computed(() => (settings.rehearsal?.songs || []).map(id => find(id)).filter(Boolean))
 
 const tracker = new SongTracker()
@@ -69,10 +71,17 @@ async function open() {
     tap = t
   } catch (e) { if (mine === run) lost('Nie mogę otworzyć dźwięku: ' + (e?.message || e)); return }
   tracker.reset(); listen.hint = null; listen.slow = false; late = 0; listen.state = 'on'
-  clearInterval(timer)
-  timer = window.setInterval(hear, HOP_MS)
+  loop(mine)
 }
-function shut() { run++; clearInterval(timer); clearTimeout(retry); tap?.stop(); tap = null; tracker.reset(); listen.hint = null; listen.db = -100; listen.text = '' }
+function loop(mine: number, took = 0) {
+  clearTimeout(timer)
+  timer = window.setTimeout(async () => {
+    const t = performance.now()
+    await hear()
+    if (mine === run) loop(mine, performance.now() - t)
+  }, Math.max(HOP_MS - took, took))
+}
+function shut() { run++; clearTimeout(timer); clearTimeout(retry); tap?.stop(); tap = null; tracker.reset(); listen.hint = null; listen.db = -100; listen.text = '' }
 function fail(msg: string) { shut(); listen.on = false; listen.rehearsing = false; listen.state = 'error'; listen.error = msg; api.whisperStop?.() }
 // kabel wypadł: nasłuch zostaje włączony i sam wraca, gdy to samo wejście znowu się pojawi (nigdy inne)
 function lost(msg: string) { shut(); listen.state = 'error'; listen.error = msg; retry = window.setTimeout(() => { if (listen.on) open() }, 3000) }
@@ -98,7 +107,7 @@ async function hear() {
       if (mine !== run) return
       if (r.error) { lost(r.error); return }
       text = r.text || ''
-      late = (r.ms || 0) > HOP_MS ? late + 1 : 0 // pojedynczy długi fragment się zdarza (sama gra) — ostrzegamy po trzech z rzędu
+      late = (r.ms || 0) > LATE_MS ? late + 1 : 0 // pojedynczy długi fragment się zdarza (sama gra) — ostrzegamy po trzech z rzędu
       listen.slow = late >= 3
     }
     listen.text = text.trim()
@@ -111,17 +120,17 @@ export function heard(text: string, at = Date.now()) {
   const service = listed()
   const live = listen.rehearsing ? null : liveItem.value?.type === 'song' ? liveId.value : null
   const m = tracker.push(text, at, index, { service, liveId: live, next: listen.rehearsing ? null : nextOnList(service, lastSong) })
-  listen.hint = m ? { id: m.id, verse: m.verse } : null
+  listen.hint = m ? { id: m.id, verse: m.verse, other: m.other } : null
   if (!m) return
   if (listen.rehearsing) {
     const r = settings.rehearsal
     if (r && !r.songs.includes(m.id)) r.songs.push(m.id)
     return
   }
-  if (mayShow({ on: !!settings.listenAuto, listed: service.includes(m.id), output: output.value.open, hidden: hidden.value, frozen: frozen.value, editing: !!textPopup.value, liveType: liveItem.value?.type || null, sinceManual: at - manualAt })) show(true)
+  if (mayShow({ on: !!settings.listenAuto, listed: service.includes(m.id) && !m.other, output: output.value.open, hidden: hidden.value, frozen: frozen.value, editing: !!textPopup.value, liveType: liveItem.value?.type || null, sinceManual: at - manualAt })) show(true)
 }
-async function show(auto: boolean) {
-  const h = listen.hint, song = h && find(h.id)
+async function show(auto: boolean, id = listen.hint?.id) {
+  const h = listen.hint, song = h && find(id)
   if (!song) return
   ours = auto
   try {
@@ -135,6 +144,7 @@ async function show(auto: boolean) {
   } finally { ours = false }
 }
 export const showHint = () => show(false)
+export const showOther = () => show(false, listen.hint?.other)
 export function dismissHint() { tracker.dismiss(Date.now()); listen.hint = null }
 
 /* ---------- kolejność z próby ---------- */

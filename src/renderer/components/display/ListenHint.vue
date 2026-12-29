@@ -2,14 +2,14 @@
 // Podpowiedź „zespół śpiewa…” — w każdym widoku aplikacji, żeby było ją widać także ze Streamu. Niczego nie zasłania na środku.
 import Icon from '@/components/common/Icon.vue'
 import { label, role } from '@/stores'
-import { dismissHint, listen, listenHint, showHint } from '@/stores/songListen'
+import { dismissHint, listen, listenHint, listenOther, showHint, showOther } from '@/stores/songListen'
 </script>
 
 <template>
   <div v-if="listenHint" class="lh" role="status" aria-live="polite">
     <Icon name="music" />
-    <span class="lh-t"><small>Zespół śpiewa</small><b>{{ label(listenHint) }}</b></span>
-    <button class="primary" @click="showHint"><Icon name="monitor" />Pokaż</button>
+    <span class="lh-t"><small>{{ listenOther ? 'Zespół śpiewa jedną z dwóch — tekst jest w bazie dwa razy' : 'Zespół śpiewa' }}</small><b>{{ label(listenHint) }}</b><b v-if="listenOther">{{ label(listenOther) }}</b></span>
+    <span class="lh-b"><button class="primary" :aria-label="'Pokaż: ' + label(listenHint)" @click="showHint"><Icon name="monitor" />Pokaż</button><button v-if="listenOther" class="primary" :aria-label="'Pokaż: ' + label(listenOther)" @click="showOther"><Icon name="monitor" />Pokaż</button></span>
     <button class="iconbtn" title="To nie ta pieśń — nie podpowiadaj jej przez 5 minut" aria-label="Odrzuć podpowiedź" @click="dismissHint"><Icon name="x" /></button>
   </div>
   <div v-else-if="listen.on && role !== 'display'" class="lh small" role="status"><Icon name="music" />{{ listen.rehearsing ? 'Zapisuję próbę' : 'Słucham zespołu' }}</div>
@@ -21,6 +21,8 @@ import { dismissHint, listen, listenHint, showHint } from '@/stores/songListen'
 .lh-t { display: grid; min-width: 0; }
 .lh-t small { font-size: 12px; color: var(--muted); }
 .lh-t b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lh-t b + b { margin-top: 14px; }
+.lh-b { display: grid; gap: 6px; flex: none; align-self: end; }
 .lh button { flex: none; }
 .lh.small { gap: 8px; padding: 6px 12px; font-size: 13px; border-color: var(--line); color: var(--muted); }
 .lh.small > :deep(svg) { width: 16px; height: 16px; }
