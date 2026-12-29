@@ -154,6 +154,7 @@ contextBridge.exposeInMainWorld('api', {
   onStudioNeedKey: on('studio:needKey'),
   onStudioOwe: on('studio:owe'),
   telemetry: line => ipcRenderer.send('studio:telemetry', line),
+  debugExport: invoke('debug:export'),
   // koder „Natywny (jak OBS)”: ukryte okno wizji sterowane stanem z pulpitu
   sysUsage: invoke('sys:usage'),
   recDrives: invoke('rec:drives'),

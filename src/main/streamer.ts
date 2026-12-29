@@ -132,6 +132,12 @@ class Streamer extends EventEmitter {
       if (idle > (this.state.running ? STALL_MS : START_MS)) { proc.cut = true; proc.kill() }
     }, 1000)
   }
+  // dla dziennika (debug.ts): polecenie, komunikaty i kod wyjścia FFmpeg
+  note(proc) {
+    this.emit('ffmpeg', '\n# start: ' + proc.spawnargs.slice(1).join(' ') + '\n')
+    proc.stderr.on('data', b => this.emit('ffmpeg', b.toString()))
+    proc.on('exit', (code, sig) => this.emit('ffmpeg', '\n# koniec: kod ' + code + (sig ? ', sygnał ' + sig : '') + (proc.cut ? ', ubity przez strażnika' : '') + '\n'))
+  }
   // postęp to dopiero zmiana czasu — FFmpeg wypisuje statystyki także wtedy, gdy wysyłanie stoi
   progress(time) { if (time !== this.lastTime) { this.lastTime = time; this.lastStats = Date.now() } }
   // Strażnik ubił zawieszony FFmpeg — ponawiamy, dopóki transmisja ma trwać.
@@ -194,6 +200,7 @@ class Streamer extends EventEmitter {
     let log = ''
     const proc = spawn(ffmpegPath(), this.args({ ...o, quality }, encoder), { windowsHide: true })
     this.proc = proc
+    this.note(proc)
     this.watch(proc)
     this.emitState({ encoder: { nvenc: 'karta graficzna NVIDIA', amf: 'karta graficzna AMD' }[encoder] || 'procesor (720p)' })
     // podgląd: strumień MJPEG prosto do okna aplikacji
@@ -284,6 +291,7 @@ class Streamer extends EventEmitter {
     this.owe = 0 // nowy FFmpeg — nowa oś czasu, nic do nadrabiania
     if (o.raw) this.frameBytes = o.raw.format === 'I420' ? o.raw.w * o.raw.h * 3 / 2 : o.raw.w * o.raw.h * 4
     this.proc = proc
+    this.note(proc)
     // FFmpeg nie odbiera (komputer albo internet stoi): ponad ~2 s zaległości pomijamy — avsync uzupełni dziurę ciszą
     const link = this.audio = { socket: null, queue: [], sync: null }
     link.sync = new AvSync(fps, b => { if (link.socket) link.socket.write(b); else if (link.queue.length < 1000) link.queue.push(b) }, this.ahead)

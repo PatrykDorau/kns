@@ -15,6 +15,7 @@ import DeskOverlays from './desk/DeskOverlays.vue'
 import DeskScenes from './desk/DeskScenes.vue'
 import RunBar from './desk/RunBar.vue'
 import BarsMenu from './desk/BarsMenu.vue'
+import DebugExport from './desk/DebugExport.vue'
 import DeskTabs from './desk/DeskTabs.vue'
 import DeskPrepare from './desk/DeskPrepare.vue'
 import DeskStart from './desk/DeskStart.vue'
@@ -103,6 +104,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
           <DeskGoLive v-if="engine === 'studio' && (settings.railFolded || drawer)" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
           <BarsMenu v-if="engine === 'studio' && !prepFull" />
+          <DebugExport />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>
           <slot name="actions" />
         </div>

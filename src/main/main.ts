@@ -18,6 +18,7 @@ import { Streamer, listDevices } from './streamer'
 import { stopSysmon, sysUsage } from './sysmon'
 import { recClose, recCloseAll, recDrives, recLocalDir, recOpen, recWrite } from './recorder'
 import { createSession } from './liveSession'
+import { createDebug } from './debug'
 import { nativeAvailable, startWizja, stopWizja, wizjaKbps, wizjaKey, wizjaLive, wizjaOwe, wizjaReady, wizjaState } from './wizja'
 import { checkProjector, openIProjection } from './projectorLink'
 import CONFIG from './google-config'
@@ -54,6 +55,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 
 const userFile = name => path.join(app.getPath('userData'), name)
+const debug = createDebug({ dir: () => app.getPath('userData') }) // dziennik i „Eksport debug” (Stream)
 const mediaDir = () => userFile('media')
 const inMediaDir = p => typeof p === 'string' && path.resolve(p).startsWith(mediaDir() + path.sep)
 
@@ -901,7 +903,7 @@ app.on('web-contents-created', (_e, contents) => {
 })
 const iconFile = path.join(__dirname, '..', '..', 'build', 'icon.png')
 const icon = fs.existsSync(iconFile) ? { icon: iconFile } : {}
-const toControl = (channel, data?) => { if (control && !control.isDestroyed()) control.webContents.send(channel, data) }
+const toControl = (channel, data?) => { if (channel === 'wizja:error') debug.log('wizja', data); if (control && !control.isDestroyed()) control.webContents.send(channel, data) }
 const toOutput = (channel, data) => { if (output && !output.isDestroyed()) output.webContents.send(channel, data) }
 
 // Bluetooth (gimbale DJI RS): zamiast okna wyboru bierze pierwsze urządzenie o nazwie „DJI RS…”, którego nie ma
@@ -1102,7 +1104,22 @@ function onDisplayAdded(e, display) {
 }
 
 /* ---------- start ---------- */
+// Dziennik błędów: awarie procesów i błędy w oknach aplikacji (bez stron z internetu — webview)
+process.on('uncaughtExceptionMonitor', e => { debug.log('błąd', 'proces główny: ' + (e?.stack || e)); debug.flushSync() })
+process.on('warning', e => { if (/Unhandled/i.test(e.name)) debug.log('błąd', 'proces główny: ' + (e.stack || e.message)) })
+app.on('child-process-gone', (_e, d) => debug.log('awaria', 'proces ' + d.type + ' (' + (d.name || d.serviceName || '') + '): ' + d.reason + ', kod ' + d.exitCode))
+app.on('web-contents-created', (_e, w) => {
+  if (w.getType() === 'webview') return
+  const name = () => { const h = w.isDestroyed() ? '' : w.getURL().split('#')[1]; return 'okno ' + (h || 'pulpit') }
+  w.on('console-message', (e: any) => { if (e.level === 'error' || e.level === 'warning') debug.log('konsola', name() + ', ' + e.level + ': ' + e.message + ' (' + String(e.sourceId || '').split('/').pop() + ':' + e.lineNumber + ')') })
+  w.on('render-process-gone', (_e2, d) => { if (d.reason !== 'clean-exit') debug.log('awaria', name() + ': ' + d.reason + ', kod ' + d.exitCode); debug.flushSync() })
+  w.on('unresponsive', () => debug.log('zacięcie', name() + ' nie odpowiada'))
+  w.on('responsive', () => debug.log('zacięcie', name() + ' znowu odpowiada'))
+  w.on('preload-error', (_e2, f, err) => debug.log('błąd', 'preload: ' + err.message))
+})
+
 app.whenReady().then(() => {
+  debug.log('aplikacja', 'start', { wersja: app.getVersion(), system: os.release(), procesor: os.cpus()[0]?.model, ramMB: Math.round(os.totalmem() / 2 ** 20) })
   skipConsent()
   protocol.handle('media', serveMedia)
 
@@ -1378,8 +1395,11 @@ app.whenReady().then(() => {
     const u = usb.state
     return { connected: true, via: 'usb', address: 'USB', model: u.product, inputs: u.inputs, program: u.program, preview: u.preview, streaming: '', recording: '', service: null, usb: { connected: true, error: '' } }
   }
-  atem.on('state', () => toControl('atem:state', atemNow()))
-  usb.on('state', () => toControl('atem:state', atemNow()))
+  // do dziennika tylko połączenie i zmiana wizji (stan przychodzi często)
+  let atemSeen = ''
+  const atemState = () => { const s: any = atemNow(), m = (s.connected ? 'połączony (' + (s.via || 'sieć') + '), wizja ' + s.program : 'rozłączony') + (s.error ? ' — ' + s.error : ''); if (m !== atemSeen) { atemSeen = m; debug.log('atem', m) } toControl('atem:state', s) }
+  atem.on('state', atemState)
+  usb.on('state', atemState)
   ipcMain.handle('atem:connect', (e, address) => { atem.connect(typeof address === 'string' ? address : ''); return atemNow() })
   ipcMain.handle('atem:disconnect', () => { atem.disconnect(); return atemNow() })
   ipcMain.handle('atem:state', () => { usb.start(); return atemNow() })
@@ -1432,7 +1452,8 @@ app.whenReady().then(() => {
   // nadawanie bez OBS: obraz i dźwięk z ATEM po USB → napisy → YouTube
   const streamer = new Streamer({ dir: () => app.getPath('userData') })
   const liveRun = createSession(() => path.join(app.getPath('userData'), 'transmisja.json'))
-  streamer.on('state', st => { if (!st.dry && st.running) liveRun.beat(st.time); toControl('stream:state', st) })
+  streamer.on('state', st => { debug.stream(st); if (!st.dry && st.running) liveRun.beat(st.time); toControl('stream:state', st) })
+  streamer.on('ffmpeg', text => debug.ffmpeg(text))
   const started = (o, res) => { if (o?.broadcast && !res?.error) liveRun.start(o.broadcast, o.title); return res }
   ipcMain.handle('stream:session', () => liveRun.pending())
   ipcMain.handle('stream:forget', () => liveRun.clear())
@@ -1475,12 +1496,12 @@ app.whenReady().then(() => {
     return d
   })
   ipcMain.handle('stream:state', () => streamer.state)
-  ipcMain.handle('stream:start', yt(async o => started(o, await streamer.start({ ...o, ...(process.env.KNS_STREAM_TEST ? { testInput: true, encoder: 'x264' } : {}) }))))
+  ipcMain.handle('stream:start', yt(async o => (debug.secret(o?.key), started(o, await streamer.start({ ...o, ...(process.env.KNS_STREAM_TEST ? { testInput: true, encoder: 'x264' } : {}) })))))
   ipcMain.handle('stream:stop', () => { if (streamer.want && !streamer.want.dry) liveRun.clear(); return streamer.stop() })
   ipcMain.handle('stream:audio', (e, audio) => streamer.switchAudio(audio))
   ipcMain.on('stream:lyrics', (e, text) => streamer.setLyrics(text))
   // studio: obraz i dźwięk składa aplikacja (okno), tutaj tylko wysyłka
-  ipcMain.handle('stream:startStudio', yt(async o => started(o, await streamer.startStudio(o))))
+  ipcMain.handle('stream:startStudio', yt(async o => (debug.secret(o?.key), started(o, await streamer.startStudio(o)))))
   ipcMain.on('stream:kbps', (e, k) => { const v = Math.max(1000, Math.min(20000, +k || 0)); if (!streamer.want) return; streamer.want.kbps = v; if (wizjaLive()) wizjaKbps(v) })
   ipcMain.on('stream:ahead', (e, ms) => streamer.setAhead(ms)) // dźwięk wcześniej względem obrazu (avsync.ts)
   ipcMain.handle('net:upload', () => uploadSpeed())
@@ -1524,6 +1545,39 @@ app.whenReady().then(() => {
     try { if (line.includes('"start"') && fs.existsSync(f) && fs.statSync(f).size > 20e6) fs.renameSync(f, f + '.1') } catch { /* zostaje */ }
     fs.appendFile(f, line + '\n', () => {})
   })
+  // „Eksport debug”: jeden ZIP w Pobranych (dziennik, telemetria, stan komputera i pulpitu). Zostaje na tym komputerze.
+  let exporting: Promise<any> | null = null
+  const debugExport = async (pulpit: any) => {
+    const d = new Date(), p = (n: number) => String(n).padStart(2, '0')
+    const name = `KNS-debug-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.zip`
+    const soon = (x: Promise<any>) => Promise.race([x, new Promise(r => setTimeout(r, 4000, 'brak odpowiedzi'))]).catch(e => 'błąd: ' + e.message)
+    const disk: any = await soon(fs.promises.statfs(app.getPath('userData')))
+    const komputer = {
+      wersja: app.getVersion(), instalacja: app.isPackaged, eksport: d.toISOString(), strefa: Intl.DateTimeFormat().resolvedOptions().timeZone, dzialaSekund: Math.round(process.uptime()),
+      system: os.version() + ' ' + os.release(), systemDzialaSekund: Math.round(os.uptime()), procesor: os.cpus()[0]?.model, watki: os.cpus().length, ramMB: Math.round(os.totalmem() / 2 ** 20), wolnyRamMB: Math.round(os.freemem() / 2 ** 20),
+      wolnyDyskGB: disk?.bavail ? Math.round(disk.bavail * disk.bsize / 1e9) : disk, bateria: powerMonitor.isOnBatteryPower(), electron: process.versions.electron, chrome: process.versions.chrome,
+      karta: await soon(app.getGPUInfo('basic')), kartaFunkcje: app.getGPUFeatureStatus(), koderNatywny: nativeAvailable(), koderNatywnyDziala: wizjaLive(),
+      ekrany: screen.getAllDisplays().map(s => ({ size: s.size, skala: s.scaleFactor, hz: s.displayFrequency })), procesy: app.getAppMetrics().map(m => ({ typ: m.type, nazwa: m.name, cpu: Math.round(m.cpu.percentCPUUsage), ramMB: Math.round(m.memory.workingSetSize / 1024) })),
+      nadawanie: streamer.state, atem: { ...atemNow(), cc: undefined }, zapisanaTransmisja: liveRun.active() || liveRun.pending(),
+    }
+    const hidden = !!process.env.RZUTNIK_HIDDEN, target = path.join(app.getPath(hidden ? 'userData' : 'downloads'), name)
+    await debug.exportTo(target, { komputer, pulpit })
+    if (!hidden) shell.showItemInFolder(target)
+    return { file: target, size: (await fs.promises.stat(target)).size }
+  }
+  ipcMain.handle('debug:export', (_e, pulpit) => (exporting ??= debugExport(pulpit).catch(e => ({ error: 'Nie udało się zapisać pliku: ' + e.message })).finally(() => { exporting = null })))
+  // Dziennik: zawieszenia procesu głównego, uśpienie, zamknięcie
+  let tick = performance.now(), ticks = 0
+  setInterval(() => {
+    const t = performance.now(), late = Math.round(t - tick - 1000); tick = t
+    if (late > 300) debug.log('zacięcie', 'proces główny stał ' + late + ' ms', { nadaje: !!streamer.want })
+    if (++ticks % 60 === 0 && streamer.want) debug.log('pamięć', 'procesy aplikacji (MB)', Object.fromEntries(app.getAppMetrics().map(m => [(m.name || m.type) + ' ' + m.pid, Math.round(m.memory.workingSetSize / 1024)])))
+  }, 1000).unref()
+  powerMonitor.on('suspend', () => debug.log('zasilanie', 'komputer zasypia'))
+  powerMonitor.on('resume', () => debug.log('zasilanie', 'komputer się obudził'))
+  powerMonitor.on('on-battery', () => debug.log('zasilanie', 'na baterii'))
+  powerMonitor.on('on-ac', () => debug.log('zasilanie', 'z sieci'))
+  app.on('will-quit', () => { debug.log('aplikacja', 'koniec'); debug.flushSync() })
   // Zasilanie: na baterii Windows i Chromium zwalniają zegar (takt klatek zgrubny, karta usypia) — ostrzegamy w Streamie
   ipcMain.handle('power:battery', () => powerMonitor.isOnBatteryPower())
   powerMonitor.on('on-battery', () => toControl('power:battery', true))

@@ -171,6 +171,7 @@ export interface KnsApi {
   onStudioNeedKey: Listen
   onStudioOwe?: Listen<number>
   telemetry?: (line: string) => void
+  debugExport?: (snapshot: unknown) => Promise<{ file?: string, size?: number, error?: string }> // „Eksport debug” (src/main/debug.ts)
   // zużycie komputera (Stream): % procesora (całość i ta aplikacja), RAM (%, MB), karta: 3D i koder wideo (%), pamięć karty (MB); null — brak liczników
   sysUsage?: () => Promise<{ cpu: number, appCpu: number, ram: number, ramUsed: number, ramTotal: number, appMem: number, gpu: number | null, gpuEnc: number | null, gpuMem: number | null, top?: { n: string, v: number }[] }>
   // nagrywanie samej kamery: pendrive'y (dyski wymienne), pliki nagrania, kawałki
