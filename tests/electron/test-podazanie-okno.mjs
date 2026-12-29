@@ -54,7 +54,7 @@ try {
   await a.ev(`u.setScene('projector'); return 1`); ok('na podglądzie inna scena: ramki na wizji', await a.until(`return $$('.mon.pgm .flw-box').length>0&&!$$('.mon.pvw .flw-box').length`, 3000)); await a.ev(`u.setScene('camera'); return 1`); await wait(700)
   const pick = await load(6000)
   const person = `{const l=document.querySelector('.flw-layer'),r=l.getBoundingClientRect();(document.elementsFromPoint(r.left+r.width*(.5+(__w.x-__w.yaw)/30),r.top+r.height*.5).find(e=>l.contains(e))||l).dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+r.width*(.5+(__w.x-__w.yaw)/30),clientY:r.top+r.height*.5}))}`
-  const right = `[...$$('.flw-box')].sort((p,q)=>parseFloat(q.style.left)-parseFloat(p.style.left))[0]`, red = `$$('.flw-box').find(b=>Math.abs((parseFloat(b.style.left)+parseFloat(b.style.width)/2)/100-.5-(__w.x-__w.yaw)/30)<.12)`, off = `return +(((__w.x-__w.yaw)/30).toFixed(3))`
+  const right = `[...$$('.flw-box')].sort((p,q)=>parseFloat(q.style.left)-parseFloat(p.style.left))[0]`, off = `return +(((__w.x-__w.yaw)/30).toFixed(3))`
   ok('samo wybieranie nie rusza gimbalem', await a.ev(`return __w.frames===0`))
   await a.ev(`__w.x=9; await w(900); ${right}.click(); return 1`)
   ok('po kliknięciu jest zaznaczenie i przycisk zatrzymania', await a.until(`return !!document.querySelector('.flw-box.mine')&&!!document.querySelector('.flw-stop')`, 2000)); await a.shot(path.join(dir, 'podazanie.png'))
@@ -68,7 +68,7 @@ try {
   await a.ev(`document.querySelector('.flw-close').click(); return 1`); const hidden = await load(6000)
   await a.ev(`clearInterval(window.__go); return 1`); await wait(2000); const still = await load(5000)
   await a.ev(`__w.x=__w.yaw; document.querySelector('.cams-follow').click(); await w(300); document.querySelector('.cams-follow').click(); return 1`)
-  await a.until(`__w.x=__w.yaw+Math.sin(Date.now()/300); return !!${red}`, 5000); await a.ev(`${red}.click(); await w(900); return 1`)
+  await a.until(`__w.x=__w.yaw+Math.sin(Date.now()/300); return !!document.querySelector('.flw-layer')`, 5000); await wait(600); await a.ev(`${person}; await w(1500); return 1`)
   ok('test wskazał czerwoną osobę', Math.abs(await a.ev(off)) < 0.15 && await a.ev(`return !!document.querySelector('.flw-box.mine')`), await a.ev(off))
   /* zmiana wizji: staje; „Wznów” — ten sam człowiek z multiview */
   fake.setProgram(onAir = 2); await a.ev(`__w.other=true; return 1`); await wait(700)
