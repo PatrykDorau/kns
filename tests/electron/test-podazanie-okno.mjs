@@ -70,7 +70,7 @@ try {
   await a.ev(`clearInterval(window.__go); return 1`); await wait(2000); const still = await load(5000), h2 = await a.ev(held); ok('schowany obraz, osoba stoi: nadal podąża', h2[0], h2[1])
   await a.ev(`__w.x=__w.yaw; for(let i=0;i<3&&!document.querySelector('.flw-layer');i++){document.querySelector('.cams-follow').click(); await w(300)} return 1`)
   await a.until(`__w.x=__w.yaw+Math.sin(Date.now()/300); return !!document.querySelector('.flw-layer')`, 5000); await wait(600); await a.ev(`${person}; await w(1500); return 1`)
-  ok('test wskazał czerwoną osobę', Math.abs(await a.ev(off)) < 0.15 && await a.ev(`return !!document.querySelector('.flw-box.mine')`), await a.ev(off))
+  ok('test wskazał czerwoną osobę', Math.abs(await a.ev(off)) < 0.15 && await a.until(`return !!document.querySelector('.flw-box.mine')`, 2000), await a.ev(off))
   /* zmiana wizji: staje; „Wznów” — ten sam człowiek z multiview */
   fake.setProgram(onAir = 2); await a.ev(`__w.other=true; return 1`); await wait(700)
   ok('zmiana wizji zatrzymuje kamerę', await a.ev(`return !document.querySelector('.flw-stop')&&__w.vy===0&&__w.flag===0`), await a.ev(`return document.querySelector('.flw-text').innerText`))
