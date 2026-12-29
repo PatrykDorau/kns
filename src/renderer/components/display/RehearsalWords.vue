@@ -2,13 +2,13 @@
 // Do sprawdzania na bieżąco: początek dopasowanej zwrotki (cała po najechaniu, usłyszane słowa wyróżnione) i to, co usłyszał komputer.
 import VerseTip from '@/components/display/VerseTip.vue'
 import { listen } from '@/stores/songListen'
-import { nowVerse, opening, status } from '@/components/display/rehearsalStatus'
+import { nowVerse, opening } from '@/components/display/rehearsalStatus'
 </script>
 
 <template>
-  <div v-if="status?.kind === 'song' && nowVerse || listen.text && listen.hears !== 'quiet'" class="rw">
-    <p v-if="listen.text && listen.hears !== 'quiet'" class="rw-heard"><small>Usłyszane:</small> {{ listen.text }}</p>
-    <VerseTip v-if="status?.kind === 'song' && nowVerse" :text="nowVerse.text" mark><p class="rw-verse" tabindex="0"><b>{{ nowVerse.key }}</b><span>{{ opening(nowVerse.text, 7) }}</span></p></VerseTip>
+  <div v-if="listen.rehearsing && listen.state === 'on'" class="rw">
+    <p class="rw-heard"><small>Usłyszane:</small> {{ listen.sound && listen.text || '–' }}</p>
+    <VerseTip v-if="listen.sound && nowVerse" :text="nowVerse.text" mark><p class="rw-verse" tabindex="0"><b>{{ nowVerse.key }}</b><span>{{ opening(nowVerse.text, 7) }}</span></p></VerseTip>
   </div>
 </template>
 

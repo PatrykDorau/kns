@@ -6,7 +6,7 @@ import Icon from '@/components/common/Icon.vue'
 import ListenSetup from '@/components/display/ListenSetup.vue'
 import RehearsalWords from '@/components/display/RehearsalWords.vue'
 import VerseTip from '@/components/display/VerseTip.vue'
-import { level as width, opening, part, status } from '@/components/display/rehearsalStatus'
+import { level as width, nowAt, opening, part, status } from '@/components/display/rehearsalStatus'
 import { findSongs, label, settings } from '@/stores'
 import { ask } from '@/utils/ask'
 import { addRehearsed, clearRehearsal, dropRehearsed, listen, listenInput, listenReady, moveRehearsed, notRehearsed, placeRehearsed, rehearsal, setRehearsedOrder, startRehearsal, stopRehearsal, useRehearsal } from '@/stores/songListen'
@@ -76,7 +76,7 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
           <div class="rh-body">
             <div class="rh-t"><b>{{ r.song.title }}</b><span v-if="r.id === listen.now?.id" class="badge">TERAZ</span><small v-if="r.times > 1">śpiewana {{ r.times }} razy</small><small v-else-if="!r.times">dodana ręcznie</small><span class="spacer"></span><button class="small rh-plus" title="Dodaj zwrotkę albo refren na koniec" :aria-label="'Dodaj zwrotkę: ' + r.song.title" :aria-expanded="adding === r.id" @click="adding = adding === r.id ? null : r.id; shown = null"><Icon :name="adding === r.id ? 'x' : 'plus'" />Zwrotka</button></div>
             <div class="rh-order">
-              <VerseTip v-for="(v, j) in r.order" :key="j" :text="v.text"><button class="rh-chip" :class="{ ref: /^r/i.test(v.key), on: r.id === listen.now?.id && j === r.order.length - 1 }" :aria-label="part(v.key) + ': ' + opening(v.text)" :aria-expanded="shown?.id === r.id && shown.j === j" @click="toggle(r.id, j)"><b>{{ v.key }}</b><span>{{ opening(v.text) }}</span></button></VerseTip>
+              <VerseTip v-for="(v, j) in r.order" :key="j" :text="v.text"><button class="rh-chip" :class="{ ref: /^r/i.test(v.key), on: r.id === listen.now?.id && j === nowAt(r.order) }" :aria-label="part(v.key) + ': ' + opening(v.text)" :aria-expanded="shown?.id === r.id && shown.j === j" @click="toggle(r.id, j)"><b>{{ v.key }}</b><span>{{ opening(v.text) }}</span></button></VerseTip>
               <span v-if="!r.order.length" class="rh-none">{{ r.id === listen.now?.id ? 'Słucham zwrotek…' : 'Bez kolejności zwrotek' }}</span>
             </div>
             <div v-if="shownVerse(r)" class="rh-verse">

@@ -55,7 +55,7 @@ try {
   assert.equal(await live(), LULAJ)
 
   // próba: zapisuje kolejność, nic nie włącza; ustawienie listy zachowuje kolejność zwrotek
-  await a.ev(`u.songListen.clearRehearsal(); u.songListen.listen.rehearsing=true; u.songListen.listen.rehearsalOpen=true`)
+  await a.ev(`u.songListen.clearRehearsal(); u.songListen.listen.rehearsing=true; u.songListen.listen.rehearsalOpen=true; u.songListen.listen.state='on'; u.songListen.listen.sound=true`)
   for (const [i, id] of [RODZI, LULAJ, RODZI].entries()) await hear(id, now + 1e6 + i * 60000)
   assert.equal(await live(), LULAJ)
   assert.deepEqual(await a.ev('return s.settings.rehearsal.songs.map(r=>r.id)'), [RODZI, LULAJ])

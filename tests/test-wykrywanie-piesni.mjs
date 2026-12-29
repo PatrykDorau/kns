@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { buildIndex, matchSong, words } from '../src/renderer/services/songDetect/match.ts'
 import { quickIndex, quickMatch } from '../src/renderer/services/songDetect/quick.ts'
 import { RehearsalLog, SongFinder, usable } from '../src/renderer/services/songDetect/rehearsal.ts'
+import { Ear, Sound, tail } from '../src/renderer/services/songDetect/ear.ts'
 import { SongTracker, applyRehearsal, mayShow, nextOnList } from '../src/renderer/services/songDetect/tracker.ts'
 
 const base = JSON.parse(fs.readFileSync(new URL('../przyklady/baza-piesni.json', import.meta.url), 'utf8')).songs
@@ -196,6 +197,44 @@ test('próba: rozmowa i jedno przypadkowe rozpoznanie nic nie zapisują, ręczna
   sing(log, 'gora', [2, 1], at)
   assert.deepEqual(log.songs[0].order, [2, 0])
   assert.deepEqual([usable([0, 1], 3), usable([0], 3), usable([], 1)], [true, false, false])
+})
+test('próba, ekran: zmyślone zdania ukryte, prawdziwe słowa po powtórzeniu, zwrotka na bieżąco', () => {
+  const ear = new Ear(), known = quickIndex(songs.filter(s => s.id === 'gora')), verses = new RehearsalLog(versesOf).verses('gora')
+  assert.equal(ear.hears, 'sound')
+  ear.push('W tym odcinku zniknęło się znowu do sklepów.', 0, null, known)
+  ear.push('Nie wiem, jak to się nie zrozumieć.', 1000, null, known)
+  assert.deepEqual([ear.hears, ear.text], ['music', ''])
+  ear.push('Więc tak, wyszło na spotkanie oblubieńca', 2000, null, known)
+  assert.equal(ear.text, '')
+  ear.push('wyszło na spotkanie oblubieńca, a pięć z nich', 3000, null, known)
+  assert.equal(ear.hears, 'words')
+  assert.match(ear.text, /oblubieńca/)
+  const line = i => versesOf('gora')[i].split('\n')[0], song = { id: 'gora', verses, verse: 0 }, e = new Ear()
+  e.push(line(0), 0, null, known)
+  assert.deepEqual([e.text, e.guess], [line(0), 'gora'], 'słowa pieśni z listy widać od razu')
+  e.push(line(1), 500, null, known, true)
+  assert.equal(e.text, line(0), 'długi fragment nie cofa świeżych słów')
+  e.push(line(0), 1000, song, known); e.push(line(1), 2000, song, known)
+  assert.deepEqual([e.hears, e.verse], ['song', 1])
+  e.push('', 4000, song, known)
+  assert.equal(e.hears, 'song', 'krótka przerwa niczego nie zmienia')
+  e.push('To jest na to, że jest w porządku.', 9000, song, known)
+  assert.deepEqual([e.hears, e.text, e.verse], ['pause', '', 1])
+  e.push('', 50000, song, known)
+  assert.equal(e.hears, 'music')
+  assert.match(tail('słowo '.repeat(40) + 'koniec'), /^…słowo.*koniec$/)
+})
+test('próba, ekran: dźwięk po ciszy widać od razu, stuk i krótka przerwa się nie liczą', () => {
+  const s = new Sound(), run = (db, from, n) => { let woke = false; for (let i = 0; i < n; i++) woke = s.push(db, -60, from + i * 100) || woke; return woke }
+  run(-90, 0, 20); run(-20, 2000, 2)
+  assert.equal(s.on, false)
+  assert.equal(run(-55, 2200, 4), true)
+  run(-90, 2600, 15)
+  assert.equal(s.on, true)
+  run(-65, 4100, 40)
+  assert.equal(s.on, true, 'cichszy fragment pieśni to nie cisza')
+  run(-90, 8100, 30)
+  assert.equal(s.on, false)
 })
 test('duża baza: 2000 pieśni, trafienie i czas', () => {
   // pieśni z losowych słów wszystkich tekstów (stałe ziarno) — wspólne słownictwo, inne zdania

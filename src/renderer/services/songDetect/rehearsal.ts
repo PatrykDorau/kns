@@ -140,13 +140,18 @@ export class RehearsalLog {
   current: string | null = null // śpiewana teraz pieśń
   private recent: { h: string, at: number }[] = []
   private takes = new Map<string, Take>()
-  private verses: (id: string) => string[]
+  readonly verses: (id: string) => string[]
 
   // verses — teksty zwrotek pieśni (tak jak w bazie); songs — zapis, do którego dopisujemy
   constructor(verses: (id: string) => string[], songs: Rehearsed[] = []) {
     // refren wpisany w tekście kilka razy to ten sam slajd — liczy się pierwszy
     this.verses = id => verses(id).map(sounds).map((v, i, all) => (all.indexOf(v) < i ? '' : v))
     this.songs = songs
+  }
+  // trwająca pieśń, jeśli jest już w zapisie, i jej ostatnia zwrotka
+  get recorded() {
+    const t = this.current ? this.takes.get(this.current) : null
+    return t?.counted ? { id: this.current!, verse: t.log.now } : null
   }
   // zwrotka śpiewana teraz; null — przerwa albo pieśni jeszcze nie ma w zapisie
   verse(at: number) {

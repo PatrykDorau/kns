@@ -29,7 +29,7 @@ const width = () => Math.max(0, Math.min(100, (listen.db + 60) / 60 * 100)) + '%
           <template v-if="listen.state === 'starting'">Wczytuję model…</template>
           <template v-else-if="listen.slow">Komputer nie nadąża z rozpoznawaniem — {{ listenModel === 'turbo' ? 'wybierz model „Szybki”' : 'podpowiedzi będą spóźnione' }}.</template>
           <template v-else-if="listen.text">Słyszę: „{{ listen.text.slice(-140) }}”</template>
-          <template v-else>Słucham. Na razie nikt nie śpiewa.</template>
+          <template v-else>{{ listen.sound ? 'Słyszę dźwięk, czekam na wyraźne słowa.' : 'Cisza. Czekam na śpiew.' }}</template>
         </p>
       </template>
     </section>

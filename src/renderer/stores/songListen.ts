@@ -8,19 +8,22 @@ import { dbOf, openInput, type Tap } from '@/services/songDetect/input'
 import { quickIndex, type QuickIndex } from '@/services/songDetect/quick'
 import { SongTracker, applyRehearsal, mayShow, nextOnList, type Hint } from '@/services/songDetect/tracker'
 import { RehearsalLog, SongFinder, usable, type Rehearsed } from '@/services/songDetect/rehearsal'
+import { Ear, Sound, type Hears } from '@/services/songDetect/ear'
 import { flash, goLive } from './display'
 import { serviceList } from './lists'
 import { find, label, liveItem, rawVerseKey, rawVerses, slidesOf } from './live'
 import { api, frozen, hidden, liveId, output, previewIndex, selectedId, settings, songIndex, songs, tab, textPopup, uid } from './state'
 
+const FAINT_DB = -70 // coś jest, ale za cicho, żeby rozpoznawać
 const CHUNK_S = 4 // tyle ostatnich sekund rozpoznajemy naraz: krótko, bo wstęp grany bez śpiewu zagłusza pierwsze słowa
 const LONG_S = 10 // na próbie liczy się dokładność, nie pośpiech: dłuższy fragment to pewniejsze słowa
-const LONG_HOP_MS = 3000
+const LONG_HOP_MS = 3000 // między nimi krótkie fragmenty: tylko do pokazania na ekranie, zapisu nie zmieniają
 const AGAIN_S = 3 // po przerwanym liczeniu (model się zapętlił) — inny kawałek, żeby nie zapętlił się na tym samym
 const HOP_MS = 1000 // tak często, gdy ktoś mówi albo śpiewa pieśń z rzutnika; na wolniejszym komputerze rzadziej (liczenie zajmuje najwyżej połowę czasu)
 const REST_MS = 60 // a w czasie wstępu — niemal bez przerwy, żeby złapać pierwsze słowo
 const LATE_MS = 3000 // dłuższe liczenie — podpowiedzi będą wyraźnie spóźnione
 const QUIET_DB = -50 // ciszej — nikt nie śpiewa, nie ma czego rozpoznawać
+const QUIET_LONG_DB = -60 // na próbie także cicho ustawione wejście (rozpoznaje tak samo dobrze)
 
 export const listen = reactive({
   on: false,
@@ -29,11 +32,15 @@ export const listen = reactive({
   db: -100,
   slow: false, // komputer nie nadąża z rozpoznawaniem
   text: '', // ostatnio usłyszane słowa (tylko na ekranie)
+  recent: '', // na próbie: słowa z ostatnich 10 s, do wyróżnienia w tekście zwrotki
+  sound: false, // coś teraz słychać (od razu, z poziomu głośności)
   hint: null as Hint | null,
   rehearsing: false,
   rehearsalOpen: false, // duży ekran próby (zmniejszony — zapis trwa dalej w małym okienku, RehearsalMini.vue)
-  hears: 'quiet' as 'quiet' | 'music' | 'song' | 'words', // co teraz słychać: cisza, sama gra, rozpoznana pieśń, inne słowa
-  now: null as { id: string, verse: number | null } | null, // śpiewana teraz pieśń (tylko przy zapisie próby)
+  faint: false, // bardzo cichy dźwięk
+  guess: null as string | null, // pieśń z listy, do której pasują słowa, ale zapis jeszcze jej nie potwierdził
+  hears: 'sound' as Hears, // co to jest (services/songDetect/ear.ts)
+  now: null as { id: string, verse: number | null } | null, // trwająca pieśń (tylko przy zapisie próby)
   pct: -1, // pobieranie modelu
   info: null as { program: boolean, models: Record<string, boolean>, running: boolean } | null,
 })
@@ -89,22 +96,38 @@ async function open() {
   if (mine !== run) return
   if (problem) { fail(problem); return }
   try {
-    const t = await openInput(listenInput.value, LONG_S + 1, db => { listen.db = db }, () => { if (mine === run) lost('Wejście dźwięku zniknęło — szukam go ponownie.') })
+    const t = await openInput(listenInput.value, LONG_S + 1, onLevel, () => { if (mine === run) lost('Wejście dźwięku zniknęło — szukam go ponownie.') })
     if (mine !== run) { t.stop(); return }
     tap = t
   } catch (e) { if (mine === run) lost('Nie mogę otworzyć dźwięku: ' + (e?.message || e)); return }
   tracker.reset(); listen.hint = null; listen.slow = false; late = 0; listen.state = 'on'
   loop(mine)
 }
+const sound = new Sound(), faint = new Sound()
+let ear = new Ear(), longAt = -Infinity, shortMs = 500
+let nearIx: QuickIndex = [], nearFor = ''
+function onLevel(db: number) {
+  listen.db = db
+  const at = Date.now()
+  if (sound.push(db, listen.rehearsing ? QUIET_LONG_DB : QUIET_DB, at) && listen.rehearsing) { ear.wake(at); display() }
+  faint.push(db, FAINT_DB, at)
+  listen.sound = sound.on; listen.faint = faint.on
+}
+// Próba: długi fragment co 3 s, krótkie w wolnym czasie między nimi (gdy nie zdążą — odpadają). Liczenie zajmuje najwyżej połowę czasu.
+function pause(took: number) {
+  const toLong = longAt + LONG_HOP_MS - performance.now(), rest = Math.max(HOP_MS - took, took)
+  return rest + 1.5 * shortMs < toLong ? rest : Math.max(took, toLong, 0)
+}
 function loop(mine: number, took = 0) {
   clearTimeout(timer)
   timer = window.setTimeout(async () => {
     const t = performance.now()
-    await hear()
+    if (!listen.rehearsing) await hear()
+    else if (t >= longAt + LONG_HOP_MS - 50 && tap?.last(LONG_S)) { longAt = t; await hear() } else await glance()
     if (mine === run) loop(mine, performance.now() - t)
-  }, listen.rehearsing ? Math.max(LONG_HOP_MS - took, took) : took && tracker.eager(Date.now()) ? Math.max(REST_MS, took * 0.15) : Math.max(HOP_MS - took, took))
+  }, listen.rehearsing ? pause(took) : took && tracker.eager(Date.now()) ? Math.max(REST_MS, took * 0.15) : Math.max(HOP_MS - took, took))
 }
-function shut() { run++; clearTimeout(timer); clearTimeout(retry); tap?.stop(); tap = null; tracker.reset(); listen.hint = null; listen.db = -100; listen.text = '' }
+function shut() { run++; clearTimeout(timer); clearTimeout(retry); tap?.stop(); tap = null; tracker.reset(); listen.hint = null; listen.db = -100; listen.text = ''; listen.recent = ''; sound.reset(); faint.reset(); listen.sound = listen.faint = false; longAt = -Infinity }
 function fail(msg: string) { shut(); listen.on = false; listen.rehearsing = false; listen.state = 'error'; listen.error = msg; api.whisperStop?.() }
 // kabel wypadł: nasłuch zostaje włączony i sam wraca, gdy to samo wejście znowu się pojawi (nigdy inne)
 function lost(msg: string) { shut(); listen.state = 'error'; listen.error = msg; retry = window.setTimeout(() => { if (listen.on) open() }, 3000) }
@@ -126,7 +149,7 @@ async function hear() {
   busy = true
   try {
     let text = ''
-    if (dbOf(pcm) > QUIET_DB) {
+    if (dbOf(pcm) > (rehearsing ? QUIET_LONG_DB : QUIET_DB)) {
       const r = await api.whisperHear(new Uint8Array(pcm.buffer))
       if (mine !== run || rehearsing !== listen.rehearsing) return
       if (r.error) { lost(r.error); return }
@@ -135,10 +158,39 @@ async function hear() {
       late = (r.ms || 0) > LATE_MS ? late + 1 : 0 // pojedynczy długi fragment się zdarza (sama gra) — ostrzegamy po trzech z rzędu
       listen.slow = late >= 3
     }
-    listen.text = text.trim()
+    if (!rehearsing) listen.text = text.trim()
     heard(text)
-    if (dbOf(pcm) <= QUIET_DB) listen.hears = 'quiet'
   } finally { busy = false }
+}
+// Krótki fragment na próbie: świeże słowa na ekran, bez wpływu na zapis.
+async function glance() {
+  const pcm = busy ? null : tap?.last(CHUNK_S)
+  if (!pcm) return
+  const mine = run
+  busy = true
+  try {
+    let text = ''
+    if (dbOf(pcm) > QUIET_LONG_DB) {
+      const r = await api.whisperHear(new Uint8Array(pcm.buffer))
+      if (mine !== run || !listen.rehearsing) return
+      if (r.error) { lost(r.error); return }
+      text = r.text || ''
+      shortMs = shortMs * 0.7 + (r.ms || 0) * 0.3
+    }
+    glimpse(text)
+  } finally { busy = false }
+}
+function glimpse(text: string, at = Date.now(), old = false) {
+  if (!listen.sound) return // w ciszy długi fragment pamięta jeszcze słowa sprzed niej
+  const r = log.recorded, near = listed()
+  if (nearFor !== near.join()) { nearFor = near.join(); nearIx = quickIndex(songs.value.filter(s => near.includes(s.id))) }
+  ear.push(text, at, r && { ...r, verses: log.verses(r.id) }, nearIx, old)
+  display()
+}
+function display() {
+  listen.hears = ear.hears; listen.text = ear.text; listen.guess = ear.guess
+  const r = log.recorded
+  listen.now = r && (ear.hears === 'song' || ear.hears === 'pause') ? { id: r.id, verse: ear.verse } : null
 }
 // Usłyszany fragment → podpowiedź, zapis próby albo samodzielne włączenie. (Testy podają tekst wprost.)
 export function heard(text: string, at = Date.now()) {
@@ -147,9 +199,10 @@ export function heard(text: string, at = Date.now()) {
   if (listen.rehearsing) {
     if (!finder) finder = new SongFinder(quickIndex(songs.value))
     if (log.push(text, at, finder.push(text, at, service))) mirror()
-    const verse = log.verse(at)
-    listen.now = verse !== null ? { id: log.current!, verse } : null
-    listen.hears = verse !== null ? 'song' : text.trim().length < 25 ? 'music' : 'words'
+    listen.recent = text
+    // na ekran tylko koniec fragmentu: początek był już pokazany
+    const w = text.trim().split(/\s+/)
+    glimpse(w.length > 12 ? w.slice(w.length >> 1).join(' ') : text, at, true)
     return
   }
   const live = liveItem.value?.type === 'song' ? liveId.value : null
@@ -190,7 +243,8 @@ export async function startRehearsal(fresh = false) {
   if (fresh || !settings.rehearsal) settings.rehearsal = { at: Date.now(), songs: [] }
   log = new RehearsalLog(verseTexts, copy(settings.rehearsal.songs))
   finder = null
-  tracker.reset(); listen.hint = null; listen.now = null; listen.hears = 'quiet'
+  tracker.reset(); listen.hint = null; listen.recent = ''; longAt = -Infinity
+  ear = new Ear(); nearFor = ''; display()
   listen.rehearsing = true
 }
 // Po próbie nasłuch się wyłącza — na nabożeństwie pieśni zmienia osoba przy rzutniku.
@@ -227,7 +281,7 @@ export function useRehearsal() {
   flash('Lista na nabożeństwo ma teraz kolejność z próby.')
 }
 
-watch(songs, () => { dirty = true; finder = null }, { deep: true })
+watch(songs, () => { dirty = true; finder = null; nearFor = '' }, { deep: true })
 watch([liveId, songIndex, hidden, frozen], ([id], [was]) => {
   if (liveItem.value?.type === 'song') lastSong = id
   if (ours) return
