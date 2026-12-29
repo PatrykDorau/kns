@@ -55,14 +55,18 @@ try {
   assert.equal(await live(), LULAJ)
 
   // próba: zapisuje kolejność, nic nie włącza; ustawienie listy zachowuje kolejność zwrotek
-  await a.ev(`s.settings.rehearsal={at:1,songs:[]}; u.songListen.listen.rehearsing=true`)
+  await a.ev(`u.songListen.clearRehearsal(); u.songListen.listen.rehearsing=true; u.songListen.listen.rehearsalOpen=true`)
   for (const [i, id] of [RODZI, LULAJ, RODZI].entries()) await hear(id, now + 1e6 + i * 60000)
   assert.equal(await live(), LULAJ)
-  assert.deepEqual(await a.ev('return [...s.settings.rehearsal.songs]'), [RODZI, LULAJ])
-  await a.ev(`u.songListen.stopRehearsal(); $$('.listenbtn,.iconbtn').find(b=>b.ariaLabel==='Pieśń po śpiewie').click(); await w(500)`)
+  assert.deepEqual(await a.ev('return s.settings.rehearsal.songs.map(r=>r.id)'), [RODZI, LULAJ])
+  assert.match(await a.ev(`return document.querySelector('.rh-now').innerText + document.querySelector('.rh-list').innerText`), /Śpiewają teraz: zwrotka[^]*TERAZ/)
+  // ręczne poprawki: zwrotki i kolejność pieśni
+  await a.ev(`u.songListen.setRehearsedOrder('${RODZI}',[4,0]); u.songListen.setRehearsedOrder('${LULAJ}',[]); u.songListen.moveRehearsed('${LULAJ}',-1); u.songListen.moveRehearsed('${LULAJ}',1); await clk('Zakończ próbę'); await w(300)`)
+  assert.equal(await a.ev('return u.songListen.listen.on'), false)
   if (process.argv[2]) await a.shot(process.argv[2].replace(/\.png$/, '-okienko.png'))
-  await a.ev(`await clk('Ustaw tę kolejność')`)
+  await a.ev(`await clk('Ustaw na nabożeństwo')`)
   assert.deepEqual(await a.ev('return JSON.stringify(s.settings.service.map(e=>[e.songId,e.order||null]))').then(JSON.parse), [[RODZI, [4, 0]], [LULAJ, null], [ZORZE, null]])
+  await a.ev(`$$('.iconbtn').find(b=>b.ariaLabel==='Pieśń po śpiewie').click(); await w(500)`)
   assert.match(await a.ev(`return document.querySelector('.ln-dl')?.innerText || ''`), /199 MB/)
   const errors = a.errors.filter(e => !/ERR_NAME_NOT_RESOLVED|Failed to fetch|Failed to load/.test(e))
   assert.deepEqual(errors, [])

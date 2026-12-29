@@ -22,7 +22,7 @@ export function quickIndex(songs: SongLike[]): QuickIndex {
 }
 
 // Najdłuższy zgodny odcinek (dopasowanie lokalne): zgodna głoska +1, pomyłka i dziura −1.
-function align(h: string, t: string) {
+export function align(h: string, t: string) {
   const m = t.length
   let prev = new Int16Array(m + 1), row = new Int16Array(m + 1), from = new Int32Array(m + 1), prevFrom = new Int32Array(m + 1)
   let score = 0, a = 0, b = 0

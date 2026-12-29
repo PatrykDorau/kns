@@ -32,7 +32,7 @@ oraz aplikacja na telefon (strona PWA) dla całej wspólnoty.
 - Plan nabożeństwa wczytywany z aplikacji kościoła: kolejne pieśni, czytania, materiały.
 - **Krok po kroku** — przewodnik po przygotowaniu do nabożeństwa: podświetla, co kliknąć, i sam sprawdza, co już działa.
 - Podgląd i „na żywo” obok siebie, przenikanie, ukrywanie (`H`), zamrażanie (`F`), slajdy strzałkami.
-- **Pieśń po śpiewie** — aplikacja słucha zespołu (lokalnie, whisper.cpp) i podpowiada pieśń z bazy, na życzenie włącza ją sama; zapisuje też kolejność pieśni z próby.
+- **Pieśń po śpiewie** — aplikacja słucha zespołu (lokalnie, whisper.cpp) i podpowiada pieśń z bazy, na życzenie włącza ją sama; na próbie zapisuje kolejność pieśni i zwrotek, którą można poprawić i ustawić na liście.
 - **Ekran sceny** (`/scena`) dla kaznodziei i zespołu: bieżąca i następna zwrotka, zegar, czas kazania, wiadomości od technika.
 - **Pilot kaznodziei** (`/pilot`) — telefon przełącza slajdy prezentacji.
 - Powiadomienia na rzutniku: wezwanie rodzica z Kids Clubu, ekran pytań (Q&A).

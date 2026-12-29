@@ -7,12 +7,15 @@ import { buildIndex, type SongIndex } from '@/services/songDetect/match'
 import { dbOf, openInput, type Tap } from '@/services/songDetect/input'
 import { quickIndex, type QuickIndex } from '@/services/songDetect/quick'
 import { SongTracker, applyRehearsal, mayShow, nextOnList, type Hint } from '@/services/songDetect/tracker'
+import { RehearsalLog, SongFinder, usable, type Rehearsed } from '@/services/songDetect/rehearsal'
 import { flash, goLive } from './display'
 import { serviceList } from './lists'
-import { find, label, liveItem, slidesOf } from './live'
+import { find, label, liveItem, rawVerseKey, rawVerses, slidesOf } from './live'
 import { api, frozen, hidden, liveId, output, previewIndex, selectedId, settings, songIndex, songs, tab, textPopup, uid } from './state'
 
 const CHUNK_S = 4 // tyle ostatnich sekund rozpoznajemy naraz: krótko, bo wstęp grany bez śpiewu zagłusza pierwsze słowa
+const LONG_S = 10 // na próbie liczy się dokładność, nie pośpiech: dłuższy fragment to pewniejsze słowa
+const LONG_HOP_MS = 3000
 const AGAIN_S = 3 // po przerwanym liczeniu (model się zapętlił) — inny kawałek, żeby nie zapętlił się na tym samym
 const HOP_MS = 1000 // tak często, gdy ktoś mówi albo śpiewa pieśń z rzutnika; na wolniejszym komputerze rzadziej (liczenie zajmuje najwyżej połowę czasu)
 const REST_MS = 60 // a w czasie wstępu — niemal bez przerwy, żeby złapać pierwsze słowo
@@ -28,6 +31,9 @@ export const listen = reactive({
   text: '', // ostatnio usłyszane słowa (tylko na ekranie)
   hint: null as Hint | null,
   rehearsing: false,
+  rehearsalOpen: false, // ekran próby (zwinięty — zapis trwa dalej, na dole zostaje pasek)
+  hears: 'quiet' as 'quiet' | 'music' | 'song' | 'words', // co teraz słychać: cisza, sama gra, rozpoznana pieśń, inne słowa
+  now: null as { id: string, verse: number | null } | null, // śpiewana teraz pieśń (tylko przy zapisie próby)
   pct: -1, // pobieranie modelu
   info: null as { program: boolean, models: Record<string, boolean>, running: boolean } | null,
 })
@@ -36,7 +42,17 @@ export const listenReady = computed(() => !!listen.info?.program && !!listen.inf
 export const listenInput = computed(() => settings.listenInput || settings.studioAudio || '')
 export const listenHint = computed(() => (listen.hint && !listen.rehearsing ? find(listen.hint.id) : null))
 export const listenOther = computed(() => (listenHint.value && listen.hint?.other ? find(listen.hint.other) : null))
-export const rehearsal = computed(() => (settings.rehearsal?.songs || []).map(id => find(id)).filter(Boolean))
+// Zapis próby gotowy do pokazania: tytuł, zwrotki po kolei i te, których nie usłyszano.
+export const rehearsal = computed(() => (settings.rehearsal?.songs || []).flatMap(r => {
+  const song = find(r.id)
+  if (!song) return []
+  const count = rawVerses(song).length, order = r.order.filter(i => i < count)
+  const all = Array.from({ length: count }, (_, i) => ({ i, key: rawVerseKey(song, i), text: rawVerses(song)[i] }))
+  const single = all.filter((v, i) => all.findIndex(x => x.text === v.text) === i) // bez powtórzeń tego samego refrenu
+  return [{ ...r, song, order: order.map(i => all[i]), all, missing: single.filter(v => !order.some(i => all[i].text === v.text)), usable: r.fixed ? order.length > 0 : usable(order, single.length) }]
+}))
+// pieśni z listy na nabożeństwo, których na próbie nie było
+export const notRehearsed = computed(() => serviceList.value.filter(e => !settings.rehearsal?.songs.some(r => r.id === e.song.id)).map(e => e.song))
 
 const tracker = new SongTracker()
 let tap: Tap | null = null, timer = 0, retry = 0, busy = false, again = false, run = 0, late = 0
@@ -70,7 +86,7 @@ async function open() {
   if (mine !== run) return
   if (problem) { fail(problem); return }
   try {
-    const t = await openInput(listenInput.value, CHUNK_S + 1, db => { listen.db = db }, () => { if (mine === run) lost('Wejście dźwięku zniknęło — szukam go ponownie.') })
+    const t = await openInput(listenInput.value, LONG_S + 1, db => { listen.db = db }, () => { if (mine === run) lost('Wejście dźwięku zniknęło — szukam go ponownie.') })
     if (mine !== run) { t.stop(); return }
     tap = t
   } catch (e) { if (mine === run) lost('Nie mogę otworzyć dźwięku: ' + (e?.message || e)); return }
@@ -83,7 +99,7 @@ function loop(mine: number, took = 0) {
     const t = performance.now()
     await hear()
     if (mine === run) loop(mine, performance.now() - t)
-  }, took && tracker.eager(Date.now()) ? Math.max(REST_MS, took * 0.15) : Math.max(HOP_MS - took, took))
+  }, listen.rehearsing ? Math.max(LONG_HOP_MS - took, took) : took && tracker.eager(Date.now()) ? Math.max(REST_MS, took * 0.15) : Math.max(HOP_MS - took, took))
 }
 function shut() { run++; clearTimeout(timer); clearTimeout(retry); tap?.stop(); tap = null; tracker.reset(); listen.hint = null; listen.db = -100; listen.text = '' }
 function fail(msg: string) { shut(); listen.on = false; listen.rehearsing = false; listen.state = 'error'; listen.error = msg; api.whisperStop?.() }
@@ -100,7 +116,8 @@ export function reopenListen() { if (listen.on) { shut(); open() } }
 const listed = () => serviceList.value.map(e => e.song.id)
 async function hear() {
   if (busy) return // poprzedni fragment jeszcze się liczy — ten pomijamy
-  const pcm = tap?.last(again ? AGAIN_S : CHUNK_S)
+  const rehearsing = listen.rehearsing
+  const pcm = tap?.last(rehearsing ? (again ? LONG_S - 3 : LONG_S) : again ? AGAIN_S : CHUNK_S)
   if (!pcm) return
   const mine = run
   busy = true
@@ -108,7 +125,7 @@ async function hear() {
     let text = ''
     if (dbOf(pcm) > QUIET_DB) {
       const r = await api.whisperHear(new Uint8Array(pcm.buffer))
-      if (mine !== run) return
+      if (mine !== run || rehearsing !== listen.rehearsing) return
       if (r.error) { lost(r.error); return }
       text = r.text || ''
       again = !!r.cut && !again
@@ -117,23 +134,27 @@ async function hear() {
     }
     listen.text = text.trim()
     heard(text)
+    if (dbOf(pcm) <= QUIET_DB) listen.hears = 'quiet'
   } finally { busy = false }
 }
 // Usłyszany fragment → podpowiedź, zapis próby albo samodzielne włączenie. (Testy podają tekst wprost.)
 export function heard(text: string, at = Date.now()) {
   if (dirty || !index) { index = buildIndex(songs.value); dirty = false; quickFor = '' }
   const service = listed()
-  const live = listen.rehearsing ? null : liveItem.value?.type === 'song' ? liveId.value : null
-  const near = [...new Set([...service, ...(live ? [live] : [])])]
-  if (quickFor !== near.join()) { quickFor = near.join(); quick = quickIndex(songs.value.filter(s => near.includes(s.id))) }
-  const m = tracker.push(text, at, index, { service, liveId: live, next: listen.rehearsing ? null : nextOnList(service, lastSong), quick })
-  listen.hint = m ? { ...m } : null
-  if (!m || (listen.rehearsing && m.soft)) return
   if (listen.rehearsing) {
-    const r = settings.rehearsal
-    if (r && !r.songs.includes(m.id)) r.songs.push(m.id)
+    if (!finder) finder = new SongFinder(quickIndex(songs.value))
+    if (log.push(text, at, finder.push(text, at, service))) mirror()
+    const verse = log.verse(at)
+    listen.now = verse !== null ? { id: log.current!, verse } : null
+    listen.hears = verse !== null ? 'song' : text.trim().length < 25 ? 'music' : 'words'
     return
   }
+  const live = liveItem.value?.type === 'song' ? liveId.value : null
+  const near = [...new Set([...service, ...(live ? [live] : [])])]
+  if (quickFor !== near.join()) { quickFor = near.join(); quick = quickIndex(songs.value.filter(s => near.includes(s.id))) }
+  const m = tracker.push(text, at, index, { service, liveId: live, next: nextOnList(service, lastSong), quick })
+  listen.hint = m ? { ...m } : null
+  if (!m) return
   if (mayShow({ on: !!settings.listenAuto, listed: service.includes(m.id) && !m.other && !m.soft, output: output.value.open, hidden: hidden.value, frozen: frozen.value, editing: !!textPopup.value, liveType: liveItem.value?.type || null, sinceManual: at - manualAt })) show(true)
 }
 async function show(auto: boolean, id = listen.hint?.id) {
@@ -154,25 +175,48 @@ export const showHint = () => show(false)
 export const showOther = () => show(false, listen.hint?.other)
 export function dismissHint() { tracker.dismiss(Date.now()); listen.hint = null }
 
-/* ---------- kolejność z próby ---------- */
-export async function startRehearsal() {
+/* ---------- próba: kolejność pieśni i zwrotek ---------- */
+let log = new RehearsalLog(() => []), finder: SongFinder | null = null
+const verseTexts = (id: string) => { const s = find(id); return s ? rawVerses(s) : [] }
+const copy = (list: Rehearsed[]) => list.map(r => ({ ...r, order: [...r.order] }))
+const mirror = () => { settings.rehearsal = { at: settings.rehearsal?.at || Date.now(), songs: copy(log.songs) } }
+// fresh — od pustej listy; inaczej dopisuje do tego, co już zapisano
+export async function startRehearsal(fresh = false) {
   if (!listen.on) await startListen()
   if (!listen.on) return
-  settings.rehearsal = { at: Date.now(), songs: [] }
-  tracker.reset(); listen.hint = null
+  if (fresh || !settings.rehearsal) settings.rehearsal = { at: Date.now(), songs: [] }
+  log = new RehearsalLog(verseTexts, copy(settings.rehearsal.songs))
+  finder = null
+  tracker.reset(); listen.hint = null; listen.now = null; listen.hears = 'quiet'
   listen.rehearsing = true
 }
-export function stopRehearsal() { listen.rehearsing = false; tracker.reset(); listen.hint = null }
-export function dropRehearsed(id: string) { if (settings.rehearsal) settings.rehearsal.songs = settings.rehearsal.songs.filter(x => x !== id) }
+// Po próbie nasłuch się wyłącza — na nabożeństwie pieśni zmienia osoba przy rzutniku.
+export function stopRehearsal() { stopListen(); listen.now = null }
+// Ręczne poprawki działają także w trakcie zapisu.
+function edit(change: (list: Rehearsed[]) => void) {
+  if (!listen.rehearsing) log = new RehearsalLog(verseTexts, copy(settings.rehearsal?.songs || []))
+  change(log.songs)
+  mirror()
+}
+const at = (list: Rehearsed[], id: string) => list.findIndex(r => r.id === id)
+export function dropRehearsed(id: string) { edit(l => { l.splice(at(l, id), 1); if (log.current === id) log.settle() }) }
+export function moveRehearsed(id: string, by: number) { edit(l => { const i = at(l, id), to = i + by; if (l[to]) [l[i], l[to]] = [l[to], l[i]] }) }
+export function addRehearsed(id: string) { edit(l => { if (at(l, id) < 0) l.push({ id, order: [], times: 0 }) }) }
+export function setRehearsedOrder(id: string, order: number[]) { edit(l => { const r = l[at(l, id)]; r.order = order; r.fixed = true }) }
+export function clearRehearsal() { log = new RehearsalLog(verseTexts); settings.rehearsal = undefined }
 export function useRehearsal() {
-  const ids = (settings.rehearsal?.songs || []).filter(id => find(id))
-  if (!ids.length) return
-  settings.service = applyRehearsal(settings.service, ids, songId => ({ key: uid(), songId }))
+  const list = rehearsal.value
+  if (!list.length) return
+  settings.service = applyRehearsal(settings.service, list.map(r => r.id), songId => ({ key: uid(), songId })).map(e => {
+    const r = list.find(x => x.id === e.songId)
+    return r?.usable ? { ...e, order: r.order.map(v => v.i), orderOff: undefined } : e
+  })
   lastSong = null
+  listen.rehearsalOpen = false; tab.value = 'songs'
   flash('Lista na nabożeństwo ma teraz kolejność z próby.')
 }
 
-watch(songs, () => { dirty = true }, { deep: true })
+watch(songs, () => { dirty = true; finder = null }, { deep: true })
 watch([liveId, songIndex, hidden, frozen], ([id], [was]) => {
   if (liveItem.value?.type === 'song') lastSong = id
   if (ours) return

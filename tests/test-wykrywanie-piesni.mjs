@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { buildIndex, matchSong, words } from '../src/renderer/services/songDetect/match.ts'
 import { quickIndex, quickMatch } from '../src/renderer/services/songDetect/quick.ts'
+import { RehearsalLog, SongFinder, usable } from '../src/renderer/services/songDetect/rehearsal.ts'
 import { SongTracker, applyRehearsal, mayShow, nextOnList } from '../src/renderer/services/songDetect/tracker.ts'
 
 const base = JSON.parse(fs.readFileSync(new URL('../przyklady/baza-piesni.json', import.meta.url), 'utf8')).songs
@@ -148,6 +149,50 @@ test('kolejność z próby', () => {
   assert.equal(nextOnList(['3', '9'], null), '3'); assert.equal(nextOnList(['3', '9'], '3'), '9'); assert.equal(nextOnList(['3', '9'], '9'), null)
 })
 
+// śpiew: fragmenty zwrotek zachodzące na siebie, co trzecie słowo zniekształcone
+const versesOf = id => songs.find(s => s.id === id).text.split(/\n\n/).map(v => v.replace(/^\[\w+\]\s*/, ''))
+const sing = (log, id, order, at, known = id) => {
+  for (const v of order) {
+    const w = versesOf(id)[v].split(/\s+/).map((x, i) => (i % 3 === 2 ? x.slice(0, -1) + 'e' : x))
+    for (let i = 3; i <= w.length; i += 3) log.push(w.slice(Math.max(0, i - 9), i).join(' '), at += 2500, i > 3 || v !== order[0] ? known : null)
+  }
+  return at
+}
+test('próba: kolejność pieśni i zwrotek, powtórzony refren', () => {
+  const log = new RehearsalLog(versesOf)
+  let at = sing(log, 'brzeg', [0, 1, 2, 1, 1], 0)
+  assert.equal(log.verse(at), 1)
+  at = sing(log, 'gora', [0, 1, 2], at + 5000)
+  assert.deepEqual(log.songs, [{ id: 'brzeg', order: [0, 1, 2, 1, 1], times: 1 }, { id: 'gora', order: [0, 1, 2], times: 1 }])
+  assert.equal(log.verse(at + 20000), null, 'po przerwie nic nie jest śpiewane')
+})
+test('próba: przerwana i zaczęta od nowa, zostaje pełniejsze podejście', () => {
+  const log = new RehearsalLog(versesOf)
+  let at = sing(log, 'gora', [0], 0)
+  for (let i = 0; i < 8; i++) log.push('jeszcze raz od początku trochę wolniej', at += 2500, null)
+  at = sing(log, 'gora', [0, 1, 2], at)
+  for (let i = 0; i < 8; i++) log.push('', at += 2500, null)
+  sing(log, 'gora', [0], at)
+  assert.deepEqual(log.songs, [{ id: 'gora', order: [0, 1, 2], times: 3 }])
+})
+test('próba: pieśń z całej bazy; mowa, wspólny refren i bliźniacza pieśń', () => {
+  const run = (texts, base = songs, prefer = []) => { const f = new SongFinder(quickIndex(base)); return texts.map((t, i) => f.push(t, i * 10000, prefer)) }
+  assert.equal(run(versesOf('gora')).at(0), 'gora')
+  for (const s of SPEECH.slice(0, 5)) assert.deepEqual(run(s.match(/(?:\S+\s*){1,12}/g)).filter(Boolean), [], s)
+  assert.deepEqual(run([REF, REF]), [null, null], 'sam wspólny refren niczego nie rozstrzyga')
+  const twice = [...songs, { id: 'inaczej', title: 'Wchodzę na górę', text: songs.find(s => s.id === 'gora').text }]
+  assert.deepEqual(new Set(run(versesOf('gora'), twice, ['inaczej'])), new Set(['inaczej']), 'ta z listy, i już przy niej zostaje')
+})
+test('próba: rozmowa i jedno przypadkowe rozpoznanie nic nie zapisują, ręczna poprawka zostaje', () => {
+  const log = new RehearsalLog(versesOf)
+  SPEECH.forEach((s, i) => log.push(s, i * 2500, i === 2 ? 'brzeg' : null))
+  assert.deepEqual(log.songs, [])
+  let at = sing(log, 'gora', [0, 1], 100000)
+  Object.assign(log.songs[0], { order: [2, 0], fixed: true })
+  sing(log, 'gora', [2, 1], at)
+  assert.deepEqual(log.songs[0].order, [2, 0])
+  assert.deepEqual([usable([0, 1], 3), usable([0], 3), usable([], 1)], [true, false, false])
+})
 test('duża baza: 2000 pieśni, trafienie i czas', () => {
   // pieśni z losowych słów wszystkich tekstów (stałe ziarno) — wspólne słownictwo, inne zdania
   let seed = 7

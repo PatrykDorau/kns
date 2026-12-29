@@ -63,7 +63,7 @@ export interface Settings {
   listenInput?: string // wejście dźwięku (nazwa); puste — to samo co w Streamie
   listenModel?: string // 'small' (domyślny, szybki) | 'turbo' (dokładniejszy, na mocny procesor)
   listenAuto?: boolean // pieśni z listy wchodzą na rzutnik same (domyślnie nie)
-  rehearsal?: { at: number, songs: string[] } // kolejność pieśni zapisana na próbie (id)
+  rehearsal?: { at: number, songs: { id: string, order: number[], times: number, fixed?: boolean }[] } // zapis próby: pieśni po kolei i kolejność zwrotek (services/songDetect/rehearsal.ts)
   service: ServiceSongRef[] // pieśni na najbliższe nabożeństwo
   serviceTrash?: (ServiceSongRef & { at: number })[] // zdjęte z listy (do przywrócenia na to samo miejsce)
   activeService: string | null
