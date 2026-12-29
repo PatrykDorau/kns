@@ -19,6 +19,8 @@ try {
   a = await app({ profile, port: 9397 })
   await wait(1000); await a.ev(desk + 'return 1')
   ok('przycisk jest na pulpicie', await a.until(`return !!document.querySelector('.dbg:not(:disabled)')`)); await a.shot(path.join(dir, 'debug-przycisk.png'))
+  await a.ev(`s.settings.railFolded=true; await w(700); return 1`); ok('zwinięta kolumna: sama ikona', await a.ev(`return $$('.dbg').length===1&&!!document.querySelector('.desk-rail .dbg')`)); await a.shot(path.join(dir, 'debug-zwinieta.png'))
+  await a.ev(`s.settings.railFolded=false; await w(700); document.querySelector('.dbg').scrollIntoView(); return 1`)
   const t = Date.now(); await a.ev(`document.querySelector('.dbg').click(); return 1`)
   ok('eksport kończy się komunikatem', await a.until(`return !!document.querySelector('.dbg-note:not(.bad)')`, 20000), (await a.ev(`return document.querySelector('.dbg-note')?.innerText`) + ', ' + (Date.now() - t) + ' ms').replace(/\n/g, ' ')); await a.shot(path.join(dir, 'debug-gotowe.png'))
   const zip = fs.readdirSync(profile).find(n => /^KNS-debug-.*\.zip$/.test(n)), out = path.join(dir, 'zip-' + Date.now()); fs.mkdirSync(out)

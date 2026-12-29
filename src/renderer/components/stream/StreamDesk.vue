@@ -104,7 +104,6 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
           <DeskGoLive v-if="engine === 'studio' && (settings.railFolded || drawer)" />
           <slot v-if="!liveOn && engine !== 'studio'" name="tools" />
           <BarsMenu v-if="engine === 'studio' && !prepFull" />
-          <DebugExport />
           <button v-if="engine === 'studio'" class="iconbtn" :title="'Skróty klawiszowe: ' + KEY_HELP.map(([k, v]) => k + ' — ' + v).join(', ')" aria-label="Skróty klawiszowe" @click="keysOpen = !keysOpen"><Icon name="info" /></button>
           <slot name="actions" />
         </div>
@@ -153,6 +152,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
         </div>
         <button class="rail-btn" :class="{ on: chat.open }" :aria-pressed="chat.open" :title="chat.unread ? 'Czat na żywo — nieodczytane: ' + chat.unread : 'Czat na żywo'" aria-label="Czat na żywo" @click="chat.open = !chat.open"><Icon name="chat" /><em v-if="chat.unread" class="chat-badge">{{ unread() }}</em></button>
         <DeskHealth v-if="liveOn" rail />
+        <DebugExport rail />
       </nav>
       </Transition>
       <Transition :name="drawer ? 'drawer' : 'rail-swap'">
@@ -176,6 +176,7 @@ const chatDocked = computed(() => settings.chatDock !== false && chat.open && se
       <DeskGimbal />
       <DeskRecord v-if="engine === 'studio'" />
       <slot name="side" />
+      <DebugExport />
       </div>
       </Transition>
       </div>
