@@ -80,6 +80,17 @@ export function pickFollow(g: Gimbal, x: number, y: number) {
   begin(r, new Target(p, followIO.now()), v.key)
   return true
 }
+// Klik operatora: w ramkę albo w samą osobę — gdy w całym kadrze model jej nie zauważył, szuka jeszcze raz z bliska wokół kliknięcia
+export async function clickFollow(g: Gimbal, x: number, y: number) {
+  const f = followOf(g), v = followIO.view(g)
+  if (personAt(f.people, x, y) || typeof v === 'string' || ready(g) || busyCpu()) return pickFollow(g, x, y)
+  const was = following(g)
+  if (!was) { f.text = 'Szukam osoby w tym miejscu…'; f.bad = false }
+  const s = await followIO.find(g, v, { x: x - .1, y: y - .3, w: .2, h: .6 }).catch(() => null), p = s && personAt(s.people, x, y), n = followIO.view(g)
+  if (following(g) !== was || typeof n === 'string' || n.key !== v.key) { if (!following(g) && f.text.startsWith('Szukam osoby w')) f.text = ''; return false } // w międzyczasie coś się zmieniło
+  if (p) f.people = [...f.people, p]
+  return pickFollow(g, x, y)
+}
 // „Wznów”: ta sama osoba co przed zatrzymaniem — musi być teraz widoczna i podobna, inaczej trzeba ją wskazać
 export async function resumeFollow(g: Gimbal) {
   const f = followOf(g), r = run(g), t = r.target

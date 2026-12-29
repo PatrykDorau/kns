@@ -50,8 +50,11 @@ try {
   await a.ev(`document.querySelector('.cams-follow').click(); return 1`); const t0 = Date.now()
   const two = await a.until(`return $$('.flw-box').length===2`, 12000)
   ok('model widzi obie osoby na obrazie', two, await a.ev(`return $$('.flw-box').length+' ramek po '+${Date.now() - t0}+' ms, '+(document.querySelector('.flw-text')?.title||'')+' '+document.querySelector('.flw-text')?.innerText`)); await a.shot(path.join(dir, 'wybor.png'))
+  ok('ramki są na podglądzie po lewej, bez drugiego obrazu w panelu', await a.ev(`return $$('.mon.pvw .flw-box').length===2&&!$$('.flw-view,.mon.pgm .flw-box').length`))
+  await a.ev(`u.setScene('projector'); return 1`); ok('na podglądzie inna scena: ramki na wizji', await a.until(`return $$('.mon.pgm .flw-box').length>0&&!$$('.mon.pvw .flw-box').length`, 3000)); await a.ev(`u.setScene('camera'); return 1`); await wait(700)
   const pick = await load(6000)
-  const right = `[...$$('.flw-box')].sort((p,q)=>parseFloat(q.style.left)-parseFloat(p.style.left))[0]`, off = `return +(((__w.x-__w.yaw)/30).toFixed(3))`
+  const person = `{const l=document.querySelector('.flw-layer'),r=l.getBoundingClientRect();(document.elementsFromPoint(r.left+r.width*(.5+(__w.x-__w.yaw)/30),r.top+r.height*.5).find(e=>l.contains(e))||l).dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+r.width*(.5+(__w.x-__w.yaw)/30),clientY:r.top+r.height*.5}))}`
+  const right = `[...$$('.flw-box')].sort((p,q)=>parseFloat(q.style.left)-parseFloat(p.style.left))[0]`, red = `$$('.flw-box').find(b=>Math.abs((parseFloat(b.style.left)+parseFloat(b.style.width)/2)/100-.5-(__w.x-__w.yaw)/30)<.12)`, off = `return +(((__w.x-__w.yaw)/30).toFixed(3))`
   ok('samo wybieranie nie rusza gimbalem', await a.ev(`return __w.frames===0`))
   await a.ev(`__w.x=9; await w(900); ${right}.click(); return 1`)
   ok('po kliknięciu jest zaznaczenie i przycisk zatrzymania', await a.until(`return !!document.querySelector('.flw-box.mine')&&!!document.querySelector('.flw-stop')`, 2000)); await a.shot(path.join(dir, 'podazanie.png'))
@@ -65,24 +68,27 @@ try {
   await a.ev(`document.querySelector('.flw-close').click(); return 1`); const hidden = await load(6000)
   await a.ev(`clearInterval(window.__go); return 1`); await wait(2000); const still = await load(5000)
   await a.ev(`__w.x=__w.yaw; document.querySelector('.cams-follow').click(); await w(300); document.querySelector('.cams-follow').click(); return 1`)
-  await a.until(`__w.x=__w.yaw+Math.sin(Date.now()/300); return $$('.flw-box').length>0`, 5000); await a.ev(`${right}.click(); await w(900); return 1`)
+  await a.until(`__w.x=__w.yaw+Math.sin(Date.now()/300); return !!${red}`, 5000); await a.ev(`${red}.click(); await w(900); return 1`)
+  ok('test wskazał czerwoną osobę', Math.abs(await a.ev(off)) < 0.15 && await a.ev(`return !!document.querySelector('.flw-box.mine')`), await a.ev(off))
   /* zmiana wizji: staje; „Wznów” — ten sam człowiek z multiview */
   fake.setProgram(onAir = 2); await a.ev(`__w.other=true; return 1`); await wait(700)
   ok('zmiana wizji zatrzymuje kamerę', await a.ev(`return !document.querySelector('.flw-stop')&&__w.vy===0&&__w.flag===0`), await a.ev(`return document.querySelector('.flw-text').innerText`))
   const m = await a.ev(`__w.x=__w.yaw+5; return __w.moves`); await wait(1000); ok('po zatrzymaniu nic samo nie rusza', await a.ev(`return __w.moves`) === m)
   await a.ev(`document.querySelector('.flw-go').click(); return 1`)
   ok('„Wznów” prowadzi tę samą osobę z multiview', await a.until(`return !!document.querySelector('.flw-box.mine')&&Math.abs(__w.x-__w.yaw)/30<.09`, 9000), await a.ev(`return document.querySelector('.flw-text').innerText+' '+(__w.x-__w.yaw).toFixed(1)+'°'`)); await a.shot(path.join(dir, 'multiview.png'))
+  ok('kamera poza wizją: obraz w panelu', await a.ev(`return !!document.querySelector('.flw-view .flw-box')&&!$$('.mon .flw-box').length`))
   fake.setProgram(onAir = 1); await a.ev(`__w.other=false; return 1`); await wait(700); ok('wejście na wizję też zatrzymuje', await a.ev(`return !document.querySelector('.flw-stop')&&__w.vy===0`))
   await a.ev(`document.querySelector('.flw-go').click(); return 1`); ok('„Wznów” na wizji', await a.until(`return !!document.querySelector('.flw-box.mine')`, 6000), await a.ev(`return document.querySelector('.flw-text').innerText+' '+$$('.flw-box').length+' ramek, '+(__w.x-__w.yaw).toFixed(1)+'°, procesor '+u.sys.cpu`))
   /* zniknięcie osoby, choć druga wciąż stoi w kadrze */
   await a.ev(`__w.hide=true; return 1`); ok('osoba znika — kamera staje i nie bierze drugiej', await a.until(`return /nie widzę już/.test(document.querySelector('.flw-text').innerText)`, 6000) && await a.ev(`return __w.vy===0&&!document.querySelector('.flw-box.mine')`))
-  await a.ev(`__w.hide=false; return 1`); await a.until(`__w.x=__w.yaw+Math.sin(Date.now()/300); return $$('.flw-box').some(b=>parseFloat(b.style.left)>30)`, 6000); await a.ev(`${right}.click(); await w(600); return 1`)
+  await a.ev(`__w.hide=false; return 1`); await wait(900); await a.ev(`__w.x=__w.yaw+2; await w(200); ${person}; return 1`)
+  ok('klik w samą osobę zaczyna podążanie', await a.until(`return !!document.querySelector('.flw-stop')`, 2500), await a.ev(`return document.querySelector('.flw-text').innerText`)); await wait(400)
   const st = await a.ev(`const r=document.querySelector('.gstick').getBoundingClientRect(); return [r.x+r.width*.2,r.y+r.height/2,!!document.querySelector('.flw-stop')]`)
   const mouse = (type, x) => a.send('Input.dispatchMouseEvent', { type, x, y: st[1], button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
   await mouse('mousePressed', st[0]); await wait(400); const hand = await a.ev(`return [__w.vy,!!document.querySelector('.flw-stop')]`); await mouse('mouseReleased', st[0])
   ok('joystick przejmuje kamerę', st[2] && hand[0] < 0 && !hand[1], hand[0] + '°/s')
   /* zajęty procesor: podstawione odczyty (bez prawdziwego obciążania) */
-  await a.ev(`${right}.click(); window.__at=Date.now()+1e6; window.__cpu=v=>{__at+=2000;u.sys.cpu=v;u.sys.at=__at}; for(let i=0;i<6;i++){__cpu(88);await w(130)} return 1`)
+  await a.ev(`${person}; await w(700); window.__at=Date.now()+1e6; window.__cpu=v=>{__at+=2000;u.sys.cpu=v;u.sys.at=__at}; for(let i=0;i<6;i++){__cpu(88);await w(130)} return 1`)
   ok('procesor 88%: podąża wolniej i mówi dlaczego', await a.ev(`return !!document.querySelector('.flw-stop')&&/procesor jest zajęty/.test(document.querySelector('.flw-text').innerText)`), await a.ev(`return document.querySelector('.flw-text').innerText`))
   await a.ev(`for(let i=0;i<9;i++){__cpu(98);await w(130)} return 1`)
   ok('przeciążony procesor: kamera staje', await a.ev(`return !document.querySelector('.flw-stop')&&__w.vy===0`), await a.ev(`return document.querySelector('.flw-text').innerText`)); await a.shot(path.join(dir, 'procesor.png'))

@@ -191,6 +191,14 @@ await start(); g.asleep = true; await wait(120); await stopped('gimbal zasnął'
 await start(); g.pose = { yaw: 85, pitch: 0, roll: 0 }; F.stopFollow(g); await wait(200)
 g.pose = { yaw: 0, pitch: 0, roll: 0 }; await start(); g.pose = { yaw: 85, pitch: 0, roll: 0 }; await wait(120); await stopped('za daleko od startu', /za daleko/, false); g.pose = null
 
+/* ---------- klik w osobę bez ramki ---------- */
+{
+  reset(); const all = scene.people, find = F.followIO.find; scene.people = [all[1]]; F.openFollow(g, true); await wait(700); assert.equal(f.people.length, 1)
+  F.followIO.find = async (x, v, near) => near ? { people: [{ ...all[0] }], cut: false, at: v.at } : find(x, v, near)
+  assert.equal(await F.clickFollow(g, 0.5, 0.5), false, 'nikogo w tym miejscu'); assert.match(f.text, /Nie widzę tu osoby/); assert.ok(!F.following(g) && !frames.length)
+  assert.equal(await F.clickFollow(g, 0.8, 0.5), true, 'klik w osobę, której model nie zauważył w całym kadrze'); assert.ok(F.following(g)); F.stopFollow(g); F.followIO.find = find; await wait(300)
+}
+
 /* ---------- przejęcie ręczne ---------- */
 G.setTune(g, { speed: 100, smooth: 0 })
 await start(); frames = []; G.drive(g, -1, 0); assert.equal(F.following(g), false, 'joystick kończy podążanie od razu')

@@ -1,5 +1,6 @@
 // Skąd podążanie za osobą bierze obraz. Kamera na wizji ATEM: obraz z USB. Kamera poza wizją: jej okienko z multiview
 // (przejściówka HDMI–USB, studio/multiview.ts), jeśli jest wskazane. Zmiana źródła = zmiana wizji, podążanie wtedy staje.
+import { ref, shallowRef } from 'vue'
 import { api } from '@/stores'
 import { cameraFrame, cameraTrack, isBm } from '@/services/studio/camera'
 import { multiviewFrame, multiviewTrack, needMultiview, tileOf, type Tile } from '@/services/studio/multiview'
@@ -11,12 +12,12 @@ import { atemInput, gimbals, type Gimbal } from './index'
 import { followIO, type View } from './follow'
 import type { AtemState } from '@/types'
 
-let atem: AtemState | null = null
+const atem = shallowRef<AtemState | null>(null)
 const FULL: Tile = { x: 0, y: 0, s: 1 }
 const CUT = 45 // średnia zmiana jasności całego obrazu między klatkami (0–255)
 // zwykła kamera USB, bez miksera, i jeden gimbal — nie ma czego przełączać
-const alone = () => !atem?.connected && gimbals.length === 1 && !!studio.cameraLabel && !isBm(studio.cameraLabel)
-const aired = (g: Gimbal) => alone() || (!!atem?.connected && !!atemInput(g) && atem.program === atemInput(g))
+const alone = () => !atem.value?.connected && gimbals.length === 1 && !!studio.cameraLabel && !isBm(studio.cameraLabel)
+const aired = (g: Gimbal) => alone() || (!!atem.value?.connected && !!atemInput(g) && atem.value.program === atemInput(g))
 
 // przejściówka otwarta tylko wtedy, gdy kamery nie ma na wizji (druga klatka wideo to praca dla laptopa)
 const used = new Set<number>(), opened = new Set<number>()
@@ -31,9 +32,12 @@ export function followView(g: Gimbal): (View & { video: HTMLVideoElement, tile: 
   const tile = tileOf(g.name)
   if (tile) { multi(g, true); const m = multiviewFrame(); return m ? { key: 'multiview ' + [tile.x, tile.y, tile.s].join(), ...m, tile } : 'Czekam na obraz z przejściówki multiview' }
   if (!atemInput(g)) return 'Wybierz, która to kamera w ATEM (zębatka przy gimbalu)'
-  if (!atem?.connected) return 'Brak połączenia z ATEM, nie wiem, która kamera jest na wizji'
+  if (!atem.value?.connected) return 'Brak połączenia z ATEM, nie wiem, która kamera jest na wizji'
   return 'Kamera nie jest na wizji. Daj ją na wizję albo ustaw multiview'
 }
+// Gdzie na pulpicie widać już tę kamerę w całym kadrze — tam idą ramki do klikania; '' — panel pokazuje własny obraz.
+export const monitorsOn = ref(false) // podgląd i wizja są na ekranie (DeskMonitors.vue)
+export const followPlace = (g: Gimbal): 'preview' | 'program' | '' => !monitorsOn.value || !aired(g) ? '' : !studio.direct && studio.preview.scene === 'camera' ? 'preview' : studio.program.scene === 'camera' ? 'program' : ''
 // obraz do pokazania w panelu
 export function followPicture(g: Gimbal): { track: MediaStreamTrack | null, tile: Tile } {
   if (aired(g)) return { track: cameraTrack(), tile: FULL }
@@ -46,7 +50,7 @@ let started = false
 export function startFollowSource() {
   if (started) return
   started = true
-  const take = (s: AtemState | null) => { if (s) atem = s }
+  const take = (s: AtemState | null) => { if (s) atem.value = s }
   api.onAtemState?.(take); api.atemState?.().then(take).catch(() => {})
   followIO.view = followView
   followIO.cpu = () => (sys.at ? { at: sys.at, v: sys.cpu } : null)

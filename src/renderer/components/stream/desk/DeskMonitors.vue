@@ -12,6 +12,10 @@ import type { Look } from '@/types'
 const showsProj = (L: Look) => L.scene === 'projector' || (L.omedia === PROJ_MEDIA && L.ovl !== 'off' && L.scene !== 'media')
 import AudioMeter from './AudioMeter.vue'
 import LiveChat from './LiveChat.vue'
+import FollowBoxes from './FollowBoxes.vue'
+import { gimbals } from '@/services/gimbal'
+import { followOf } from '@/services/gimbal/follow'
+import { followPlace, monitorsOn } from '@/services/gimbal/followSource'
 // chat — czat na żywo przypięty w tej kolumnie, pod dźwiękiem (układ „kolumna”)
 const props = defineProps<{ chat?: boolean }>()
 
@@ -20,6 +24,11 @@ const stageEl = ref<HTMLElement | null>(null)
 const pvEl = ref<HTMLElement | null>(null)
 watch(stageEl, el => { if (el) { setFps(settings.streamFps); el.appendChild(programMonitor()) } }, { flush: 'post' })
 watch(pvEl, el => { if (el) el.appendChild(previewCanvas()) }, { flush: 'post' })
+
+// podążanie za osobą: wskazuje się ją tutaj, na obrazie, który i tak widać
+onMounted(() => { monitorsOn.value = true }); onBeforeUnmount(() => { monitorsOn.value = false })
+const followOn = (place: string) => gimbals.find(g => followOf(g).open && followPlace(g) === place)
+const pickPv = computed(() => followOn('preview')), pickPgm = computed(() => followOn('program'))
 
 const pending = computed(() => !studio.direct && differs())
 const what = computed(() => { const l = pending.value ? pendingWhat() : []; return l.slice(0, 2).join(', ') + (l.length > 2 ? ' +' + (l.length - 2) : '') })
@@ -150,11 +159,11 @@ onBeforeUnmount(() => { io?.disconnect(); removeEventListener('resize', onResize
     <span v-if="docked" class="mons-grip" title="Przeciągnij, żeby przesunąć. Dwa kliknięcia — wraca na swoje miejsce"></span>
     <figure v-if="!studio.direct" class="mon pvw">
       <figcaption><span class="mon-t">Podgląd</span><small>{{ sceneName(sceneKey(studio.preview)) }}</small><ProjLinkStatus v-if="showsProj(studio.preview) && !showsProj(studio.program)" compact /></figcaption>
-      <div class="mon-scr"><div ref="pvEl" class="studio-host"></div></div>
+      <div class="mon-scr"><div ref="pvEl" class="studio-host"></div><FollowBoxes v-if="pickPv" :key="pickPv.key" :g="pickPv" screen /></div>
     </figure>
     <figure class="mon pgm">
       <figcaption><span class="mon-t">Na wizji</span><small>{{ sceneName(sceneKey(studio.program)) }}</small><button class="mon-cam" :class="{ none: !studio.cameraLabel }" :title="camTip" @click="camClick"><Icon name="camera" />{{ camName || 'brak obrazu — połącz' }}</button><ProjLinkStatus v-if="showsProj(studio.program)" compact /><span v-if="music.playing" class="desk-mon-music" :title="'Na transmisji gra: ' + musicName"><MusicEq />muzyka</span></figcaption>
-      <div class="mon-scr"><div ref="stageEl" class="studio-host"></div></div>
+      <div class="mon-scr"><div ref="stageEl" class="studio-host"></div><FollowBoxes v-if="pickPgm" :key="pickPgm.key" :g="pickPgm" screen /></div>
       <p v-if="camMsg" class="mon-cam-msg" role="status">{{ camMsg }}</p>
     </figure>
     <!-- przypięte: „Na wizję” pod ręką -->

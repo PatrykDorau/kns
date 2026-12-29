@@ -3,13 +3,16 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import InfoTip from '@/components/common/InfoTip.vue'
 import { label, type Gimbal } from '@/services/gimbal'
-import { FOVS, followOf, following, fovOf, openFollow, pickFollow, resumeFollow, setFov, stopFollow } from '@/services/gimbal/follow'
-import { followPicture } from '@/services/gimbal/followSource'
+import { FOVS, followOf, following, fovOf, openFollow, resumeFollow, setFov, stopFollow } from '@/services/gimbal/follow'
+import FollowBoxes from './FollowBoxes.vue'
+import { followPicture, followPlace } from '@/services/gimbal/followSource'
 
-// Podążanie za osobą: obraz tej kamery z ramkami wokół ludzi. Klik w osobę — gimbal trzyma ją w kadrze; klik w inną — zmiana.
+// Podążanie za osobą: stan i przyciski. Osobę wskazuje się na podglądzie albo wizji; własny obraz panel pokazuje tylko wtedy,
+// gdy tej kamery tam nie widać (np. jest poza wizją i obraz idzie z multiview).
 const props = defineProps<{ g: Gimbal }>()
 const f = computed(() => followOf(props.g)), on = computed(() => following(props.g))
-const video = ref<HTMLVideoElement | null>(null), view = ref<HTMLElement | null>(null)
+const place = computed(() => followPlace(props.g))
+const video = ref<HTMLVideoElement | null>(null)
 const has = ref(false), tile = ref({ x: 0, y: 0, s: 1 })
 function attach() {
   const p = followPicture(props.g), v = video.value
@@ -23,25 +26,20 @@ onMounted(attach)
 onBeforeUnmount(() => { clearInterval(timer); if (video.value) video.value.srcObject = null })
 // okienko multiview: powiększone tak, żeby wypełniło podgląd
 const crop = computed(() => { const t = tile.value, z = 100 / t.s; return { width: z + '%', height: z + '%', left: -t.x * z + '%', top: -t.y * z + '%' } })
-const place = (b: { x: number, y: number, w: number, h: number }) => ({ left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' })
-const mine = (p: { x: number, y: number }) => !!f.value.box && f.value.box.x === p.x && f.value.box.y === p.y
-function click(e: MouseEvent) {
-  if ((e.target as HTMLElement).closest('.flw-box')) return
-  const r = view.value!.getBoundingClientRect()
-  pickFollow(props.g, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
-}
-const status = computed(() => f.value.text || f.value.none || (f.value.phase === 'search' ? 'Szukam osoby… kamera czeka.' : f.value.phase === 'track' ? 'Podążam za wskazaną osobą.' + (f.value.cpu ? ' Wolniej, bo procesor jest zajęty w ' + f.value.cpu + '%.' : '') : !f.value.people.length ? 'Szukam osób na obrazie…' : 'Kliknij osobę, za którą kamera ma podążać.'))
+const where = computed(() => place.value === 'preview' ? 'na podglądzie' : place.value === 'program' ? 'na obrazie „Na wizji”' : 'na obrazie obok')
+const how = computed(() => 'Kliknij osobę ' + where.value + ', a kamera zacznie za nią podążać.')
+const status = computed(() => f.value.text || f.value.none || (f.value.phase === 'search' ? 'Szukam osoby… kamera czeka.' : f.value.phase === 'track' ? 'Podążam za wskazaną osobą.' + (f.value.cpu ? ' Wolniej, bo procesor jest zajęty w ' + f.value.cpu + '%.' : '') : how.value))
 </script>
 
 <template>
-  <div class="flw" role="group" :aria-label="'Podążanie za osobą: ' + label(g)">
-    <div ref="view" class="flw-view" :class="{ on }" @click="click">
+  <div class="flw" :class="{ bare: place }" role="group" :aria-label="'Podążanie za osobą: ' + label(g)">
+    <div v-if="!place" class="flw-view" :class="{ on }">
       <video v-show="has" ref="video" muted playsinline :style="crop"></video>
       <span v-if="!has" class="flw-none">Brak obrazu tej kamery</span>
-      <button v-for="(p, i) in f.people" :key="i" class="flw-box" :class="{ mine: mine(p) }" :style="place(p)" :aria-pressed="mine(p)" :aria-label="mine(p) ? 'Śledzona osoba' : 'Podążaj za osobą ' + (i + 1)" @click="pickFollow(g, p.x + p.w / 2, p.y + p.h / 2)"><b v-if="mine(p)">Podążam</b></button>
+      <FollowBoxes v-if="has" :g="g" />
     </div>
     <div class="flw-side">
-      <p class="flw-text" :title="f.ms ? 'Rozpoznanie jednej klatki: ' + f.ms + ' ms' : ''" :class="{ bad: f.bad, wait: f.phase === 'search' }" role="status">{{ status }}</p>
+      <p class="flw-text" :title="f.ms ? 'Rozpoznanie jednej klatki: ' + f.ms + ' ms' : ''" :class="{ bad: f.bad, wait: f.phase === 'search' }" role="status">{{ status }}<small v-if="!on && f.text && !f.none">{{ how }}</small></p>
       <button v-if="on" class="flw-stop" @click="stopFollow(g)"><Icon name="x" />Zatrzymaj podążanie</button>
       <button v-else-if="f.resume" class="flw-go" title="Podążaj dalej za tą samą osobą" @click="resumeFollow(g)"><Icon name="target" />Wznów</button>
       <div class="flw-fov" role="group" aria-label="Kadr kamery">
@@ -59,10 +57,10 @@ const status = computed(() => f.value.text || f.value.none || (f.value.phase ===
 .flw-view.on { border-color: var(--accent); }
 .flw-view video { position: absolute; max-width: none; object-fit: fill; }
 .flw-none { position: absolute; inset: 0; display: grid; place-items: center; color: #b3aea8; font-size: 13px; }
-.flw-box { position: absolute; min-height: 0; padding: 0; border: 2px solid rgba(255, 255, 255, .85) !important; border-radius: 6px; background: transparent; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); cursor: pointer; }
-.flw-box:hover, .flw-box:focus-visible { border-color: var(--accent) !important; background: rgba(246, 168, 54, .2); }
-.flw-box.mine { border: 3px solid var(--accent) !important; }
-.flw-box b { position: absolute; left: 0; bottom: 0; padding: 1px 6px; border-radius: 0 5px 0 0; background: var(--accent); color: #2a1a00; font-size: 11px; }
+.flw.bare { grid-template-columns: minmax(0, 1fr); }
+.flw.bare .flw-side { flex-flow: row wrap; align-items: center; gap: 10px 16px; }
+.flw.bare .flw-text { flex: 1 1 100%; min-height: 0; }
+.flw-text small { display: block; color: var(--text); font-size: 12.5px; }
 .flw-side { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
 .flw-text { margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--text); min-height: 2.8em; }
 .flw-text.wait { color: var(--accent); } .flw-text.bad { color: #ff8a8d; }
