@@ -3,15 +3,13 @@
 import Icon from '@/components/common/Icon.vue'
 import { label, role } from '@/stores'
 import RehearsalScreen from '@/components/display/RehearsalScreen.vue'
-import { find } from '@/stores'
-import { dismissHint, listen, listenHint, listenOther, rehearsal, showHint, showOther } from '@/stores/songListen'
+import RehearsalMini from '@/components/display/RehearsalMini.vue'
+import { dismissHint, listen, listenHint, listenOther, showHint, showOther } from '@/stores/songListen'
 </script>
 
 <template>
   <RehearsalScreen v-if="listen.rehearsalOpen" />
-  <button v-else-if="listen.rehearsing" class="lh small" title="Otwórz ekran próby" @click="listen.rehearsalOpen = true">
-    <Icon name="music" /><span>Zapisuję próbę: {{ listen.error ? 'brak dźwięku' : listen.now ? find(listen.now.id)?.title : 'czekam na śpiew' }}</span><span class="pill">{{ rehearsal.length }}</span><Icon name="up" />
-  </button>
+  <RehearsalMini v-else-if="listen.rehearsing" />
   <div v-else-if="listenHint" class="lh" role="status" aria-live="polite">
     <Icon name="music" />
     <span class="lh-t"><small>{{ listenOther ? 'Zespół śpiewa jedną z dwóch — tekst jest w bazie dwa razy' : 'Zespół śpiewa' }}</small><b>{{ label(listenHint) }}</b><b v-if="listenOther">{{ label(listenOther) }}</b></span>

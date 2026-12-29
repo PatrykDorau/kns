@@ -31,7 +31,7 @@ export const listen = reactive({
   text: '', // ostatnio usłyszane słowa (tylko na ekranie)
   hint: null as Hint | null,
   rehearsing: false,
-  rehearsalOpen: false, // ekran próby (zwinięty — zapis trwa dalej, na dole zostaje pasek)
+  rehearsalOpen: false, // duży ekran próby (zmniejszony — zapis trwa dalej w małym okienku, RehearsalMini.vue)
   hears: 'quiet' as 'quiet' | 'music' | 'song' | 'words', // co teraz słychać: cisza, sama gra, rozpoznana pieśń, inne słowa
   now: null as { id: string, verse: number | null } | null, // śpiewana teraz pieśń (tylko przy zapisie próby)
   pct: -1, // pobieranie modelu
@@ -48,6 +48,9 @@ export const rehearsal = computed(() => (settings.rehearsal?.songs || []).flatMa
   if (!song) return []
   const count = rawVerses(song).length, order = r.order.filter(i => i < count)
   const all = Array.from({ length: count }, (_, i) => ({ i, key: rawVerseKey(song, i), text: rawVerses(song)[i] }))
+  // refren bez oznaczenia [R], ale wpisany w tekście kilka razy
+  const text = (v: { text: string }) => v.text.toLowerCase().replace(/[^\p{L}]/gu, '')
+  if (!all.some(v => /^r/i.test(v.key))) for (const v of all) if (all.some(x => x.i !== v.i && text(x) === text(v))) v.key = 'R'
   const single = all.filter((v, i) => all.findIndex(x => x.text === v.text) === i) // bez powtórzeń tego samego refrenu
   return [{ ...r, song, order: order.map(i => all[i]), all, missing: single.filter(v => !order.some(i => all[i].text === v.text)), usable: r.fixed ? order.length > 0 : usable(order, single.length) }]
 }))

@@ -60,6 +60,21 @@ try {
   assert.equal(await live(), LULAJ)
   assert.deepEqual(await a.ev('return s.settings.rehearsal.songs.map(r=>r.id)'), [RODZI, LULAJ])
   assert.match(await a.ev(`return document.querySelector('.rh-now').innerText + document.querySelector('.rh-list').innerText`), /Śpiewają teraz: zwrotka[^]*TERAZ/)
+  // słowa śpiewanej zwrotki do sprawdzenia; chip pokazuje słowa, a nie usuwa
+  assert.ok(await a.ev(`u.songListen.listen.text='bóg się rodzi'; await w(100); return document.querySelectorAll('.rh-now .rw-verse span').length > 1 && document.querySelector('.rh-now .rw-heard').innerText.includes('bóg się rodzi')`))
+  const chips = await a.ev(`return $$('.rh-list .now .rh-chip:not(.rh-plus)').length`)
+  await a.ev(`$$('.rh-list .now .rh-chip')[0].click(); await w(100)`)
+  assert.deepEqual(await a.ev(`return [$$('.rh-list .now .rh-chip:not(.rh-plus)').length, $$('.rh-verse p').length]`), [chips, 1])
+  // małe okienko: przeciąganie, granice ekranu, powiększenie; zapis trwa dalej
+  await a.ev(`$$('.iconbtn').find(b=>b.ariaLabel==='Zmniejsz do okienka').click(); await w(200)`)
+  const box = () => a.ev(`const r=document.querySelector('.rm').getBoundingClientRect(); return { x: r.x, y: r.y, inside: r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }`)
+  const mouse = (type, x, y) => a.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+  const drag = async (x, y) => { const b = await box(); await mouse('mousePressed', b.x + 50, b.y + 14); await mouse('mouseMoved', x + 50, y + 14); await mouse('mouseReleased', x + 50, y + 14); await a.ev('await w(150)'); return box() }
+  const moved = await drag(200, 100)
+  assert.ok(Math.abs(moved.x - 200) < 2 && Math.abs(moved.y - 100) < 2, JSON.stringify(moved))
+  assert.ok((await drag(-900, 5000)).inside)
+  assert.equal(await a.ev('return u.songListen.listen.rehearsing'), true)
+  await a.ev(`$$('.iconbtn').find(b=>b.ariaLabel==='Powiększ ekran próby').click(); await w(200)`)
   // ręczne poprawki: zwrotki i kolejność pieśni
   await a.ev(`u.songListen.setRehearsedOrder('${RODZI}',[4,0]); u.songListen.setRehearsedOrder('${LULAJ}',[]); u.songListen.moveRehearsed('${LULAJ}',-1); u.songListen.moveRehearsed('${LULAJ}',1); await clk('Zakończ próbę'); await w(300)`)
   assert.equal(await a.ev('return u.songListen.listen.on'), false)

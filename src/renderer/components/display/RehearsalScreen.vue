@@ -4,26 +4,17 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import ListenSetup from '@/components/display/ListenSetup.vue'
+import RehearsalWords from '@/components/display/RehearsalWords.vue'
+import { level as width, part, status } from '@/components/display/rehearsalStatus'
 import { findSongs, label, settings } from '@/stores'
 import { ask } from '@/utils/ask'
 import { addRehearsed, clearRehearsal, dropRehearsed, listen, listenInput, listenReady, moveRehearsed, notRehearsed, rehearsal, setRehearsedOrder, startRehearsal, stopRehearsal, useRehearsal } from '@/stores/songListen'
 
 const close = () => { listen.rehearsalOpen = false }
-const width = computed(() => Math.max(0, Math.min(100, (listen.db + 60) / 60 * 100)) + '%')
-const nowSong = computed(() => rehearsal.value.find(r => r.id === listen.now?.id) || null)
-const keyOf = (i: number | null | undefined) => nowSong.value?.all.find(v => v.i === i)
-// „R” to refren, reszta skrótów to zwrotki
-const part = (key: string) => (/^r/i.test(key) ? 'refren' + (key.length > 1 ? ' ' + key.slice(1) : '') : /^\d+$/.test(key) ? 'zwrotka ' + key : key)
-const status = computed(() => {
-  if (listen.error && (listen.rehearsing || rehearsal.value.length)) return { kind: 'bad', title: 'Nie słyszę zespołu', text: listen.error }
-  if (!listen.rehearsing) return null
-  if (listen.state === 'starting') return { kind: 'wait', title: 'Włączam nasłuch…', text: 'Wczytuję model rozpoznawania, to kilka sekund.' }
-  if (listen.hears === 'song' && nowSong.value) return { kind: 'song', title: nowSong.value.song.title, text: 'Śpiewają teraz: ' + part(keyOf(listen.now?.verse)?.key || '') }
-  if (listen.hears === 'words') return { kind: 'wait', title: 'Słyszę słowa, szukam pieśni', text: 'Jeśli to rozmowa, nic się nie zapisze.' }
-  if (listen.hears === 'music') return { kind: 'wait', title: 'Grają, czekam na śpiew', text: 'Pieśń pojawi się na liście po kilkunastu sekundach śpiewu.' }
-  return { kind: 'wait', title: 'Cisza', text: 'Czekam, aż zespół zacznie.' }
-})
 const adding = ref<string | null>(null) // przy której pieśni otwarty jest wybór zwrotki
+const shown = ref<{ id: string, j: number } | null>(null) // zwrotka, której słowa są rozwinięte pod kolejnością
+const shownVerse = (r: { id: string, order: { key: string, text: string }[] }) => (shown.value?.id === r.id ? r.order[shown.value.j] : null)
+const toggle = (id: string, j: number) => { shown.value = shown.value?.id === id && shown.value.j === j ? null : { id, j }; adding.value = null }
 const setOrder = (r: (typeof rehearsal.value)[number], f: (o: number[]) => number[]) => setRehearsedOrder(r.id, f(r.order.map(v => v.i)))
 const query = ref('')
 const found = computed(() => findSongs(query.value, 6).filter(s => !rehearsal.value.some(r => r.id === s.id)))
@@ -43,13 +34,14 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
         <h3>Próba zespołu</h3>
         <span v-if="listen.rehearsing" class="rh-rec"><i></i>Zapisuję</span>
         <span class="spacer"></span>
-        <button class="iconbtn" :title="listen.rehearsing ? 'Zwiń, zapis trwa dalej' : 'Zamknij'" :aria-label="listen.rehearsing ? 'Zwiń ekran próby' : 'Zamknij'" @click="close"><Icon :name="listen.rehearsing ? 'down' : 'x'" /></button>
+        <button class="iconbtn" :title="listen.rehearsing ? 'Zmniejsz do okienka, zapis trwa dalej' : 'Zamknij'" :aria-label="listen.rehearsing ? 'Zmniejsz do okienka' : 'Zamknij'" @click="close"><Icon :name="listen.rehearsing ? 'shrink' : 'x'" /></button>
       </div>
 
       <div v-if="status" class="rh-now" :class="status.kind">
         <Icon :name="status.kind === 'bad' ? 'missing' : 'music'" />
         <div class="rh-nt" role="status" aria-live="polite"><b>{{ status.title }}</b><span>{{ status.text }}</span></div>
         <div class="rh-level" title="Głośność na wybranym wejściu" aria-hidden="true"><i :style="{ width }"></i></div>
+        <RehearsalWords class="rh-words" />
       </div>
       <div v-else-if="!rehearsal.length" class="rh-start">
         <p>Włącz przed próbą. Aplikacja posłucha zespołu i zapisze po kolei pieśni oraz ich zwrotki i refreny. Dźwięk zostaje na tym komputerze i nie jest nagrywany.</p>
@@ -58,7 +50,7 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
         <p v-if="listen.error" class="rh-err" role="alert">{{ listen.error }}</p>
         <button class="primary rh-big" :disabled="!listenReady || !listenInput" @click="startRehearsal(true)"><Icon name="play" />Zacznij zapisywać próbę</button>
       </div>
-      <p v-else class="rh-done">Zapis z próby: {{ when }}. Sprawdź kolejność. Kliknięcie zwrotki usuwa ją, plus dodaje.</p>
+      <p v-else class="rh-done">Zapis z próby: {{ when }}. Sprawdź kolejność. Kliknij zwrotkę, żeby zobaczyć jej słowa.</p>
 
       <ol v-if="rehearsal.length || listen.rehearsing && notRehearsed.length" ref="list" class="rh-list">
         <li v-if="!rehearsal.length" class="rh-sep">Zaśpiewane pieśni pojawią się tutaj po kolei.</li>
@@ -67,9 +59,13 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
           <div class="rh-body">
             <div class="rh-t"><b>{{ r.song.title }}</b><span v-if="r.id === listen.now?.id" class="badge">TERAZ</span><small v-if="r.times > 1">śpiewana {{ r.times }} razy</small></div>
             <div class="rh-order">
-              <button v-for="(v, j) in r.order" :key="j" class="rh-chip" :class="{ ref: /^r/i.test(v.key), on: r.id === listen.now?.id && j === r.order.length - 1 }" :title="v.text + '\n\nKliknij, żeby usunąć z kolejności'" :aria-label="'Usuń z kolejności: ' + part(v.key)" @click="setOrder(r, o => o.filter((_, k) => k !== j))">{{ v.key }}</button>
+              <button v-for="(v, j) in r.order" :key="j" class="rh-chip" :class="{ ref: /^r/i.test(v.key), on: r.id === listen.now?.id && j === r.order.length - 1 }" :title="v.text" :aria-label="'Pokaż słowa: ' + part(v.key)" :aria-expanded="shown?.id === r.id && shown.j === j" @click="toggle(r.id, j)">{{ v.key }}</button>
               <span v-if="!r.order.length" class="rh-none">{{ r.id === listen.now?.id ? 'Słucham zwrotek…' : 'Bez kolejności zwrotek' }}</span>
-              <button class="rh-chip add" title="Dodaj zwrotkę albo refren na koniec" :aria-label="'Dodaj zwrotkę: ' + r.song.title" :aria-expanded="adding === r.id" @click="adding = adding === r.id ? null : r.id"><Icon :name="adding === r.id ? 'x' : 'plus'" /></button>
+              <button class="rh-chip rh-plus" title="Dodaj zwrotkę albo refren na koniec" :aria-label="'Dodaj zwrotkę: ' + r.song.title" :aria-expanded="adding === r.id" @click="adding = adding === r.id ? null : r.id; shown = null"><Icon :name="adding === r.id ? 'x' : 'plus'" /></button>
+            </div>
+            <div v-if="shownVerse(r)" class="rh-verse">
+              <p>{{ shownVerse(r)!.text }}</p>
+              <button class="small" @click="setOrder(r, o => o.filter((_, k) => k !== shown!.j)); shown = null"><Icon name="x" />Usuń z kolejności</button>
             </div>
             <div v-if="adding === r.id" class="rh-pick" role="group" aria-label="Dodaj na koniec">
               <button v-for="v in r.all" :key="v.i" class="small" :title="v.text" @click="setOrder(r, o => [...o, v.i])"><b>{{ v.key }}</b><span>{{ v.text.split('\n')[0] }}</span></button>
@@ -117,7 +113,7 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
 .rh-rec { display: inline-flex; align-items: center; gap: 7px; color: var(--live); font-weight: 600; font-size: 13.5px; }
 .rh-rec i { width: 9px; height: 9px; border-radius: 50%; background: var(--live); animation: rh-blink 1.6s ease-in-out infinite; }
 @keyframes rh-blink { 50% { opacity: .25; } }
-.rh-now { display: grid; grid-template-columns: auto minmax(0, 1fr) 120px; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 14px; background: var(--panel2); }
+.rh-now { display: grid; grid-template-columns: auto minmax(0, 1fr) 120px; align-items: center; gap: 10px 16px; padding: 14px 18px; border-radius: 14px; background: var(--panel2); }
 .rh-now > .icon { width: 28px; height: 28px; color: var(--muted); }
 .rh-now.song { background: rgba(116, 198, 157, .14); }
 .rh-now.song > .icon { color: var(--ok); }
@@ -151,9 +147,15 @@ const when = computed(() => settings.rehearsal && new Date(settings.rehearsal.at
 .rh-chip { min-width: 30px; height: 28px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; font-weight: 600; background: var(--panel3); border-color: transparent; }
 .rh-chip.ref { background: var(--accent-soft); color: var(--accent); }
 .rh-chip.on { background: var(--ok); color: #10241a; }
-.rh-chip:hover:not(.add):not(:disabled) { text-decoration: line-through; }
-.rh-chip.add { flex: none; width: 30px; padding: 0; background: transparent; border: 1px dashed var(--line); color: var(--muted); }
-.rh-chip.add .icon { width: 14px; height: 14px; }
+.rh-chip[aria-expanded="true"]:not(.rh-plus) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rh-verse { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 9px; padding: 10px 12px; border-radius: 10px; background: var(--panel3); }
+.rh-verse p { margin: 0; white-space: pre-line; line-height: 1.45; font-size: 14.5px; }
+.rh-verse button { flex: none; }
+.rh-now .rh-words { grid-column: 1 / -1; }
+.rh-words :deep(.rw-verse) { columns: 2; column-gap: 24px; }
+.rh-words :deep(.rw-verse span) { break-inside: avoid; }
+.rh-chip.rh-plus { flex: none; width: 30px; padding: 0; display: grid; place-items: center; background: transparent; border: 1px dashed color-mix(in srgb, var(--text) 35%, transparent); color: var(--text); }
+.rh-chip.rh-plus .icon { width: 14px; height: 14px; }
 .rh-none { color: var(--muted); font-size: 13.5px; line-height: 28px; }
 .rh-pick { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .rh-pick button { max-width: 210px; }
