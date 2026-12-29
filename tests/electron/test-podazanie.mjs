@@ -12,8 +12,8 @@ export async function resolve(spec, ctx, next) {
   if (spec === 'vue') return next('vue', { ...ctx, parentURL: ${JSON.stringify(import.meta.url)} })
   return next(spec, ctx)
 }`), import.meta.url)
-const { Pilot, Target, personAt, LOST_MS } = await import('../../src/renderer/services/gimbal/followCore.ts')
-const { decode, look, SIDE, TALL, sketch, sketchDiff } = await import('../../src/renderer/services/vision/yolox.ts')
+const { Load, Pilot, Target, personAt, LOST_MS } = await import('../../src/renderer/services/gimbal/followCore.ts')
+const { around, decode, look, people, same, SIDE, SIDE2, TALL, TALL2, sketch, sketchDiff } = await import('../../src/renderer/services/vision/yolox.ts')
 const shirt = n => { const a = new Float32Array(64); a[n] = 0.7; a[n + 1] = 0.3; return a }
 const person = (x, y = 0.2, c = 5, w = 0.1, h = 0.6) => ({ x: x - w / 2, y, w, h, score: 0.9, look: shirt(c) })
 const out = []
@@ -31,6 +31,15 @@ const out = []
   assert.equal(2184, [8, 16, 32].reduce((n, s) => n + (SIDE / s) * (TALL / s), 0))
   const px = new Uint8ClampedArray(100 * 50 * 4).fill(200)
   assert.ok(Math.abs(look(px, 100, 50, { x: 10, y: 10, w: 20, h: 30 }).reduce((a, b) => a + b) - 1) < 1e-5)
+  // wycinek wokół osoby: ramka wraca na miejsce w całym kadrze
+  const win = around({ x: 0.7, y: 0.2, w: 0.08, h: 0.55 }, 416, 234), o2 = new Float32Array(840 * 85), i2 = (32 * 10 + 16) * 85
+  assert.ok(win.x + win.w <= 416 && win.y + win.h <= 234 && win.w / win.h > 1.7 && win.w > 256); assert.deepEqual(around({ x: 0.3, y: 0, w: 0.3, h: 0.95 }, 416, 234), { x: 0, y: 0, w: 416, h: 234 })
+  assert.equal(840, [8, 16, 32].reduce((n, s) => n + (SIDE2 / s) * (TALL2 / s), 0))
+  o2.set([0, 0, Math.log(40 / 8), Math.log(100 / 8), 0.9, 1], i2); const [b2] = people(o2, new Uint8ClampedArray(416 * 234 * 4), 416, 234, win), k = win.w / 256
+  assert.ok(Math.abs((b2.x + b2.w / 2) * 416 - (win.x + 128 * k)) < 0.01 && Math.abs(b2.h * 234 - 100 * k) < 0.01)
+  // obraz stoi albo ktoś się ruszył
+  const pic = (at, noise) => { const p = new Uint8ClampedArray(416 * 234 * 4); for (let y = 0; y < 234; y++) for (let x = 0; x < 416; x++) p.fill((x >= at && x < at + 30 && y > 60 ? 150 : 60) + (noise ? (x * 7 + y * 13) % 11 - 5 : 0), (y * 416 + x) * 4, (y * 416 + x) * 4 + 4); return sketch(p, 416, 234) }
+  assert.ok(same(pic(200), pic(200, true)), 'szum to nie ruch'); assert.ok(!same(pic(200), pic(204)), 'krok o 1% kadru to ruch')
   assert.ok(sketchDiff(sketch(px, 100, 50), sketch(new Uint8ClampedArray(100 * 50 * 4), 100, 50)) > 150)
 }
 
@@ -49,12 +58,12 @@ const out = []
 
 /* ---------- płynność: osoba, kamera i spóźniony obraz ---------- */
 // real — prawdziwy kąt widzenia, fov — ustawiony; lag — całe opóźnienie obrazu, gimbal dochodzi do prędkości w ok. 150 ms
-function ride({ real = 30, fov = 30, lag = 250, walk, ms = 15000, vis = () => true }) {
+function ride({ every = 130, real = 30, fov = 30, lag = 250, walk, ms = 15000, vis = () => true }) {
   const p = new Pilot(fov, 0.2), dt = 10, cam = [], rows = []
   let yaw = 0, v = 0, cmd = 0
   for (let t = 0; t <= ms; t += dt) {
     v += (cmd - v) * dt / 150; yaw += v * dt / 1000; cam.push(yaw)
-    if (t % 130 === 0 && t >= lag && vis(t)) { const i = (t - lag) / dt, x = 0.5 + (walk(t - lag) - cam[i]) / real; if (x > 0 && x < 1) p.measure(t, { x: x - 0.05, y: 0.2, w: 0.1, h: 0.6 }) }
+    if (t % every === 0 && t >= lag && vis(t)) { const i = (t - lag) / dt, x = 0.5 + (walk(t - lag) - cam[i]) / real; if (x > 0 && x < 1) p.measure(t, { x: x - 0.05, y: 0.2, w: 0.1, h: 0.6 }) }
     if (t % 100 === 0) { const s = p.step(t); cmd = s.yaw; rows.push({ t, v: s.yaw, pitch: s.pitch, off: (walk(t) - yaw) / real }) }
   }
   return { rows, p }
@@ -79,8 +88,25 @@ const jump = r => Math.max(...r.map((x, i) => i ? Math.abs(x.v - r[i - 1].v) : 0
     assert.ok(swing < 0.12, `kadr ${real}° ustawiony jako ${fov}°, opóźnienie ${lag} ms: kołysanie ${swing.toFixed(2)}`)
     out.push(`kadr ${real}° ustawiony jako ${fov}°, opóźnienie ${lag} ms: na końcu kołysanie ${(swing * 100).toFixed(1)}% kadru, łagodność ${p.calm.toFixed(2)}`)
   }
+  // zajęty procesor: rozpoznawanie dużo rzadsze
+  for (const every of [250, 500, 700]) {
+    const s = ride({ every, walk: () => 9, ms: 30000 }).rows.slice(-50), go = ride({ every, walk: t => t < 1000 ? 0 : (t - 1000) / 1000 * 4 }).rows.slice(40)
+    const swing = Math.max(...s.map(r => r.off)) - Math.min(...s.map(r => r.off)), far = Math.max(...go.map(r => Math.abs(r.off)))
+    out.push(`klatka co ${every} ms: kołysanie ${(swing * 100).toFixed(1)}%, marsz 4°/s do ${(far * 100).toFixed(0)}% od środka`)
+    assert.ok(swing < 0.12 && far < 0.35, out.at(-1))
+  }
   const gone = ride({ walk: t => t / 1000 * 6, vis: t => t < 5000, ms: 8000 }).rows
   assert.ok(gone.filter(r => r.t > 6500).every(r => r.v === 0), 'bez pomiarów kamera hamuje do zera')
+}
+
+/* ---------- zajęty procesor ---------- */
+{
+  const l = new Load(); let t = 0; const feed = (v, n) => { for (let i = 0; i < n; i++) l.add(t += 2000, v); return [l.slow, l.over] }
+  assert.deepEqual(feed(70, 5), [false, false]); assert.deepEqual(feed(100, 1), [false, false], 'jeden skok niczego nie zmienia')
+  feed(70, 5); assert.deepEqual(feed(87, 20), [true, false], '87% — wolniej, ale podąża'); assert.deepEqual(feed(82, 10), [true, false], 'bez migania przy progu')
+  assert.deepEqual(feed(97, 10), [true, true]); assert.deepEqual(feed(90, 10), [true, true]); assert.deepEqual(feed(86, 10), [true, false]); assert.deepEqual(feed(60, 6), [false, false])
+  const n = new Load(); for (let i = 1; i <= 4; i++) n.add(i * 2000, 99); assert.ok(n.slow && !n.over, 'najpierw zwalnia'); for (let i = 0; i < 9; i++) n.add(8000, 99); assert.ok(!n.over, 'ten sam odczyt się nie powtarza')
+  for (let i = 5; i <= 8; i++) n.add(i * 2000, 99); assert.ok(n.over); n.add(60000, 99); assert.ok(!n.over && !n.slow, 'stare odczyty się nie liczą')
 }
 
 /* ---------- całość na atrapie gimbala ---------- */
@@ -107,7 +133,8 @@ g.asleep = g2.asleep = false // nagrana ramka stanu pochodzi z uśpionego gimbal
 let scene, asked = []
 const reset = () => { scene = { key: 'wizja', people: [person(0.8), person(0.2, 0.2, 40)], cut: false, frozen: 0, none: '', slow: 0, fail: false }; frames = []; other = [] }
 F.followIO.view = () => scene.none || { key: scene.key, at: scene.frozen || performance.now() }
-F.followIO.find = async (_, v) => { const s = scene; if (s.slow) await wait(s.slow); if (s.fail) throw new Error('model'); return { people: s.people.map(p => ({ ...p })), cut: s.cut, at: v.at } }
+let nears = 0, wides = 0
+F.followIO.find = async (_, v, near) => { near ? nears++ : wides++; const s = scene; if (s.slow) await wait(s.slow); if (s.fail) throw new Error('model'); return { people: s.people.map(p => ({ ...p })), cut: s.cut, at: v.at } }
 F.followIO.need = (x, on) => asked.push([x.name, on])
 const moving = () => frames.some(f => f.yaw || f.pitch)
 const f = F.followOf(g)
@@ -129,6 +156,7 @@ async function stopped(what, text, resume) {
 }
 
 await start()
+nears = wides = 0; await wait(2100); assert.ok(nears >= 5 && wides <= 3, `śledzona osoba: ${nears} × wycinek, ${wides} × cały kadr`); out.push(`w 2,1 s: ${nears} × wycinek, ${wides} × cały kadr`)
 const v = frames.map(x => x.yaw), gaps = frames.slice(1).map((x, i) => x.t - frames[i].t)
 assert.ok(v[0] < 60 && v.every((x, i) => !i || x - v[i - 1] <= 75), 'łagodny rozpęd: ' + v.join(' '))
 assert.ok(gaps.every(x => x < 160), 'ramki co ok. 100 ms')
@@ -151,6 +179,14 @@ await start(); scene.cut = true; await wait(250); await stopped('nagła zmiana o
 await start(); scene.frozen = performance.now(); await wait(850); await stopped('obraz stanął', /przestał płynąć/, true)
 await start(); scene.slow = 4000; await wait(1650); await stopped('wykrywanie nie nadąża', /nie nadąża/, true); scene.slow = 0; await wait(2600)
 await start(); scene.fail = true; await wait(300); await stopped('błąd wykrywania', /nie działa/, false); scene.fail = false; await wait(1100)
+let clock = 1e6, finds = 0; const load = (v, n = 1) => { for (let i = 0; i < n; i++) { const c = { at: clock += 2000, v }; F.followIO.cpu = () => c } }
+const feed = async (v, n) => { for (let i = 0; i < n; i++) { load(v); await wait(110) } }
+const find0 = F.followIO.find; F.followIO.find = (...a) => { finds++; return find0(...a) }
+await start(); finds = 0; await wait(1500); const quick = finds; await feed(88, 6); assert.ok(F.following(g) && f.cpu >= 85, 'zajęty procesor: podąża dalej'); finds = 0; await wait(1500)
+assert.ok(finds <= quick * 0.65, `rozpoznaje rzadziej: ${quick} → ${finds} na 1,5 s`); out.push(`procesor 88%: ${quick} → ${finds} rozpoznań na 1,5 s`)
+await feed(98, 9); await stopped('przeciążony procesor', /procesor jest zajęty w 9\d%/, true); finds = 0; await wait(800); assert.ok(!finds && !f.people.length, 'przeciążony: nie szuka osób')
+assert.equal(F.pickFollow(g, 0.8, 0.5), false); assert.equal(await F.resumeFollow(g), false); assert.match(f.text, /Podążanie zaczeka/); assert.ok(!F.following(g))
+await feed(40, 8); assert.ok(!f.cpu && !f.none, 'procesor wolny'); await wait(300); assert.ok(!F.following(g) && f.people.length === 2, 'samo nie rusza, ale można wskazać'); F.followIO.find = find0
 await start(); g.asleep = true; await wait(120); await stopped('gimbal zasnął', /śpi/, true); g.asleep = false
 await start(); g.pose = { yaw: 85, pitch: 0, roll: 0 }; F.stopFollow(g); await wait(200)
 g.pose = { yaw: 0, pitch: 0, roll: 0 }; await start(); g.pose = { yaw: 85, pitch: 0, roll: 0 }; await wait(120); await stopped('za daleko od startu', /za daleko/, false); g.pose = null

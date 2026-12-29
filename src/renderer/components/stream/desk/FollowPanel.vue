@@ -30,7 +30,7 @@ function click(e: MouseEvent) {
   const r = view.value!.getBoundingClientRect()
   pickFollow(props.g, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
 }
-const status = computed(() => f.value.text || f.value.none || (f.value.phase === 'search' ? 'Szukam osoby… kamera czeka.' : f.value.phase === 'track' ? 'Podążam za wskazaną osobą.' : !f.value.people.length ? 'Szukam osób na obrazie…' : 'Kliknij osobę, za którą kamera ma podążać.'))
+const status = computed(() => f.value.text || f.value.none || (f.value.phase === 'search' ? 'Szukam osoby… kamera czeka.' : f.value.phase === 'track' ? 'Podążam za wskazaną osobą.' + (f.value.cpu ? ' Wolniej, bo procesor jest zajęty w ' + f.value.cpu + '%.' : '') : !f.value.people.length ? 'Szukam osób na obrazie…' : 'Kliknij osobę, za którą kamera ma podążać.'))
 </script>
 
 <template>

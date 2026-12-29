@@ -116,3 +116,24 @@ export class Pilot {
     return { ...this.v }
   }
 }
+
+// Zajętość całego procesora (%), średnia z ok. 10 s — transmisja ma pierwszeństwo przed podążaniem.
+// slow: od 85% rozpoznaje dwa razy rzadziej (koniec poniżej 78%); over: mimo zwolnienia przez 8 s wciąż od 93% — kamera ma stanąć (koniec poniżej 88%).
+export class Load {
+  avg = 0; slow = false; over = false
+  private log: { at: number, v: number }[] = []
+  private since = 0
+  // at — chwila odczytu; ten sam odczyt drugi raz się nie liczy
+  add(at: number, v: number) {
+    const last = this.log.at(-1)
+    if (last && at <= last.at) return
+    if (last && at - last.at > 15000) { this.log = []; this.slow = this.over = false } // dawno nie mierzone
+    this.log.push({ at, v }); this.log = this.log.filter(x => at - x.at < 10000)
+    this.avg = Math.round(this.log.reduce((n, x) => n + x.v, 0) / this.log.length)
+    if (this.log.length < 3) return
+    if (!this.slow && this.avg >= 85) { this.slow = true; this.since = at }
+    if (this.slow && !this.over && at - this.since >= 8000 && this.avg >= 93) this.over = true
+    if (this.over && this.avg < 88) { this.over = false; this.since = at }
+    if (this.slow && this.avg < 78) this.slow = false
+  }
+}

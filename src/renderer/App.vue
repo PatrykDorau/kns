@@ -28,6 +28,7 @@ import { paintOn } from '@/services/studio/paint'
 import { drawPreset, musicTag } from '@/services/studio/scenes'
 import { choosePhoto, lowerNow } from '@/services/studio/cards'
 import { rec, startRec, stopRec } from '@/services/studio/record'
+import { sys } from '@/services/studio/sys'
 import { audioInfo, bannerPending, benchEncoder, studioCanvas, bannerToProgram, setAudio, setCamera, setEndOverlay, startCameraHold, startDuck, startEncoding, stopEncoding, studio, frames, setScene, take, setLowerThird, setMonitor, monitorInfo } from '@/services/studio'
 import { YuvReader } from '@/services/studio/yuv'
 import { clientDirect, serveDirect } from '@/services/mirrorDirect'
@@ -43,7 +44,7 @@ import { access, accessReason, canUse, refreshAccess, api, appUpdate, busy, init
 const ready = ref(false)
 onMounted(async () => {
   window.rzutnik = store // uchwyt do podglądania stanu z konsoli i w testach
-  window.rzutnikStream = { frames, setScene, take, setLowerThird, YuvReader, mirrorDirect: { serveDirect, clientDirect }, benchEncoder, studioCanvas, cardPic, sermonThumb, setCardPic, setAudio, startDuck, studio, lyricsFeed, startEncoding, stopEncoding, audioInfo, setCamera, setEndOverlay, bannerPending, bannerToProgram, followSlide, pilot, stage, projFiles, projectorMessage: onShow, presetThumb, lowerNow, choosePhoto, showSlide, musicTag, music, paintOn, speakerPic, drawPreset, rec, startRec, stopRec, setMonitor, monitorInfo }
+  window.rzutnikStream = { sys, frames, setScene, take, setLowerThird, YuvReader, mirrorDirect: { serveDirect, clientDirect }, benchEncoder, studioCanvas, cardPic, sermonThumb, setCardPic, setAudio, startDuck, studio, lyricsFeed, startEncoding, stopEncoding, audioInfo, setCamera, setEndOverlay, bannerPending, bannerToProgram, followSlide, pilot, stage, projFiles, projectorMessage: onShow, presetThumb, lowerNow, choosePhoto, showSlide, musicTag, music, paintOn, speakerPic, drawPreset, rec, startRec, stopRec, setMonitor, monitorInfo }
   await init()
   ready.value = true
   // tryb zapamiętany na tym komputerze — od razu; inaczej pytanie (okno wyboru)

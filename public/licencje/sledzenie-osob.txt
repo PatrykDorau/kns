@@ -2,7 +2,7 @@
 
 1) Model YOLOX-nano — Copyright (c) 2021-2022 Megvii Inc. All rights reserved.
    github.com/Megvii-BaseDetection/YOLOX (wydanie 0.1.1rc0), licencja Apache 2.0 (pełny tekst niżej).
-   Zmieniono: rozmiar wejścia z 416 x 416 na 416 x 256 (skrypty/model-osoby.mjs). Wagi bez zmian.
+   Zmieniono: rozmiar wejścia z 416 x 416 na dowolny (używane 416 x 256 i 256 x 160) (skrypty/model-osoby.mjs). Wagi bez zmian.
 
 2) ONNX Runtime Web — Copyright (c) Microsoft Corporation, licencja MIT:
 

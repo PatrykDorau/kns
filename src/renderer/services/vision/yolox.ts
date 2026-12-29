@@ -2,20 +2,21 @@
 import type { Person } from '../gimbal/followCore'
 
 export const SIDE = 416, TALL = 256 // wejście modelu (skrypty/model-osoby.mjs): obraz 416 × 234 w lewym górnym rogu, reszta szara (114)
+export const SIDE2 = 256, TALL2 = 160 // śledzona osoba: sam wycinek wokół niej — ok. 2,6 raza mniej liczenia
 const CLASSES = 80, ROW = 5 + CLASSES, PERSON = 0
 
 // piksele RGBA (w × h) → wejście modelu: trzy płaszczyzny B, G, R w zakresie 0–255
-export function toInput(px: Uint8ClampedArray, w: number, h: number, out = new Float32Array(3 * SIDE * TALL)) {
-  const n = SIDE * TALL
+export function toInput(px: Uint8ClampedArray, w: number, h: number, side = SIDE, tall = TALL, out = new Float32Array(3 * side * tall)) {
+  const n = side * tall
   out.fill(114)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + x) * 4, d = y * SIDE + x; out[d] = px[s + 2]; out[n + d] = px[s + 1]; out[2 * n + d] = px[s] }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + x) * 4, d = y * side + x; out[d] = px[s + 2]; out[n + d] = px[s + 1]; out[2 * n + d] = px[s] }
   return out
 }
 // ramki osób w pikselach wejścia (siatki co 8, 16 i 32 piksele), bez powtórzeń
-export function decode(o: Float32Array, min = 0.35) {
+export function decode(o: Float32Array, min = 0.35, side = SIDE, tall = TALL) {
   const found: { x: number, y: number, w: number, h: number, score: number }[] = []
   let i = 0
-  for (const st of [8, 16, 32]) for (let gy = 0; gy < TALL / st; gy++) for (let gx = 0; gx < SIDE / st; gx++, i += ROW) {
+  for (const st of [8, 16, 32]) for (let gy = 0; gy < tall / st; gy++) for (let gx = 0; gx < side / st; gx++, i += ROW) {
     const score = o[i + 4] * o[i + 5 + PERSON]
     if (!(score >= min)) continue
     const w = Math.exp(o[i + 2]) * st, h = Math.exp(o[i + 3]) * st
@@ -47,8 +48,16 @@ export function look(px: Uint8ClampedArray, w: number, h: number, b: { x: number
   if (n) for (let i = 0; i < 64; i++) out[i] /= n
   return out
 }
-export function people(o: Float32Array, px: Uint8ClampedArray, w: number, h: number): Person[] {
-  return decode(o).map(b => {
+// wycinek wokół osoby (piksele klatki w × h, proporcje klatki): cały mieści ją z zapasem na ruch, a bliżej niż 1:1 nie powiększa
+export interface Win { x: number, y: number, w: number, h: number }
+export function around(b: { x: number, y: number, w: number, h: number }, w: number, h: number): Win {
+  const s = Math.min(1, Math.max(SIDE2 / w, b.h * 1.4, b.w * 2.5)) // duża osoba: cały kadr, tylko pomniejszony
+  const at = (c: number) => Math.max(0, Math.min(1 - s, c - s / 2))
+  return { x: Math.round(at(b.x + b.w / 2) * w), y: Math.round(at(b.y + b.h / 2) * h), w: Math.round(s * w), h: Math.round(s * h) }
+}
+export function people(o: Float32Array, px: Uint8ClampedArray, w: number, h: number, win: Win | null = null): Person[] {
+  const k = win ? win.w / SIDE2 : 1, all = win ? decode(o, 0.35, SIDE2, TALL2).map(b => ({ x: b.x * k + win.x, y: b.y * k + win.y, w: b.w * k, h: b.h * k, score: b.score })) : decode(o)
+  return all.map(b => {
     const x = Math.max(0, b.x), y = Math.max(0, b.y), r = Math.min(w, b.x + b.w), d = Math.min(h, b.y + b.h)
     return { x: x / w, y: y / h, w: (r - x) / w, h: (d - y) / h, score: b.score, look: look(px, w, h, b) }
   }).filter(p => p.w > 0.01 && p.h > 0.04)
@@ -60,4 +69,6 @@ export function sketch(px: Uint8ClampedArray, w: number, h: number) {
   for (let i = 0; i < 144; i++) out[i] /= n[i] || 1
   return out
 }
+// czy obraz stoi: żadne z pól się nie zmieniło (ruch osoby zmienia kilka pól, szum kamery — żadnego)
+export function same(a: Float32Array, b: Float32Array) { for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 2.5) return false; return true }
 export function sketchDiff(a: Float32Array, b: Float32Array) { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length }

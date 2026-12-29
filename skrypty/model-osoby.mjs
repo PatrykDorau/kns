@@ -1,6 +1,6 @@
-// Model wykrywania osób (YOLOX-nano, Megvii, Apache 2.0) z wejścia 416 × 416 na 416 × 256: obraz kamery jest 16:9, więc kwadrat
-// liczyłby w 40% szary margines. Wagi bez zmian; zmienia się rozmiar wejścia i wyjścia, a zapisane rozmiary pośrednie znikają.
-// node skrypty/model-osoby.mjs yolox_nano.onnx src/renderer/assets/model/yolox_nano_416x256.onnx
+// Model wykrywania osób (YOLOX-nano, Megvii, Apache 2.0) z wejścia 416 × 416 na dowolne: cały kadr 416 × 256 (obraz jest 16:9, kwadrat
+// liczyłby w 40% szary margines) i wycinek wokół osoby 256 × 160. Wagi bez zmian; rozmiary wejścia i wyjścia stają się nazwami, a zapisane pośrednie znikają.
+// node skrypty/model-osoby.mjs yolox_nano.onnx src/renderer/assets/model/yolox_nano.onnx
 // Oryginał: github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx (sha256 c789161e…8a0b7d)
 import fs from 'node:fs'
 
@@ -17,7 +17,8 @@ function* fields(b) {
   }
 }
 const put = (no, body) => Buffer.concat([enc(no * 8 + 2), enc(body.length), body])
-const swap = (b, from, to) => { const a = Buffer.concat([Buffer.from([8]), enc(from)]), i = b.indexOf(a); if (i < 0) throw new Error('nie ma rozmiaru ' + from); const c = Buffer.from(b); Buffer.concat([Buffer.from([8]), enc(to)]).copy(c, i); return c }
-const graph = b => Buffer.concat([...fields(b)].flatMap(([no, raw, body]) => no === 13 ? [] : no === 11 ? [put(11, swap(body, 416, 256))] : no === 12 ? [put(12, swap(body, 3549, 2184))] : [raw]))
+// liczba (08 …) → jednoliterowa nazwa (12 01 x): tyle samo bajtów, więc długości wokół się nie zmieniają
+const swap = (b, from, name) => { const a = Buffer.concat([Buffer.from([8]), enc(from)]), i = b.indexOf(a); if (i < 0 || a.length !== 3) throw new Error('nie ma rozmiaru ' + from); const c = Buffer.from(b); c.set([0x12, 1, name.charCodeAt(0)], i); return c }
+const graph = b => Buffer.concat([...fields(b)].flatMap(([no, raw, body]) => no === 13 ? [] : no === 11 ? [put(11, swap(swap(body, 416, 'h'), 416, 'w'))] : no === 12 ? [put(12, swap(body, 3549, 'n'))] : [raw]))
 const [, , src, dst] = process.argv
 fs.writeFileSync(dst, Buffer.concat([...fields(fs.readFileSync(src))].map(([no, raw, body]) => no === 7 ? put(7, graph(body)) : raw)))

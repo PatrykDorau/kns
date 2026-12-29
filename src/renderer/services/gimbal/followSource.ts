@@ -4,6 +4,7 @@ import { api } from '@/stores'
 import { cameraFrame, cameraTrack, isBm } from '@/services/studio/camera'
 import { multiviewFrame, multiviewTrack, needMultiview, tileOf, type Tile } from '@/services/studio/multiview'
 import { studio } from '@/services/studio/state'
+import { sys, watchSys } from '@/services/studio/sys'
 import { findPeople } from '@/services/vision/people'
 import { sketchDiff } from '@/services/vision/yolox'
 import { atemInput, gimbals, type Gimbal } from './index'
@@ -40,6 +41,7 @@ export function followPicture(g: Gimbal): { track: MediaStreamTrack | null, tile
   return { track: tile ? multiviewTrack() : null, tile: tile || FULL }
 }
 const last = new Map<number, { key: string, at: number, sketch: Float32Array }>()
+const cpu = new Map<number, () => void>() // pomiar procesora tylko na czas podążania
 let started = false
 export function startFollowSource() {
   if (started) return
@@ -47,12 +49,13 @@ export function startFollowSource() {
   const take = (s: AtemState | null) => { if (s) atem = s }
   api.onAtemState?.(take); api.atemState?.().then(take).catch(() => {})
   followIO.view = followView
-  followIO.need = (g, on) => { if (on) used.add(g.key); else { used.delete(g.key); last.delete(g.key); multi(g, false) } }
-  followIO.find = async g => {
+  followIO.cpu = () => (sys.at ? { at: sys.at, v: sys.cpu } : null)
+  followIO.need = (g, on) => { if (on) { used.add(g.key); if (!cpu.has(g.key)) cpu.set(g.key, watchSys()) } else { cpu.get(g.key)?.(); cpu.delete(g.key); used.delete(g.key); last.delete(g.key); multi(g, false) } }
+  followIO.find = async (g, _v, near) => {
     const v = followView(g)
     if (typeof v === 'string') throw new Error(v)
-    const s = await findPeople(v.video, v.tile), p = last.get(g.key)
+    const s = await findPeople(v.video, v.tile, g.key + v.key, near), p = last.get(g.key)
     last.set(g.key, { key: v.key, at: v.at, sketch: s.sketch })
-    return { people: s.people, at: v.at, cut: !!p && p.key === v.key && v.at - p.at < 1500 && sketchDiff(p.sketch, s.sketch) > CUT }
+    return { people: s.people, win: s.win, at: v.at, cut: !!p && p.key === v.key && v.at - p.at < 1500 && sketchDiff(p.sketch, s.sketch) > CUT }
   }
 }
